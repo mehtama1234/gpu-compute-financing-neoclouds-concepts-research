@@ -1,0 +1,90 @@
+[
+  {
+    "file": "raw-material/frontier-sources/arxiv-2611-20242-markets-for-compute-and-inference.md",
+    "lens": "academia",
+    "title": "Markets for Compute and Inference: Structure, Financing, and Risk (arXiv:2611.20242, Nov 2026)",
+    "url": "https://arxiv.org/html/2611.20242v1",
+    "status": "ok",
+    "sha256": "a21b7fac26ddebc23e2f12ef74e10c79d8c984a6134d8ff59b8b5c406dac0179",
+    "chars": 120265,
+    "resolved_url": "https://arxiv.org/html/2611.20242v1",
+    "pages": null
+  },
+  {
+    "file": "raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md",
+    "lens": "industry_credit",
+    "title": "Houlihan Lokey Digital Infrastructure Industry Update Q1 2026",
+    "url": "https://cdn.hl.com/pdf/2026/tech-digital-infra-q1-26.pdf",
+    "status": "ok",
+    "sha256": "394f3686c5a27f4dcad6e8b73123384268d3aa6a280439cf6b10304d92991ca5",
+    "chars": 107414,
+    "resolved_url": "https://cdn.hl.com/pdf/2026/tech-digital-infra-q1-26.pdf",
+    "pages": 45
+  },
+  {
+    "file": "raw-material/frontier-sources/quinn-emanuel-ai-datacenter-litigation-2026.md",
+    "lens": "industry_legal",
+    "title": "Quinn Emanuel: Emerging Litigation Risks in Financing AI Data Centers Boom (Mar 2026)",
+    "url": "https://www.quinnemanuel.com/the-firm/publications/client-alert-emerging-litigation-risks-in-financing-ai-data-centers-boom/",
+    "status": "ok",
+    "sha256": "946d6771f9ab7929b55f6ce1fc5d64c5b1e8da686312feb06f12c3c7c6a76c9e",
+    "chars": 85349,
+    "resolved_url": "https://www.quinnemanuel.com/the-firm/publications/client-alert-emerging-litigation-risks-in-financing-ai-data-centers-boom/",
+    "pages": null
+  },
+  {
+    "file": "raw-material/frontier-sources/peony-neocloud-capital-raise-2026.md",
+    "lens": "industry_credit",
+    "title": "Peony: Neocloud Capital Raise 2026 \u2014 SPV Off-Take Structures and Spread Compression",
+    "url": "https://www.peony.ink/blog/neocloud-capital-raise",
+    "status": "ok",
+    "sha256": "49e7e7e23bc1281779fddd5d388688342303099cc4d10fe6760764775ed560ae",
+    "chars": 50066,
+    "resolved_url": "https://www.peony.ink/blog/neocloud-capital-raise",
+    "pages": null
+  },
+  {
+    "file": "raw-material/frontier-sources/state-of-ai-gpu-lifetime-2026.md",
+    "lens": "industrial_lab_benchmark",
+    "title": "State of AI Report Compute Index: GPU Lifetime and Economics (Oct 2026)",
+    "url": "https://www.stateof.ai/compute-explore/gpu-lifetime",
+    "status": "ok",
+    "sha256": "b16ab9f205e4cd26d62e732548093a34cec262642dad4ea09effa3ea9af9f3f9",
+    "chars": 10065,
+    "resolved_url": "https://www.stateof.ai/compute-explore/gpu-lifetime",
+    "pages": null
+  },
+  {
+    "file": "raw-material/frontier-sources/moduledge-neocloud-unit-economics-2026.md",
+    "lens": "industry_production",
+    "title": "ModulEdge: How the GPU Cloud Business Works \u2014 Utilization, Rental Compression & Depreciation",
+    "url": "https://www.moduledge.com/blog/neocloud",
+    "status": "ok",
+    "sha256": "6a147b60a49fdfe53fc64bc91b9e2f64dac1a3b2eb510747f47afba0a383a67a",
+    "chars": 15608,
+    "resolved_url": "https://www.moduledge.com/blog/neocloud",
+    "pages": null
+  },
+  {
+    "file": "raw-material/frontier-sources/hbs-meta-ai-datacenter-depreciation-2026.md",
+    "lens": "academia",
+    "title": "Harvard Business School Case: Meta \u2014 Accounting for AI Data Center Depreciation (2026)",
+    "url": "https://www.hbs.edu/faculty/Pages/item.aspx?num=68932",
+    "status": "ok",
+    "sha256": "ae3b518e67460fdde48a57a1140949161bff1dd88e6560f511df63e42496e861",
+    "chars": 3255,
+    "resolved_url": "https://www.hbs.edu/faculty/Pages/item.aspx?num=68932",
+    "pages": null
+  },
+  {
+    "file": "raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md",
+    "lens": "industry_macro",
+    "title": "New Market Pitch: How Much Debt Is Funding the AI Boom? (Nov 2026)",
+    "url": "https://newmarketpitch.com/blogs/news/ai-infrastructure-debt-funding-boom",
+    "status": "ok",
+    "sha256": "3a79c18b8d053f39603adc03a1689bdbb0928d8fb72827bd1c146a64e0e1da39",
+    "chars": 39755,
+    "resolved_url": "https://newmarketpitch.com/blogs/news/ai-infrastructure-debt-funding-boom",
+    "pages": null
+  }
+]
