@@ -212,8 +212,9 @@ with sync_playwright() as p:
     artifact = json.loads(exported.read_text(encoding="utf-8"))
     report = subprocess.run(
         [sys.executable, "-m", "packages.reviewer.verify", str(exported)],
-        capture_output=True,
+        stdout=subprocess.PIPE,
         text=True,
+        timeout=60,
         check=True,
     )
     assert json.loads(report.stdout)["available_cents"] == int(
