@@ -1,0 +1,134 @@
+{
+  "generated_at": "2026-12-02T06:55:03+00:00",
+  "lab_count": 4,
+  "labs": [
+    {
+      "lab_id": "lab01_spv_debt_stack",
+      "topic": "SPV Debt Stack, Private Credit vs ABS, and Compute Offtake Underwriting",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "principal_usd_m": 100.0,
+        "spv_ig_all_in_rate_pct": 6.5,
+        "private_credit_all_in_rate_pct": 12.75,
+        "parent_unsecured_yield_pct": 14.04,
+        "spread_compression_bps": 625,
+        "interest_saved_spv_vs_private_credit_m": 11.25,
+        "interest_saved_spv_vs_parent_m": 13.57,
+        "dscr_with_ig_offtake": 1.29,
+        "dscr_after_delivery_cancellation_to_spot": 0.58
+      },
+      "takeaway": "Ring-fencing an investment-grade offtake compresses spreads by 625 bps (saving $11.25M interest per $100M loan), but missing a delivery cure window drops DSCR from 1.29x to 0.58x."
+    },
+    {
+      "lab_id": "lab02_gpu_depreciation_ltv",
+      "topic": "GPU Depreciation, Useful Life vs Economic Obsolescence, and Residual Value Risk",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "initial_ltv_pct": 70.0,
+        "year_3_book_value_m": 5.0,
+        "year_3_market_resale_m": 3.01,
+        "year_3_loan_balance_m": 2.8,
+        "year_3_book_vs_market_gap_m": 1.99,
+        "peak_economic_ltv_pct": 93.5,
+        "first_underwater_year": null,
+        "trajectory": [
+          {
+            "year": 0,
+            "book_value_m": 10.0,
+            "market_resale_m": 10.0,
+            "loan_balance_m": 7.0,
+            "economic_ltv_pct": 70.0
+          },
+          {
+            "year": 1,
+            "book_value_m": 8.33,
+            "market_resale_m": 6.7,
+            "loan_balance_m": 5.6,
+            "economic_ltv_pct": 83.6
+          },
+          {
+            "year": 2,
+            "book_value_m": 6.67,
+            "market_resale_m": 4.49,
+            "loan_balance_m": 4.2,
+            "economic_ltv_pct": 93.5
+          },
+          {
+            "year": 3,
+            "book_value_m": 5.0,
+            "market_resale_m": 3.01,
+            "loan_balance_m": 2.8,
+            "economic_ltv_pct": 93.0
+          },
+          {
+            "year": 4,
+            "book_value_m": 3.33,
+            "market_resale_m": 2.02,
+            "loan_balance_m": 1.4,
+            "economic_ltv_pct": 69.3
+          },
+          {
+            "year": 5,
+            "book_value_m": 1.67,
+            "market_resale_m": 1.35,
+            "loan_balance_m": 0.0,
+            "economic_ltv_pct": 0.0
+          }
+        ]
+      },
+      "takeaway": "A 70% LTV 5-year loan goes underwater in year None (peak LTV 93.5%) because year-3 market resale ($3.01M) trails 6-year straight-line book value ($5.0M) by $1.99M."
+    },
+    {
+      "lab_id": "lab03_neocloud_utilization_cliff",
+      "topic": "Neocloud Business Models, Utilization Breakeven, and Own-vs-Rent TCO",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "cluster_gpus": 1024,
+        "hourly_rate_usd": 3.0,
+        "fixed_monthly_meter_usd": 1565000.0,
+        "breakeven_utilization_pct": 69.79,
+        "monthly_net_at_55pct_usd": -331592.0,
+        "monthly_net_at_70pct_usd": 4792.0,
+        "monthly_net_at_85pct_usd": 341176.0,
+        "swing_55_to_85pct_usd": 672768.0,
+        "b200_256gpu_3yr_tco_15pct_residual_m": 28.0,
+        "b200_256gpu_3yr_tco_0pct_residual_m": 31.0
+      },
+      "takeaway": "Fixed debt and hosting meters set breakeven at 69.79% utilization; moving a 1,024-GPU cluster from 55% to 85% utilization swings monthly cash flow by $672,768 ($-331,592 to +$341,176)."
+    },
+    {
+      "lab_id": "lab04_bankruptcy_stay_recovery",
+      "topic": "Loan Defaults, Bankruptcy Automatic Stay, and Lender Recovery Mechanics",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "loan_balance_at_default_m": 30.0,
+        "collateral_value_at_default_m": 36.0,
+        "scenarios": {
+          "fast_step_in_2mo": {
+            "stay_months": 2,
+            "gross_resale_m": 33.87,
+            "net_recovery_m": 26.39,
+            "recovery_pct_of_loan": 88.0,
+            "principal_loss_m": 3.61
+          },
+          "contested_stay_12mo": {
+            "stay_months": 12,
+            "gross_resale_m": 24.98,
+            "net_recovery_m": 18.83,
+            "recovery_pct_of_loan": 62.8,
+            "principal_loss_m": 11.17
+          },
+          "core_scientific_15mo": {
+            "stay_months": 15,
+            "gross_resale_m": 22.8,
+            "net_recovery_m": 16.98,
+            "recovery_pct_of_loan": 56.6,
+            "principal_loss_m": 13.02
+          }
+        },
+        "delay_induced_extra_loss_m": 9.41
+      },
+      "takeaway": "A 15-month Chapter 11 stay (matching Core Scientific's duration) slashes lender recovery from 88.0% (2-month step-in) down to 56.6%, adding $9.41M in delay-driven principal loss."
+    }
+  ]
+}

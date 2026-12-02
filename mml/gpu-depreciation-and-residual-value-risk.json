@@ -1,0 +1,96 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:gpu-depreciation-and-residual-value-risk",
+  "kind": "domain_synthesis",
+  "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
+  "title": "Why can a working server lose half its resale price before its loan is paid off?",
+  "question_and_purpose": "Why can a healthy, working machine still leave a lender underwater halfway through a five-year loan?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "clock",
+    "power",
+    "newer",
+    "resale",
+    "floor"
+  ],
+  "layer_1_plain_answer": "A machine runs on two clocks: how long it works and how long it beats newer gear. Even when older gear still runs, a newer chip cuts power costs per job and pushes resale prices down. The answer changes only if the loan finishes paying off before rental rates hit the power floor.",
+  "why_ladder": {
+    "what_changed": "Operators extended accounting depreciation lives to 5-6 years while semiconductor vendors kept shipping major architecture leaps every 18-24 months.",
+    "why_it_helps": "Distinguishing physical lifespan from economic lifespan forces lenders to size loan tenor and amortization against the faster obsolescence curve rather than accounting schedules.",
+    "why_that_matters": "Once newer chips lower energy and rack cost per unit of output below an older chip's operating floor, market rental prices drop sharply regardless of how long the older silicon can physically power on.",
+    "fundamental_limit": "boundary_constraint",
+    "simple_picture": "Think of a five-year-old delivery van whose engine still starts every morning, yet a new electric model hauls twice the load on half the fuel so nobody will rent the old van above fuel cost.",
+    "disproof_test": "Track secondary-market resale prices and spot hourly rentals of H100 clusters over 36 months after Blackwell deployment; if H100 resale stays near straight-line 6-year book value and rental rates do not compress by more than 40%, the obsolescence boundary claim is falsified."
+  },
+  "familiar_situation": {
+    "example": "A smartphone still makes calls after five years, yet its trade-in price drops more than half in two years once newer models double battery life and camera speed.",
+    "what_analogy_does_not_preserve": "A consumer phone has negligible daily electricity and rent overhead, whereas a data-center server burns continuous power and colocation fees that create a hard cash-cost shutoff floor."
+  },
+  "concepts": [
+    {
+      "word": "clock",
+      "meaning": "The separate timelines of physical durability versus market competitiveness."
+    },
+    {
+      "word": "power",
+      "meaning": "The ongoing electricity and cooling cost required to keep a machine running."
+    },
+    {
+      "word": "newer",
+      "meaning": "Next-generation hardware that completes the same work using less energy and space."
+    },
+    {
+      "word": "resale",
+      "meaning": "What a secondary buyer will actually pay in cash for used equipment."
+    },
+    {
+      "word": "floor",
+      "meaning": "The minimum revenue needed to cover ongoing power and hosting bills."
+    }
+  ],
+  "relationships": [
+    "Faster generational gains in output per watt compress prior-generation rental rates and drag down cash resale prices.",
+    "Stretching accounting depreciation from 4 to 6 years lifts reported earnings without slowing the physical obsolescence clock that governs loan collateral."
+  ],
+  "mechanism": [
+    "Every 18-24 months, a new accelerator generation raises throughput per watt and shifts frontier workloads off older hardware.",
+    "Older clusters re-price downward into lower-margin inference markets (e.g., H100 rates falling from over $8/hr in 2023 to $2.85-$3.50/hr in early 2026).",
+    "If loan amortization follows a slow 5-6 year curve while resale drops 55-70% by year 3, the remaining debt balance exceeds market liquidation value."
+  ],
+  "boundary": "If software breakthroughs dramatically expand inference demand for older memory-rich chips or supply shortages halt next-generation deliveries, secondary resale prices can temporarily hold above historical decay curves.",
+  "precise_terms": [
+    {
+      "term": "Economic Useful Life vs Accounting Depreciation",
+      "plain_anchor": "the gap between the market competitiveness clock and the bookkeeping lifespan clock"
+    },
+    {
+      "term": "Residual Value Risk",
+      "plain_anchor": "the wide uncertainty in cash resale price at the end of a contract (e.g., $3M vs $7M on a $10M fleet)"
+    },
+    {
+      "term": "Mid-Life LTV Inversion",
+      "plain_anchor": "when remaining loan balance rises above the used machine's actual resale value"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Observed H100 price compression from 2023 to 2026 does not establish a single universal decay rate for Blackwell or future generations if supply constraints or inference workloads shift.",
+    "source_sha256": "0e985ef55d18ced08c14a13a52e5f7b63f3e4a6acdd76d65343a025addc5699b"
+  },
+  "challenge": "Objection: Major hyperscalers extended server useful lives to 5.5-6 years because their chips rarely fail physically, so shouldn't lenders trust 6-year loans? Check: Separate physical uptime from cash margin—a chip that runs for 6 years can still earn less than its debt service in year 4 once rental prices drop 65%.",
+  "transfer": {
+    "scenario": "A solar-battery leasing firm finances five-year loans on industrial battery packs assuming straight-line 10-year depreciation. After 24 months, a new chemistry cuts per-kilowatt-hour cost by 50%, and used pack resale prices drop 60% even though the older packs still hold 92% charge.",
+    "question": "Why does the lender face principal loss in year 3 despite 92% battery health, and how should loan amortization be structured?"
+  },
+  "rubric": {
+    "strong": "Explains that physical battery health (durability clock) does not protect resale value once newer chemistry resets market pricing (obsolescence clock), and recommends front-loaded amortization or shorter tenor matching economic life.",
+    "partial": "Recognizes that used pack prices dropped but blames accounting mistakes without connecting the drop to newer generation cost boundaries.",
+    "misconception": "Assumes 92% physical battery health guarantees the collateral is still worth close to its original purchase price."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}
