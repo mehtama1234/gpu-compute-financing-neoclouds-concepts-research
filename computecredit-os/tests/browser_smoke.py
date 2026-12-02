@@ -42,6 +42,38 @@ with sync_playwright() as p:
             page.locator("dialog[open]").wait_for()
             page.get_by_role("button", name="Close", exact=True).click()
         print("PASS", route, flush=True)
+    aster = next(d for d in deals if "Aster" in d["name"])
+    page.goto(web + "/deals/" + aster["id"])
+    page.get_by_role("link", name="Draw review").click()
+    reviews = json.load(urlopen(api + "/api/v1/deals/" + aster["id"] + "/draws"))
+    demo = next(r for r in reviews if r["prepared_by"] == "demo fixture")
+    page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_role("button", name="A-02", exact=True).click()
+    held = page.get_by_role("row").filter(has=page.get_by_role("button", name="A-02"))
+    assert "750,000" in held.inner_text() and "HOLD" in held.inner_text()
+    funded = page.get_by_role("row").filter(has=page.get_by_role("button", name="A-01"))
+    assert "1,250,000" in funded.inner_text() and "FUND" in funded.inner_text()
+    page.locator("summary").filter(has_text="Extension discussion").click()
+    page.locator("mark:visible").filter(has_text="yet to be signed").wait_for()
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name="Export evidence packet").click()
+    packet = json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
+    assert packet["hold_cents"] == 75_000_000
+    assert packet["fund_cents"] == 125_000_000 and len(packet["evidence"]) == 7
+    print("PASS rack draw, evidence inspection and export", flush=True)
+    page.get_by_role("button", name="New draw").click()
+    page.get_by_label("Draw reference").fill("Browser smoke")
+    page.get_by_label("Decision date").fill("2020-11-20")
+    page.get_by_label("Rack ID").fill("SMOKE-RACK")
+    page.get_by_label("Order reference").fill("SAMPLE-ORDER")
+    page.get_by_label("Requested USD").fill("12.34")
+    page.get_by_role("button", name="Evaluate and save").click()
+    row = page.get_by_role("row").filter(has=page.get_by_role("button", name="SMOKE-RACK"))
+    row.wait_for()
+    assert "HOLD" in row.inner_text() and "$12.34" in row.inner_text()
+    page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_role("button", name="A-02", exact=True).wait_for()
+    print("PASS prepare a new draw and reopen the original", flush=True)
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True

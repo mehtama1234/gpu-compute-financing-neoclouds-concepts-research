@@ -14,6 +14,7 @@ import {
 import { api, Deal, money } from "./api";
 import { Metric, useError } from "./shared";
 import { Room, Collateral } from "./underwriting";
+import { DrawReview } from "./draw-review";
 import { Radar, Recovery, Oracle } from "./operations";
 export default function Terminal({
   mode = "Portfolio",
@@ -30,7 +31,7 @@ export default function Terminal({
   useEffect(() => {
     void run(async () => {
       const ds: Deal[] = await api("/deals");
-      if (mode === "Deal room" && !ds.some((x) => x.id === id)) {
+      if (["Deal room","Draw review"].includes(mode) && !ds.some((x) => x.id === id)) {
         pick("");
         ready(false);
         throw Error("Deal not found");
@@ -53,6 +54,7 @@ export default function Terminal({
   const links = [
     ["Portfolio", "/", Layers3],
     ["Deal room", "/deals/" + (d?.id || ""), FileText],
+    ["Draw review", "/deals/" + (d?.id || "") + "/draws", Layers3],
     ["Collateral", "/collateral", Boxes],
     ["Radar", "/radar", Activity],
     ["Recovery", "/recovery/" + (d?.case_id || ""), ShieldCheck],
@@ -62,6 +64,7 @@ export default function Terminal({
     sessionStorage.setItem("deal", k);
     const deal = deals.find((x) => x.id === k);
     if (mode === "Deal room") return router.push("/deals/" + k);
+    if (mode === "Draw review") return router.push("/deals/" + k + "/draws");
     if (mode === "Recovery")
       return router.push(
         deal?.case_id ? "/recovery/" + deal.case_id : "/deals/" + k,
@@ -98,7 +101,7 @@ export default function Terminal({
             .filter(([n]) =>
               n === "Recovery"
                 ? Boolean(d?.case_id)
-                : Boolean(d) || n !== "Deal room",
+                : Boolean(d) || !["Deal room","Draw review"].includes(n),
             )
             .map(([n, url, Icon]) => (
               <Link className={mode === n ? "active" : ""} key={n} href={url}>
@@ -112,6 +115,7 @@ export default function Terminal({
             {
               Portfolio: "Credit portfolio",
               "Deal room": "Deal underwriting",
+              "Draw review": "Draw decision",
               Collateral: "Collateral workbench",
               Radar: "Live credit radar",
               Recovery: "Recovery command center",
@@ -281,6 +285,8 @@ export default function Terminal({
                   </form>
                 </details>
               </>
+            ) : mode === "Draw review" ? (
+              <DrawReview deal={d}/>
             ) : mode === "Collateral" ? (
               <Collateral d={d} />
             ) : mode === "Radar" ? (

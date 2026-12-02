@@ -279,3 +279,5 @@ input:focus-visible {
     padding: 14px;
   }
 }
+
+.draw-workspace{display:grid;gap:16px}.draw-workspace .metrics{margin:0}.draw-workspace textarea{display:block;width:100%;margin:5px 0 12px}.draw-workspace .panel{overflow-x:auto}.draw-check{padding:9px 0;border-top:1px solid var(--line)}.source{font-size:14px;margin:6px 0;color:var(--quiet)}.source summary,.draw-workspace td button{cursor:pointer;color:var(--mint)}.source code{overflow-wrap:anywhere}.draw-workspace button[aria-pressed=true]{text-decoration:underline}.draw-workspace td:nth-child(2){white-space:nowrap}

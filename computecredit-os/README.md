@@ -93,3 +93,12 @@ Use `BROWSER_EXECUTABLE` for an existing Chromium-family browser. `CREDIT_WEB` a
 | Compose | Configuration validated. Docker Desktop failed to start on the verification host. The live test used native PostgreSQL, Uvicorn and Next.js. |
 
 The checked-in GitHub Actions workflow repeats the Python suites, TypeScript check, optimized build and browser smoke on Linux.
+## Rack draw review
+
+Open **Aster → Draw review** in the seeded workspace. Draw 04 requests $2 million. Rack A-01 qualifies for $1.25 million under its shipment milestone. Rack A-02 accounts for the $750,000 hold because its site forecast misses the executed cutoff. Select a rack and expand a source to inspect the issuer, dates and highlighted passage. **Export evidence packet** downloads the decision and its supporting extracts as JSON.
+
+Use **New draw** to enter a draw reference, decision date and requested USD per rack and order. **Add evidence** records an analyst-attested extract, its issuer, document type, issue and availability dates, and the relevant milestone or cutoff date. The source hash covers the submitted UTF-8 text. The system relies on the analyst to verify authenticity and the recorded facts against the original document.
+
+Choose **Re-evaluate these racks** after new evidence arrives. The decision uses only evidence recorded for the same deal, rack and order with an availability date on or before the selected date. Availability is analyst-supplied for historical replay. Each saved packet pins the policy version, reviewer identity and evidence used. Prior packets remain accessible through **Saved review**. FUND and HOLD are whole-rack policy recommendations. A credit officer retains approval authority and disbursement takes place outside this workflow.
+
+The API exposes `POST /api/v1/deals/{id}/draw-evidence`, `GET|POST /api/v1/deals/{id}/draws` and `GET /api/v1/deals/{id}/draws/{review_id}`. API amounts are integer USD cents.

@@ -64,4 +64,5 @@ class WorkspaceAccess:
                 },
                 status_code=status,
             )(scope, receive, send)
+        scope.setdefault("state", {})["actor"] = "workspace-" + hashlib.sha256(("actor:"+digest).encode()).hexdigest()[:16]
         return await self.app(scope, receive, send)

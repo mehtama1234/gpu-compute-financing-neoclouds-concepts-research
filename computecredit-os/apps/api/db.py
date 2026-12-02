@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Date,
     Float,
     ForeignKey,
     Integer,
@@ -50,6 +51,19 @@ class Linked(Record):
 
 class Offtake(Linked):
     __tablename__ = "offtake_contracts"
+
+
+class DrawEvidence(Linked):
+    __tablename__ = "draw_evidence"
+    rack = Column(String(100), nullable=False)
+    order_ref = Column(String(100), nullable=False)
+    available_on = Column(Date, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+
+
+class DrawReview(Linked):
+    __tablename__ = "draw_reviews"
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
 
 
 class Colo(Linked):

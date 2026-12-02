@@ -19,6 +19,7 @@ from .db import (
 )
 from .oracle import Window, settle
 from packages.clause_rules.engine import audit
+from .draw_demo import seed_draw
 
 
 def key(name):
@@ -145,6 +146,7 @@ async def seed():
                         ),
                     )
                 )
+        await seed_draw(s,key("Aster · RVI bridge"))
         for family, price in [("rental_dscr", 3), ("resale_ltv", 10000)]:
             for offset in range(7, 0, -1):
                 day = now.date() - timedelta(days=offset)
