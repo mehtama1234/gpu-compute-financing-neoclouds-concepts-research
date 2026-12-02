@@ -1,6 +1,8 @@
 import hashlib
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from pydantic import ValidationError
 
 from packages.draw_policy.review import DrawRequest, EvidenceInput, evaluate
@@ -108,6 +110,9 @@ def test_policy_boundaries():
     assert evaluate(req, docs)["hold_cents"] == 37
     accepted = source("acceptance", "2020-04-03")
     assert evaluate(req, docs + [accepted])["fund_cents"] == 37
+    superseded = source("site_schedule", "2020-05-01")
+    informal = [source("extension_email", day) for day in ("2020-05-01", "2020-06-01")]
+    assert evaluate(req, docs + [accepted, superseded, *informal])["fund_cents"] == 37
     assert (
         evaluate(req, docs + [accepted, source("acceptance", "2020-04-02")])[
             "hold_cents"
@@ -124,3 +129,35 @@ def test_policy_boundaries():
             )
     with pytest.raises(ValidationError):
         DrawRequest(reference="X", as_of=req.as_of, racks=[line, dict(line, rack="r")])
+
+
+@pytest.mark.parametrize("table", ["draw_reviews", "draw_evidence"])
+def test_persisted_draw_records_reject_mutation(client, table):
+    from apps.api.db import engine
+
+    async def attempt(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [f"UPDATE {table} SET id = id", f"DELETE FROM {table}"]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt, statement)
+
+
+def test_source_preserves_verbatim_whitespace():
+    body = dict(
+        rack="R",
+        order="O",
+        kind="shipment",
+        title="Receipt",
+        issuer="OEM",
+        issued_on="2020-04-01",
+        available_on="2020-04-01",
+        fact_date="2020-04-01",
+        text="  🚚 dispatch\n  shipped  \n",
+        excerpt="  shipped  ",
+    )
+    doc = EvidenceInput(**body)
+    assert doc.text == body["text"] and doc.excerpt == body["excerpt"]
+    with pytest.raises(ValidationError):
+        EvidenceInput(**dict(body, excerpt="missing passage"))

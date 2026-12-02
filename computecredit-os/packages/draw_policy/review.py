@@ -105,9 +105,9 @@ def evaluate_rack(line, docs, as_of):
     terms = latest("signed_order")
     shipment = latest("shipment")
     acceptance = latest("acceptance")
-    forecast = latest("site_schedule")
+    forecast = None if acceptance else latest("site_schedule")
     extension = latest("signed_extension")
-    email = latest("extension_email")
+    correspondence = [doc for doc in docs if doc["kind"] == "extension_email"]
     check(
         "Governing order",
         bool(terms),
@@ -169,12 +169,12 @@ def evaluate_rack(line, docs, as_of):
                 "Obtain a site schedule or customer acceptance record.",
                 sources,
             )
-    if email:
+    if correspondence:
         check(
             "Correspondence",
             True,
             "The email is context only. The executed cutoff governs.",
-            [email],
+            correspondence,
         )
     return {
         **line.model_dump(),
