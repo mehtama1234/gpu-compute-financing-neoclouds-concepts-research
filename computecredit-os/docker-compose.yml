@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: credit
+      POSTGRES_DB: credit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes: [credit-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U credit -d credit"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+  api:
+    build: {context: ., dockerfile: apps/api/Dockerfile}
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://credit:${POSTGRES_PASSWORD}@db/credit
+      CUSTODIANS: ${CUSTODIANS:-}
+      KMS_KEY_ID: ${KMS_KEY_ID:-}
+      COMPUTECREDIT_MODE: ${COMPUTECREDIT_MODE:-demo}
+      WORKSPACE_TOKEN_HASHES: ${WORKSPACE_TOKEN_HASHES:-}
+      CSL_SNAPSHOT: /var/lib/computecredit/screening.json
+    volumes: [credit-screening:/var/lib/computecredit]
+    ports: ["127.0.0.1:8000:8000"]
+  web:
+    build: ./apps/web
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  credit-db:
+  credit-screening:

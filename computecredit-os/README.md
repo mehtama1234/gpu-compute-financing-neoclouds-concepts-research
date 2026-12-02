@@ -1,0 +1,95 @@
+# ComputeCredit OS
+
+An institutional credit terminal for GPU-backed financing. The five workspaces share deal identifiers, source-document hashes, collateral records and recovery cases. The quantitative kernel reproduces all eight research labs at commit `b4e970f815b1caf790cf1b6ed68ea7aa0f297c44`.
+
+## Start with Docker
+
+Run these commands from `computecredit-os/` in the research checkout. The Compose profile uses PostgreSQL 16, Redis, an async FastAPI service and Next.js 15. Generate a URL-safe database password once and keep it in the checkout-local, ignored `.env`.
+
+```sh
+# First launch in a fresh checkout
+python -c "from pathlib import Path; import secrets; p=Path('.env'); p.open('x').write('POSTGRES_PASSWORD='+secrets.token_hex(32)+'\n')"
+docker compose up -d --build
+docker compose exec api python -m apps.api.seed
+```
+
+Open **http://localhost:3000** for the terminal and **http://localhost:8000/docs** for OpenAPI. If the API container is still migrating when the seed command runs, wait for `http://localhost:8000/health` to return 200 and repeat the seed. The seed reuses stable deal IDs. `make dev` and `make seed` wrap the Compose commands.
+
+## Local startup
+
+Use Python 3.12, Node 22 and npm. From this directory, create and activate a virtual environment, then run the following commands. On Windows activate with `.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`.
+
+```sh
+python -m venv .venv
+# Activate the environment before the next command
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m apps.api.seed
+python -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal at the same project root:
+
+```sh
+npm --prefix apps/web ci
+npm --prefix apps/web run build
+npm --prefix apps/web start
+```
+
+The local default is a SQLite file. To run PostgreSQL locally, set `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST:5432/DATABASE` before migration, seeding and API startup. `WEB_ORIGINS` is a comma-separated list of permitted web origins. Set `NEXT_PUBLIC_API_URL` before building the browser bundle if the API origin changes. The optional TimescaleDB conversion script is in `migrations/optional_timescale.sql`.
+
+## Workspaces
+
+| Workspace | How to exercise it |
+| --- | --- |
+| Deal room | Select a deal, upload an offtake or colocation text file or text PDF, then click a finding to highlight its evidence. The absence of a required clause produces an empty span. Upload a BOM as a JSON array or delimited table with item, invoice, fair and warranty_transferable fields. Recalculate five capital structures under a cancellation scenario. |
+| Collateral | Choose SKU, OEM tier, rack kW and first shipment date. Change technology age to move along the curve. Import a JSON array with sku, oem_tier, rack_kw, technology_months, cleared_usd and source for each comparable. The three bands use the inclusive quartiles of matched sales. Fewer than three comparable observations leaves a gap. |
+| Radar | Select Cinder to see a 45-day substation slip and days-to-pay drift. The WebSocket sends the latest committed reading. An authenticated collector can POST fresh readings to the deal's telemetry endpoint. |
+| Recovery | Select a seeded case or trigger one through the API. Advance using the expected current step and an evidence reference. Two distinct custodians approve the borrower-default release. A separate designated operator receives the one-time release. The branches produce draft equipment-damage, default-protection or liquidation claim packets. |
+| Oracle | Compare hourly rental and hardware resale series, normalized to their own first observation. Submit a three-day trade window for one family and SKU. Ten independent participants, at least 100 volume units and trades on at least two dates are application policy defaults. Each final VWAP weight is capped at 10%. PostgreSQL and SQLite reject updates and deletes of locked prints. |
+
+## Data and operating assumptions
+
+The ledger at `../research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md` supplies the benchmark references shown for each deal. The three borrowers are fictional scenarios. Seeded invoices, serials, telemetry and cleared trades are simulations. Use a separate database for live operations. The initial collateral chart uses the lab02 decay scenario with explicitly simulated dispersion. Import arm's-length observations to value a real portfolio. The application does not include the underlying 76,775-transaction commercial dataset.
+
+The clause catalog implements 32 colocation and 12 offtake deterministic review checks grounded in the repository's contract materials. PDF spans are offsets into extracted Unicode text. Scanned image-only PDFs require OCR upstream. Credit structures and RVI floors are scenario calculations. Quotes are underwriting submissions with supporting records. The recovery state machine uses database transactions, expected-step checks and an append-only event log. The live radar reads committed database observations on a two-second interval.
+
+## Authenticated deployment
+
+Set `COMPUTECREDIT_MODE=production` and `WORKSPACE_TOKEN_HASHES` to a JSON object mapping SHA-256 hex token digests to `reader`, `analyst`, `settlement` or `admin`. Supply the individual URL-safe token to the workspace sign-in form, or use the `X-Workspace-Token` header. A settlement identity can submit oracle prints. Analysts run underwriting and recovery workflows. Keep production traffic behind TLS and use separate database roles for migrations and application traffic.
+
+Escrow requires a configured AWS KMS symmetric key in `KMS_KEY_ID` and a workload identity with `kms:GenerateDataKey` and `kms:Decrypt` permissions scoped to that key. Set `CUSTODIANS` in a secret manager as a JSON object mapping distinct custodian and operator identities to their bearer tokens. Production privileged requests carry both workspace and custodian credentials. Provision each vault item via `POST /api/v1/recovery/{deal_id}/vault` with a designated operator. The application stores a wrapped data key and AES-GCM ciphertext bound to the deal. The one-time release is recorded transactionally and delivered with `Cache-Control: no-store`.
+
+For buyer screening, set `CSL_SNAPSHOT` to a protected file path and run `python -m apps.api.security.screening_list` to fetch the official ITA feed. Refresh within 24 hours. Missing, invalid or stale snapshots and name or alias matches put the case on hold. Document review of the buyer, destination, authorization and end use. The generated commercial disposition notice contains a proposed date and fields for secured-party review before service. Sanitization and DCGM artifacts are checklists that require operator evidence. [ITA Consolidated Screening List](https://www.trade.gov/consolidated-screening-list) · [NIST SP 800-88 Rev. 2](https://csrc.nist.gov/pubs/sp/800/88/r2/final)
+
+## Verification
+
+```sh
+python -m pytest tests/test_quant_golden.py tests/test_index_manipulation.py tests/test_escrow_audit.py
+python -m pytest
+npm --prefix apps/web run typecheck
+npm --prefix apps/web run build
+```
+
+The default Python suite creates a disposable SQLite database. Set `TEST_DATABASE_URL` to an **empty, dedicated test database** to exercise migrations, uniqueness, foreign keys, audit immutability, and the same API operations on PostgreSQL. The escrow tests use an isolated key-service double and real AES-GCM. Browser acceptance checks use a running seeded stack:
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser_smoke.py
+```
+
+Use `BROWSER_EXECUTABLE` for an existing Chromium-family browser. `CREDIT_WEB` and `CREDIT_API` override the smoke-test origins.
+
+### Recorded verification on December 2, 2026
+
+| Check | Result |
+| --- | --- |
+| Golden lab outputs | All 8 complete result objects matched the pinned JSON export exactly. |
+| Requested golden, index and escrow test files | 12 passed. |
+| Full API and model suite | 21 passed on SQLite and 21 passed on PostgreSQL 16.16. Each run reported one upstream Starlette test-client deprecation warning. |
+| Browser smoke | The portfolio and all five module pages rendered. The smoke exercised a live WebSocket, clause-room simulation, the escrow dialog and a risk-transfer submission. |
+| Official screening feed | Downloaded all 26,337 records reported by the ITA snapshot and exercised the buyer-name check. |
+| Compose | Configuration validated. Docker Desktop failed to start on the verification host. The live test used native PostgreSQL, Uvicorn and Next.js. |
+
+The checked-in GitHub Actions workflow repeats the Python suites, TypeScript check, optimized build and browser smoke on Linux.

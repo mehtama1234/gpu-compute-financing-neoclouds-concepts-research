@@ -1,0 +1,130 @@
+import os
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    JSON,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
+
+engine = create_async_engine(
+    os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db"),
+    pool_pre_ping=True,
+)
+Session = async_sessionmaker(engine, expire_on_commit=False)
+
+
+def utc():
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Record(Base):
+    __abstract__ = True
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    data = Column(JSON, nullable=False, default=dict)
+
+
+class Deal(Record):
+    __tablename__ = "deals"
+    name = Column(String(160), nullable=False)
+
+
+class Linked(Record):
+    __abstract__ = True
+    deal_id = Column(ForeignKey("deals.id"), index=True, nullable=False)
+
+
+class Offtake(Linked):
+    __tablename__ = "offtake_contracts"
+
+
+class Colo(Linked):
+    __tablename__ = "colocation_licenses"
+
+
+class Bom(Linked):
+    __tablename__ = "bom_items"
+
+
+class Asset(Linked):
+    __tablename__ = "gpu_assets"
+    serial = Column(String, unique=True, nullable=False)
+
+
+class Policy(Linked):
+    __tablename__ = "insurance_policies"
+
+
+class Document(Linked):
+    __tablename__ = "documents"
+    digest = Column(String(64), nullable=False)
+    kind = Column(String, nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "kind", "digest"),)
+
+
+class Telemetry(Linked):
+    __tablename__ = "cluster_telemetry"
+    ts = Column(DateTime(timezone=True), nullable=False, index=True, default=utc)
+    utilization = Column(Float, nullable=False)
+
+
+class Invoice(Linked):
+    __tablename__ = "ar_invoice_ledger"
+    ts = Column(DateTime(timezone=True), nullable=False, index=True, default=utc)
+    days_to_pay = Column(Integer, nullable=False)
+
+
+class Case(Linked):
+    __tablename__ = "recovery_cases"
+    trigger = Column(String, nullable=False)
+    opened = Column(DateTime(timezone=True), nullable=False, default=utc)
+    step = Column(Integer, nullable=False, default=0)
+    released = Column(Boolean, nullable=False, default=False)
+
+
+class Vault(Linked):
+    __tablename__ = "escrow_vault"
+    ciphertext = Column(LargeBinary, nullable=False)
+    wrapped_key = Column(LargeBinary, nullable=False)
+
+
+class Approval(Record):
+    __tablename__ = "escrow_approvals"
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=False)
+    actor = Column(String, nullable=False)
+    ts = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("case_id", "actor"),)
+
+
+class Event(Record):
+    __tablename__ = "recovery_audit"
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=False)
+    ts = Column(DateTime(timezone=True), nullable=False, default=utc)
+
+
+class Print(Record):
+    __tablename__ = "compute_index_ticks"
+    family = Column(String, nullable=False)
+    sku = Column(String, nullable=False)
+    day = Column(String, nullable=False)
+    __table_args__ = (UniqueConstraint("family", "sku", "day"),)
+
+
+async def db():
+    async with Session() as session:
+        async with session.begin():
+            yield session
