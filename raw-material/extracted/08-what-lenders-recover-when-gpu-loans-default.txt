@@ -1,0 +1,237 @@
+# [08] What lenders recover when GPU loans default
+# Original URL: https://lnkd.in/gxbfDVQW
+# Resolved URL: https://www.amcompute.com/blog/gpu-loan-default-recovery-casebook
+# Content-Type: text/html; charset=utf-8
+
+What Lenders Recover When GPU and Compute Loans Default | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+What lenders recovered
+How the 2022 mining bust played out
+What the GPU era has shown so far
+What older asset classes add
+Early warning signs in the cases
+References
+GPU and Compute Credit Recovery Dataset, 1979-2026
+What lenders recovered in the 2022 mining bust, GPU-era stress since 2022 and hardware credit back to 1979, with every source. Get the dataset
+What Lenders Recover When Compute Loans Default
+Bernie Margulies , CEO · AC Research
+Oct 13, 2026 · 9 min read
+Ask AI
+Share
+Download
+Sizing recovery on a GPU loan? Get the dataset , free by email. Table of Contents
+We found no public record of a GPU-backed loan being foreclosed and its GPUs auctioned as of October 2026. The 2022 bitcoin-mining bust comes closest to a full test: equipment loans against serial-numbered, single-purpose computers, often in someone else's data center.
+Mining lenders who took the machines back, or a quick cash payoff, recovered roughly 35 to 65 cents on the dollar. Lenders who stayed with a borrower that kept its power, site or contracts recovered 80 to 100 cents.
+What lenders recovered
+Lenders recovered the most when the collateral kept earning, and the least when they sold into a falling market. The table covers the 2022-2023 mining-equipment loans that ended in a default, a restructuring, a handback of machines or a discounted payoff, with outcomes in public filings. Only Core Scientific and IREN's financing subsidiaries formally defaulted; the other borrowers settled or restructured with their lenders before any default was declared.
+Case Debt How it resolved Lender recovery
+Argo / NYDIG About $84M with prepayment interest Argo sold its Helios site to Galaxy for $65M and took a $35M Galaxy loan on 23,619 miners (Dec 2022). Galaxy was repaid by August 2024. [ 1 ] Argo Blockchain, "Sale of Helios to Galaxy Digital and new asset-backed loan" (December 28, 2022) https://www.argoblockchain.com/news-room/2022-december-helios-sale-to-galaxy [ 2 ] Argo Blockchain, Form 6-K: interim results, Galaxy loan repaid (August 2024) https://www.sec.gov/Archives/edgar/data/1841675/000165495424011158/a8901b.htm 100%
+Greenidge / NYDIG About $76M NYDIG took 2.8 EH/s of miners for $59M of debt relief and paid Greenidge to host them (Jan 2023). A site transfer cleared the rest. [ 3 ] Greenidge Generation, Form 8-K Exhibit 99.1: debt restructuring with NYDIG (January 30, 2023) https://www.sec.gov/Archives/edgar/data/1844971/000162828023001779/ex991_greexpressreleasexja.htm [ 4 ] Greenidge Generation, Form 8-K Exhibit 99.1: agreement to transfer the South Carolina facility to NYDIG (August 2023) https://www.sec.gov/Archives/edgar/data/1844971/000162828023029387/ex991_greexpressreleasexau.htm Repaid in kind, machines kept running
+Core Scientific lenders About $224M of equipment loans and leases [ 5 ] Hashrate Index, "Under a mountain of debt: analyzing Core Scientific's current situation" (November 2022) https://hashrateindex.com/blog/under-a-mountain-of-debt-analyzing-core-scientifics-current-situation/ Chapter 11. Each lender chose new stock or a new 5-year loan for 80% of its claim (Jan 2024). [ 6 ] Core Scientific, Form S-1: plan of reorganization, miner equipment lender elections (April 2024) https://www.sec.gov/Archives/edgar/data/1839341/000162828024016122/core-20240413.htm 80% in notes, or stock
+Core / NYDIG $38.6M on 27,403 miners Machines returned to extinguish the loan (Feb 2023) [ 7 ] The Block, "Core Scientific cuts deal with lender NYDIG to extinguish $38.6 million in debt" (February 2, 2023) https://www.theblock.co/post/208323/core-scientific-cuts-deal-with-lender-nydig-to-extinguish-38-6-million-in-debt About 65%: Core said equivalent machines cost about $25M [ 8 ] CryptoSlate, "Core Scientific offloads 27,000 mining rigs to NYDIG to cover $38M loan," on the February 2, 2023 court filing (February 2023) https://cryptoslate.com/core-scientific-offloads-27000-mining-rigs-to-nydig-to-cover-38m-loan/
+Stronghold / NYDIG $67.4M About 26,200 miners returned (Aug-Oct 2022) [ 9 ] Stronghold Digital Mining, second-quarter 2022 results: agreement to return miners and eliminate $67.4 million of equipment financing (August 16, 2022) https://www.sec.gov/Archives/edgar/data/1856028/000185602822000059/sdigq22022earningsreleas.htm Under 59%: Stronghold said it could replace them for under $40M [ 10 ] Stronghold Digital Mining, investor presentation, Exhibit 99.3 (October 14, 2022) https://www.sec.gov/Archives/edgar/data/1856028/000114036122037187/brhc10042920_ex99-3.htm
+Bitfarms / BlockFi $21M left on a $32M loan BlockFi, itself in Chapter 11, took cash (Feb 2023) [ 11 ] Bitfarms, Exhibit 99.1: BlockFi loan repaid at a discount (February 9, 2023) https://www.sec.gov/Archives/edgar/data/1812477/000121390023009743/ea173112ex99-1_bitfarms.htm 37%: $7.75M
+IREN SPVs / NYDIG $107.8M declared due on three facilities One repaid; a receiver took the other two SPVs (Feb 2023); the parent paid $20M to settle (Aug 2025) [ 12 ] IREN Limited, Form 10-K for fiscal 2025: NYDIG limited-recourse loans, receivership and settlement https://www.sec.gov/Archives/edgar/data/1878848/000187884825000063/iren-20250630.htm Not disclosed Lender recovery by case, % of claim
+Stayed with the borrower, its site or its contract Took the machines back or sold the loan Benchmark
+Argo / NYDIG, 2022 100%, site sale
+Core Scientific / notes, 2024 80%, new 5-yr note
+Core Scientific / NYDIG, 2023 About 65%
+Stronghold / NYDIG, 2022 Under 59%
+Bitfarms / BlockFi, 2023 37%, cash payoff
+Defaulted bank loans, 1987-2008 81%, Moody's
+Telecom bonds, 2001-02 16%
+0 % 25 % 50 % 75 % 100 %
+Moody's found defaulted bank loans recovered 80.7% on average from 1987 to 2008. [ 13 ] CFO.com, "Defaulted Bank Loans Face Lower Recovery Rate," on Moody's study of 1987-2008 defaults (September 23, 2008) https://www.cfo.com/news/defaulted-bank-loans-face-lower-recovery-rate/671465/ Telecom bonds traded at 16-16.5 cents just after default in 2001 and 2002, at the bottom of the fiber glut. [ 14 ] Edward I. Altman and Gaurav Bana, "Defaults and Returns on High Yield Bonds: The Year 2002 in Review," NYU Stern working paper FIN-03-010 (February 2003) https://archive.nyu.edu/bitstream/2451/27147/2/wpa03010.pdf Mining lenders who took the machines back landed between the two. Those whose borrower kept operating landed near bank loans.
+Machine prices did the damage. The Hashrate Index ASIC Price Index for new-generation miners fell from $101.04 per terahash (TH, the unit of mining speed) at the start of 2022 to $14.88 at year end, down 85%. [ 15 ] Hashrate Index (Luxor), "2022 Bitcoin Mining Year in Review": ASIC Price Index and hashprice (January 2023) https://hashrateindex.com/blog/hashrate-index-2022-bitcoin-mining-year-in-review/ A loan sized at 70% of early-2022 prices was under water by year end.
+GPU and compute credit recovery dataset, 1979-2026
+29 cases from the 2022 mining bust, the GPU era and older hardware credit in one spreadsheet: recovery rates with the math, failure modes and mitigants, and every source.
+Download
+Free XLSX
+How the 2022 mining bust played out
+Bitcoin miners raised as much as $4 billion in equipment financing during the boom, from lenders including NYDIG, Celsius, BlockFi and Galaxy. [ 16 ] Bloomberg via Gulf News, "Crypto lenders' woes worsen as bitcoin miners struggle to repay debt" (November 30, 2022) https://gulfnews.com/your-money/cryptocurrency/crypto-lenders-woes-worsen-as-bitcoin-miners-struggle-to-repay-debt-1.1669836981837 The loans looked like many GPU loans in 2026: two- to three-year amortizing debt, secured by serial-numbered machines, often in a third-party hosting site.
+Bitcoin fell, and hashprice (revenue per unit of mining speed) fell with it, from a 2021 high of about $0.41 per TH per day to $0.056 in November 2022. Miners' cash flow dropped below debt service just as machine prices fell 85%, so the collateral covered less than the loan. [ 15 ] Hashrate Index (Luxor), "2022 Bitcoin Mining Year in Review": ASIC Price Index and hashprice (January 2023) https://hashrateindex.com/blog/hashrate-index-2022-bitcoin-mining-year-in-review/ Compute credit stress, 2022-2025
+Stress event Workout or credit support
+2022
+Aug Stronghold returns 26,200 miners to end $67.4M of loans Residual collapse
+Sep Compute North, a hosting provider, files Operator or site failure
+Oct Core Scientific stops paying equipment lenders Residual collapse
+Nov NYDIG declares $107.8M due from IREN SPVs Residual collapse
+Dec Argo sells Helios, repays NYDIG in full Workout or credit support
+2023
+Jan Greenidge gives NYDIG miners for $59M of relief Workout or credit support
+2024
+Jan Core emerges; lenders take notes or stock Workout or credit support
+Jun Stability AI suppliers forgive about $100M Offtaker default
+Aug H100 short-term rentals clear at $1-2 an hour Residual collapse
+2025
+Aug Google backstops Fluidstack leases; IREN settles Workout or credit support
+Sep NVIDIA backstops $6.3B of CoreWeave capacity Workout or credit support
+Nov CoreWeave cuts guidance on a data center delay Schedule and delivery
+Core Scientific
+Core Scientific told the SEC on October 26, 2022 that it would skip payments on several equipment financings. [ 17 ] Core Scientific, Form 8-K: decision not to make payments due on equipment and other financings (October 26, 2022) https://www.sec.gov/Archives/edgar/data/1839341/000119312522270236/d395956d8k.htm It filed for Chapter 11 on December 21, 2022 with about $836M of debt. [ 5 ] Hashrate Index, "Under a mountain of debt: analyzing Core Scientific's current situation" (November 2022) https://hashrateindex.com/blog/under-a-mountain-of-debt-analyzing-core-scientifics-current-situation/
+NYDIG took 27,403 miners back to extinguish $38.6M. The filing said the loan exceeded the value of the machines. [ 7 ] The Block, "Core Scientific cuts deal with lender NYDIG to extinguish $38.6 million in debt" (February 2, 2023) https://www.theblock.co/post/208323/core-scientific-cuts-deal-with-lender-nydig-to-extinguish-38-6-million-in-debt The other equipment lenders chose between new stock and a new loan for 80% of their claim, maturing January 2029, at 13% for two years (mostly paid in kind) and 10% cash after. [ 6 ] Core Scientific, Form S-1: plan of reorganization, miner equipment lender elections (April 2024) https://www.sec.gov/Archives/edgar/data/1839341/000162828024016122/core-20240413.htm
+Core emerged on January 23, 2024 and turned several sites into AI data centers leased to CoreWeave. [ 18 ] Blockworks, "Core Scientific emerges from bankruptcy" (January 2024) https://www.blockworks.com/news/core-scientific-emerges-from-bankruptcy CoreWeave offered about $9 billion in stock for the company in 2025, and shareholders voted it down as too low. [ 19 ] SiliconANGLE, "Core Scientific shareholders dismiss $9B CoreWeave deal on valuation worries" (October 30, 2025) https://siliconangle.com/2025/10/30/core-scientific-shareholders-dismiss-9b-coreweave-deal-valuation-worries/ The lenders who took stock ended up owning a piece of an AI landlord.
+IREN
+IREN (then Iris Energy) financed miners through special purpose vehicles (SPVs) with limited-recourse loans from NYDIG. In November 2022, two SPVs earned about $2M a month of gross profit against about $7M of monthly debt service. [ 20 ] The Block, "Iris Energy faces default by Nov. 8 on financed bitcoin miners" (November 7, 2022) https://www.theblock.co/post/182307/iris-energy-faces-default-by-nov-8-on-financed-bitcoin-miners
+NYDIG declared about $107.8M due, and 3.6 EH/s (exahash per second, one million TH) of miners stopped running. One facility was repaid in December 2022. A receiver took the other two SPVs in February 2023. [ 12 ] IREN Limited, Form 10-K for fiscal 2025: NYDIG limited-recourse loans, receivership and settlement https://www.sec.gov/Archives/edgar/data/1878848/000187884825000063/iren-20250630.htm
+NYDIG then sued the parent. The British Columbia courts held that the parent had not guaranteed the loans, and in 2024 the appeal court refused to merge the SPVs into the parent. [ 21 ] Bennett Jones, on the British Columbia Court of Appeal decision in the NYDIG v. Iris Energy SPV litigation, 2024 BCCA 244 (August 2024) https://www.bennettjones.com/insights/blogs/2024/08/in-dealing-with-fraudulent-conveyances-the-rebuttable-presumption-of-fraudulent-intent-ie-ca-3 IREN paid $20M in August 2025 to settle every claim. [ 12 ] IREN Limited, Form 10-K for fiscal 2025: NYDIG limited-recourse loans, receivership and settlement https://www.sec.gov/Archives/edgar/data/1878848/000187884825000063/iren-20250630.htm
+The parent kept its sites, and in 2025 signed a $9.7 billion GPU contract with Microsoft. [ 22 ] IREN Limited / Microsoft, Partner Statement of Work, Form 8-K (2025) https://www.sec.gov/Archives/edgar/data/1878848/000114036125040072/ef20058139_8k.htm
+Compute North
+Compute North hosted miners for other companies and filed for Chapter 11 on September 22, 2022. Generate Capital, the lender on two sites, took them in the bankruptcy sale for $5M plus about $101M of its own loans. [ 23 ] Hashrate Index, "Quantifying Compute North's 363 asset sale: who bought what and how much money was raised" (December 6, 2022) https://hashrateindex.com/blog/quantifying-compute-norths-363-asset-sale-who-bought-what-and-how-much-money-was-raised/
+Marathon had about $81M at Compute North in deposits, a note and preferred stock. It wrote off $55.7M and was left with a $40M unsecured claim. [ 24 ] Marathon Digital Holdings, Form 10-K for fiscal 2022: Compute North exposure and impairments https://www.sec.gov/Archives/edgar/data/1507605/000149315223007879/form10-k.htm A customer's prepaid hosting deposits rank behind the host's secured lenders.
+What the GPU era has shown so far
+GPU credit has had stress without foreclosure. Each test since 2022 ended in a renegotiation, a forgiven bill, or credit support from a stronger party.
+Rental rates fell faster than resale prices
+H100 rentals rose above $8 an hour during the 2023 shortage. By August 2024, short-term auctions cleared at $1-2. [ 25 ] Eugene Cheah, "$2 H100s: How the GPU Rental Bubble Burst," Latent Space (October 11, 2024) https://latent.space/p/gpu-bubble H100 resale prices held up through 2025 while rental rates kept falling, because many data centers could not yet host Blackwell systems. [ 26 ] American Compute, "GPU Residual Value: Underwriting a $3 Trillion Opportunity," Exhibit 15 (June 2026) https://www.amcompute.com/blog/gpu-depreciation-residual-value-report-2026
+The rental rate is the borrower's revenue and the resale price is the lender's recovery. They can move apart for a year.
+Offtakers stopped paying and suppliers took the loss
+Stability AI rented about $99M a year of compute from AWS, Google Cloud and CoreWeave. It short-paid its July 2023 AWS bill by $1M and did not plan to pay the $7M August bill. [ 27 ] The Register, on Stability AI's unpaid cloud bills, citing Forbes (April 3, 2024) https://www.theregister.com/2024/04/03/stability_ai_bills/ In June 2024, new investors put in about $80M, and suppliers forgave about $100M owed plus $300M of future obligations. [ 28 ] TechCrunch, "Stability AI lands a lifeline from Sean Parker, Greycroft," citing The Wall Street Journal (June 25, 2024) https://techcrunch.com/2024/06/25/stability-ai-lands-a-lifeline-from-sean-parker-greycroft Nobody repossessed anything.
+Strong offtakers also renegotiate. TD Cowen reported in February 2025 that Microsoft had walked away from leases totaling a couple hundred megawatts with at least two private operators. [ 29 ] Bloomberg, "Microsoft Dropped Some AI Data Center Leases, TD Cowen Says" (February 24, 2025) https://www.bloomberg.com/news/articles/2025-02-24/microsoft-cancels-leases-for-ai-data-centers-analyst-says
+Delivery slipped at the largest neocloud
+CoreWeave cut its 2025 revenue forecast to $5.05-5.15 billion on November 10, 2025 because one third-party data center developer fell behind. The customer accepted a new delivery schedule and kept the full contract value. [ 30 ] Reuters via BusinessDay, "CoreWeave cuts revenue forecast on data centre delay" (November 11, 2025) https://www.businessday.co.za/world/international-companies/2025-11-11-coreweave-cuts-revenue-forecast-on-data-centre-delay/ A borrower with one site and one customer may not get the same patience.
+Stronger parties added credit support
+NVIDIA agreed in September 2025 to buy any CoreWeave capacity left unsold through April 2032, under a $6.3 billion order. [ 31 ] CoreWeave, Form 8-K: NVIDIA order form with an initial value of $6.3 billion (September 9, 2025) https://www.sec.gov/Archives/edgar/data/1769628/000176962825000047/crwv-20250909.htm Google backstopped up to $1.8 billion of Fluidstack's lease obligations to TeraWulf in August 2025, in exchange for warrants. [ 32 ] The Block, "TeraWulf shares jump 50% after Google secures 8% stake as part of $3.7 billion 10-year AI compute deal" (August 2025) https://www.theblock.co/post/366959/bitcoin-miner-terawulf-shares-jump-50-after-google-secures-8-stake-as-part-of-3-7-billion-10-year-ai-compute-deal Both protect the cash flow. The resale value of the GPUs stays with the lender.
+What older asset classes add
+Obsolescence did the most damage. In 1979 IBM launched its 4300 series and repriced every used mainframe. Itel, which had written $1.7 billion of leases on IBM-compatible computers, lost $443.3 million that year and owed $1.3 billion to more than 200 creditors. [ 33 ] Christian Science Monitor, "Itel struggles to stay on its feet in technological storm" (December 30, 1980) https://www.csmonitor.com/1980/1230/123002.html
+Lloyd's underwriters had insured lessors against customers cancelling leases early, and lost about $400 million on that cover when one product launch triggered claims across the whole book. [ 34 ] Lloyd's, "More interesting claims" (history of the market's catastrophes and claims) https://www.lloyds.com/about-lloyds/history/catastrophes-and-claims/more-interesting-claims
+Aircraft lenders can repossess 60 days after an airline files unless it cures, under Section 1110 of the Bankruptcy Code. [ 35 ] 11 U.S. Code Section 1110: Aircraft equipment and vessels https://www.law.cornell.edu/uscode/text/11/1110 GPU lenders have no equivalent , which is why Core Scientific's equipment lenders waited 13 months from filing to emergence.
+Early warning signs in the cases
+Each case above fails in one of four ways: the offtaker stops paying, the collateral falls below the loan, revenue starts late, or nobody can run the cluster. Most defaults combine the first two.
+The mining lenders that recovered best were paid from a site sale (Argo), kept the machines earning (Greenidge), or swapped the loan for a stake in a company that kept its power (Core Scientific). The ones that took machines back to sell took them near the bottom. For a GPU loan, the equivalent of keeping the site alive is a backup operator that can run the cluster within 30 days, with access rights written into the colocation contract.
+In these cases the trouble showed before the missed payment:
+Days to pay. The offtaker pays later than terms two months running. Stability AI short-paid AWS a month before it planned to skip a bill.
+Offtaker runway. Under 12 months of cash against its commitments, a founder exit, a down round or an acqui-hire.
+Contract edits. Requests to defer delivery, cut reserved capacity or move to on-demand pricing.
+Coverage. Gross profit falling toward debt service, as at IREN's SPVs.
+Resale against the loan. A quarterly appraisal of the financed model crossing the LTV covenant, as ASIC prices did within months in 2022. Act then, before maturity.
+The host's health. Unpaid power or colocation bills and the host's own debt, which Compute North's customers learned late.
+Serials and liens. GPU serial numbers that no longer match the UCC-1 schedule, or new UCC-1 filings by other creditors. First Brands, an auto parts maker that filed for Chapter 11 in September 2025, allegedly double- and triple-pledged its collateral. [ 36 ] U.S. Attorney's Office, Southern District of New York, "First Brands executives charged in multibillion-dollar fraud" (January 2026) https://www.justice.gov/usao-sdny/pr/first-brands-executives-charged-multibillion-dollar-fraud
+References
+Argo Blockchain, "Sale of Helios to Galaxy Digital and new asset-backed loan" (December 28, 2022)
+Argo Blockchain, Form 6-K: interim results, Galaxy loan repaid (August 2024)
+Greenidge Generation, Form 8-K Exhibit 99.1: debt restructuring with NYDIG (January 30, 2023)
+Greenidge Generation, Form 8-K Exhibit 99.1: agreement to transfer the South Carolina facility to NYDIG (August 2023)
+Hashrate Index, "Under a mountain of debt: analyzing Core Scientific's current situation" (November 2022)
+Core Scientific, Form S-1: plan of reorganization, miner equipment lender elections (April 2024)
+The Block, "Core Scientific cuts deal with lender NYDIG to extinguish $38.6 million in debt" (February 2, 2023)
+CryptoSlate, "Core Scientific offloads 27,000 mining rigs to NYDIG to cover $38M loan," on the February 2, 2023 court filing (February 2023)
+Stronghold Digital Mining, second-quarter 2022 results: agreement to return miners and eliminate $67.4 million of equipment financing (August 16, 2022)
+Stronghold Digital Mining, investor presentation, Exhibit 99.3 (October 14, 2022)
+Bitfarms, Exhibit 99.1: BlockFi loan repaid at a discount (February 9, 2023)
+IREN Limited, Form 10-K for fiscal 2025: NYDIG limited-recourse loans, receivership and settlement
+CFO.com, "Defaulted Bank Loans Face Lower Recovery Rate," on Moody's study of 1987-2008 defaults (September 23, 2008)
+Edward I. Altman and Gaurav Bana, "Defaults and Returns on High Yield Bonds: The Year 2002 in Review," NYU Stern working paper FIN-03-010 (February 2003)
+Hashrate Index (Luxor), "2022 Bitcoin Mining Year in Review": ASIC Price Index and hashprice (January 2023)
+Bloomberg via Gulf News, "Crypto lenders' woes worsen as bitcoin miners struggle to repay debt" (November 30, 2022)
+Core Scientific, Form 8-K: decision not to make payments due on equipment and other financings (October 26, 2022)
+Blockworks, "Core Scientific emerges from bankruptcy" (January 2024)
+SiliconANGLE, "Core Scientific shareholders dismiss $9B CoreWeave deal on valuation worries" (October 30, 2025)
+The Block, "Iris Energy faces default by Nov. 8 on financed bitcoin miners" (November 7, 2022)
+Bennett Jones, on the British Columbia Court of Appeal decision in the NYDIG v. Iris Energy SPV litigation, 2024 BCCA 244 (August 2024)
+IREN Limited / Microsoft, Partner Statement of Work, Form 8-K (2025)
+Hashrate Index, "Quantifying Compute North's 363 asset sale: who bought what and how much money was raised" (December 6, 2022)
+Marathon Digital Holdings, Form 10-K for fiscal 2022: Compute North exposure and impairments
+Eugene Cheah, "$2 H100s: How the GPU Rental Bubble Burst," Latent Space (October 11, 2024)
+American Compute, "GPU Residual Value: Underwriting a $3 Trillion Opportunity," Exhibit 15 (June 2026)
+The Register, on Stability AI's unpaid cloud bills, citing Forbes (April 3, 2024)
+TechCrunch, "Stability AI lands a lifeline from Sean Parker, Greycroft," citing The Wall Street Journal (June 25, 2024)
+Bloomberg, "Microsoft Dropped Some AI Data Center Leases, TD Cowen Says" (February 24, 2025)
+Reuters via BusinessDay, "CoreWeave cuts revenue forecast on data centre delay" (November 11, 2025)
+CoreWeave, Form 8-K: NVIDIA order form with an initial value of $6.3 billion (September 9, 2025)
+The Block, "TeraWulf shares jump 50% after Google secures 8% stake as part of $3.7 billion 10-year AI compute deal" (August 2025)
+Christian Science Monitor, "Itel struggles to stay on its feet in technological storm" (December 30, 1980)
+Lloyd's, "More interesting claims" (history of the market's catastrophes and claims)
+11 U.S. Code Section 1110: Aircraft equipment and vessels
+U.S. Attorney's Office, Southern District of New York, "First Brands executives charged in multibillion-dollar fraud" (January 2026)
+Get the GPU and Compute Credit Recovery Dataset, 1979-2026
+What lenders recovered in the 2022 mining bust, GPU-era stress since 2022 and hardware credit back to 1979, with every source. XLSX, free by email.
+Work email Get the dataset
+We may email you about this dataset . We don't share your email.
+Frequently Asked Questions
+Has a GPU-backed loan ever been foreclosed?
+We found no public record of a GPU-backed loan being foreclosed and its GPUs auctioned as of October 2026. GPU credit has seen stress instead: Stability AI fell behind on cloud bills in 2023 and its suppliers forgave about $100 million in 2024, and CoreWeave cut guidance on a data center delay in November 2025. Each ended in a renegotiation or new credit support.
+What do lenders recover when compute equipment loans default?
+In the 2022-2023 bitcoin-mining defaults, lenders who took the machines back or a quick cash payoff recovered roughly 35 to 65 cents on the dollar, because miner prices fell 85% in 2022. Lenders who stayed with a borrower that kept its site or contracts recovered 80 to 100 cents: Argo repaid NYDIG in full from a site sale, and Core Scientific gave equipment lenders new stock or a new loan for 80% of their claim.
+Why did some mining lenders recover in full?
+The site and the contracts were worth more than the machines. Argo repaid NYDIG from the $65 million sale of its Helios site, Greenidge kept hosting the miners it handed to NYDIG, and Core Scientific lenders who took stock ended up owning a company that leased its sites to CoreWeave.
+What are early warning signs of a GPU loan default?
+Offtaker payments arriving later than terms, gross profit falling toward debt service, the appraised value of the financed GPU model crossing the LTV covenant, unpaid power or colocation bills at the host, delivery or energization dates slipping, and GPU serial numbers that no longer match the UCC-1 schedule.
+Accelerating GPU finance
+Leading financial institutions source data center compute deals and manage their risk with American Compute. Contact us
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

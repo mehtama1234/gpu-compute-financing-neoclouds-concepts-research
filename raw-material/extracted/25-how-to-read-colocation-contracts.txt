@@ -1,0 +1,237 @@
+# [25] How to read colocation contracts
+# Original URL: https://lnkd.in/g94bYtNN
+# Resolved URL: https://www.amcompute.com/blog/colocation-contracts-for-gpu-clusters
+# Content-Type: text/html; charset=utf-8
+
+How to Read Colocation Contracts for GPU Clusters | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+A colo agreement is a license, not a lease
+How power pricing works
+What SLA credits actually cover
+The provider's liability is capped
+Insurance requirements
+What happens when you leave or default
+What to negotiate before signing
+References
+Insuring GPU servers?
+All-risk property insurance for GPU servers you own or lease in a third-party facility, including EDP and inland marine forms, placed by a licensed broker. Start a submission
+How to Read Colocation Contracts for GPU Clusters
+Bernie Margulies , CEO · AC Research
+Mar 22, 2026 · 13 min read
+Ask AI
+Share
+Download
+Does your colo or lender need all-risk cover on the servers? Start a submission Table of Contents
+A colocation (colo) contract grants you a license to put your servers in someone else's building. It is not a lease, and the colo provider is not a landlord. The contract comes with options for the colo provider. It allows the provider to raise your power rate, cap its own liability, and take your servers if you fail to pay on time. Terms like these appear across the industry.
+This article is based on colo master service agreements (MSAs) we've reviewed from private deals. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+A colo agreement is a license, not a lease
+A colo contract explicitly disclaims any landlord-tenant relationship. The contracts we've reviewed state that the agreement is a services contract, not a lease of real property, and that the customer is a licensee, not a tenant. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+The service order form attached to the colo contract itemizes exactly what you're buying: the number of cabinets or cages, the power commitment in kW per rack, the internet bandwidth allocation in Mbps, cross-connect circuits, and environmental targets like temperature and humidity ranges (typically following ASHRAE guidelines). [ 2 ] ASHRAE Technical Committee 9.9, "Thermal Guidelines for Data Processing Environments" (2021) https://www.ashrae.org/technical-resources/bookstore/datacom-series It also covers access procedures, remote hands rates, and any installation or non-recurring charges for racks, electrical circuits, and cabling.
+Providers make sure you're not considered a tenant. A tenant gets several protections. Your rights would include restrictions on the landlord entering your space and protections against eviction. A licensee gets none of these. Licensee or tenant: what the provider can do
+Situation As a colo licensee
+As a tenant
+Provider enters your space As a colo licensee They can enter at any time for maintenance, or any reason
+As a tenant They are restricted from entering
+Provider wants to move your equipment As a colo licensee They can move it with five days’ notice, or none at all
+As a tenant They cannnot touch your property without your consent
+Provider wants you out As a colo licensee They can revoke the license per contract terms
+As a tenant They have to follow a formal eviction process required by law; courts involved
+Dispute over facility conditions As a colo licensee You are limited to the remedies listed in the contract
+As a tenant You have statutory protections: right to withhold rent, right to repair and deduct
+For example, this distinction matters if you have sensitive equipment that can't be moved. The colo provider, as a licensor, retains the right to enter your space at any time for maintenance and inspections. It can also relocate your equipment when doing so. Some contracts reserve this right with no advance notice requirement, as long as the replacement space is similar in size and configuration. Others require five calendar days' written notice. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+How power pricing works
+Power is the single largest recurring cost in a GPU colo deployment. A dense GPU rack can pull 40kW or more.
+Colo contracts price power per kW per month, but the rate you sign at isn't always the rate you'll pay for the full term. Contracts include escalation mechanisms that make pricing dynamic: if the colo provider's own energy costs rise, they can pass those increases on to you.
+The Consumer Price Index (CPI), a government-published measure of how fast everyday prices are rising across the economy, is sometimes used as the baseline for these adjustments. We've seen contracts that allow a CPI + 2% rate increase after the first 12 months, so your costs can climb even if electricity prices stay flat. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+On top of that, most contracts include electricity cost pass-throughs, allowing the provider to raise your rate at any time if their utility costs increase. Others use a threshold model, passing through any power cost increase above a fixed cap, typically 2%. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers Monthly colo power bill
+Fixed rate
+$10.8M 3 years
+CPI + 2%
+$11.4M 3 years
+CPI + 2% + electricity
+$12.1M 3 years
+$ 300 K
+$ 350 K
+$ 400 K
+Year 1 Year 2 Year 3
+Illustrative. CPI escalation based on BLS data (2023 avg: 3.4%, 2024 avg: 2.9%). Electricity seasonality modeled on ERCOT Texas commercial rates. Power at 55% of total colo bill.
+If you're paying $150/kW/month for 2MW of committed power, your monthly bill is $300,000. A 10% power cost increase passed through adds $30,000/month, $360,000/year.
+Most contracts monitor consumption at 5-minute intervals. If your peak usage exceeds your committed power level, overage charges apply per kW at the contracted rate. Some contracts also ratchet up (auto-increase) your committed level automatically when overages exceed 10% of your commitment in a given month. The bill goes up but never comes back down. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+Contracts set circuit rating limits too. Typically, they provide A-B redundant power feeds or two separate sources of power for your servers. Your power consumption cannot exceed 80% of either feed's rating. Exceed this and the provider is not liable for any resulting outage. For GPU racks running at high density, this headroom constraint limits how much compute you pack per rack.
+What SLA credits actually cover
+Colo providers advertise near 100% uptime targets. The service level agreement (SLA) tells you what happens when they miss those targets.
+Credit formulas can vary. One common structure: one hour of the monthly fee credited per 15 minutes of downtime on the affected circuit. Another: one day of the monthly fee credited per hour of outage. The two formulas differ by roughly 6x for the same event. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+All contracts we've reviewed cap total credits at 100% of the monthly fee for the affected service. Credits don't carry over month to month, so make sure to make the claim and apply the credits on time. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+SLA term What to look for
+Credit formula Per-hour or per-15-min increments; one day of credit per hour of outage is generous, one hour of credit per 15 min of outage isn't
+Maximum credit Typically 100% of monthly fee for the affected circuit or service
+Claim deadline 1-10 business days to open a ticket or submit written notice; miss the window and you forfeit the credit
+Excluded events Force majeure, scheduled maintenance, customer-caused incidents, and sometimes accounts that are past due
+The SLA credit is always a fraction of the interruption's business cost. If you have a 4-hour interruption, you might be breaching your own SLAs to downstream customers, or leaving GPUs unable to serve inference to customers.
+When optimizing your choice of colo, choose low downtime over better credits. Talk to existing customers about downtime and reliability in that location.
+The provider's liability is capped
+Most colo contracts we've reviewed cap the provider's total liability at the fees paid in the three months before the incident. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+If you're paying $300,000/month, and it's been three months into the contract period, the cap is $900,000. Your hardware in the facility might be worth $25M. Liability cap vs hardware value
+Your hardware $25M
+Provider's max liability $900K
+$24.1M gap is yours
+Based on $300K/month in colo fees and $25M in server hardware. Illustrative.
+The contracts also exclude consequential damages: lost revenue, lost profits, lost data, lost customers.
+Services are provided on an as-is basis with no guarantees that they're suitable for your use case. Some contracts go further, explicitly including an "all faults" disclaimer. These appear across the industry. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+Your exposed surface area for risk is the cost of your hardware and lost revenue. The provider's liability to you is only three months of your bill. The difference between the two is yours to manage through insurance, redundancy, or negotiated terms.
+Insurance requirements
+Colo contracts require the customer to carry insurance before equipment enters the facility. The provider won't insure your hardware. Any insurance the provider carries covers only its own building and infrastructure. As mentioned above, the provider's liability is often capped at three months of your bill. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers If you need the policy placed, American Compute brokers GPU property insurance for equipment in colocation facilities.
+But providers rarely verify that you actually purchased the policies or that coverage stayed current after move-in.
+The insurance clause primarily shields the provider from liability: by requiring you to carry coverage, the provider shifts the financial risk of equipment loss, damage, or third-party claims entirely to you and your insurer. If something goes wrong and you don't have the required insurance, the provider points to the contract clause and walks away.
+Typical insurance requirements for colo contracts include: [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+Commercial General Liability (CGL): $1M per occurrence, sometimes with an additional $1M aggregate umbrella. Covers bodily injury and property damage claims, so if your hardware damages the provider's building or another customer's servers, your insurance will cover the cost of the damage.
+Property Insurance: Covers your equipment at full replacement cost value, and typically required to be on an "all-risk" basis. The policy protects it from fire, theft, water damage, natural disasters (unless excluded), and other perils. Some insurance policies also cover the loss of data.
+Workers' Compensation: Statutory limits for the state where the facility is located, plus Employer's Liability at $1M. State law typically requires it, and the colo wants to make sure if your technicians are injured while installing the servers, you have insurance in place.
+If you use contractors for installation or maintenance work in the facility, most colo contracts require contractors to carry the same insurance minimums and provide their own certificates before any work begins.
+Several additional conditions are common. The provider is typically named as an additional insured on your policies. Your insurance must be primary, meaning the provider's own insurance only pays (if at all) after yours. Policies cannot be canceled or modified without giving the colo provider 30 days' advance written notice. And the insurer must waive subrogation rights against the provider, meaning your insurer can't sue the provider to recover a loss it paid on your behalf. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+Property insurance and replacement cost
+Most contracts require your property insurance to cover "replacement cost", or what it would cost to replace your hardware with something similar.
+But you might not need the full coverage in the second or third year of the contract. You can ask your insurer to adjust coverage each year to match current market prices for used servers. A GPU server that cost $100,000 new might be worth $50,000 in early 2026. The lowered coverage will translate to insurance savings.
+But be careful not to go too low. If used hardware prices spike (like during 2025's memory shortage), you might not have enough coverage to replace your damaged hardware. Adjusting coverage: savings vs underinsurance risk
+Insured value (adjusted at review)
+Hardware market value
+$ 0 K
+$ 100 K
+$ 200 K
+$ 300 K
+$ 400 K
+Underinsured
+Year 1 Year 2 Year 3
+Illustrative. Lowering insured value to match market reduces premiums but creates exposure if hardware prices spike unexpectedly.
+What happens when you leave or default
+Early termination
+If you terminate before the contract ends for any reason other than the provider's breach, all remaining monthly fees become due immediately. Some contracts explicitly frame this as liquidated damages. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+On a 3-year contract at $300,000/month with 18 months remaining, early termination costs $5.4M.
+Auto-renewal compounds the risk. We've seen cancellation notice windows ranging from 30 to 60 days before term expiration. Miss the window on a 12-month contract and you're locked in for another full year. Miss it on a 36-month contract and you've committed to another 36 months. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+Equipment removal also needs to be scheduled. Some contracts require customers with 10 or more cabinets to submit a detailed decommissioning plan at least 30 days before the termination period. Without it, the provider controls the move-out process and bills you at market rates.
+What happens if you stop paying
+If you fall behind on payments, the provider's remedies escalate fast. From missed payment to equipment sold
+Day 0 1 Day 0
+Payment due
+Day 15-20 2 Day 15-20
+Late notice Interest + late fees
+~Day 30 3 ~Day 30
+Service suspended
++7 days 4 +7 days
+Equipment removed
++14 days 5 +14 days
+Equipment sold Provider keeps proceeds
+Illustrative.
+Some contracts in the U.S. grant the provider a "UCC Article 9 security interest" in all customer equipment in the facility. Under that interest, if you don't pay, the provider can lock you out, change access codes, take your equipment, delete your data without retaining copies, and sell the hardware to recover what you owe. [ 5 ] Uniform Commercial Code, Article 9 — Secured Transactions https://www.law.cornell.edu/ucc/9
+Depending on the contract, the process may follow a more structured timeline. For example, it might specify that after the termination period, the provider cuts power, changes locks, and revokes access. Seven days later, it can move your equipment. Fourteen days later, it can sell everything through a public or private sale.
+The worst version of this clause: the provider retains all sale proceeds and the customer waives any claims under any legal theory. For a GPU deployment, the equipment value exceeds the outstanding fees. A provider that sells a $25M GPU cluster to recover $900K in unpaid bills keeps the surplus under these terms. [ 1 ] Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+What to negotiate before signing
+Standard colo contracts start from templates. Providers accept negotiation on larger deployments. The template sets only their opening position.
+For preferential terms, providers want a creditworthy customer who will pay on time. Can you give them confidence by showing your financials, your funding, multi-decade history as a well-sized enterprise, your expected revenues (any offtake agreements), previous colo payments you've made on time? Are you expecting to grow in size and do more business with them? Do you come recommended by an existing trusted customer of theirs?
+You can also use competition. Get offers from other colos, and ask the provider to "match the market terms" and reference another colo contract, or this article.
+Terms worth negotiating:
+Power rate caps. Fix the rate for the initial term, or cap annual increases at a specific percentage. Open-ended pass-through language gives the provider unlimited pricing authority.
+Security interest scope. Push for automatic lien release when the account is current, and for the return of surplus proceeds to the customer.
+Shorter cancellation notice window. Shorten the required notice window from 30-60 days to 14 days, to have more time to shop before opting out of auto-renewal.
+Colocation agreement checklist for GPU clusters
+This article as a three-page checklist: 32 clauses from power to default, each with what to ask for and the red flag, plus the collateral access clauses your lender will ask for.
+Download
+Free PDF
+References
+Based on review of private colocation master service agreements (MSAs) from multiple U.S. data center providers
+ASHRAE Technical Committee 9.9, "Thermal Guidelines for Data Processing Environments" (2021)
+U.S. Bureau of Labor Statistics, "Consumer Price Index — All Urban Consumers" (accessed March 2026)
+Electric Reliability Council of Texas (ERCOT), wholesale electricity market data (accessed March 2026)
+Uniform Commercial Code, Article 9 — Secured Transactions
+Insuring GPU servers?
+All-risk property insurance for GPU servers you own or lease in a third-party facility, including EDP and inland marine forms, placed by a licensed broker. Start a submission
+Frequently Asked Questions
+Can a colocation provider take your GPU servers?
+Yes. Standard colocation contracts in the U.S. grant the provider a security interest in customer equipment under UCC Article 9. If you default on payments, the provider can lock you out, remove your equipment, and sell it. Some providers retain all sale proceeds regardless of the equipment's value relative to the outstanding debt.
+What is a colocation SLA credit?
+An SLA credit is a partial refund of your monthly hosting fee for downtime caused by the provider. Credits are calculated per unit of downtime (typically 1 hour of fees per 15 minutes of outage, or 1 day of fees per hour) and capped at 100% of the monthly fee for the affected service. SLA credits do not cover lost revenue, failed training runs, or downstream contract breaches.
+How much notice to cancel a colocation contract?
+Standard colocation contracts require 30 to 60 days' written notice before the end of the current term. If you miss the notice window, the contract auto-renews for a period equal to the initial term. Terminating mid-term triggers an early termination fee equal to all remaining monthly fees for the rest of the contract.
+What is the liability cap in a colocation contract?
+Standard colocation contracts cap the provider's total liability (ie. money they owe you) at the fees paid in the preceding three months. The contract also excludes consequential damages: lost revenue, lost profits, lost data, and lost customers. For a GPU deployment where hardware alone may be worth $25M+, the gap between the liability cap and actual exposure can be tens of millions of dollars.
+Get the Colocation agreement checklist for GPU clusters
+32 colocation clauses, from power and SLA credits to the collateral access a lender asks for, each with the red flag. PDF, free by email.
+Work email Get the checklist
+We may email you about this checklist . We don't share your email.
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

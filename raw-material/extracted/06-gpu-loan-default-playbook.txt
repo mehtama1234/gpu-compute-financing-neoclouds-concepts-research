@@ -1,0 +1,277 @@
+# [06] GPU loan default playbook
+# Original URL: https://lnkd.in/gBx9Q77Z
+# Resolved URL: https://www.amcompute.com/blog/gpu-loan-default-playbook
+# Content-Type: text/html; charset=utf-8
+
+GPU Loan Default Playbook for Lenders, Lessors and Investors | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+Can a lender repossess GPUs?
+If the equipment is damaged or breaks down
+If the borrower or operator fails
+If the offtaker stops paying
+If the servers have to be sold
+Deadlines after a default
+Where these practices come from
+Planning before a default
+References
+GPU Loan Default Playbook
+The documents to have in place at funding, then the first 72 hours after equipment damage, a borrower default or an offtaker default. Get the playbook
+GPU Loan Default Playbook: Procedure Template for Lenders, Lessors and Investors
+Bernie Margulies , CEO · AC Research
+Oct 13, 2026 · 8 min read
+Ask AI
+Share
+Download
+Lending against GPUs? Get the playbook , free by email. Table of Contents
+A GPU loan or lease runs into trouble in one of three ways: the equipment is damaged, the borrower defaults, or the offtaker stops paying.
+Lenders can recover from these situations, and they don't always mean the project's end. But in the worst case, the servers must be sold.
+We wrote down what to do in the first 72 hours of each, as a Word document to complete for each facility and keep in the credit file. It applies to lenders, lessors and investors in GPU-backed loans and leases. Where it says lender, it means whoever holds the collateral or the credit risk. It covers:
+The documents to have signed at funding, with a column for the evidence: property, transit and equipment breakdown insurance, the colocation and collateral access agreements, remote hands, a Backup Operator , Compute Default Protection and residual value insurance.
+The steps for each situation, with who is responsible and by when.
+The worst case, selling the servers: Article 9 notice, drive sanitization, diagnostics, ITAD and other buyer channels, export screening, and the claim under residual value insurance if the sale comes in below the insured floor.
+A contact sheet and a 72-hour event log.
+It is a template, not legal advice. Sources follow below.
+GPU Loan Default Playbook
+October 2026 · DOCX · Procedure template
+Company website
+Full Name
+Company Name
+Work Email
+Company type Select one Equipment finance Private credit Equity investor Neocloud / GPU operator Compute buyer (AI lab or enterprise) Colocation Equipment vendor Consultant & advisory Student Media Other
+Do you have a specific transaction in mind? Select one Yes, I have an active transaction Not yet, but exploring one No, just researching Email me the playbook
+By downloading you agree we may email you about this playbook . We don't share your email. What to do in each case
+The equipment fails
+Covered by
+OEM warranty
+Equipment breakdown insurance
+Property and transit insurance
+1 Match the cause to the cover: a failed GPU to the warranty, a breakdown to breakdown insurance, fire, water or theft to property insurance
+2 Notify each insurer with the serial of every damaged unit
+3 Remote hands swap in spares; failed GPUs go back under RMA
+4 The claim is paid to the lender as loss payee
+The borrower or operator fails
+Covered by
+Backup Operator
+Collateral access agreement
+1 Trigger the Backup Operator
+2 Log in with the escrowed credentials: management controllers, network, orchestration
+3 Cure the colocation invoice so the power stays on
+4 Monitor GPU health and reconcile serials to the UCC-1
+5 Keep the offtaker served and get its consent to the change
+6 Run the cluster in place, or hand it to a new operator
+After a bankruptcy filing, the Backup Operator steps in by agreement with the debtor or a court order.
+The offtaker fails
+Covered by
+Compute Default Protection
+Debt service reserve
+1 Send the non-payment notice; the 30-45 day cure starts
+2 Claim on Compute Default Protection, which pays up to a year of missed payments
+3 Draw on the debt service reserve and any credit support
+4 Offer the capacity on spot markets
+5 Sign a new offtaker and reprovision the cluster for it
+Worst case: the servers are sold
+Covered by
+Residual value insurance
+ITADs and remarketers
+1 Give notice to the borrower, other secured parties and any residual value insurer before the sale
+2 Run NVIDIA diagnostics on every node; wipe or pull the drives
+3 Prepare the remarketing package: serials, test results, configuration, service history
+4 Send it to ITADs, remarketers and OEM asset recovery; screen buyers for export controls
+5 Split a large cluster into smaller lots if it will not move whole
+6 Claim any shortfall below the insured floor
+Whole tested clusters fetch more; smaller lots can sell faster.
+Can a lender repossess GPUs after the borrower files?
+Not without the court. Once a borrower files for bankruptcy, the automatic stay stops repossession, lockouts and sales of the servers. [ 1 ] 11 U.S. Code Section 362: automatic stay https://www.law.cornell.edu/uscode/text/11/362 The lender gets the GPUs back by agreement with the debtor, a court order, a court-approved sale or a plan. [ 2 ] American Compute, "What Happens to GPUs When a Neocloud Goes Bankrupt" (October 2026) /blog/what-happens-to-gpus-when-a-neocloud-goes-bankrupt
+Aircraft lenders get their planes back 60 days after an airline files unless it cures. [ 3 ] 11 U.S. Code Section 1110: aircraft equipment and vessels https://www.law.cornell.edu/uscode/text/11/1110 GPU lenders have no equivalent. Core Scientific's equipment lenders waited from about six weeks, for a negotiated return, to 13 months under the plan. [ 4 ] The Block, "Core Scientific cuts deal with lender NYDIG to extinguish $38.6 million in debt" (February 2, 2023) https://www.theblock.co/post/208323/core-scientific-cuts-deal-with-lender-nydig-to-extinguish-38-6-million-in-debt [ 5 ] Core Scientific, Form S-1: plan of reorganization, miner equipment lender elections (April 2024) https://www.sec.gov/Archives/edgar/data/1839341/000162828024016122/core-20240413.htm
+We found no public record of a GPU-backed loan being foreclosed and its GPUs auctioned as of October 2026. The 2022-2023 bitcoin-mining defaults come nearest. Lenders who took the machines back, or a quick cash payoff, recovered 37-65% of their debt; lenders whose borrower kept operating recovered 80-100%. [ 6 ] American Compute, "GPU Loan Default Recovery Casebook" (October 2026) /blog/gpu-loan-default-recovery-casebook
+Case What happened Recovery, % of debt
+Argo / NYDIG, 2022 Argo sold its Helios site and repaid NYDIG 100%
+Core Scientific lenders, 2024 New 5-year notes for 80% of each claim, or stock 80%
+Core Scientific / NYDIG, 2023 NYDIG took 27,403 miners back for $38.6M of debt About 65%
+Stronghold / NYDIG, 2022 NYDIG took about 26,200 miners back for $67.4M of debt Under 59%
+Bitfarms / BlockFi, 2023 BlockFi took a cash payoff 37%
+Benchmark Moody's average for defaulted bank loans, 1987-2008 81%
+If the equipment is damaged or breaks down
+Which policy pays depends on the cause. The servers stop billing while the loan payments continue.
+Cause What pays Note
+Fire, water or coolant leak, power surge, theft All-risk property insurance, at replacement cost Only equipment on the schedule is covered; the lender is named loss payee. [ 7 ] American Compute, "GPU Cluster Insurance" (2026) /blog/gpu-cluster-insurance [ 9 ] American Compute, "Insuring Modular Data Centers" (2026) /blog/insuring-modular-data-centers
+Damage while shipping Transit (shipper's interest) insurance Property cover starts at the insured location. The shipping terms decide when the risk passes to the borrower. [ 7 ] American Compute, "GPU Cluster Insurance" (2026) /blog/gpu-cluster-insurance
+Mechanical or electrical breakdown Equipment breakdown insurance All-risk property policies exclude breakdown. Breakdown cover applies to computers and often pays the income lost during the repair. [ 8 ] IRMI, insurance definitions: "equipment breakdown insurance" https://www.irmi.com/term/insurance-definitions/equipment-breakdown-insurance [ 9 ] American Compute, "Insuring Modular Data Centers" (2026) /blog/insuring-modular-data-centers
+A GPU that fails in normal use OEM warranty Standard RMA takes 7-14 business days; advance replacement, the next business day. [ 10 ] American Compute, "When a GPU Dies in Production" (2026) /blog/when-a-gpu-dies-in-production
+Remote hands, the technicians on site, do the physical work: a GPU swap takes 2-4 hours, and with spares on site the server is back in production in under a day. [ 10 ] American Compute, "When a GPU Dies in Production" (2026) /blog/when-a-gpu-dies-in-production The remote hands rate is set in the colocation order form. [ 11 ] American Compute, "Colocation Contracts for GPU Clusters" (2026) /blog/colocation-contracts-for-gpu-clusters
+In the first 72 hours:
+Notice of loss goes to each insurer, with the serial of every damaged unit.
+Damaged units are kept for the adjuster, photographed and tagged.
+The lender confirms it is loss payee, so the claim pays down the loan.
+The net recovery is checked against the deductible: 2-5% of insured value for named windstorm and 10-15% for earthquake. [ 7 ] American Compute, "GPU Cluster Insurance" (2026) /blog/gpu-cluster-insurance
+If the borrower or operator fails
+A cluster earns only with power, a colocation contract and someone to run it. In Chapter 7, a trustee usually does not operate the cluster, and the GPUs come back without power or a customer. [ 2 ] American Compute, "What Happens to GPUs When a Neocloud Goes Bankrupt" (October 2026) /blog/what-happens-to-gpus-when-a-neocloud-goes-bankrupt
+The colocation provider can seize the servers if the borrower misses payments. Some colocation contracts give the provider a UCC Article 9 security interest in all customer equipment, with the right to sell it within about three weeks of cutting power. [ 11 ] American Compute, "Colocation Contracts for GPU Clusters" (2026) /blog/colocation-contracts-for-gpu-clusters Get that right waived early, while the borrower is still negotiating the colocation contract: once it is signed, the provider has little reason to give it up. The lien waiver, also called a landlord waiver, goes in a collateral access agreement among the lender, the borrower and the provider, which also sends the lender notice of default within 2 days, lets the lender cure and keep the power on, and gives it time to remove the servers. [ 12 ] Collateral access agreement among Beau Se Jour Company, The Old Evangeline Downs and Foothill Capital Corporation, SEC Exhibit 10.10 (2003) https://www.sec.gov/Archives/edgar/data/1235660/000119312503019307/dex1010.htm The same agreement should give the lender or lessor step-in rights: to take over the colocation contract itself, or hand it to a named operator, without the borrower's fresh consent. [ 13 ] American Compute, "Colocation Step-In Rights for GPU Lenders" (2026) /blog/colocation-step-in-rights-gpu-lenders
+A Backup Operator is named at funding and takes over running the cluster after a trigger, including instructing remote hands, so the offtaker keeps getting service. [ 14 ] American Compute, "Backup Servicers and Backup Operators for GPU Loans" (2026) /blog/backup-servicer-gpu-loans A 2017 Sunrun solar facility makes a handover longer than 30 days an event of default. [ 15 ] Sunrun Hera Portfolio 2015-A, amended and restated credit agreement, Form 10-Q Exhibit 10.2 (filed August 2017) https://www.sec.gov/Archives/edgar/data/1469367/000162828017008210/sunrunex1022017q2.htm Offtakers write the same right into their own contracts: if CoreWeave becomes insolvent, OpenAI can require it to assign the contract to a substitute operator within two business days. [ 16 ] CoreWeave / OpenAI, Master Services Agreement, Bare Metal Environment, Section 10(c), SEC Exhibit 10.24 (2025) https://www.sec.gov/Archives/edgar/data/1769628/000119312525052207/d899798dex1024.htm
+In the first 72 hours:
+After a petition, no self-help: no remote shut-off, no sweep of the borrower's accounts, no cage lockout. [ 1 ] 11 U.S. Code Section 362: automatic stay https://www.law.cornell.edu/uscode/text/11/362
+The lender cures the colocation invoice so the power stays on.
+The Backup Operator is triggered and its escrowed credentials are tested.
+GPU serials are reconciled to the UCC-1 and invoices.
+A petition-date appraisal is ordered. Adequate protection pays for a decline in value, not for the wait. [ 17 ] 11 U.S. Code Section 361: adequate protection https://www.law.cornell.edu/uscode/text/11/361 [ 18 ] United Savings Association of Texas v. Timbers of Inwood Forest Associates, 484 U.S. 365 (1988) https://www.law.cornell.edu/supremecourt/text/484/365
+If the offtaker stops paying
+Stability AI short-paid its July 2023 AWS bill by $1M, and in June 2024 its suppliers forgave about $100M. [ 19 ] The Register, on Stability AI's unpaid cloud bills, citing Forbes (April 3, 2024) https://www.theregister.com/2024/04/03/stability_ai_bills/ [ 20 ] TechCrunch, "Stability AI lands a lifeline from Sean Parker, Greycroft," citing The Wall Street Journal (June 25, 2024) https://techcrunch.com/2024/06/25/stability-ai-lands-a-lifeline-from-sean-parker-greycroft The cluster keeps running while nobody pays for it.
+The written non-payment notice starts the cure period, typically 30-45 days. [ 21 ] American Compute, "Compute Offtake Agreements" (2026) /blog/compute-offtake-agreements Compute Default Protection pays up to a year of missed payments. [ 22 ] American Compute, Compute Default Protection (2026) /solutions/compute-default-protection That is the time to collect or to sign a new offtaker, starting with the spot markets the borrower registered with at signing.
+The new rate is usually lower. H100s rented above $8 an hour in 2023 and cleared at $1-2 on short-term auctions by August 2024. [ 23 ] Eugene Cheah, "$2 H100s: How the GPU Rental Bubble Burst," Latent Space (October 11, 2024) https://latent.space/p/gpu-bubble An offtaker that files can reject the contract, which leaves the borrower an unsecured claim for damages. [ 24 ] 11 U.S. Code Section 365: executory contracts and unexpired leases https://www.law.cornell.edu/uscode/text/11/365
+If the servers have to be sold
+Selling is the worst case: lenders that took machines back to sell in the mining bust recovered the least. [ 6 ] American Compute, "GPU Loan Default Recovery Casebook" (October 2026) /blog/gpu-loan-default-recovery-casebook
+A lender sells repossessed servers under Article 9 of the Uniform Commercial Code. Every aspect of the sale must be commercially reasonable, and the borrower, guarantors and other secured parties get notice. In a commercial deal, notice sent 10 days or more before the sale is timely. [ 25 ] Uniform Commercial Code Section 9-610: disposition of collateral after default https://www.law.cornell.edu/ucc/9/9-610 [ 26 ] Uniform Commercial Code Section 9-612: timeliness of notification before disposition https://www.law.cornell.edu/ucc/9/9-612
+Before the sale, serials are matched to the UCC schedule, drives are purged under NIST SP 800-88 with a certificate per device (or pulled and destroyed), and NVIDIA's DCGM diagnostics run on every node: up to 2.25 hours for the longest level on an 8-GPU Hopper server. [ 27 ] NIST Special Publication 800-88 Revision 2, "Guidelines for Media Sanitization" (September 2025) https://csrc.nist.gov/pubs/sp/800/88/r2/final [ 28 ] NVIDIA, DCGM diagnostics user guide: run levels and durations https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html
+Buyer Example Speed Price
+OEM asset recovery Dell, HPE and Lenovo programs Fast Wholesale
+ITADs and brokers IT asset disposition firms and resellers Fast to medium Wholesale to market
+Public auction Online lots, whole or piecemeal Set date What bidders pay
+An operator A neocloud adding capacity Slow Highest
+Whole tested clusters sell better than parted-out nodes. [ 29 ] American Compute, "How to Sell Repossessed GPU Servers" (2026) /blog/how-to-sell-repossessed-gpu-servers Data center GPUs are export-controlled, so buyers are screened against the Bureau of Industry and Security red flags: a new buyer, little online presence, an unclear destination, or a data center that cannot host the servers. [ 30 ] Bureau of Industry and Security, "Industry Guidance to Prevent Diversion of Advanced Computing Integrated Circuits" (May 13, 2025) https://www.bis.gov/media/1576
+Residual value insurance puts an insured floor under what the equipment will be worth at the trigger dates set in the policy. If eligible equipment sells for less than the floor, the insurer pays the shortfall: GPUs insured at a 20% floor that sell for 5% leave a 15% claim. [ 31 ] American Compute, Recovery Floor (20%+), Residual Value Insurance (2026) /solutions/residual-value-insurance The sale has to follow the policy's disposal process, and the policy excludes unmaintained equipment and a skipped process. Physical damage stays with property insurance and defects with the OEM warranty.
+Deadlines after a default
+Event Deadline
+Colocation default notice to the lender Set in the collateral access agreement; a 2003 example: within 2 days, and 30 days before termination
+Offtake cure period Typically 30-45 days
+Compute Default Protection Pays up to a year of missed payments
+Backup Operator takeover Target: within 30 days (the Sunrun precedent)
+Aircraft lender, Section 1110 (comparison) Planes back at day 60 unless the airline cures
+True lease rent in Chapter 11 From day 60 after the filing, unless the court orders otherwise
+Article 9 sale notice 10 days or more before the sale is timely in a commercial deal
+GPU lender in Chapter 11 (Core Scientific) About 6 weeks to 13 months
+Where these practices come from
+Practice Where it comes from What happened
+Keep the collateral running Bitcoin miners, 2022-24 Greenidge hosted the miners NYDIG took back; Core Scientific's lenders took new notes for 80% of their claims. [ 32 ] Greenidge Generation, Form 8-K Exhibit 99.1: debt restructuring with NYDIG (January 30, 2023) https://www.sec.gov/Archives/edgar/data/1844971/000162828023001779/ex991_greexpressreleasexja.htm [ 5 ] Core Scientific, Form S-1: plan of reorganization, miner equipment lender elections (April 2024) https://www.sec.gov/Archives/edgar/data/1839341/000162828024016122/core-20240413.htm
+A backup that runs the business Restaurant and solar securitizations FTI Consulting, the back-up manager, became successor manager of TGI Fridays' securitization two months before its 2024 filing. [ 33 ] KBRA, "KBRA Comments on TGI Fridays Chapter 11 Bankruptcy Filing" (November 4, 2024) https://www.kbra.com/publications/fvhsJDwV/kbra-comments-on-tgi-fridays-chapter-11-bankruptcy-filing Sunrun's facility sets a 30-day handover. [ 15 ] Sunrun Hera Portfolio 2015-A, amended and restated credit agreement, Form 10-Q Exhibit 10.2 (filed August 2017) https://www.sec.gov/Archives/edgar/data/1469367/000162828017008210/sunrunex1022017q2.htm
+Collateral access agreement Asset-based lending, 2003 120 days to occupy and remove the collateral at per diem rent, after any stay ends. [ 12 ] Collateral access agreement among Beau Se Jour Company, The Old Evangeline Downs and Foothill Capital Corporation, SEC Exhibit 10.10 (2003) https://www.sec.gov/Archives/edgar/data/1235660/000119312503019307/dex1010.htm
+Repossession by statute Aircraft, Section 1110 Planes back 60 days after a filing unless the airline cures. [ 3 ] 11 U.S. Code Section 1110: aircraft equipment and vessels https://www.law.cornell.edu/uscode/text/11/1110
+Lessee-default insurance Container leasing, Hanjin 2016 Textainer's insurers paid $75.1M for unpaid lease payments and the cost of recovering containers. [ 34 ] CMS, "Subrogated recoveries and a reminder of the Napier principles," on Royal & Sun Alliance Insurance v Textainer Group Holdings, Court of Appeal of England and Wales (2024) https://cms.law/en/gbr/legal-updates/subrogated-recoveries-and-a-reminder-of-the-napier-principles
+Verify the collateral exists Subprime auto ABS, 2025 Prosecutors allege Tricolor pledged about $2.2B of collateral when about $1.4B was real. [ 35 ] U.S. Attorney's Office, Southern District of New York, charges against Tricolor executives (December 2025) https://www.justice.gov/usao-sdny/pr/ceo-cfo-coo-charged-connection-billion-dollar-collapse-tricolor-auto
+Planning before a default
+Two pieces of work, done in advance, make the first 72 hours shorter.
+An exposure map. From public records (UCC filings, SEC filings and court dockets), list every recorded lender, lessor and lien on the borrower, who buys its capacity, and the other GPU borrowers of each exposed lender. When one borrower defaults, the map shows who else is exposed and who is likely to be selling the same hardware.
+A re-mark plan. Decide in advance how the collateral will be re-marked: distressed market value and through-cycle value per model, whole nodes against parted out, net of de-install and shipping, and the value of keeping the cluster running against selling it. The petition-date appraisal in the procedure starts from this plan.
+References
+11 U.S. Code Section 362: automatic stay
+American Compute, "What Happens to GPUs When a Neocloud Goes Bankrupt" (October 2026)
+11 U.S. Code Section 1110: aircraft equipment and vessels
+The Block, "Core Scientific cuts deal with lender NYDIG to extinguish $38.6 million in debt" (February 2, 2023)
+Core Scientific, Form S-1: plan of reorganization, miner equipment lender elections (April 2024)
+American Compute, "GPU Loan Default Recovery Casebook" (October 2026)
+American Compute, "GPU Cluster Insurance" (2026)
+IRMI, insurance definitions: "equipment breakdown insurance"
+American Compute, "Insuring Modular Data Centers" (2026)
+American Compute, "When a GPU Dies in Production" (2026)
+American Compute, "Colocation Contracts for GPU Clusters" (2026)
+Collateral access agreement among Beau Se Jour Company, The Old Evangeline Downs and Foothill Capital Corporation, SEC Exhibit 10.10 (2003)
+American Compute, "Colocation Step-In Rights for GPU Lenders" (2026)
+American Compute, "Backup Servicers and Backup Operators for GPU Loans" (2026)
+Sunrun Hera Portfolio 2015-A, amended and restated credit agreement, Form 10-Q Exhibit 10.2 (filed August 2017)
+CoreWeave / OpenAI, Master Services Agreement, Bare Metal Environment, Section 10(c), SEC Exhibit 10.24 (2025)
+11 U.S. Code Section 361: adequate protection
+United Savings Association of Texas v. Timbers of Inwood Forest Associates, 484 U.S. 365 (1988)
+The Register, on Stability AI's unpaid cloud bills, citing Forbes (April 3, 2024)
+TechCrunch, "Stability AI lands a lifeline from Sean Parker, Greycroft," citing The Wall Street Journal (June 25, 2024)
+American Compute, "Compute Offtake Agreements" (2026)
+American Compute, Compute Default Protection (2026)
+Eugene Cheah, "$2 H100s: How the GPU Rental Bubble Burst," Latent Space (October 11, 2024)
+11 U.S. Code Section 365: executory contracts and unexpired leases
+Uniform Commercial Code Section 9-610: disposition of collateral after default
+Uniform Commercial Code Section 9-612: timeliness of notification before disposition
+NIST Special Publication 800-88 Revision 2, "Guidelines for Media Sanitization" (September 2025)
+NVIDIA, DCGM diagnostics user guide: run levels and durations
+American Compute, "How to Sell Repossessed GPU Servers" (2026)
+Bureau of Industry and Security, "Industry Guidance to Prevent Diversion of Advanced Computing Integrated Circuits" (May 13, 2025)
+American Compute, Recovery Floor (20%+), Residual Value Insurance (2026)
+Greenidge Generation, Form 8-K Exhibit 99.1: debt restructuring with NYDIG (January 30, 2023)
+KBRA, "KBRA Comments on TGI Fridays Chapter 11 Bankruptcy Filing" (November 4, 2024)
+CMS, "Subrogated recoveries and a reminder of the Napier principles," on Royal & Sun Alliance Insurance v Textainer Group Holdings, Court of Appeal of England and Wales (2024)
+U.S. Attorney's Office, Southern District of New York, charges against Tricolor executives (December 2025)
+Frequently Asked Questions
+Can a lender repossess GPUs when a neocloud files for bankruptcy?
+Not without the court. The automatic stay stops every repossession, lockout and sale the moment the petition is filed. The lender gets the GPUs back by agreement, a court order, a court-approved sale or a plan. Core Scientific's equipment lenders waited from about six weeks to 13 months.
+What did lenders recover in comparable defaults?
+In the 2022-2023 bitcoin-mining defaults, lenders who took the machines back, or a quick cash payoff, recovered 37-65% of their debt. Lenders whose borrower kept operating recovered 80-100%.
+Which insurance pays when a GPU server is damaged or breaks down?
+All-risk property insurance pays for fire, water or coolant leaks, power surges and theft, at replacement cost, for equipment on the schedule. Transit insurance covers damage while shipping. Equipment breakdown insurance covers mechanical and electrical breakdown, which property policies exclude. A GPU that fails in normal use goes back under the OEM warranty.
+What happens if the GPUs have to be sold below the loan balance?
+The sale follows UCC Article 9: commercially reasonable, with notice to the borrower and other secured parties; in a commercial deal, notice sent 10 days or more before the sale is timely. If residual value insurance is in force and the sale follows its disposal process, the policy pays the shortfall below the insured floor at a covered trigger date: a 20% floor and a 5% sale price leave a 15% claim.
+Accelerating GPU finance
+Leading financial institutions source data center compute deals and manage their risk with American Compute. Contact us
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

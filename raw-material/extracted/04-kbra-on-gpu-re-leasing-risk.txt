@@ -1,0 +1,43 @@
+# [04] KBRA on GPU re-leasing risk
+# Original URL: https://lnkd.in/gH-egnBx
+# Resolved URL: https://www.kbra.com/publications/BhxpJMrf/ai-compute-financings-evaluating-re-leasing-risk-for-gpus-and-tpus?format=web
+# Content-Type: text/html; charset=utf-8
+
+AI Compute Financings: Evaluating Re-Leasing Risk for GPUs and TPUs
+Sectors
+Private Credit
+Publications
+Topics & Insights
+About Ratings
+Company
+KBRA Analytics
+Log In
+Sign Up
+Search by Publication, Transaction, Issuer, CUSIP
+Search
+There are no results which meet that search criteria.
+Report | 22 Jun 2026
+AI Compute Financings: Evaluating Re-Leasing Risk for GPUs and TPUs
+Table of Contents
+Key Takeaways
+What Is Being Financed
+Why Re-Leasing Matters
+Useful Life Versus Economic Life
+Why Would a Customer Lease Older Chips
+Chip Fungibility
+Power Cost Per Unit of Compute
+Refresh Strategies
+Evaluating Re-Leasing Potential
+Conclusion
+The growth of artificial intelligence (AI) is creating a new category of digital infrastructure financing. These transactions are not simply data center financings or traditional equipment loans; they sit at the intersection of the two. The data center provides power, cooling, fiber connectivity, security, and the physical operating environment, while graphic processing units (GPU), tensor processing units (TPU), networking equipment, storage, and the software stack deliver the compute capacity that ultimately drives revenue.
+That distinction matters because data center and compute equipment depreciate on different timelines. A well-located data center with scarce power can remain valuable for decades. A GPU or TPU cluster may physically operate for many years, but its economic relevance can decline much faster as next-generation chips deliver more computing power per watt, support newer software libraries, or become the prevailing standard for AI workloads.
+For project finance lenders…
+Log in or Sign up for free access to this report.
+KBRA is a global full-service rating agency with a mission to set a standard of excellence and integrity. Established in 2010, KBRA remains dedicated to the restoration of trust in credit ratings by creating new standards for assessing risk and by offering timely and transparent ratings. KBRA provides market participants with an alternative solution by delivering in-depth research across various sectors within the United States and European markets. We strive to provide the investment community with the products and tools needed to make informed investment decisions.
+Connect with KBRA
+51 W. 52nd St.
+5th Floor
+New York, NY 10019
++1 (212) 702-0707 Contact Us
+© 2010- 2026 KBRA Holdings, LLC and/or its affiliates. All Rights Reserved. Kroll Bond Rating Agency, LLC is not affiliated with Kroll Inc., Kroll Associates Inc., KrollOnTrack Inc., or their affiliated businesses.
+Sitemap • Terms of Use • Privacy Notice • Cookie Policy • Manage Cookies • Regulatory • Report a Concern

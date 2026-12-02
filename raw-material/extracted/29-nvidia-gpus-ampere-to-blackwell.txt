@@ -1,0 +1,334 @@
+# [29] NVIDIA GPUs, Ampere to Blackwell
+# Original URL: https://lnkd.in/gj3FqNq4
+# Resolved URL: https://www.amcompute.com/blog/nvidia-gpu-generations
+# Content-Type: text/html; charset=utf-8
+
+NVIDIA AI GPU Differences from Ampere to Blackwell | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+Cores, FLOPS, and precision
+Memory
+Die size and multi-die packaging
+Power
+NVLink
+Multi-tenancy (MIG)
+Form factors
+Every generation at a glance
+What comes after Blackwell
+GPU server spec and price sheet
+Specs and new and used price ranges for B300, B200, H200 and H100 servers and NVL72 racks, with sources and a quote check. Get the price sheet
+NVIDIA AI GPU Differences from Ampere to Blackwell
+Illia Kasian , CTO · AC Research
+Mar 10, 2026 · 10 min read
+Ask AI
+Share
+Download
+Pricing GPU servers? Get the price sheet , free by email. Table of Contents
+NVIDIA has shipped four generations of AI accelerators since 2017 (Volta, Ampere, Hopper, and Blackwell), each with architecture changes that matter more than raw TFLOPS. This guide explains what the specs measure, how the generations compare, and which one fits your workload and budget in 2026. Inference tokens per second (MLPerf)
+1,630 *
+4,374 2.7x prior
+12,934 3.0x prior
+Ampere
+2020
+Hopper
+2022
+Blackwell
+2025
+*A100 MLPerf estimate from v3.1 GPT-J ratio [ 1 ]
+The chart above uses MLPerf , an industry-standard benchmark suite run by MLCommons , where vendors submit optimized results on identical models and datasets. Real-world performance varies for several reasons:
+Splitting a model across multiple GPUs makes interconnect bandwidth a bottleneck
+Batch size, sequence length, and quantization strategy all shift which hardware spec matters most
+Software improvements (better kernels, compiler optimizations, serving frameworks like vLLM ) routinely deliver double-digit speedups on the same hardware years after launch
+Cores, FLOPS, and precision
+Where a CPU has 8-64 cores optimized for sequential tasks, a data center GPU has thousands of smaller cores running simultaneously. NVIDIA's data center GPUs have two types. CUDA cores are general-purpose: they handle activation functions and anything that isn't matrix math. Tensor Cores are specialized circuits that multiply entire matrix blocks in a single clock cycle. V100 introduced Tensor Cores in 2017, delivering 5-12x more training throughput than its predecessor, the P100. [ 4 ] NVIDIA V100 Tensor Core GPU Datasheet https://www.nvidia.com/en-us/data-center/v100/
+Matrix multiplication accounts for 80-90% of training and inference compute in modern neural networks, [ 5 ] Ailon et al., "Changing Base Without Losing Pace" (2025) — MatMuls as 80-90% of DNN training/inference compute https://arxiv.org/abs/2503.12211 so everyone compares Tensor Core throughput. That throughput is measured in FLOPS : floating-point operations per second. One FLOP is a single multiply or add to a decimal number. TFLOPS is trillions of FLOPS.
+Precision is how many bits the GPU uses to represent each number. It works like rounding: FP32 stores a number like 3.14159265, FP16 rounds to something like 3.14, and FP8 rounds further to 3.1. Fewer bits mean less accuracy, but the GPU moves less data per operation and fits more operations per cycle. Halving the bits roughly doubles throughput. The tradeoff works because neural networks tolerate rounding: training in 16-bit precision produces the same model quality as 32-bit for most workloads. How each format stores a number Sign Exponent Mantissa
+FP32 32 bits
+Framework default, rarely used for AI compute
+FP16 16 bits
+V100 (2017). Replaced by BF16
+BF16 16 bits
+A100 (2020). Training standard for most LLMs
+FP8 8 bits
+H100 (2022). Inference standard; training proven at scale
+FP4 4 bits
+B200 (2025). Emerging for inference
+Each number is stored in three parts: sign (positive or negative), exponent (how large or small the number can be), and mantissa (how many decimal places it keeps). FP16 shrank the exponent from 8 bits to 5, which limited the range of numbers it could represent and caused training instability. BF16 fixed this by keeping FP32's full 8-bit exponent while cutting the mantissa instead, giving the same numeric range at half the total bits. That tradeoff, less decimal precision but full range, fit what training needs, and BF16 replaced FP16 as the default. New formats historically take 3-4 years from hardware support to widespread adoption. [ 6 ] Epoch AI, "Training Precision" — precision adoption across 272 notable AI models (2008-2025) https://epoch.ai/data-insights/training-precision DeepSeek-V3 validated FP8 training at frontier scale in late 2024. [ 7 ] DeepSeek-V3 Technical Report (2024) — first frontier model trained with native FP8 https://arxiv.org/abs/2412.19437
+The Transformer Engine , introduced on H100, is hardware that automatically switches between FP8 and FP16 during transformer layer computations. It monitors numerical ranges per layer and picks the lowest precision that preserves accuracy, giving near-FP8 throughput with FP16 training quality. [ 8 ] NVIDIA H100 Tensor Core GPU Datasheet https://www.nvidia.com/en-us/data-center/h100/ Blackwell's second-generation Transformer Engine extends this to FP4 for inference.
+NVIDIA publishes two TFLOPS numbers for each GPU: dense and with-sparsity. Neural networks often end up with many zero values in their weight matrices. Structured sparsity , introduced on A100, takes advantage of this: if you force exactly half the values in each small block to be zero, the hardware can skip the zero multiplications entirely and finish twice as fast. The "with-sparsity" TFLOPS number assumes this optimization is active. Not all models qualify, so this article uses the dense (no zeros skipped) numbers. Dense FP16/BF16 Tensor TFLOPS
+V100 Volta 125
+A100 Ampere 2.5x · 312
+H100 Hopper 3.2x · 989
+H200 Hopper 989
+B200 Blackwell 2.3x · 2,250
+B300 Blackwell 1.1x · 2,500
+R200 Rubin 1.6x · 4,000
+125
+312 2.5x
+989 3.2x
+989
+2,250 2.3x
+2,500 1.1x
+4,000 1.6x
+V100
+A100
+H100
+H200
+B200
+B300
+R200
+Volta
+Ampere
+Hopper
+Blackwell
+Rubin
+V100 is FP16; A100 onward is BF16.
+OpenAI trained GPT-3 (175B parameters) on 10,000 V100s at 125 TFLOPS each. [ 9 ] Brown et al., "Language Models are Few-Shot Learners" (2020) — GPT-3 trained on V100 GPUs https://arxiv.org/abs/2005.14165 At H100's 989 TFLOPS, roughly 8x the raw throughput, the same compute budget fits on around 1,200 GPUs. Meta used that headroom differently, training the much larger Llama 3.1 405B on up to 16,384 H100s. [ 10 ] Meta AI, "The Llama 3 Herd of Models" (2024), Llama 3.1 405B trained on up to 16K H100 GPUs https://arxiv.org/abs/2407.21783 Each generation lets you either shrink your cluster or train a bigger model on the same cluster.
+Memory
+GPU memory holds the model (its learned parameters and the data flowing through it during computation). NVIDIA's data center GPUs use HBM (High Bandwidth Memory) : chips stacked vertically on the GPU package for much higher throughput than standard memory. Each HBM generation, HBM2, HBM2e, HBM3, HBM3e, increases both capacity and bandwidth.
+Capacity determines the largest model that fits on one GPU without splitting across multiple GPUs. Bandwidth is how fast data moves from memory to the Tensor Cores. For inference, bandwidth often matters more than raw TFLOPS because the GPU reads the full set of model weights from memory for every token it generates. Each token also requires intermediate computations from all previous tokens. Rather than redo that math every time, the GPU stores those results in a KV cache . The longer the conversation, the larger the cache, and it shares the same memory pool as the model weights. So during inference, capacity and bandwidth both come under pressure. Memory capacity (GB)
+V100 HBM2 32
+A100 HBM2e 2.5x · 80
+H100 HBM3 80
+H200 HBM3e 1.8x · 141
+B200 HBM3e 1.3x · 180
+B300 HBM3e 1.6x · 288
+R200 HBM4 288
+32
+80 2.5x
+80
+141 1.8x
+180 1.3x
+288 1.6x
+288
+V100 HBM2
+A100 HBM2e
+H100 HBM3
+H200 HBM3e
+B200 HBM3e
+B300 HBM3e
+R200 HBM4
+Volta
+Ampere
+Hopper
+Blackwell
+Rubin Memory bandwidth (GB/s)
+V100 HBM2 900
+A100 HBM2e 2.2x · 2,000
+H100 HBM3 1.7x · 3,350
+H200 HBM3e 1.4x · 4,800
+B200 HBM3e 1.7x · 8,000
+B300 HBM3e 8,000
+R200 HBM4 2.8x · 22,000
+900
+2,000 2.2x
+3,350 1.7x
+4,800 1.4x
+8,000 1.7x
+8,000
+22,000 2.8x
+V100 HBM2
+A100 HBM2e
+H100 HBM3
+H200 HBM3e
+B200 HBM3e
+B300 HBM3e
+R200 HBM4
+Volta
+Ampere
+Hopper
+Blackwell
+Rubin
+V100's 32 GB of memory limited single-GPU models to roughly 1-2 billion parameters. A100 raised capacity to 80 GB, 2.5x as much. By late 2023, the bottleneck for large-model inference had shifted from compute to memory bandwidth: H200 exists because of that shift, delivering 76% more bandwidth than H100 with the same compute die. B300 pushed to 288 GB using 12-layer HBM3e stacks. A model too large for one GPU must be split across several, which adds communication overhead. More memory per GPU means more of the model fits on each one, reducing that overhead. Rubin's HBM4 makes the biggest jump on the chart: 22 TB/s, nearly 3x B300. HBM works by stacking memory chips vertically on the GPU package. Previous generations increased bandwidth by adding more of these stacks. HBM4 instead makes each stack's connection to the GPU wider, moving more data per cycle.
+Die size and multi-die packaging
+A die is the physical silicon chip inside the GPU package. The nanometer number (12nm, 7nm, 4nm) is the manufacturing process: smaller means more transistors fit in the same area, giving either more compute or lower power per transistor.
+Bigger dies have more transistors but also more defects per wafer, which pushes manufacturing yield down and cost up. Rather than building one enormous chip, NVIDIA put two dies on a single Blackwell package connected by a 10 TB/s chip-to-chip interconnect (NV-HBI) that makes them appear as a single GPU to software. The package holds 208 billion transistors, up from Hopper's 80 billion on a single die.
+Power
+TDP (thermal design power) is how many watts the GPU draws under load. Every generation has shipped at higher TDP than the last, and that number determines which data centers can physically host your hardware . Power per GPU and per server GPU TDP 8-GPU server draw
+V100 Air 300 W · 5.0 kW
+A100 Air 400 W · 6.5 kW
+H100 Air/liquid 700 W · 10.0 kW
+H200 Air/liquid 700 W · 10.0 kW
+B200 Air/liquid 1,000 W · 13.0 kW
+B300 Liquid 1,400 W · 15.0 kW
+5.0 kW 300 W
+6.5 kW 400 W
+10.0 kW 700 W
+10.0 kW 700 W
+13.0 kW 1,000 W
+15.0 kW 1,400 W
+V100 Air
+A100 Air
+H100 Air/liquid
+H200 Air/liquid
+B200 Air/liquid
+B300 Liquid
+Most data centers built before 2020 support 5-10 kW per rack. A single 8-GPU Blackwell server draws around 13 kW, exceeding that on its own. New AI-optimized facilities provision 40-100+ kW per rack with direct liquid cooling to the chip.
+Air cooling worked for B200 at 1,000W, including NVIDIA's own DGX B200. Liquid cooling enables a higher 1,200W mode on B200. B300 at 1,400W requires liquid cooling in practice.
+Running one 8-GPU B300 server at full load for a year at $0.10/kWh costs roughly $13,000 in power alone, before cooling overhead. A 1,000-GPU cluster's annual power bill can exceed $1 million.
+NVLink
+Training large models means splitting work across GPUs. NVLink is a direct GPU-to-GPU connection that bypasses the CPU, providing much higher bandwidth than the PCIe bus. NVLink bandwidth (GB/s)
+V100 Volta 300
+A100 Ampere 2.0x · 600
+H100 Hopper 1.5x · 900
+H200 Hopper 900
+B200 Blackwell 2.0x · 1,800
+B300 Blackwell 1,800
+R200 Rubin 2.0x · 3,600
+300
+600 2.0x
+900 1.5x
+900
+1,800 2.0x
+1,800
+3,600 2.0x
+V100
+A100
+H100
+H200
+B200
+B300
+R200
+Volta
+Ampere
+Hopper
+Blackwell
+Rubin
+V100's NVLink 2.0 connected up to 8 GPUs in a single server, but clusters scaled poorly beyond 8. A100 added NVSwitch , a dedicated chip that lets all 8 GPUs communicate at full bandwidth without CPU involvement. Blackwell's NVLink 5 doubled bandwidth again to 1.8 TB/s per GPU. A full 8-GPU B200 node communicates at 14.4 TB/s aggregate NVLink bandwidth. At rack scale, NVIDIA's NVL72 configurations connect 72 GPUs in a single NVLink domain, meaning every GPU can communicate directly with every other at full bandwidth.
+Multi-tenancy (MIG)
+MIG (Multi-Instance GPU), introduced on A100, splits a single GPU into up to seven hardware-isolated instances, each with dedicated compute, memory, and bandwidth. Cloud providers use MIG to serve multiple inference customers from one GPU, which drove the unit economics that made GPU cloud profitable. MIG carries forward on H100 and later GPUs.
+Form factors
+NVIDIA ships data center GPUs in two socket types . SXM mounts the GPU directly on a baseboard called HGX , a board that holds all GPUs and their NVLink wiring, with NVLink connections to other GPUs. PCIe is the standard slot found in most servers. SXM delivers higher power limits and full NVLink bandwidth. PCIe versions existed for V100 through H200 at lower TDP. Starting with Blackwell, NVIDIA only ships SXM, except the RTX PRO 6000 Blackwell Server Edition, a PCIe card.
+NVIDIA also ships Blackwell as Grace Blackwell, where a custom Arm CPU and two GPUs sit on a single module with a direct 900 GB/s link replacing PCIe.
+Every generation at a glance
+All specs below are SXM variants with dense TFLOPS.
+V100 A100 H100 H200 B200 B300 R200
+Architecture Volta Ampere Hopper Hopper Blackwell Blackwell Rubin
+Year 2017 2020 2022 2024 2025 2025 2026
+BF16 Tensor 125 TFLOPS* [ 4 ] NVIDIA V100 Tensor Core GPU Datasheet https://www.nvidia.com/en-us/data-center/v100/ 312 TFLOPS [ 11 ] NVIDIA A100 Tensor Core GPU Datasheet https://www.nvidia.com/en-us/data-center/a100/ 989 TFLOPS [ 8 ] NVIDIA H100 Tensor Core GPU Datasheet https://www.nvidia.com/en-us/data-center/h100/ 989 TFLOPS [ 12 ] NVIDIA H200 Tensor Core GPU Datasheet https://www.nvidia.com/en-us/data-center/h200/ 2,250 TFLOPS [ 13 ] NVIDIA DGX B200 Datasheet https://resources.nvidia.com/en-us-dgx-systems/dgx-b200-datasheet ~2,500 TFLOPS 4,000 TFLOPS [ 14 ] NVIDIA Vera Rubin NVL72 Product Page — per-GPU and system specs https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/
+FP8 Tensor - - 1,979 TFLOPS [ 8 ] NVIDIA H100 Tensor Core GPU Datasheet https://www.nvidia.com/en-us/data-center/h100/ 1,979 TFLOPS 4,500 TFLOPS [ 13 ] NVIDIA DGX B200 Datasheet https://resources.nvidia.com/en-us-dgx-systems/dgx-b200-datasheet 5,000 TFLOPS [ 15 ] NVIDIA Developer Blog — Inside NVIDIA Blackwell Ultra: The Chip Powering the AI Factory Era https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/ 17,500 TFLOPS [ 14 ] NVIDIA Vera Rubin NVL72 Product Page — per-GPU and system specs https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/
+FP4 Tensor - - - - 9,000 TFLOPS [ 13 ] NVIDIA DGX B200 Datasheet https://resources.nvidia.com/en-us-dgx-systems/dgx-b200-datasheet 15,000 TFLOPS [ 15 ] NVIDIA Developer Blog — Inside NVIDIA Blackwell Ultra: The Chip Powering the AI Factory Era https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/ 50,000 TFLOPS [ 16 ] NVIDIA Developer Blog — Inside the NVIDIA Rubin Platform: Six New Chips (2026) https://developer.nvidia.com/blog/inside-the-nvidia-rubin-platform-six-new-chips-one-ai-supercomputer/
+Memory 32 GB HBM2 80 GB HBM2e 80 GB HBM3 141 GB HBM3e 180 GB HBM3e 288 GB HBM3e 288 GB HBM4
+Mem BW 900 GB/s 2.0 TB/s 3.35 TB/s 4.8 TB/s 8.0 TB/s 8.0 TB/s 22 TB/s
+NVLink BW 300 GB/s 600 GB/s 900 GB/s 900 GB/s 1.8 TB/s 1.8 TB/s 3.6 TB/s
+TDP 300W 400W 700W 700W 1,000W 1,400W TBD
+*V100 supported FP16, not BF16. The 125 TFLOPS figure is FP16 Tensor Core throughput, listed here for cross-generation comparison.
+The most important column depends on your workload. For training, focus on Tensor Core TFLOPS at your target precision and NVLink bandwidth. For inference, memory capacity and memory bandwidth usually matter more than peak compute.
+What comes after Blackwell
+NVIDIA announced the Rubin platform at CES 2026, with systems available from partners in the second half of 2026. [ 17 ] NVIDIA Rubin Platform Announcement, CES 2026 https://nvidianews.nvidia.com/news/rubin-platform-ai-supercomputer Rubin is a six-chip platform redesign: the Rubin GPU, Vera CPU, NVLink 6 switch, ConnectX-9 network adapter, BlueField-4 data processing unit, and Spectrum-6 Ethernet switch, all designed together. [ 16 ] NVIDIA Developer Blog — Inside the NVIDIA Rubin Platform: Six New Chips (2026) https://developer.nvidia.com/blog/inside-the-nvidia-rubin-platform-six-new-chips-one-ai-supercomputer/
+Compute and precision. Rubin moves to TSMC 3nm and delivers roughly 50,000 FP4 TFLOPS, about 3.3x B300. [ 18 ] ServeTheHome, "NVIDIA Launches Next-Generation Rubin AI Compute Platform at CES 2026" https://www.servethehome.com/nvidia-launches-next-generation-rubin-ai-compute-platform-at-ces-2026/ Where Blackwell introduced FP4 as an emerging inference format, Rubin is designed around FP4.
+Memory. Rubin is the first generation with HBM4, jumping to 22 TB/s bandwidth, nearly 3x B300's 8 TB/s. As covered above, Blackwell's compute often outpaces its memory feed during inference. HBM4 closes that gap.
+Die. Rubin Ultra, planned for 2027, doubles from two compute dies to four per package, with 1 TB of HBM4e. [ 19 ] The Next Platform, "Nvidia Draws GPU System Roadmap Out To 2028" (March 2025) https://www.nextplatform.com/2025/03/19/nvidia-draws-gpu-system-roadmap-out-to-2028/
+NVLink. NVLink 6 doubles bandwidth again to 3.6 TB/s per GPU. Rubin ships as the Vera Rubin NVL72 (72 GPUs in a single NVLink 6 domain) and the HGX Rubin NVL8 (8-GPU server board for x86 platforms, same form factor as HGX Blackwell). [ 17 ] NVIDIA Rubin Platform Announcement, CES 2026 https://nvidianews.nvidia.com/news/rubin-platform-ai-supercomputer [ 18 ] ServeTheHome, "NVIDIA Launches Next-Generation Rubin AI Compute Platform at CES 2026" https://www.servethehome.com/nvidia-launches-next-generation-rubin-ai-compute-platform-at-ces-2026/
+References
+MLCommons MLPerf Inference v3.1 Results — NVIDIA A100 and H100 GPT-J submissions
+MLCommons MLPerf Inference v5.0 Results (April 2025)
+NVIDIA Blackwell Ultra Sets New Inference Records in MLPerf v5.1 (September 2025)
+NVIDIA V100 Tensor Core GPU Datasheet
+Ailon et al., "Changing Base Without Losing Pace" (2025) — MatMuls as 80-90% of DNN training/inference compute
+Epoch AI, "Training Precision" — precision adoption across 272 notable AI models (2008-2025)
+DeepSeek-V3 Technical Report (2024) — first frontier model trained with native FP8
+NVIDIA H100 Tensor Core GPU Datasheet
+Brown et al., "Language Models are Few-Shot Learners" (2020) — GPT-3 trained on V100 GPUs
+Meta AI, "The Llama 3 Herd of Models" (2024), Llama 3.1 405B trained on up to 16K H100 GPUs
+NVIDIA A100 Tensor Core GPU Datasheet
+NVIDIA H200 Tensor Core GPU Datasheet
+NVIDIA DGX B200 Datasheet
+NVIDIA Vera Rubin NVL72 Product Page — per-GPU and system specs
+NVIDIA Developer Blog — Inside NVIDIA Blackwell Ultra: The Chip Powering the AI Factory Era
+NVIDIA Developer Blog — Inside the NVIDIA Rubin Platform: Six New Chips (2026)
+NVIDIA Rubin Platform Announcement, CES 2026
+ServeTheHome, "NVIDIA Launches Next-Generation Rubin AI Compute Platform at CES 2026"
+The Next Platform, "Nvidia Draws GPU System Roadmap Out To 2028" (March 2025)
+Get the GPU server spec and price sheet
+Specs and new and used price ranges for B300, B200, H200 and H100 servers and NVL72 racks, with sources and a quote check. XLSX, free by email.
+Work email Get the price sheet
+We may email you about this price sheet . We don't share your email.
+Frequently Asked Questions
+What is the difference between the H100 and B200?
+B200 (Blackwell) delivers roughly 2.3x the BF16 Tensor TFLOPS of the H100 (2,250 vs 989), 2.4x the memory bandwidth (8.0 vs 3.35 TB/s), and 2x the NVLink bandwidth (1.8 vs 0.9 TB/s). B200 draws 1,000W compared to H100's 700W and can require liquid cooling at full power.
+What is the Transformer Engine on NVIDIA GPUs?
+The Transformer Engine, introduced on H100, is hardware that automatically switches between FP8 and FP16 during transformer layer computations. It monitors numerical ranges per layer and picks the lowest precision that preserves accuracy, so it delivers near-FP8 throughput with FP16 training quality. Blackwell's second-generation Transformer Engine extends this to FP4 for inference.
+Why does memory bandwidth matter more than TFLOPS for inference?
+For inference, the GPU reads the full set of model weights from memory for every token it generates. Each token also requires intermediate computations from all previous tokens, stored in a KV cache that shares the same memory pool as the model weights. Both capacity and bandwidth are under pressure at the same time. H200 exists because of this shift: it delivers 76% more bandwidth than H100 with the same compute die.
+What comes after Blackwell?
+NVIDIA announced the Rubin platform at CES 2026, with systems available from partners in the second half of 2026. Rubin moves to TSMC 3nm and delivers roughly 50,000 FP4 TFLOPS, about 3.3x B300. It is the first generation with HBM4, which lifts bandwidth to 22 TB/s, nearly 3x B300's 8 TB/s.
+Buying GPU servers?
+Buy and own NVIDIA B300, B200 or H200 servers in a U.S. data center. We source, set up and run your GPU cluster for flat fees, with no cut of your hardware. See managed deployments
+Or try the GPU resale value calculator .
+Share LinkedIn X Facebook
+Written by
+Illia Kasian , CTO
+Illia leads engineering at American Compute. Previously a founding engineer at a YC-backed insurance carrier and an ML engineer building fraud detection systems at scale. His background includes machine learning, full-stack development, and infrastructure engineering across insurance and defense technology.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

@@ -1,0 +1,259 @@
+# [15] How to finance a GPU cluster
+# Original URL: https://lnkd.in/gW4Evga8
+# Resolved URL: https://www.amcompute.com/blog/how-to-finance-a-gpu-cluster
+# Content-Type: text/html; charset=utf-8
+
+How to Finance a GPU Cluster | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+The formula
+Raising the equity
+How to structure the deal
+The deal timeline
+How mezzanine fills the gap
+Why utilization determines everything
+What goes wrong
+References
+Raising debt for a GPU cluster?
+Get your project seen by our 50+ partner lenders. Clusters up to $500M, global. Get GPU financing
+How to Finance a GPU Cluster
+Bernie Margulies , CEO · AC Research
+Apr 5, 2026 · 13 min read
+Ask AI
+Share
+Download
+Raising debt for a GPU cluster up to $500M? Get GPU financing Table of Contents
+Are you a borrower? Here’s GPU Financing 101 , our guide for borrowers .
+GPU cluster financing resembles a repeatable formula: raise 30-40% in equity (investor capital) and borrow the other 60-70% (lender capital) through a special purpose vehicle (SPV). At the $5M-$100M range, GPU-backed term loans from small boutique lenders and private credit funds are the standard instrument. Three variables determine your terms: deal structure, projected utilization, and how you layer equity, senior debt, and mezzanine to close the gap.
+Key numbers , April 2026
+70-30 LTV is common: the lender wants the operator to have 30% equity and 70% debt, and first-time operators with no track record may need 40%+ equity.
+Lenders want monthly GPU revenue to exceed monthly debt service by at least 1.2-1.5x, the debt service coverage ratio (DSCR).
+Breakeven for a financed cluster sits at roughly 75-80% utilization, once colocation and running costs are counted in full.
+Interest rates for GPU-backed term loans are typically 15% for less experienced operators, but lower for operators with a track record and contracted revenue; loan periods run 3 to 5 years.
+The formula
+Every GPU cluster deal at the sub-$100M scale, whether you're a neocloud, an independent compute provider, or a startup building inference infrastructure, follows the same pattern:
+The operator forms an SPV.
+The operator raises equity.
+The operator procures hardware and data center space with a downpayment.
+The operator secures compute offtake contracts (agreements where customers commit to purchasing a set amount of compute over a fixed period).
+The operator borrows for the rest of the hardware cost using the SPV's assets and offtake contracts as collateral.
+The same form of financing has become popular in the past 20 years for other private credit deals. CoreWeave raised $7.5 billion in debt from Blackstone in May 2024 using this structure. [ 1 ] CNBC, "AI startup CoreWeave raises $7.5 billion in debt, Blackstone leads" (May 2024) https://www.cnbc.com/2024/05/17/ai-startup-coreweave-raises-7point5-billion-in-debt-blackstone-leads.html
+The chicken-and-egg problem Each side waits for another
+Investors want to know lenders will fund this.
+Equity Investors
+Customers expect funding/traction first.
+Debt Lenders
+Lenders want customer contracts signed.
+Offtake Customers
+Equity Investors
+Investors want to know lenders will fund this.
+Debt Lenders
+Lenders want customer contracts signed.
+Offtake Customers
+Customers expect funding/traction first. Back to equity.
+Illustrative.
+How much equity you need depends on how much debt you can raise. How much debt you can raise depends on your offtake contracts. And customers only sign offtake contracts if they take your project seriously.
+You solve this by getting soft commitments from all sides before hardening them: LOIs (letters of intent) or term sheets from customers, lenders, and equity investors.
+Raising the equity
+Equity is the first-loss dollar in the financing stack. Whether it's cash supplied by the operator, or investments from investors, it has no collateral protection. If the GPU cluster goes bankrupt, equity doesn't get paid back from the sale of any collateral. It only earns any profits from the project after the debt is repaid, so it has a longer payback horizon than lenders.
+But equity gets the highest potential returns, even if they're not fixed. Sources for equity at the $5M-$100M scale include private equity, family offices, high-net-worth individuals, or strategic investors (who plan to use the GPUs for their own business). Lambda raised $480 million in equity in February 2025, then another $1.5 billion in November 2025, in part to support the debt capacity needed for its GPU fleet expansion. [ 2 ] CNBC, "AI cloud startup Lambda raises $480 million in new round, Nvidia among investors" (February 2025) https://www.cnbc.com/2025/02/19/ai-cloud-startup-lambda-raises-480-million-in-new-round-nvidia-among-investors.html [ 3 ] Reuters, "Lambda raises $1.5 billion in equity financing at $4.4 billion valuation" (November 2025) https://www.reuters.com/technology/lambda-raises-15-billion-equity-financing-44-billion-valuation-2025-11-20/
+At 80% utilization (% of time the cluster is generating revenue) on a 1,024-GPU cluster, equity investors only get their money back, about 1.0x MOIC (multiple on invested capital) over 5 years at October 2026 hardware costs, rental rates and colocation prices. They earn about 1.6x at 90% utilization and need about 97% to double their money. Below about 79% utilization, interest payments and operating costs exceed the revenue the cluster generates while the loan runs, and equity investors absorb those losses first. That is why lenders want most of the capacity under contract before they fund.
+Strategic equity
+A customer can put in equity in exchange for reserved capacity at a discount. If things are delayed, the customer is more patient because they're an investor and want the project to succeed. It also gives the lender confidence with a built-in offtake commitment.
+How much equity is enough
+70-30 LTV (loan-to-value, the ratio of the loan amount to the hardware cost ) is common. The lender wants the operator to have 30% equity and 70% debt. Operators with existing clusters and operating history can push to 75-25 LTV or more. First-time operators with no track record may need 40%+ equity. Why lenders insist on equity If the operator's vehicle fails, the equity takes the first loss. Loss 0 %
+Equity
+$23.7M
+Lender
+$55.3M
+A $79M cluster financed 70/30. Illustrative.
+The equity buffers the lender. If the operator can't pay back the loan, equity investors absorb losses first. The lender only loses money once all the equity is wiped out. More equity means more cushion before the lender is exposed.
+The equity raised pays for the hardware downpayment and also needs to cover operating losses until the cluster is cash-flow positive. Loan covenants strictly prohibit the loan from being used for non-hardware expenses such as salaries, admin, insurance, and software. Lenders enforce this because operating expenses are hard to audit and don't produce seizable collateral; they want every dollar of the loan going into revenue-generating hardware they can repossess.
+For a 1,024-GPU B200 cluster at 70% LTV, the hardware equity is roughly $25M (30% of the $79M capex, plus a 3% origination fee, the one-time cost the lender charges to underwrite and close the deal). Storage nodes, colocation setup and deposit, and closing costs add $2.5M at closing, for $27.8M. And at 80% utilization the cluster loses money every month the loan runs, so our modeling puts total cash needed at about $38M. The extra $10M covers operating losses until the loan is paid off.
+How to structure the deal
+A special purpose vehicle (SPV) or special purpose entity (SPE) is a standalone legal entity that holds the GPU hardware, the compute contracts, and the debt.
+It isolates the cluster from the operator's other liabilities and businesses. If the operator goes bankrupt, the lender's claim on the SPV assets is protected. CoreWeave uses this structure through entities like Compute Acquisition Co. IV, LLC, a Delaware limited liability company. [ 4 ] SEC EDGAR, CoreWeave Compute Acquisition Co. IV, LLC credit agreement filings (2024-2025) https://www.sec.gov/Archives/edgar/data/1769628/000119312525044231/d899798dex1013.htm
+The lender has a security interest in the GPUs (a UCC Article 9 filing in the U.S.). [ 5 ] Cornell Law School, Legal Information Institute, "U.C.C. Article 9 - Secured Transactions" https://www.law.cornell.edu/ucc/9 Each GPU is identifiable by serial number, and the lender records a lien (ability to seize the hardware) against all hardware in the SPV. The offtake contracts are assigned to the lender as collateral as well. If payments stop, the lender can seize the hardware and resell the customer contracts. [ 6 ] Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025) https://www.lexology.com/library/detail.aspx?g=71bf28ab-ce78-46ba-be78-9c9a09464767
+Delayed draw term loans
+Hardware arrives in tranches rather than all at once. A DDTL (delayed draw term loan) lets you draw capital as servers arrive and get racked. You do not pay interest on capital you have not drawn yet. Nscale signed a $1.4 billion DDTL in February 2026 structured this way. [ 7 ] Nscale, "$1.4bn Delayed Draw Term Loan Backed by GPUs" press release (February 2026) https://www.nscale.com/press-releases/nscale-signs-1-4bn-delayed-draw-term-loan [ 8 ] Proskauer Rose LLP, "Private Credit Explained: Delayed Draw Term Loans" (2024) https://www.proskauer.com/alert/private-credit-explained-delayed-draw-term-loans
+For a 1,024-GPU cluster, hardware might arrive in 3 tranches over several months. You draw capital as each batch arrives and gets racked. Drawing per tranche reduces the interest cost compared to drawing everything upfront. Delayed draws save money A $50M loan at 15%. With delayed draws you only pay interest on capital you've drawn, and lenders put less capital at risk. DDTL Lump-sum loan
+Interest over 12 months
+$5.8M
+$25.0M at M 0 $15.0M at M 4 $10.0M at M 8
+$0
+$2M
+$4M
+$6M
+$8M
+Lump sum $7.5M
+M 0 M 4 M 8 M 12
+Illustrative.
+Bridge financing
+Lenders sometimes require bridge financing to cover the 90 days between hardware payment and installation. A bridge lender pays for the hardware. Once the servers are racked and operational, the main lender pays off the bridge lender.
+Bridge loans carry higher interest rates than the main term loan because they are higher risk. If the installation fails, the main lender can refuse to pay off the bridge lender. For operators who cannot tie up equity in hardware deposits for months while waiting on deployment, bridge financing can keep a project moving.
+What lenders require
+Lenders want offtake contracts covering at least 1x debt service (the monthly repayments of the loan's principal and interest). They want a deployment timeline with milestones, and audited financials if the borrower is established, or detailed projections if not. They'll also want property insurance on the hardware , with themselves named as loss payee. If you have the offtake and the equity and need the lenders, we introduce operators to our network: see GPU financing .
+Most importantly, the lender will want monthly GPU revenue to exceed monthly debt service by at least 1.2-1.5x, the debt service coverage ratio (DSCR). If your revenue is not enough to cover the debt service, and deployment timelines are hard to hit (especially if you have a limited track record), the lender will not move ahead with the loan. Tools like residual value insurance can help get them over the line, but that depends on the deal.
+Interest rates for GPU-backed term loans are typically 15% for less experienced operators, but lower for operators with a track record and contracted revenue. Loans are written with simple amortization (equal payments over the term), with periods of 3 to 5 years.
+OEM financing
+Many OEMs have financing arms that can provide equipment loans directly. Dell has Dell Financial Services , Cisco has Cisco Capital , HPE has HPE Financial Services , and Lenovo has Lenovo Financial Services . These programs can offer competitive rates because the OEM can already value the hardware. They can repossess, refurbish, and resell it through their own certified pre-owned channels if the borrower defaults.
+Smaller operators often struggle to get on their radar and pass their diligence requirements, but for those who qualify it can be a straightforward path to financing.
+The deal timeline
+Most workstreams in a GPU cluster deal run in parallel. Deal timeline Typical 1,024-GPU cluster from first investor meeting to first revenue.
+Equity raise Offtake contracts Colo / space Procurement Debt raise Hiring Deploy + ramp
+M 0 M 1 M 2 M 3 M 4 M 5 M 6
+Equity raise Months 0 – 3
+Pitch investors, negotiate terms, close funding round. Requires customer LOIs and indicative debt term sheet to show the full capital stack is realistic.
+Illustrative.
+Six workstreams run in parallel from month zero. Equity and offtake start simultaneously because each needs the other: investors want proof of customer demand, and customers want proof that the operator can deliver.
+Colocation and procurement start within weeks, using the initial equity raised as an equity downpayment to place hardware orders and sign a lease. Both need to be settled early enough or the deployment window slips.
+Debt closes after equity is committed and offtake contracts are signed.
+How mezzanine fills the gap
+You're raising $100M. Lenders cap at 60-70% LTV, meaning they'll only lend 60-70% of the total hardware cost. Equity investors want to minimize their check, and you can only raise 10% in equity.
+Mezzanine fills the remaining 20-30%. Mezzanine debt, sometimes called subordinated debt or junior debt, sits between the main lender (senior debt) and equity in the capital stack. In a default scenario where the operator goes bankrupt, the senior lender gets paid first, the mezzanine lender second, and equity last. The higher risk means higher return: 15-20% interest for mezzanine versus 12-15% for senior debt. [ 9 ] Wall Street Prep, "Mezzanine Financing: Definition and Debt Characteristics" https://www.wallstreetprep.com/knowledge/mezzanine-financing/ Capital stack of a $100M cluster
+Senior debt $ 70 M 70%
+Mezzanine $ 20 M 20%
+Equity $ 10 M 10%
+Senior debt
+$ 70 M
+70%
+Mezzanine
+$ 20 M
+20%
+Equity
+$ 10 M
+10%
+Illustrative.
+When mezzanine does not make sense
+If total debt service (monthly loan payments of the senior + mezzanine) exceeds the revenue the cluster generates, the deal is not sustainable. The mezzanine tranche (portion of the financing stack) only works when the operator has enough margin at realistic utilization rates to service both tranches of debt and still cover operating costs.
+Mezzanine lenders often behave like venture debt lenders and require warrants. A warrant is the right to buy equity at a set strike price, exercisable when the lender chooses.
+"10% warrant coverage" means warrants worth 10% of the loan principal. On a $7M mezzanine tranche, that is $700,000 of equity rights at the strike price. If the equity triples in value, the lender captures roughly $1.4M in upside on top of the 15-20% interest.
+Why utilization determines everything
+Lenders underwrite the revenue stream as much as, if not more than, the hardware. GPU clusters have high fixed costs: hardware payments, colocation fees, power minimums, insurance. The additional cost to run one more GPU-hour is close to zero. Utilization becomes the biggest lever on unit economics.
+Breakeven for a financed cluster sits at roughly 75-80% utilization. Below that, the operator cannot cover debt service plus operating costs. Above that, the margin expands quickly. On a 1,024-GPU cluster, 55% utilization loses $736,000 per month and 85% makes $361,000 per month. Monthly cash flow by utilization rate
+Revenue OpEx Senior debt Mezzanine
+$0
+$1.0M
+$2.0M
+$3.0M
+85% utilization
++ $361K
+profit /mo
+70% utilization
+− $187K
+loss /mo
+55% utilization
+− $736K
+loss /mo
+Rate $4.89/GPU-hr (October 2026 B200 reserved median). OpEx $699K a month ($683/GPU): colocation with power at $280 per kW, parts, remote hands, bandwidth, insurance and staff. Senior: $50M at 10%. Mezzanine: $12M at 18%. Both 3-year amortizing. Assumes $77K/GPU all-in cluster cost.
+How lenders evaluate utilization
+Lenders look at three things. First, contract backlog: committed revenue from signed compute agreements. Second, historical utilization on the borrower's existing clusters, if any. Third, demand letters or LOIs from prospective customers. A cluster with 60-70% of capacity under signed contracts is fundable.
+Reserved instances, where the customer pays whether they use the GPUs or not, and take-or-pay contracts, where the customer commits to a minimum spend per month, are the preferred contract types for lenders.
+On-demand revenue is real but lenders discount it heavily. A cluster with 100% on-demand has weaker contract coverage and will get lower LTV and higher interest rates.
+What goes wrong
+Demand evaporates: If committed capacity gets cancelled or contracts are not renewed, the offtake backing the debt evaporates. This can happen when timelines slip, which lets customers walk since most compute contracts have delivery deadlines. Lenders mitigate this by limiting customer concentration. A single customer representing more than 40% of revenue is a yellow flag. The lenders can also check the customer's creditworthiness and financials.
+The facility or hardware is not ready: If the site isn't ready on time, or the hardware doesn't arrive on time, the cluster cannot be deployed and generate revenue. Our two-page guide to deployment and schedule risk covers where the months go and what to check before funding.
+Market prices compress: If market rates fall faster than expected, your existing reserved contracts are the lifeline. When those contracts expire, you may have to renegotiate at whatever the market will bear.
+Over-leverage: Stacking senior and mezzanine debt too aggressively means even small utilization drops blow through cash reserves.
+References
+CNBC, "AI startup CoreWeave raises $7.5 billion in debt, Blackstone leads" (May 2024)
+CNBC, "AI cloud startup Lambda raises $480 million in new round, Nvidia among investors" (February 2025)
+Reuters, "Lambda raises $1.5 billion in equity financing at $4.4 billion valuation" (November 2025)
+SEC EDGAR, CoreWeave Compute Acquisition Co. IV, LLC credit agreement filings (2024-2025)
+Cornell Law School, Legal Information Institute, "U.C.C. Article 9 - Secured Transactions"
+Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025)
+Nscale, "$1.4bn Delayed Draw Term Loan Backed by GPUs" press release (February 2026)
+Proskauer Rose LLP, "Private Credit Explained: Delayed Draw Term Loans" (2024)
+Wall Street Prep, "Mezzanine Financing: Definition and Debt Characteristics"
+Raising debt for a GPU cluster?
+Get your project seen by our 50+ partner lenders. Clusters up to $500M, global. Get GPU financing
+Larger, or outside the U.S.? Get in touch See the GPU financing calculator Your cash , offtake, and loan structure. Open the calculator
+Frequently Asked Questions
+How much equity do you need to finance a GPU cluster?
+70-30 LTV is common: the lender wants to see 30% equity and 70% debt. Operators with existing clusters and operating history can push to 75-25 LTV or more. First-time operators with no track record may need 40%+ equity. For a 1,024-GPU B200 cluster at 70% LTV, the hardware equity is roughly $25M (30% of the $79M capex, plus the origination fee), plus about $2.5M of one-time costs at closing. At 80% utilization the cluster loses money while the loan runs, so total cash needed is closer to $38M.
+What utilization rate do you need to break even on a financed GPU cluster?
+Breakeven for a financed cluster sits at roughly 75-80% utilization once colocation, power and running costs are counted in full. Below that, the operator cannot cover debt service plus operating costs. Above that, the margin expands quickly. The difference between 55% and 85% utilization on a 1,024-GPU cluster is the difference between losing $736,000 per month and making $361,000 per month.
+What is an SPV and why is it used in GPU financing?
+A special purpose vehicle (SPV) is a standalone legal entity that holds the GPU hardware, the compute contracts, and the debt. It isolates the cluster from the operator's other liabilities and businesses. If the operator goes bankrupt, the lender's claim on the SPV assets is protected. CoreWeave uses this structure through entities like Compute Acquisition Co. IV, LLC.
+What is a delayed draw term loan (DDTL) and why use one for GPU financing?
+Hardware arrives in tranches. A DDTL lets you draw capital as servers arrive and get racked. You do not pay interest on capital you have not drawn yet. For a 1,024-GPU cluster, hardware might arrive in 3 tranches over several months. Drawing capital as each batch arrives reduces the interest cost dramatically compared to drawing everything upfront. Nscale signed a $1.4 billion DDTL in February 2026 structured this way.
+Get the GPU Modeling + Loan vs Lease
+An editable spreadsheet comparing a GPU loan and a full-payout lease, each with and without residual value insurance: cash at closing, payments, total cost to own and coverage. XLSX, free by email.
+Work email Get the spreadsheet
+We may email you about this spreadsheet . We don't share your email.
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

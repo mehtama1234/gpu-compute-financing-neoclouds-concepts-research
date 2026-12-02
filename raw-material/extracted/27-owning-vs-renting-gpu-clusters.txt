@@ -1,0 +1,230 @@
+# [27] Owning vs renting GPU clusters
+# Original URL: https://lnkd.in/gnvVSpng
+# Resolved URL: https://www.amcompute.com/blog/tco-own-vs-rent-gpu-clusters
+# Content-Type: text/html; charset=utf-8
+
+Total Cost: Owning vs Renting GPU Clusters | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+Side-by-side comparison
+Option 1: Own and operate
+Option 2: Long-term reserved
+Option 3: On-demand
+Option 4: Hybrid
+What the options miss
+Utilization is the single biggest variable
+How to decide
+GPU server spec and price sheet
+Specs and new and used price ranges for B300, B200, H200 and H100 servers and NVL72 racks, with sources and a quote check. Get the price sheet
+Total Cost: Owning vs Renting GPU Clusters
+Bernie Margulies , CEO · AC Research
+Mar 31, 2026 · 7 min read
+Ask AI
+Share
+Download
+Pricing GPU servers? Get the price sheet , free by email. Table of Contents
+Enterprises running AI workloads have four ways to access GPU compute: (i) own the hardware, (ii) lock in a long-term reserved contract, (iii) rent on-demand by the hour, or (iv) do a hybrid of the first three options. For most, the decision comes down to optionality, how badly you need to have the option of accessing compute, and utilization, the percent of time you're using the GPUs. Ownership wins when utilization stays above roughly 60% over three years. Otherwise, you're paying for capacity you're not using. Most enterprises have trouble projecting utilization at the planning stage, so renting or a hybrid approach is often the safer bet.
+Side-by-side comparison
+All four approaches use the same cluster: 256 NVIDIA B200 GPUs, 32 servers, air-cooled, colocated in Texas, three-year horizon. Later sections list the other assumptions behind them. [ 1 ] American Compute internal research on GPU TCO (2026) [ 2 ] B200 Cloud Pricing: Compare 22+ Providers, GetDeploying (2026) https://getdeploying.com/gpus/nvidia-b200 3-year cost by deployment approach Utilization 80 %
+Own the cluster
+$28.0M Long-term
+$30.2M On-demand
+$37.4M Hybrid
+$28.4M
+Bare metal B200 On-demand 1yr reserved
+March 2026 $6.94 $4.49
+256 B200 GPUs over three years. Hybrid owns 128 GPUs and rents the rest on demand.
+Option 1: Own and operate
+Buy the hardware, put it in a data center, and run it yourself.
+The 256-GPU cluster costs ~$20M in hardware. The total cost of ownership (TCO) over three years with a loan, operating costs and one-time setup costs is $28.0M. Amortized over the 3-year nameplate capacity of 6.73M GPU-hours (256 GPUs x 8,760 hrs x 3 yrs), that works out to about $4.16 per GPU-hour. At 80% actual utilization, each hour the cluster runs costs about $5.21.
+Most enterprises get a loan that covers ~70% of the hardware cost. The lender has a lien on the hardware and can seize the GPUs if you stop paying. You still need 30% of the hardware cost, ~$6.3M with the origination fee, plus about $0.7M of storage nodes, colocation setup and deposit, and closing costs, in cash, and you need to be ready to pay monthly loan repayments (debt service) of ~$478K.
+Operating costs include electricity, data center fees, staff, insurance, and more. You can also go with certain service providers who can manage the cluster on your behalf for a similar cost. These providers can also help you with securing the loan and procuring the hardware.
+Assumptions behind the $28.0M ownership TCO
+CapEx
+GPU cost (all-in) $77,000/GPU
+Cluster hardware $19,712,000
+Residual value (yr 3) 15% ($2,957,000). If 0%, TCO rises to $31.0M
+Financing
+LTV 70%
+Interest rate 15% annual
+Term 3 years, fully amortizing
+Origination fee 3%
+Equity to close $6,328,000
+One-time costs $689,000 (storage nodes, colo setup and deposit, closing)
+Monthly debt service ~$478,000
+Annual OpEx
+Electricity $318K/yr ($0.07/kWh, 1.35 PUE)
+Colocation $968K/yr ($315/GPU/month, $280 per kW with power)
+Infrastructure engineer $150K/yr
+Admin $50K/yr
+Insurance $148K/yr (0.75% of hardware)
+Parts and spares $296K/yr (1.5% of hardware)
+Remote hands $173K/yr ($450/server/month)
+Bandwidth and software $144K/yr ($375/server/month)
+Annual total ~$2,246,000 How the $28.0M ownership TCO builds up
+$0
+$10M
+$20M
+$30M
+$19.7M
+$3.8M
+$6.7M
+$689K
+−$3.0M
+$28.0M
+Hardware Financing OpEx (3yr) One-time Residual Total TCO
+256 B200 GPUs over three years. Illustrative.
+Hardware + financing + OpEx (3 yr) − residual
+= $28.0M
+Amortized GPU/hr $4.16/GPU-hr
+Option 2: Long-term reserved
+Sign a contract at a discounted rate to on-demand. Most customers are only willing to commit to one year, though providers will sell two- and three-year terms. You pay for the full term whether you use the capacity or not, as long as the provider delivers the compute on time. Same economic structure as owning, minus the upfront spend and operations burden. [ 3 ] CoreWeave Cloud Pricing (2026) https://www.coreweave.com/pricing
+Depending on the provider, you might or might not skip a 3-month procurement and deployment ramp. Regardless, you avoid upfront capital and an operations team.
+The tradeoff is you pay for 100% of reserved capacity whether utilization is 50% or 95%. If your workload is variable, you are subsidizing idle time at a higher rate than ownership. Reserved GPUs sitting idle at $4.49/hr cost you more than owned GPUs sitting idle at about $4.16/hr, and you also give up the residual value of the hardware.
+The rate is locked for the contract term. That protects you if pricing rises but penalizes you if rates drop.
+6,727,680 GPU-hours x $4.49/hr
+= $30.2M
+GPU/hr rate $4.49/GPU-hr
+Option 3: On-demand
+Pay by the hour, the most expensive option. [ 4 ] Lambda AI Cloud Pricing (2026) https://lambda.ai/pricing
+Pricing can spike. Rates move with GPU supply and demand. Capacity is not guaranteed either. During supply crunches, on-demand availability tightens and providers prioritize reserved customers.
+6,727,680 GPU-hours x 80% utilization x $6.94/hr
+= $37.4M
+Amortized GPU/hr $5.55/GPU-hr
+Option 4: Hybrid
+In theory, run a base cluster for steady-state workloads and add on-demand for peaks and experiments (the model assumes the on-demand half runs ~60% of the time). The base can be owned hardware or a long-term reserved contract. Doing long-term reserved would increase base costs from ~$14.3M to ~$15.1M, about 5% more for much less complexity.
+In practice, few enterprises do this. Most buy or reserve a fixed block of compute and sit on it, treating GPU capacity like a strategic reserve rather than optimizing for utilization.
+The hardest part is that many AI workloads are not easily split into base and on-demand, and splitting them costs extra hours and engineering effort.
+Own 128 GPUs, 3-yr TCO
+= $14.3M
+Burst 128 on-demand: 2,018,304 GPU-hours x $6.94/hr
+= $14.0M
+Total $28.4M
+Amortized GPU/hr $4.21/GPU-hr
+What the options miss
+Taxes, shared storage, and other unforeseen costs are excluded. These add $10-30K/month to owned and hybrid scenarios.
+GPU infrastructure talent is scarce. The $150K/year engineer in the TCO is hard to hire and expensive to get wrong.
+Procurement takes 8-12 weeks, or often longer. Neoclouds deliver in days or minutes.
+Owners can rent out idle capacity through bare-metal providers or private marketplaces, offsetting costs during low-utilization periods. The TCO analysis assumes zero revenue from idle GPUs.
+Utilization is the single biggest variable
+Ownership beats on-demand above ~60% utilization. Long-term reserved beats on-demand at ~65%. Own vs. long-term vs. on-demand Three-year cost by average utilization. Owning wins above 60%.
+Utilization 60 %
+$ 20 M
+$ 30 M
+$ 40 M
+$ 50 M
+40 % 80 % 90 % 100 % 60 % 65 %
+Own
+$28.0M
+Long-term
+$30.2M
+On-demand
+$28.0M
+256 B200 GPUs over three years at $6.94 on demand and $4.49 one-year reserved (October 2026 neocloud medians, American Compute GPU cloud price survey). The cost axis starts at $15M.
+Long-term reserved always costs more than ownership in the chart. But you need to tie up $7M in a down payment and setup costs or have a lender take a lien (be able to seize the hardware). You don't staff an operations team. And a 1-year reservation lets you choose whether to renew. A 3-year equipment loan means you're locked in regardless.
+How to decide Which deployment approach fits? Question 1 of 4
+1
+Will average utilization exceed 60%?
+Yes No
+Precautionary demand: You might need to buy compute before current utilization is fully known, because the cost of not having compute during a shortage is too high.
+Utilization confidence: If you can sustain above ~60% utilization over three years, ownership wins. Or if you're desperate for compute and you expect it'll continue to be a scarce resource, then ownership wins.
+Ops capability: The cost analysis allocates $150K/year for one infrastructure engineer. That assumes you can find one. You'll likely need to find a service provider to help you manage the cluster.
+Capital access: Ownership requires you to bring 30% of total hardware costs to unlock the loan, assuming you're qualified to get such a loan and have the confidence to support the loan payments. If that capital is better deployed elsewhere in the business, renting approaches preserve cash while still getting GPU capacity.
+Technology risk tolerance: NVIDIA now ships a new GPU generation about every year. By 2029, B200 will be at least three generations old. Ownership locks you into one specific GPU model. Reserved and on-demand contracts let you move to newer hardware when the provider refreshes their fleet.
+References
+American Compute internal research on GPU TCO (2026)
+B200 Cloud Pricing: Compare 22+ Providers, GetDeploying (2026)
+CoreWeave Cloud Pricing (2026)
+Lambda AI Cloud Pricing (2026)
+Get the GPU server spec and price sheet
+Specs and new and used price ranges for B300, B200, H200 and H100 servers and NVL72 racks, with sources and a quote check. XLSX, free by email.
+Work email Get the price sheet
+We may email you about this price sheet . We don't share your email.
+Frequently Asked Questions
+How much does it cost to own a 256-GPU B200 cluster for 3 years?
+The 256-GPU cluster costs ~$20M in hardware. The total cost of ownership over three years with a loan and operating costs is $28.0M, including about $0.7M of one-time setup costs. At 80% utilization, that works out to about $5.21 per GPU-hour actually used. Most enterprises get a loan covering ~70% of hardware cost. You still need about $7M in cash and monthly loan repayments of ~$478K.
+At what utilization rate does owning GPU hardware become cheaper than renting?
+For a 256 NVIDIA B200 GPU cluster, air-cooled and colocated in Texas over a three-year horizon (as of October 2026): ownership becomes cheaper than renting on demand above roughly 60% utilization, depending on the specific GPU model, cluster size, power and cooling configuration, and prevailing cloud rates. Below that, you are paying for capacity you are not using. Most enterprises have trouble projecting utilization at the planning stage, which is why renting or a hybrid approach is often the safer bet.
+What is the difference between long-term reserved and on-demand GPU pricing?
+For B200 GPUs as of October 2026, long-term reserved means signing a contract at a discounted rate ($4.49/GPU-hour for one year) versus on-demand ($6.94/GPU-hour). Most customers commit to one year, though providers like CoreWeave have sold two- and three-year terms. You pay for the full term whether you use the capacity or not. You avoid upfront capital and an operations team, but you pay for 100% of reserved capacity whether utilization is 50% or 95%. The rate is locked for the contract term, which protects you if pricing rises but penalizes you if rates drop.
+What is the hybrid model for enterprise compute buyers?
+Run a base cluster for steady-state workloads, and add on-demand for peaks and experiments. The base can be owned hardware or a long-term reserved contract. For a 256 B200 GPU cluster over three years (as of October 2026), using long-term reserved instead of owned hardware for the base increases base costs from $14.3M to $15.1M, about 5% more for reduced complexity. Dollar amounts scale with cluster size and GPU model. The hardest part is that many AI workloads are not easily split into base and on-demand, which costs extra hours and engineering effort.
+Buying GPU servers?
+Buy and own NVIDIA B300, B200 or H200 servers in a U.S. data center. We source, set up and run your GPU cluster for flat fees, with no cut of your hardware. See managed deployments
+Or try the Rent vs own calculator .
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

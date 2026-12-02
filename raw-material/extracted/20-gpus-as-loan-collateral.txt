@@ -1,0 +1,230 @@
+# [20] GPUs as loan collateral
+# Original URL: https://lnkd.in/gana8Yzp
+# Resolved URL: https://www.amcompute.com/blog/gpus-as-collateral
+# Content-Type: text/html; charset=utf-8
+
+GPUs as Loan Collateral | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+What makes good collateral
+How collateral has worked in other industries
+How GPUs score as collateral
+What to evaluate before lending against GPUs
+References
+GPU and Compute Credit Recovery Dataset, 1979-2026
+What lenders recovered in the 2022 mining bust, GPU-era stress since 2022 and hardware credit back to 1979, with every source. Get the dataset
+GPUs as Loan Collateral
+Bernie Margulies , CEO · AC Research
+Mar 8, 2026 · 6 min read
+Ask AI
+Share
+Download
+Sizing recovery on a GPU loan? Get the dataset , free by email. Table of Contents
+GPUs score well as collateral on most traditional measures: identifiable by serial number, physically durable, and traded in a growing secondary market. The main weakness is value stability. Current GPUs are in high demand, but this could quickly change with technology shifts. Lenders should structure around this with short terms and underwriting focused on realistic project timelines, residual value insurance (RVI) , and the revenue contracts (" compute offtake ").
+What makes good collateral
+Good collateral means the lender can easily seize and sell the asset to recover their money if the borrower defaults. Six criteria make this possible:
+01
+Identifiability
+Can you identify the asset and verify it's yours? Without unique identifiers, a borrower can use the same asset as collateral for multiple loans.
+02
+Liquidation market
+Can you sell the asset after seizure? Without a liquid market, the lender holds an asset they can't get rid of.
+03
+Value stability
+Is the value of the used asset easy enough to determine? A lender needs to predict the resale value of the collateral throughout the loan term.
+04
+Physical durability
+Does the asset survive the loan term? If the asset deteriorates and breaks down, it becomes worthless.
+05
+Legal enforceability
+Can you claim ownership or interest in the asset that holds up in court? Can you seize it and sell it to recover your money?
+06
+Redeployability
+Can another operator use the asset without major modification? Single-purpose, custom-built assets are harder to sell and harder to value.
+How collateral has worked in other industries
+Aircraft .
+Airlines have raised over $35B by issuing bonds with their planes as collateral. [ 1 ] Acuity Knowledge Partners, "Aircraft Securitisation: Past, Present, and Future" (2025) https://www.acuitykp.com/market-guide/aircraft-securitisation-past-present-and-future/ Every aircraft has a unique, government-registered tail number. A trade body called ISTAT [ 2 ] ISTAT, "International Society of Transport Aircraft Trading" (accessed March 2026) https://istat.org/ publishes what each model is worth every month, and an international treaty called the Cape Town Convention [ 3 ] UNIDROIT, "Convention on International Interests in Mobile Equipment (Cape Town Convention)" (2001) https://www.unidroit.org/instruments/security-interests/cape-town-convention/ lets lenders seize planes even across borders. An insurance consortium called AFIC [ 4 ] AFIC, "Aircraft Finance Insurance Consortium" (accessed March 2026) https://www.afic.aero/ even insures lenders against an airline failing to pay.
+Identifiability 5
+Liquidation market 5
+Value stability 4.5
+Physical durability 5
+Legal enforceability 5
+Redeployability 5
+Heavy equipment .
+Used Caterpillar, Deere, and Komatsu machines sell through Ritchie Brothers, the world's largest equipment auction house, [ 5 ] Ritchie Brothers Auctioneers, "rbauction.com" (accessed March 2026) https://www.rbauction.com/ with published price guides. Railcars trade through leasing companies like GATX and Trinity Industries. These assets last decades and lose value slowly.
+Identifiability 4.5
+Liquidation market 5
+Value stability 4
+Physical durability 5
+Legal enforceability 4.5
+Redeployability 5
+Shipping containers .
+International standards fix the dimensions, so any container fits any ship, truck, or rail car. The two largest leasing companies, Triton and Textainer, own millions of units. Containers are close to a perfect commodity : fully interchangeable, long-lived, and simple to price.
+Identifiability 5
+Liquidation market 5
+Value stability 4.5
+Physical durability 4.5
+Legal enforceability 4
+Redeployability 5
+Commercial vehicle fleets .
+Every vehicle has a Vehicle Identification Number registered in a government title system. The two largest wholesale auction houses, Manheim and ADESA, sell millions of vehicles a year with published price guides.
+Identifiability 5
+Liquidation market 5
+Value stability 4
+Physical durability 3.5
+Legal enforceability 5
+Redeployability 4.5
+Taxi medallions .
+NYC capped supply at 13,587 medallions, the licenses required to operate a taxi. Because of the scarcity, prices peaked at $1.05M each in 2013, [ 6 ] NCUA, "Timeline of the NYC Taxi Medallion Crisis" https://ncua.gov/news/responding-collapse-new-york-city-taxi-medallion-market/timeline-nyc-taxi-medallion-crisis and banks lent up to 90% of that value. Then Uber arrived. [ 6 ] NCUA, "Timeline of the NYC Taxi Medallion Crisis" https://ncua.gov/news/responding-collapse-new-york-city-taxi-medallion-market/timeline-nyc-taxi-medallion-crisis By 2021 the average medallion sold for $79K, a 92% collapse. [ 6 ] NCUA, "Timeline of the NYC Taxi Medallion Crisis" https://ncua.gov/news/responding-collapse-new-york-city-taxi-medallion-market/timeline-nyc-taxi-medallion-crisis The four NYC credit unions holding $2.5B in medallion loans were seized by regulators. [ 6 ] NCUA, "Timeline of the NYC Taxi Medallion Crisis" https://ncua.gov/news/responding-collapse-new-york-city-taxi-medallion-market/timeline-nyc-taxi-medallion-crisis
+Identifiability 5
+Liquidation market 4
+Value stability 0.5
+Physical durability 5
+Legal enforceability 4.5
+Redeployability 5
+How GPUs score as collateral
+Over $20 billion in GPU-backed debt exists as of early 2026. [ 7 ] Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025) https://www.lexology.com/library/detail.aspx?g=71bf28ab-ce78-46ba-be78-9c9a09464767 CoreWeave's $2.3 billion facility in August 2023 [ 8 ] Reuters, "CoreWeave raises $2.3 billion in debt collateralized by Nvidia chips" (August 2023) https://www.reuters.com/technology/coreweave-raises-23-billion-debt-collateralized-by-nvidia-chips-2023-08-03/ set the template: NVIDIA H100 GPUs as collateral, Magnetar Capital and Blackstone as lenders. Lambda, Nscale, Crusoe, and xAI followed with facilities ranging from $500 million to $7.5 billion. [ 9 ] Reuters, "Lambda secures $500 mln loan with Nvidia chips as collateral" (April 2024) https://www.reuters.com/technology/lambda-secures-500-mln-loan-with-nvidia-chips-collateral-2024-04-04/ [ 10 ] Nscale, "$1.4bn Delayed Draw Term Loan Backed by GPUs" press release (February 2026) https://www.nscale.com/press-releases/nscale-signs-1-4bn-delayed-draw-term-loan
+Identifiability 5
+Liquidation market 3.5
+Value stability 3
+Physical durability 4.5
+Legal enforceability 5
+Redeployability 5
+Identifiability 5 / 5
+Every NVIDIA datacenter GPU has a serial number and unique board ID, queryable via code. NVIDIA tracks every chip from fabrication through first sale. These identifiers are burned into firmware and readable remotely, so a lender can verify every GPU in a fleet through software alone.
+Liquidation market 3.5 / 5
+Brokers, ITADs (IT Asset Disposition companies), and specialized marketplaces trade H100s and A100s regularly. But the market isn't standardized. Nobody publishes monthly valuations at scale, and no centralized auction house exists. Price discovery depends on broker relationships and direct negotiations. A lender liquidating 500 GPUs would likely need to work through multiple channels over several weeks, accepting a discount for speed.
+Value stability 3 / 5
+Technology cycles drive steep GPU depreciation. When NVIDIA launches a new architecture, the previous generation drops in resale value within 12-18 months. [ 11 ] AltStreet, "GPU Depreciation & Obsolescence Risk" (January 2026) https://altstreet.investments/reference/risk/gpu-depreciation The Hopper GPU prices held well through 2024 because demand exceeded supply, but as the new Blackwell production ramps, Hopper residual values can and will compress.
+Old GPUs don't go to zero, and they stay economically useful.
+Physical durability 4 / 5
+Transistors don't wear out under normal temperatures, and Epoch AI estimated a mean time between failures of roughly 50,000 hours, about 6 years. [ 12 ] Epoch AI, "Hardware Failures Won't Limit AI Scaling" (2024) https://epoch.ai/blog/hardware-failures-wont-limit-ai-scaling
+What can fail more often is the supporting hardware: fan bearings, PSU capacitors, and thermal interface material that dries out over 2-3 years. These are all replaceable parts that a good maintenance program handles. [ 13 ] Based on industry experience and conversations with GPU hardware buyers, sellers, brokers, and lenders (2025-2026)
+Legal enforceability 5 / 5
+Standard UCC-1 filings, the form lenders file for collateral in the US, work for GPU collateral, and existing deals use them. The security interest is filed against the borrower or their special purpose vehicle (SPV) and covers the specified hardware by serial number. [ 14 ] Uniform Commercial Code, Article 9: Secured Transactions https://www.law.cornell.edu/ucc/9 Lenders that already file against GPUs this way are the ones we introduce operators to: see GPU financing .
+Redeployability 5 / 5
+Any datacenter operator can use H100s, since the hardware runs the same CUDA software stack regardless of who owns it.
+What to evaluate before lending against GPUs
+Generation and age
+Lenders should know the exact generation of GPUs and where it sits in its lifecycle. Current generation hardware with 2-3 years of market relevance carries a different risk profile than previous generation hardware entering its depreciation curve.
+Warranty status
+OEM warranties, typically 3 years from Dell, HPE, or Supermicro, cover manufacturer defects and include replacement services. A server with 2 years of warranty remaining is stronger collateral than one with an expired warranty.
+Form factor
+SXM GPUs offer higher effective performance than PCIe GPUs. They now make up most datacenter GPU deployments for AI and are easier to resell in the enterprise market.
+Operating & Maintenance history
+GPUs with clean air last much longer than those that are contaminated with dust/particulate matter. Thermals also matter. If temperatures were too high, or spiked too often, the GPUs can experience accelerated wear that decreases resale value.
+Revenue contracts
+Most GPU-backed loans use both the GPUs and the customer revenue ("compute offtake") as collateral. If the borrower defaults, the contracts may be assignable to a new operator, giving the lender a going-concern recovery path. [ 7 ] Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025) https://www.lexology.com/library/detail.aspx?g=71bf28ab-ce78-46ba-be78-9c9a09464767 A fleet of 1,000 H100s backing a 3-year compute contract with Microsoft is much safer than having no committed buyers (or low creditworthy buyers). Lambda's $500 million facility was harder to underwrite specifically because Lambda sells on-demand compute without long-term customer commitments. [ 9 ] Reuters, "Lambda secures $500 mln loan with Nvidia chips as collateral" (April 2024) https://www.reuters.com/technology/lambda-secures-500-mln-loan-with-nvidia-chips-collateral-2024-04-04/
+Factor Stronger collateral Weaker collateral
+Generation Current-gen (H100, H200, B200) Previous-gen (A100, V100)
+Warranty Active OEM, 2+ years remaining Expired or non-transferable
+Form factor Complete SXM server with baseboard Loose GPUs without matching chassis
+Environment Documented temperature and maintenance Unknown facility, no records
+Revenue Multi-year contracts, creditworthy counterparty On-demand only, no committed revenue
+References
+Acuity Knowledge Partners, "Aircraft Securitisation: Past, Present, and Future" (2025)
+ISTAT, "International Society of Transport Aircraft Trading" (accessed March 2026)
+UNIDROIT, "Convention on International Interests in Mobile Equipment (Cape Town Convention)" (2001)
+AFIC, "Aircraft Finance Insurance Consortium" (accessed March 2026)
+Ritchie Brothers Auctioneers, "rbauction.com" (accessed March 2026)
+NCUA, "Timeline of the NYC Taxi Medallion Crisis"
+Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025)
+Reuters, "CoreWeave raises $2.3 billion in debt collateralized by Nvidia chips" (August 2023)
+Reuters, "Lambda secures $500 mln loan with Nvidia chips as collateral" (April 2024)
+Nscale, "$1.4bn Delayed Draw Term Loan Backed by GPUs" press release (February 2026)
+AltStreet, "GPU Depreciation & Obsolescence Risk" (January 2026)
+Epoch AI, "Hardware Failures Won't Limit AI Scaling" (2024)
+Based on industry experience and conversations with GPU hardware buyers, sellers, brokers, and lenders (2025-2026)
+Uniform Commercial Code, Article 9: Secured Transactions
+Get the GPU and Compute Credit Recovery Dataset, 1979-2026
+What lenders recovered in the 2022 mining bust, GPU-era stress since 2022 and hardware credit back to 1979, with every source. XLSX, free by email.
+Work email Get the dataset
+We may email you about this dataset . We don't share your email.
+Frequently Asked Questions
+Can GPUs be used as loan collateral?
+Yes. Over $20 billion in GPU-backed debt exists as of early 2026. GPUs score well on most traditional collateral criteria: they have unique serial numbers, are physically durable, and are redeployable across operators. The main weakness is value stability due to rapid technology cycles.
+What is GPU residual value insurance?
+GPU residual value insurance puts an insured floor under what your GPUs are worth at set future dates. If eligible equipment is sold below the floor at a covered trigger date, the insurer pays the shortfall, subject to the policy terms. That shifts part of the depreciation risk to the insurer, which some lenders take into account when setting terms.
+How do GPUs compare to aircraft as collateral?
+Aircraft score higher on value stability (4.5/5 vs 3/5 for GPUs) because planes depreciate on predictable curves over 25+ year lifespans. GPUs depreciate faster and less predictably, driven by technology cycles rather than physical wear. Both asset classes have strong identifiability, legal enforceability, and redeployability.
+What factors affect GPU collateral value?
+Collateral value turns on GPU generation and where it sits in its lifecycle, warranty status and remaining coverage, form factor (SXM vs PCIe), operating environment and maintenance history, and the strength of revenue contracts (compute offtake) backing the fleet.
+Accelerating GPU finance
+Leading financial institutions source data center compute deals and manage their risk with American Compute. Contact us
+Or try the GPU resale value calculator .
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

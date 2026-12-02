@@ -1,0 +1,151 @@
+# [12] Resource 12 (clipped title)
+# Original URL: https://lnkd.in/gk6C2Byh
+# Resolved URL: https://www.amcompute.com/gpulenders/gpu-financing-requirements
+# Content-Type: text/html; charset=utf-8
+
+GPU Financing Requirements: What Lenders Ask For
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+GPU Lenders
+/
+GPU financing requirements
+What GPU lenders ask for
+Four things decide whether you get a term sheet: a signed customer, your own cash, a hardware quote and a site with power.
+Work email Get financing
+GPU financing requirements
+Program
+The four asks
+Customer Signed take-or-pay
+Cash in 20%+ of cost
+Hardware OEM or reseller quote
+Site Colo, power confirmed
+Order size $500K to $500M From the Financing Qualifying checklist
+What good looks like
+Lenders size a GPU loan to the contract that repays it and the cash that sits ahead of them. The hardware and the site decide whether the servers go live on time.
+A signed customer A take-or-pay contract at least as long as the loan (2-3 years, ideally 3 or more), with a customer that can pay, 10-30% paid up front or backed by a letter of credit, guarantee or escrow, and assignable to the lender. Weakens it: an LOI only, a customer still negotiating, or another neocloud reselling your capacity.
+Your own cash in 20% or more of the equipment cost, from investors or the customer's down payment, on a bank statement. With no customer: 50% in, and 1.5x the cost in company funding. Weakens it: under 20% in.
+A hardware quote The OEM or reseller quote or bill of materials (GPU type, node count, networking, new or refurbished), a ship date in writing, and who racks and runs it. Weakens it: a budget estimate with no vendor, or no delivery date.
+A site with power A signed colocation agreement or a quote, power and cooling confirmed for these GPUs, and a lien waiver so the colo's lien doesn't compete with the lender's. Weakens it: no colocation or power secured.
+What sinks a deal
+The first five lower a lender's rating of you, and with it the advance. The last three leave the rating alone but hold up the money.
+If you have What it does The fix
+A missed loan or lease payment, or a lien dispute, in the last two years Rating no better than CCC+ Cure it, and explain it in writing before a lender finds it.
+A contract that doesn't cover the loan payment after data center costs Lowers the rating most A higher price, a longer contract, more cash in, or a smaller loan.
+Under 20% of the cost in cash Lowers the rating Get to 30%: from investors, or from the customer as a prepayment.
+No customer contract Lowers the rating; lenders lend on the hardware alone Sign a customer, or bring half the cost in cash.
+A customer with weak credit Lowers the rating A stronger customer, or a guarantee or prepayment from this one.
+Only an LOI or term sheet from your customer Funding waits for the signed contract Turn the LOI into the signed contract.
+No colocation or power secured Funding waits for it Sign the colocation agreement, with power confirmed for these GPUs.
+No property insurance bound Funding waits for it Bind all-risk property insurance with the lender as loss payee.
+The scorecard and conditions to close in the Neocloud Credit Score . Indicative; every credit decision is the lender's.
+The data room
+One folder, ready before the first lender call. Missing a piece? Say so.
+The four asks The customer contract (MSA and order form) or LOI, a bank statement showing your cash, the hardware quote and delivery schedule, and the colocation agreement or quote with the lien waiver.
+Company Formation documents for the borrowing entity, cap table, funding history, and who covers engineering, operations and finance.
+Financials Statements, tax returns, revenue to date, and a schedule of existing debt, liens and leases. The customer’s financials too, if you can get them.
+Insurance A property insurance quote or binder for the servers, transit included, with the lender as loss payee.
+Track record Prior deployments: GPUs, location, dates, uptime. A first cluster is fine; say so.
+The request Amount, borrowing entity, use of proceeds, target close, recourse offered, and who you have already spoken to.
+The Financing Qualifying checklist
+Everything on this page on one sheet, for the team member gathering the documents. The same list every applicant gets.
+Download Free PDF, 1 page
+See the GPU financing model
+Your cash, offtake, and loan structure. Open the calculator
+8 servers, with B300 s
+An 18 -month contract at $ 7.00
+0 % borrower cash
+16 % rate
+✓ 26-month loan of $3.94M, $180K a month.
+Create your account
+Create your account here: one minute
+Fill in the application in the financing portal, and submit it
+Submitted applications go to our 50+ lenders, redacted
+Optional 20-minute call, calendar available
+Prefer email? hello@amcompute.com
+Company website
+Email
+Name
+Company
+What best describes you? Select one GPU operator, already running GPUs Building our first GPU cluster AI company buying GPUs for our own use Power, land or data center developer Investor putting equity into a cluster Other (advisor, broker, reseller…)
+Project size Select one Under $10M $10M-$50M $50M-$250M $250M+ Create my account
+This creates your account. Next, you fill in the application in the financing portal (your customer contract, quotes and proof of cash) and submit it. Only submitted applications go to lenders.
+GPU financing requirement questions
+Is a signed LOI enough to get financed? It is enough to get a term sheet. Lenders fund against the binding contract, so convert the LOI into a signed take-or-pay agreement once the term sheet is in hand.
+Do I need audited financials? Audited or CPA-reviewed statements help most. Without them, send tax returns, bank statements and revenue to date. Many lessors want 2 years in business and audited financials.
+Can a first-time operator get GPU financing? Yes. Say it is your first cluster. Lenders then lean harder on the customer contract, your cash in, and the team that will run it.
+Further reading
+Find lenders for your deal
+GPU financing rates
+GPU loan calculator
+Have the customer, the cash and the quotes? Get a term sheet.
+Get financing
+GPU Lenders is a financing program of American Compute, Inc. American Compute is not a lender and makes no credit decisions; it introduces qualifying projects to its lending partners, who issue term sheets and fund on their own terms. American Compute is not licensed under the California Financing Law, and its partner network of lenders is based outside California, across the US and globally. Insurance, including residual value insurance, is sourced and structured by Matcha Specialty Insurance Services (Matcha Specialty LLC), a California-licensed surplus lines broker, CA License No. 6018236; coverage is issued by the insurer. American Compute, Inc. is not an insurer or a licensed insurance producer.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).
+Get financing

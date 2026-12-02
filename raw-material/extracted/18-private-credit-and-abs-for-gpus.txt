@@ -1,0 +1,276 @@
+# [18] Private credit and ABS for GPUs
+# Original URL: https://lnkd.in/gdhukHNx
+# Resolved URL: https://www.amcompute.com/blog/private-credit-abs-gpu-financing
+# Content-Type: text/html; charset=utf-8
+
+Private Credit and Asset-Backed Securities for GPU Financing | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+Why AI infrastructure needs to borrow money
+What is private credit
+How asset-backed securities (ABS) work
+The SPV
+How GPU-backed lending works
+The first GPU ABS deals
+Historical precedents for collateral-backed lending
+Who is lending and why
+References
+GPU Financing and Offtake Data Pack
+The GPU Financing and Offtake Trackers in one workbook: volume by instrument, the lender ranking, loan spreads and implied $ per GPU-hour. Get the data pack
+Private Credit and Asset-Backed Securities for GPU Financing
+Bernie Margulies , CEO · AC Research
+Mar 6, 2026 · 12 min read
+Ask AI
+Share
+Download
+Tracking GPU financings? Get the data pack , free by email. Table of Contents
+Are you a borrower? Here’s GPU Financing 101 , our guide for borrowers , instead .
+Private credit and asset-backed securities (ABS) are now the primary funding mechanisms for AI infrastructure. Companies that buy thousands of GPUs get loans by using the GPUs as collateral , the same way airlines got loans using Boeing 747s in the 1990s. Over $20 billion in GPU-backed debt exists as of early 2026, and the total keeps growing. [ 1 ] Dave Friedman, "Neoclouds Hold More Than $20 Billion in GPU-Backed Debt" (February 2026) https://davefriedman.substack.com/p/neoclouds-hold-more-than-20-billion
+Why AI infrastructure needs to borrow money
+A single 8-GPU H100 server can cost $400,000. A 576-GPU training cluster costs $35-36 million. Scaling to tens of thousands of GPUs, the minimum for competitive AI training, requires billions.
+Hyperscalers fund this with their own cash: Microsoft spent $80 billion on AI CapEx in fiscal 2025, Amazon committed $100 billion, Google pledged $75 billion.
+Everyone else uses debt.
+CoreWeave raised $7.5 billion in debt in May 2024. [ 2 ] CNBC, "AI startup CoreWeave raises $7.5 billion in debt, Blackstone leads" (May 2024) https://www.cnbc.com/2024/05/17/ai-startup-coreweave-raises-7point5-billion-in-debt-blackstone-leads.html
+Lambda secured a $500 million GPU-backed facility in April 2024. [ 3 ] BusinessWire, "Lambda Announces $500M GPU-Backed Facility to Expand Cloud for AI" (April 2024) https://www.businesswire.com/news/home/20240402148086/en/Lambda-Announces-500M-GPU-Backed-Facility-to-Expand-Cloud-for-AI
+Nscale closed a $1.4 billion GPU-backed loan in February 2026. [ 4 ] Nscale, "$1.4bn Delayed Draw Term Loan Backed by GPUs" press release (February 2026) https://www.nscale.com/press-releases/nscale-signs-1-4bn-delayed-draw-term-loan
+xAI closed a $5.4 billion compute infrastructure transaction through an SPV in January 2026. [ 5 ] Apollo Global Management, "Apollo Backs $5.4 Billion Valor and xAI Data Center Compute Infrastructure Transaction" press release (January 2026) https://ir.apollo.com/news-events/press-releases/detail/599/apollo-backs-5-4-billion-valor-and-xai-data-center-compute
+What is private credit
+Private credit is lending by non-bank institutions: asset managers, private equity firms, and specialty finance companies. The private credit market was small before the 2008 financial crisis. Before private credit, banks lent mostly through syndicated loans, where groups of banks jointly wrote loans. [ 6 ] Georgetown Financial Policy Institute, "The Explosive Growth of Private Credit" (2025) https://finpolicy.georgetown.edu/wp-content/uploads/2025/06/The-Explosive-Growth-of-Private-Credit.pdf U.S. private credit vs syndicated loans Assets under management, 2008 to 2026.
+Private credit $2.1T Syndicated loans $1.4T
+$0
+$500B
+$1.0T
+$1.5T
+$2.0T 2008 2012 2016 2020 2024
+$250B
+Source: Georgetown Financial Policy Institute (2025).
+Post-2008 financial crisis, rules like Basel III forced banks to hold more capital before making loans, which made syndicated loans far less profitable. JPMorgan cut mid-market lending ~15% between 2010 and 2013; Bank of America pulled back ~20%. [ 7 ] Chateau Capital, "A Primer on Private Credit: A Post Great Financial Crisis Regulatory Arbitrage" (2025) https://www.chateau.capital/blog/private-credit-primer-post-gfc-regulatory-arbitrage New regulations like Dodd-Frank (2010) and the Volcker Rule (2014) also barred banks from taking certain risks altogether.
+On top of this, private funds were looking for a method to generate higher returns during the ZIRP era (zero-interest rate policy, 2008-2021) when government bonds only paid 2%. Private credit, at 8-12%, became that method.
+Private credit grew from $250 billion in 2008 to $600 billion by 2015, capturing 40% of mid-market lending. The number of funds grew from 100 to over 1,080. Today the market exceeds $2.1 trillion. [ 6 ] Georgetown Financial Policy Institute, "The Explosive Growth of Private Credit" (2025) https://finpolicy.georgetown.edu/wp-content/uploads/2025/06/The-Explosive-Growth-of-Private-Credit.pdf The firms dominating GPU financing (Blackstone, Apollo, PIMCO, Blue Owl, Magnetar) built their platforms during this post-2008 expansion. Below the billion-dollar tickets those names write, a second tier of private credit funds and equipment finance lessors finances clusters from a few nodes up; American Compute introduces operators to them through GPU financing .
+How asset-backed securities (ABS) work
+A bond is a tradable loan: you lend money now, and get paid back with interest, and you can sell/transfer the loan to someone else. ABS is a bond where those payments come from a specific pool of assets.
+The concept started with home loans. A bank lends to a homeowner, who pays it back monthly for 30 years with interest. That loan is an asset to the bank: it produces a predictable stream of cash. The asset is the loan rather than the house. The house is just collateral, what the bank can seize if the borrower stops paying.
+In 1970, the U.S. government through Ginnie Mae took thousands of these home loans, pooled them together, and sold bonds backed by all of the payments. That was the first mortgage-backed security. [ 8 ] Seattle Times, "Ginnie Mae Pool No. 1: A Revolution Is Paid Off" (September 1999) https://archive.seattletimes.com/archive/19990919/2983955/ginnie-mae-pool-no-1-a-revolution-is-paid-off By the mid-1980s, the same structure had expanded to auto loans, credit card receivables, student loans, and equipment leases. The U.S. ABS market is roughly $1.6 trillion as of early 2026.
+How the pool gets built
+An investment bank pulls together hundreds or thousands of similar loans from the banks that originally made them. It groups these into a pool: say 1,000 home loans collectively worth $500 million, each generating monthly payments.
+Splitting the pool into tranches
+The investment bank could sell one bond backed by the whole pool. But different investors want different things. A pension fund wants safety, even if it means lower returns. A hedge fund wants higher returns and will accept more risk. So the bank slices the pool's cash flows into layers called tranches. Each tranche is a separate class of bond with its own risk and return.
+A typical structure: 60% of the pool's loans become AAA-rated senior bonds (safest, lowest returns), 15% as AA, 15% as BBB, and 10% as an equity tranche (riskiest, highest returns). The investment bank chooses the sizes and structure based on what investors are willing to buy, then hires rating agencies, Moody's, S&P, or Fitch, to independently assess each tranche. ABS tranche simulator Losses hit the equity first. Payments reach it last. Loss Profit + 60 %
+AAA
+4.0 %
+AA
+6.0 %
+BBB
+9.0 %
+Equity
+13.5 %
+Pool generates 6.0 % return
+AAA : fully paid, 4.0% return
+AA : fully paid, 6.0% return
+BBB : fully paid, 9.0% return
+Equity : 13.5% return (gets what’s left)
+A pool split AAA 60%, AA 15%, BBB 15% and equity 10%, paid in that order. Illustrative.
+How payments and losses flow
+As borrowers make their monthly payments, the cash flows to the bond holders in strict order. Senior tranches, such as AAA, get paid first. Only after they receive their full payment does money flow to the next tranche. The equity tranche gets whatever is left.
+Losses flow in the opposite direction. Instead of sharing losses evenly or as pro-rata percentages, the junior tranches absorb the first losses. If the houses in the previous example had to be sold for less than their original value, the money recovered would go to the senior tranches first, and if it's insufficient, the junior tranches wouldn't get anything.
+This loss waterfall makes ABS special. By taking the same underlying asset, you can create different combinations of risk and return for different types of investors. Many institutional investors, such as pension funds and insurance companies, can only hold bonds above a certain rating since these funds cannot afford to lose capital.
+The SPV
+A special purpose vehicle (SPV) or special purpose entity (SPE) is a legal entity created by a parent company for a single narrow purpose. If the SPV defaults, lenders can only seize the SPV's assets, not the parent company's other business assets.
+CoreWeave's SPV, CCAC IV, entered a credit agreement in May 2024 with Blackstone and Magnetar as lead lenders. [ 9 ] CoreWeave, S-1 registration statement filed with the SEC (March 2025) https://www.sec.gov/Archives/edgar/data/1769628/000119312525044231/d899798dex108.htm [ 10 ] SEC EDGAR, CoreWeave Compute Acquisition Co. IV, LLC credit agreement filings (2024-2025) https://www.sec.gov/Archives/edgar/data/1769628/000119312525044231/d899798dex1013.htm
+Meta created an SPV for its $30 billion Hyperion data center in Louisiana. Blue Owl owns 80%; Meta retains 20% and operates the facility. Over $27 billion in debt stays off Meta's balance sheet. [ 11 ] Reuters, "Meta set to clinch nearly $30 billion financing deal for Louisiana data center site" (October 2025) https://www.reuters.com/legal/transactional/meta-set-clinch-nearly-30-billion-financing-deal-louisiana-data-center-site-2025-10-16/ [ 12 ] Fortune, "Meta's $27 billion bet turns AI compute into Wall Street's hottest new investment" (October 2025) https://fortune.com/2025/10/31/metas-27-billion-bet-turns-ai-compute-into-wall-streets-hottest-new-investment/
+xAI's SPV, Valor Compute Infrastructure L.P., purchases GB200 GPUs and leases them back to xAI. Apollo provided $3.5 billion in financing for the $5.4 billion transaction. [ 5 ] Apollo Global Management, "Apollo Backs $5.4 Billion Valor and xAI Data Center Compute Infrastructure Transaction" press release (January 2026) https://ir.apollo.com/news-events/press-releases/detail/599/apollo-backs-5-4-billion-valor-and-xai-data-center-compute
+Oracle has created multiple SPVs for data center projects: $13 billion for an Abilene, Texas facility (backed by Blue Owl and JPMorgan), $38 billion for Texas and Wisconsin sites, and $18 billion for New Mexico. [ 13 ] Longbridge, "Oracle, Meta, xAI, CoreWeave move $120B of AI debt off books using Wall Street SPVs" (2025) https://longbridge.com/en/news/270721000
+By late 2025, over $120 billion was structured through SPVs for AI data center projects. [ 13 ] Longbridge, "Oracle, Meta, xAI, CoreWeave move $120B of AI debt off books using Wall Street SPVs" (2025) https://longbridge.com/en/news/270721000
+How GPU-backed lending works
+A GPU-backed loan uses the hardware and its revenue contracts as collateral. The borrower creates an SPV, which purchases GPUs from OEMs (Original Equipment Manufacturers) and receives financing from lenders. How GPU-backed lending works
+Lender Funds the GPUs
+Parent company The operator
+2 Loan
+7 Loan payments
+1 Creates & owns
+SPV Owns the GPUs, sells the compute, repays the loan
+4 GPUs
+3 Payment
+5 Compute
+6 Revenue
+OEM Sells the GPUs
+Customers Buy the compute
+Solid: paid once. Dashed: paid over the life of the loan.
+Goldman Sachs estimates $736 billion in AI infrastructure investment by end of 2026; Morgan Stanley projects $2.9 trillion cumulative by 2028. [ 14 ] Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025) https://www.lexology.com/library/detail.aspx?g=71bf28ab-ce78-46ba-be78-9c9a09464767 Roughly one-third of that will be funded through GPU-backed private credit and ABS.
+Typical loan structures as of early 2026: [ 15 ] AltStreet, "GPU Depreciation & Obsolescence Risk" reference guide (January 2026) https://altstreet.investments/reference/risk/gpu-depreciation [ 16 ] Electron Economics, "Are GPUs and Power Demand a Circular Doom Loop?" (December 2025) https://electroneconomics.substack.com/p/are-gpus-and-power-demand-a-circular
+Term Typical range Notes
+Loan-to-value 60-70% Lenders advance 60-70% of hardware purchase price
+Loan term 2-4 years Matched to expected useful life
+Interest rate 8-12% Varies by credit quality and contract coverage
+Amortization 25-30%/year How fast the borrower pays down the loan, matched to how fast the GPUs lose value
+Collateral GPUs + contracts Hardware plus assigned customer revenue
+CoreWeave's August 2023 deal, the first GPU-backed facility at scale, set the template: $2.3 billion from Magnetar Capital and Blackstone, collateralized by NVIDIA H100 GPUs. [ 17 ] Reuters, "CoreWeave raises $2.3 billion in debt collateralized by Nvidia chips" (August 2023) https://www.reuters.com/technology/coreweave-raises-23-billion-debt-collateralized-by-nvidia-chips-2023-08-03/
+Lambda sells on-demand compute without long-term contracts, so its $500 million facility from Macquarie was secured by GPUs and cash flow alone, which made it harder to underwrite without contracted revenue. [ 18 ] Reuters, "Lambda secures $500 mln loan with Nvidia chips as collateral" (April 2024) https://www.reuters.com/technology/lambda-secures-500-mln-loan-with-nvidia-chips-collateral-2024-04-04/ [ 3 ] BusinessWire, "Lambda Announces $500M GPU-Backed Facility to Expand Cloud for AI" (April 2024) https://www.businesswire.com/news/home/20240402148086/en/Lambda-Announces-500M-GPU-Backed-Facility-to-Expand-Cloud-for-AI
+A delayed-draw term loan (DDTL) lets the borrower draw funds only as GPUs are purchased, so lenders don't fund idle capital. Nscale and CoreWeave's later facilities used this structure. [ 4 ] Nscale, "$1.4bn Delayed Draw Term Loan Backed by GPUs" press release (February 2026) https://www.nscale.com/press-releases/nscale-signs-1-4bn-delayed-draw-term-loan
+The first GPU ABS deals
+In early 2025, the first GPU-backed ABS closed: a $1.1 billion deal where AAA-rated bonds were priced just above government bonds. [ 14 ] Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025) https://www.lexology.com/library/detail.aspx?g=71bf28ab-ce78-46ba-be78-9c9a09464767 Rating agencies treated GPU financing as comparable to car loans or equipment leases.
+Switch, a data center operator, completed four ABS transactions totaling $3.5 billion between March 2024 and October 2025, including the first AAA-rated tranche in a non-hyperscaler data center ABS. [ 19 ] Switch, "$3.5 Billion in Securitized Debt Financings" press release (2025) https://www.prnewswire.com/news-releases/switch-announces-3-5-billion-in-securitized-debt-financings-302410252.html [ 20 ] Switch, "$659 Million in Fourth Data Center ABS Offering" press release (October 2025) https://www.switch.com/switch-raises-659-million-in-fourth-data-center-abs-offering/ Yondr Group closed a GBP 532 million ($670 million) ABS for its London campus in February 2026. [ 21 ] Yondr Group, "£532m ABS for London Campus" (February 2026) https://datacentremagazine.com/news/yondrs-hattrick-in-london-532m-abs-for-data-centre-campus
+Historical precedents for collateral-backed lending
+The aircraft success story
+Aircraft lease securitization started in 1992. By 1994, Northwest Airlines issued the first enhanced equipment trust certificate (EETC), a structure for borrowing using aircraft as collateral. [ 22 ] NYU Stern / Ian Giddy, "Aircraft Lease Securitization: ALPS to EETCs" https://pages.stern.nyu.edu/~igiddy/ABS/bowers2.html U.S. airlines issued over $35 billion in EETCs between 1994 and 2021. [ 23 ] Acuity Knowledge Partners, "Aircraft Securitization Market Trends 2025" (2025) https://www.acuitykp.com/market-guide/aircraft-securitisation-past-present-and-future/ Leasing companies also pooled fleets of 20-100 aircraft into securities, adding billions more. Aircraft as collateral The loan is repaid long before the asset retires.
+Debt term
+12 yr
+Economic life
+25 yr
+9/11 downturn
+3 yr
+2008 financial crisis
+2.5 yr
+Covid-19 downturn
+2.5 yr
+0 5 10 15 20 25 yrs
+After 9/11 shut down air travel, aircraft ABS traded at distressed prices. [ 24 ] ISTAT Learning Lab, "EETC Slide Presentation" (2021) https://istat.org/Portals/0/ISTAT%20Online/Session%20PDFs/EETC_ISTATLearning%20Lab.pdf But planes are long-lived assets, and markets recovered after enough time.
+The taxi medallion cautionary case
+NYC taxi medallions (licenses to operate a taxi) were treated as stable, appreciating collateral. Banks lent against them at up to 90%+ of their value. The city capped the number of medallions, creating scarcity. Values had risen almost continuously since the 1930s. NYC individual taxi medallion transfer prices
+Uber enters NYC
+$0
+$250K
+$500K
+$750K
+$1.0M 2004 2008 2012 2016 2020
+$1.05M $79K
+Source: NYC TLC transfer data.
+That changed when Uber entered New York in May 2011. [ 25 ] NCUA, "Timeline of the NYC Taxi Medallion Crisis" https://ncua.gov/news/responding-collapse-new-york-city-taxi-medallion-market/timeline-nyc-taxi-medallion-crisis By November 2014, medallion prices had fallen 20% to $840,000. By 2015, they hit $750,000, a 29% decline from peak. [ 26 ] New York Times, "New York Taxi Medallion Prices Fall Again" (December 2014) https://www.nytimes.com/2014/12/03/upshot/new-york-taxi-medallion-prices-fall-again.html By May 2021, the average medallion sold for $79,106, a 92% drop from peak. As of 2022, prices had partially recovered to ~$144,000, still 86% below the high. [ 27 ] NYC Taxi & Limousine Commission, monthly medallion auction and sale data (2013-2022)
+Four NYC credit unions held $2.5 billion in medallion loans. By mid-2015, Melrose had $400 million in delinquencies; LOMTO's delinquent loans jumped from $73,000 to $9 million in 12 months. [ 25 ] NCUA, "Timeline of the NYC Taxi Medallion Crisis" https://ncua.gov/news/responding-collapse-new-york-city-taxi-medallion-market/timeline-nyc-taxi-medallion-crisis All four were shut down or taken over by regulators between 2015 and 2018. Medallion Financial lost over 60% of its stock value. [ 28 ] Forbes, "Medallion Financial Becomes House Of Cards As Ride-Hailing Apps Hammer Yellow Taxi Market" (January 2017) https://www.forbes.com/sites/debtwire/2017/01/03/medallion-financial-becomes-house-of-cards-as-ride-hailing-apps-hammer-yellow-taxi-market/ ConnectOne Bancorp exited taxi lending entirely. [ 29 ] American Banker, "The slow remaking of the taxi-medallion loan market" (2017) https://www.americanbanker.com/news/the-slow-remaking-of-the-taxi-medallion-loan-market
+Who is lending and why
+Firm Notable AI infrastructure deals Role
+Blackstone CoreWeave $2.3B (2023), CoreWeave $7.5B (2024), Aligned Data Centers $1B+ Lead lender, tactical credit
+Apollo xAI/Valor $3.5B (Jan 2026), xAI/Valor $3.4B (Feb 2026) Capital solutions, lease financing
+Blue Owl Meta Hyperion $27B (2025), Oracle $13B Abilene, Nscale $1.4B Majority equity in SPVs, debt
+PIMCO Meta Hyperion anchor lender, Nscale $1.4B Senior debt, anchor positions
+Magnetar CoreWeave $2.3B (2023), CoreWeave later facilities Lead lender, co-investor
+Macquarie Lambda $500M (2024) Structured equipment finance
+Brookfield Crusoe $750M (2025) [ 30 ] Crusoe, "$750 million credit facility from Brookfield" press release (June 2025) https://crusoe.ai/newsroom/crusoe-secures-usd750-million-credit-facility-from-brookfield-to-accelerate Infrastructure debt
+Upper90 Crusoe $225M (2025) [ 31 ] GlobeNewsWire, "Upper90 Closes $225M Credit Facility to Crusoe" (March 2025) https://www.globenewswire.com/news-release/2025/03/27/3050928/0/en/Upper90-Closes-225M-Credit-Facility-to-Crusoe-to-Expand-AI-Cloud-Infrastructure.html GPU purchase financing
+These firms earn 8-12% on secured lending versus 4-5% on investment-grade corporate bonds. The spread compensates for illiquidity (these loans can't easily be sold), technology risk, and borrower concentration.
+With over $2.1 trillion in AUM, private credit firms need to deploy that capital. [ 6 ] Georgetown Financial Policy Institute, "The Explosive Growth of Private Credit" (2025) https://finpolicy.georgetown.edu/wp-content/uploads/2025/06/The-Explosive-Growth-of-Private-Credit.pdf AI infrastructure is one of the few asset classes large enough: a $7 billion GPU deal is more efficient to underwrite than fifty $140 million mid-market loans.
+Early GPU-backed deals were bespoke, requiring months of negotiation on depreciation, collateral valuation, and loan conditions. As more deals close, terms are converging. The first AAA-rated GPU ABS in early 2025 marked a standardization milestone.
+Meta's $30 billion Hyperion SPV and Apollo's $7 billion xAI deal dwarf the 2023-2024 facilities. Private credit firms are now competing for anchor positions in $10 billion-plus transactions, attracting sovereign wealth funds and insurance companies.
+References
+Dave Friedman, "Neoclouds Hold More Than $20 Billion in GPU-Backed Debt" (February 2026)
+CNBC, "AI startup CoreWeave raises $7.5 billion in debt, Blackstone leads" (May 2024)
+BusinessWire, "Lambda Announces $500M GPU-Backed Facility to Expand Cloud for AI" (April 2024)
+Nscale, "$1.4bn Delayed Draw Term Loan Backed by GPUs" press release (February 2026)
+Apollo Global Management, "Apollo Backs $5.4 Billion Valor and xAI Data Center Compute Infrastructure Transaction" press release (January 2026)
+Georgetown Financial Policy Institute, "The Explosive Growth of Private Credit" (2025)
+Chateau Capital, "A Primer on Private Credit: A Post Great Financial Crisis Regulatory Arbitrage" (2025)
+Seattle Times, "Ginnie Mae Pool No. 1: A Revolution Is Paid Off" (September 1999)
+CoreWeave, S-1 registration statement filed with the SEC (March 2025)
+SEC EDGAR, CoreWeave Compute Acquisition Co. IV, LLC credit agreement filings (2024-2025)
+Reuters, "Meta set to clinch nearly $30 billion financing deal for Louisiana data center site" (October 2025)
+Fortune, "Meta's $27 billion bet turns AI compute into Wall Street's hottest new investment" (October 2025)
+Longbridge, "Oracle, Meta, xAI, CoreWeave move $120B of AI debt off books using Wall Street SPVs" (2025)
+Bird & Bird / Lexology, "GPU-Based Financing in the Global Data Center Market" (2025)
+AltStreet, "GPU Depreciation & Obsolescence Risk" reference guide (January 2026)
+Electron Economics, "Are GPUs and Power Demand a Circular Doom Loop?" (December 2025)
+Reuters, "CoreWeave raises $2.3 billion in debt collateralized by Nvidia chips" (August 2023)
+Reuters, "Lambda secures $500 mln loan with Nvidia chips as collateral" (April 2024)
+Switch, "$3.5 Billion in Securitized Debt Financings" press release (2025)
+Switch, "$659 Million in Fourth Data Center ABS Offering" press release (October 2025)
+Yondr Group, "£532m ABS for London Campus" (February 2026)
+NYU Stern / Ian Giddy, "Aircraft Lease Securitization: ALPS to EETCs"
+Acuity Knowledge Partners, "Aircraft Securitization Market Trends 2025" (2025)
+ISTAT Learning Lab, "EETC Slide Presentation" (2021)
+NCUA, "Timeline of the NYC Taxi Medallion Crisis"
+New York Times, "New York Taxi Medallion Prices Fall Again" (December 2014)
+NYC Taxi & Limousine Commission, monthly medallion auction and sale data (2013-2022)
+Forbes, "Medallion Financial Becomes House Of Cards As Ride-Hailing Apps Hammer Yellow Taxi Market" (January 2017)
+American Banker, "The slow remaking of the taxi-medallion loan market" (2017)
+Crusoe, "$750 million credit facility from Brookfield" press release (June 2025)
+GlobeNewsWire, "Upper90 Closes $225M Credit Facility to Crusoe" (March 2025)
+Get the GPU Financing and Offtake Data Pack
+The GPU Financing and Offtake Trackers in one workbook: volume by instrument, the lender ranking, loan spreads and implied $ per GPU-hour. XLSX, free by email.
+Work email Get the data pack
+We may email you about this data pack . We don't share your email.
+Frequently Asked Questions
+What is private credit?
+Private credit is lending by non-bank institutions: asset managers, private equity firms, and specialty finance companies. The private credit market grew from $250 billion in 2008 to $600 billion by 2015, capturing 40% of mid-market lending. By 2023 the market exceeded $2.1 trillion.
+How do asset-backed securities (ABS) work?
+A bond is a tradable loan: you lend money now, get paid back with interest, and can sell or transfer the loan to someone else. ABS is a bond where those payments come from a specific pool of assets. As borrowers make their monthly payments, the cash flows to the bond holders in strict order. Senior tranches, such as AAA, get paid first.
+What is an SPV in AI infrastructure financing?
+A special purpose vehicle (SPV) is a legal entity created by a parent company for a single narrow purpose. If the SPV defaults, lenders can only seize the SPV's assets and cannot touch the parent company's other business assets. Meta created an SPV for its $30 billion Hyperion data center in Louisiana. Over $27 billion in debt stays off Meta's balance sheet.
+How does GPU-backed lending work?
+A GPU-backed loan uses the hardware and its revenue contracts as collateral. The borrower creates an SPV, which purchases GPUs from OEMs and receives financing from lenders. Lenders advance 60-70% of hardware purchase price. Typical interest rates are 8-12%, and loan terms run 2-4 years, matched to expected useful life.
+Accelerating GPU finance
+Leading financial institutions source data center compute deals and manage their risk with American Compute. Contact us
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

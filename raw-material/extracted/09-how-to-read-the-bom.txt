@@ -1,0 +1,110 @@
+# [09] How to read the BOM
+# Original URL: https://lnkd.in/gkNmhCKq
+# Resolved URL: https://www.amcompute.com/blog/how-to-read-the-bom
+# Content-Type: text/html; charset=utf-8
+
+How to Read the BOM: For Equipment Finance and Private Credit Lenders | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+How to Read the BOM
+August 2026 · 2 pages · Lender guide Get the guide
+How to Read the BOM: For Equipment Finance and Private Credit Lenders
+Bernie Margulies , CEO · AC Research
+Aug 21, 2026 · 1 min read
+Ask AI
+Share
+Download
+Reviewing a GPU deal? Get the guide , free by email.
+The bill of materials , or BOM, itemizes the equipment and services used to price and deliver a GPU cluster.
+Every line on it covers a different asset, with different manufacturers, resale markets, and aging cycles. For equipment finance and private credit lenders, we put the whole thing on two pages.
+The cost mix. GPUs run 76% to 82% of hardware value at 22 nodes and above.
+How a cluster is designed, from inside one node up to the full BOM.
+Every component: what it does, why it matters, and who makes it.
+The three quote formats, and a $20.6M illustrative BOM priced line by line.
+Where quotes hide equipment value. One OEM listed a server at $1.5M online. The real price was closer to $450,000.
+How to Read the BOM
+August 2026 · 2 pages · Lender guide
+Company website
+Full Name
+Company Name
+Work Email
+Company type Select one Equipment finance Private credit Equity investor Neocloud / GPU operator Compute buyer (AI lab or enterprise) Colocation Equipment vendor Consultant & advisory Student Media Other
+Do you have a specific transaction in mind? Select one Yes, I have an active transaction Not yet, but exploring one No, just researching Email me the guide
+By downloading you agree we may email you about this guide . We don't share your email.
+Accelerating GPU finance
+Leading financial institutions source data center compute deals and manage their risk with American Compute. Contact us
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

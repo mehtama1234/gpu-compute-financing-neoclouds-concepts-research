@@ -1,0 +1,192 @@
+# [23] Risk management for GPU loans
+# Original URL: https://lnkd.in/g8fj-vms
+# Resolved URL: https://www.amcompute.com/blog/risk-management-for-gpu-loans
+# Content-Type: text/html; charset=utf-8
+
+Risk Management for GPU Loans and Leases | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+If the equipment is overpriced or the site falls short
+If the equipment is damaged
+If the operator is unavailable
+If the offtaker stops paying
+If you need a certain resale value
+References
+Data center due diligence checklist for GPU loans
+Borrower, offtaker, equipment, site and power, contracts and insurance: the document to ask for and the red flag for each. Get the checklist
+Risk Management for GPU Loans, Leases, and Investments
+Bernie Margulies , CEO · AC Research
+Oct 16, 2026 · 4 min read
+Ask AI
+Share
+Download
+Underwriting a GPU deal? Get the checklist , free by email. Table of Contents
+A GPU loan or lease depends on more than the borrower. The equipment has to be worth what was paid for it, the site has to keep it running, an operator has to run it, an offtaker has to pay for it, and the equipment has to resell when the deal ends. Any of these can fail, and a lender can plan for each one before funding.
+American Compute helps financial institutions work through these risks, with a plan in place for each failure.
+This page is for lenders, lessors and investors in GPU-backed loans and leases. Where it says lender, it means whoever holds the credit risk. The GPU Loan Default Playbook covers what to do after a default. [ 1 ] American Compute, "GPU Loan Default Playbook" (October 2026) /blog/gpu-loan-default-playbook
+If the equipment is overpriced or the site falls short
+The problem
+The purchase price is not the collateral value. We've seen the same B300 server quoted at $460,000 and at $550,000. Advancing 80% of the higher quote, a lender would have lent close to 100% of what the server is worth.
+Many sites, especially retrofitted crypto mines and modular builds, lack what they need to meet the uptime their customer contracts require. Missing those requirements can end in a forced liquidation.
+Standard builds sell faster and for more than equipment with bespoke networking or mixed silicon. [ 2 ] American Compute, "GPU Residual Value: Underwriting a $3 Trillion Opportunity" (June 2026) /blog/gpu-depreciation-residual-value-report-2026
+Vendor quote
+GPU nodes
+Fabric
+Storage
+Racks and power
+Cooling
+Integration
+Freight and install
+B300 server, per node
+Quoted
++20% $550K Market
+$460K
+The solution
+Appraisals & due diligence : We check the price against resale data, and the site's power and cooling.
+If the equipment is damaged
+The problem
+Servers can be damaged in transit, by fire, water or a coolant leak, by a power surge, or by a breakdown. The data center's insurance covers its building and infrastructure, and the servers in the cage are the owner's risk.
+Property Transit Breakdown
+Cause Cover
+Fire
+Covered
+Water or coolant leak
+Covered
+Damaged in transit
+Covered
+Power surge
+Covered
+Equipment breakdown
+Covered
+Damaged in transit
+Covered
+The solution
+Standard insurance : Property damage, transit and breakdown, with you as loss payee.
+If the operator is unavailable
+The problem
+Operational failures can break a good project. A GPU project needs someone to run the cluster, serve the customer and keep the offtake contract performing.
+If the operator defaults, becomes insolvent or stops performing, the equipment and the customer contract may still have value. Without a replacement operator, the revenue can stop.
+Who runs the cluster
+Operator unavailable
+Operator
+Backup operator
+The solution
+Backup operator : We step in and keep the project running, so the offtaker keeps paying.
+If the offtaker stops paying
+The problem
+Offtake credit can break a financing. Lenders underwrite GPU loans against multi-year offtake contracts: the offtaker rents the hardware for 2-3 years, and its payments fund the loan.
+Startup offtakers can run out of cash, stop paying, or walk away after breaches of the SLA (service-level agreement). The loan payments are still due.
+Monthly revenue
+Offtaker
+Policy pays
+Offtaker stops paying
+Up to a year covered
+The solution
+Compute default protection : Pays up to a year of missed payments, giving you time to find a new offtaker.
+If you need a certain resale value
+The problem
+Residual values control return profiles. For a lender, the resale value is the recovery if the loan defaults. [ 2 ] American Compute, "GPU Residual Value: Underwriting a $3 Trillion Opportunity" (June 2026) /blog/gpu-depreciation-residual-value-report-2026
+Equity investors and lessors take a different risk: a project can recover its cost and still not earn enough. A firm floor on the equipment's value in 3-5 years gives them a minimum IRR.
+Loan balance
+Contracted offtake
+Insured residual
+The solution
+Recovery floor (20%+), RVI : Recovery, remarketing coordination, and residual value insurance for a minimum resale value.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed California surplus lines broker, CA License No. 6018236. American Compute is its GPU coverage program; American Compute, Inc. is not an insurer and is not a licensed insurance producer. Offered only to eligible commercial participants and not available in all jurisdictions. Nothing here is an offer, quotation or binder. Coverage is subject to the terms, conditions, limits and exclusions of the policy or bond as issued.
+References
+American Compute, "GPU Loan Default Playbook" (October 2026)
+American Compute, "GPU Residual Value: Underwriting a $3 Trillion Opportunity" (June 2026)
+Get the Data center due diligence checklist for GPU loans
+Borrower, offtaker, equipment, site and power, contracts and insurance: the document to ask for and the red flag for each. XLSX, free by email.
+Work email Get the checklist
+We may email you about this checklist . We don't share your email.
+Frequently Asked Questions
+What are the main risks in a GPU loan?
+Five: the equipment is overpriced or the site can't run it, the equipment is damaged, the operator becomes unavailable, the offtaker stops paying, or the equipment resells for less than the deal needs. American Compute's solutions for each are appraisals and due diligence, standard insurance, a backup operator, compute default protection, and a 20%+ recovery floor with residual value insurance.
+Why appraise GPU servers before funding?
+The purchase price is not the collateral value. The same B300 server has been quoted at $460,000 and at $550,000, so an 80% advance on the higher quote lends close to 100% of what it is worth. Many sites also can't meet the uptime their customer contracts require.
+What does a backup operator do for a GPU loan?
+It is appointed in advance and steps in if the operator can't keep running the cluster, so the offtaker keeps paying. The lender keeps ownership of the equipment.
+What is compute default protection?
+Insurance that pays up to a year of missed payments if the offtaker stops paying, which gives the borrower time to find a new offtaker.
+How does residual value insurance work for GPUs?
+It sets a minimum resale value for the equipment. If the equipment sells for less, the policy pays the shortfall.
+Accelerating GPU finance
+Leading financial institutions source data center compute deals and manage their risk with American Compute. Contact us
+Or try the Neocloud Credit Score .
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

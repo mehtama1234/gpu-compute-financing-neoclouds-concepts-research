@@ -1,0 +1,275 @@
+# [26] Insurance for GPU clusters
+# Original URL: https://lnkd.in/gfJi6aHC
+# Resolved URL: https://www.amcompute.com/blog/gpu-cluster-insurance
+# Content-Type: text/html; charset=utf-8
+
+Insurance for GPU Clusters | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Blog
+Contents
+What insurance does a GPU cluster need
+All-risk property insurance
+Terrorism coverage
+Catastrophe risk varies by state
+Transit insurance
+OEM warranty is not insurance
+Residual value insurance
+What your colo contract requires
+References
+Insuring GPU servers?
+All-risk property insurance for GPU servers you own or lease in a third-party facility, including EDP and inland marine forms, placed by a licensed broker. Start a submission
+Insurance for GPU Clusters
+Bernie Margulies , CEO · AC Research
+Mar 24, 2026 · 13 min read
+Ask AI
+Share
+Download
+Does your colo or lender need all-risk cover on the servers? Start a submission Table of Contents
+A GPU cluster puts a multimillion-dollar investment into fragile electronics . Your data center facility provider's insurance covers their building but not your servers. Four types of coverage protect your hardware: all-risk property insurance, transit insurance, an OEM warranty, and residual value insurance. Your colocation contract also requires general liability and workers' comp, but most businesses already carry both.
+This article was written by an insurance professional who reviewed several example policies for data center equipment from private deals. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Policy terms, pricing, and availability vary. This is not insurance advice.
+Need the property policy placed? Matcha Specialty Insurance Services, the licensed surplus lines broker (CA License No. 6018236) that operates the American Compute program, places GPU and data center equipment: see GPU property insurance for what the insurer needs and how to start a submission.
+What insurance does a GPU cluster need
+All-risk property insurance matters most. It covers the full replacement cost of your hardware against physical damage and theft. Without it, a fire or a burst pipe wipes out a multimillion-dollar investment with no recovery.
+Coverage What it protects
+All-risk property Fire, theft, water, electrical events, and most other physical damage
+Transit During shipping from supplier to data center, up until installation
+OEM warranty Manufacturing defects (not insurance, but from the manufacturer)
+Residual value Future resale price of hardware if it depreciates in value too much Which coverage applies when
+Ship Yr Year 1 Yr Year 2 Yr Year 3 Yr Year 4 Yr Year 5
+Transit
+All-risk property
+OEM warranty
+Extended Extended warranty
+Residual value
+Illustrative.
+All-risk property insurance
+All-risk property insurance is the core policy for GPU hardware: a policy covering your equipment against physical damage and theft at a fixed location. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional You will also see Inland Marine and EDP coverage (Electronic Data Processing), but the terms are not interchangeable. Inland marine is a class of insurance, EDP is coverage written for computer equipment (often on an inland marine form), and all-risk describes which causes of loss a policy covers. One policy can be all three, or only one, so check the form rather than the label.
+All risk means the policy covers any cause of loss unless the policy specifically excludes it, the opposite of a named peril policy that only covers listed events like fire, theft, and lightning. With all-risk, the insurer has to prove an exclusion applies.
+How pricing works
+What you pay for an all-risk policy has two parts: the premium (annual cost of the policy), and the deductible (the amount you pay out of pocket on each claim).
+Example: a cooling system failure causes $500,000 in GPU damage from leaked coolant. Your deductible is $25,000. You pay $25,000, and the insurer covers $475,000.
+The cost depends on total insured value, facility fire protection and security, location, and claims history. Your insurer or broker will ask for the building's COPE (Construction Occupancy Protection Exposure) details. Ask your colo provider for these documents early. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional U.S. commercial property insurance rate changes Year-over-year premium change.
+-5%
+0%
++5%
++10%
++15%
+-4 % ’ 15
+-3 % ’ 16
++1 % ’ 17
++4 % ’ 18
++8 % ’ 19
++15 % ’ 20
++11 % ’ 21
++9 % ’ 22
++14 % ’ 23
++7 % ’ 24
++3 % ’ 25
+Source: CIAB quarterly market surveys and industry broker reports [2]. Illustrative annual averages; actual quarterly rates varied.
+All-risk typically covers:
+Fire and smoke damage
+Water damage (burst pipes, cooling system failure, sprinkler discharge)
+Theft
+Electrical surge or power events
+Accidental physical damage
+Vandalism
+Standard exclusions (what all-risk does not cover):
+Wear and tear from normal operation
+War and military action
+Nuclear events
+Intentional damage by the policyholder
+Mechanical or electrical breakdown (internal failures are covered by OEM warranty)
+Certain natural disasters depending on location (discussed in the catastrophe risk section below)
+Surplus lines and being categorized as "Crypto Mining"
+Most insurers don't have a category for AI cluster yet, so your policy might list the business description as Crypto Mining Operation even if you're running AI workloads. The underwriting criteria, equipment types, and risk profiles are similar. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+If your broker knows the EDP crypto mining market, you may get faster quotes and more accurate coverage than going through an insurer trying to figure out how to classify AI infrastructure for the first time.
+These policies are often placed through the surplus lines market, meaning specialty insurers that operate outside the standard state-regulated system. It's not a red flag: a lot of commercial property insurance works this way, especially for high-value or unusual equipment. Surplus lines insurers aren't backed by state guaranty funds if they go insolvent, so check the company's financial strength rating (search their A.M. Best or Moody's rating) and track record before you buy a policy from them. Surplus lines are also often taxed by the state you're in, so expect to pay a bit more (ex: 3% in California). [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Replacement cost vs actual cash value
+Your policy should be written on a replacement cost basis, meaning the insurer pays what it costs to buy equivalent hardware at the time of the loss. The alternative, actual cash value (ACV), is replacement cost minus depreciation, which is always lower. A two-year-old server that cost $400,000 new might only be covered for $150,000 under ACV. Most insurers don't know how to calculate depreciation for cluster hardware and could misprice it heavily. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional Insurance payout after a total loss of a $30M cluster
+Replacement cost Actual cash value
+Year 0
+$30M
+$30M
+Year 1
+$28.5M
+$21M
+Year 2
+$24M
+$13.5M
+Year 3
+$21M
+$9M
+$ 12 M gap
+Illustrative.
+When your policy renews in year two or three, get fresh quotes based on updated replacement costs. Lower insured value means lower premiums, but if prices have spiked, like in 2025's memory shortage, you could be underinsured. [ 3 ] Reuters, "The AI frenzy is driving a memory chip supply crisis" (December 2025) https://www.reuters.com/world/china/ai-frenzy-is-driving-new-global-supply-chain-crisis-2025-12-03/
+The equipment schedule
+The equipment schedule is the line-by-line list of hardware your policy covers, with a description, quantity, per-unit value, and total insured amount for each entry. If equipment is not on the schedule, it is not covered.
+A typical EDP schedule for a small GPU cluster:
+Description Qty Per-unit cap Total
+GPU server (8x NVIDIA HGX H100, 2x Xeon, 2 TB RAM) 4 $350,000 $1,400,000
+CPU server (HPE ProLiant DL380) 2 $18,000 $36,000
+Storage server (Supermicro SSG-136R, 8x 15.36 TB NVMe) 3 $28,000 $84,000
+InfiniBand switch (NVIDIA QM9700 NDR) 4 $25,000 $100,000
+Ethernet switch (Arista DCS-7050CX3) 2 $4,500 $9,000
+UFM server appliance + license 1 — $35,000
+Firewall (Palo Alto PA-450) 1 — $18,000
+Misc accessories (cables, transceivers, optics, rails) — $500 per item $18,000
+Your Bill of Materials (BOM) or purchase order maps directly to this schedule. Use it as the source document. Every server, switch, and accessory needs its own line with a per-unit cap, which sets the maximum the insurer pays for any single unit regardless of actual replacement cost. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Make sure your schedule is complete and accurate.
+Get the schedule wrong and you have a coverage gap. List two GPU servers when you deployed four, and the insurer pays for two. Understate the per-unit value at $300,000 when replacement cost is $450,000, and you absorb the difference on every claim. Miss your InfiniBand switches entirely, and those are uninsured.
+Coinsurance
+Most policies include a coinsurance clause, typically 80%, meaning you must insure at least 80% of the total replacement value of all covered equipment. Fall below that threshold and the insurer reduces your payout proportionally on every claim, even small ones. Keep your policy updated when you add or remove hardware, and review per-unit values annually. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Subjectivities
+Your quote is not a bound policy. Insurers attach subjectivities, conditions that must be met before coverage starts. Common ones for GPU deployments: confirmation of fire suppression, a favorable on-site inspection, and a signed supplemental application. Quotes typically expire in 30 days, so get these done early. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Terrorism coverage
+Standard property policies exclude terrorism. After September 11, 2001, insurers pulled terrorism coverage from commercial policies. Congress passed the Terrorism Risk Insurance Act (TRIA) in 2002 to create a federal backstop: insurers offer terrorism coverage, and the government absorbs catastrophic losses above a threshold. TRIA has been reauthorized multiple times, most recently through 2027. [ 4 ] Terrorism Risk Insurance Act (TRIA), reauthorized through December 31, 2027 https://content.naic.org/cipr-topics/terrorism-risk-insurance-act-tria
+Adding TRIA coverage often costs a small single-digit percentage (4%) of the base premium. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional Without it, a terrorist attack on the facility is an uninsured total loss on your hardware.
+TRIA only applies to certified acts of terrorism, meaning the U.S. Secretary of the Treasury formally designates the event. Domestic terrorism or cyberattacks that cause physical damage may not trigger certification. Some policies cover both certified and non-certified acts. [ 4 ] Terrorism Risk Insurance Act (TRIA), reauthorized through December 31, 2027 https://content.naic.org/cipr-topics/terrorism-risk-insurance-act-tria
+Data centers make concentrated, high-value targets. A GPU cluster in a major metro area puts millions of dollars of hardware in a single building.
+Catastrophe risk varies by state
+Insurance companies price natural disaster risk by geography. Certain perils are excluded from base all-risk policies in high-risk regions, or priced with much higher deductibles. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Location Primary risk What to expect
+Florida, Gulf Coast Hurricane, windstorm Often excluded from base policy and sold separately. Deductibles are percentage-based: 2-5% of insured value. [ 5 ] Florida Statutes §627.701, "Liability of insureds; coinsurance; deductibles" https://florida.public.law/statutes/fla._stat._627.701 On $36M in hardware, a 2% hurricane deductible is $720K out of pocket before coverage begins.
+California Earthquake Almost always a separate policy. Deductibles run 10-15% of insured value. [ 6 ] California Department of Insurance, "Earthquake Insurance for Commercial Properties" https://www.insurance.ca.gov/01-consumers/105-type/95-guides/upload/Earthquake-Insurance-For-Commercial-Properties.pdf On $36M, that's $3.6M-$5.4M out of pocket.
+Texas, Oklahoma, Kansas Tornado, wind, hail Usually covered but at higher premiums than low-risk regions.
+Any flood zone Flood Excluded from standard property policies. Requires separate flood insurance. FEMA flood zone designation increases rates.
+The same GPU cluster insured in Ashburn, Virginia costs less to cover than the same cluster in Miami or San Jose. If you're evaluating colo sites, get insurance quotes for each location. Out-of-pocket deductible on a $36M deployment
+Ashburn, VA Flat $50K
+Dallas, TX Wind / hail $100K
+Miami, FL Hurricane 2% $720K
+San Jose, CA Earthquake 10% $3.6M
+Flat deductibles are a fixed amount regardless of loss size, typically around $50,000. Percentage deductibles scale with your deployment: a 2% hurricane deductible on $36M means $720,000 out of pocket before the insurer covers anything.
+Transit insurance
+Transit insurance (often referred to as Shipper's Interest ) covers hardware while it's being shipped from the OEM or reseller to the data center. Your property insurance doesn't apply until hardware reaches the insured location, and the OEM warranty doesn't cover shipping damage. More on insuring GPU servers in transit .
+A single transit shipment typically costs around half of what you'd pay for a full year of property insurance on the same hardware. Per day of coverage, that makes transit far more expensive: the risk of damage is highest when hardware is moving, on a truck, on a forklift, on a loading dock. [ 1 ] Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Check your shipping terms before hardware ships. FOB origin (free on board at origin) means risk transfers to you the moment the hardware leaves the seller's facility, and you need transit coverage from that point. FOB destination means the seller bears risk until delivery, but verify that the seller carries adequate cargo coverage for your shipment value.
+Your procurement provider might carry a good cargo liability policy, especially with decades of operations and few incidents. But motor cargo coverage pays out slowly: you only get paid after a long fight with the insurer coordinated through your procurement provider. Shipper's Interest protects you directly and pays claims far more easily.
+OEM warranty is not insurance
+An OEM warranty is the manufacturer's guarantee that the hardware works as specified for a set period, covering manufacturing defects only.
+OEMs like NVIDIA, Dell, Supermicro, HPE, and Lenovo ship GPU servers with warranties, typically 1-3 years. If a GPU fails under normal operation, you ship the defective unit back and the manufacturer sends a replacement through an RMA (Return Merchandise Authorization). Standard RMA turnaround is 7-14 business days. NVIDIA's expedited option can bring that down to 3-5 days, and advance replacement contracts can get a next-business-day swap. [ 7 ] NVIDIA Enterprise Support, RMA process and warranty documentation https://docs.nvidia.com/deploy/rma-process/index.html
+The warranty does not cover fire, water damage, power surges, theft, or any external event, which fall to property insurance. It does not cover depreciation, which falls to residual value insurance.
+If you're buying used or refurbished hardware, check warranty status before closing. Used servers may have no remaining OEM warranty. Some refurbishers offer 30-365 day seller-backed warranties, but those carry different counterparty risk. A small refurbisher might not be able to pay out.
+Residual value insurance
+GPU technology moves fast. If you financed your cluster with debt , the value of your collateral is dropping while your loan payments stay fixed.
+Residual value insurance (RVI) puts an insured floor under what your hardware will be worth at set future dates. You agree the floor when you buy the policy, and if eligible equipment is sold at a covered trigger date for less, the insurer pays the shortfall, subject to the policy's terms, limits, and exclusions.
+RVI matters in two scenarios.
+If you financed with debt, your lender underwrote the loan based on hardware value as collateral. If GPU prices drop faster than expected, the loan-to-value ratio (how much you owe relative to what the collateral is worth) deteriorates. RVI can support the lender's position, and depending on the lender and the deal, that may help with terms or with getting the lender comfortable at all. The credit decision, and how fast it comes, stay with the lender.
+If you plan to sell the hardware for tech refreshes and buy the latest generation, RVI puts an insured floor under the price. Instead of guessing what the secondary market looks like in 2-3 years, you know the insured minimum for an eligible sale at each covered trigger date. GPU hardware value vs outstanding loan balance
+Loan balance Hardware resale value RVI insured floor Underwater
+$0M
+$10M
+$20M
+$30M
+$40M
+$50M Year 1 Year 2 Year 3
+Underwater
+Illustrative. Depreciation is an assumption; the loan amortizes linearly over 36 months.
+What your colo contract requires
+Colocation contracts require proof of insurance before equipment enters the facility. The standard requirements are commercial general liability (CGL) at $1M per occurrence and workers' compensation at statutory limits for the state.
+CGL covers third-party injury and property damage claims: if your hardware damages the provider's building or another customer's servers, your CGL pays. Workers' comp covers your employees injured while installing or maintaining equipment at the facility. Both are standard policies most companies already carry.
+The colo will ask to be named as an additional insured on your CGL, meaning the provider can file claims against your policy, and will require your insurance to be primary , meaning your policy pays before the provider's own coverage.
+Both are trivial to buy and low cost. The real decisions sit in the hardware-specific coverage.
+References
+Based on review of example inland marine / EDP policies for data center equipment from private deals, conducted by an insurance professional
+Council of Insurance Agents & Brokers (CIAB), quarterly commercial property/casualty market surveys (2015–2025)
+Reuters, "The AI frenzy is driving a memory chip supply crisis" (December 2025)
+Terrorism Risk Insurance Act (TRIA), reauthorized through December 31, 2027
+Florida Statutes §627.701, "Liability of insureds; coinsurance; deductibles"
+California Department of Insurance, "Earthquake Insurance for Commercial Properties"
+NVIDIA Enterprise Support, RMA process and warranty documentation
+All rates, deductibles, premiums, and coverage descriptions in this article are approximate and based on market conditions at the time of writing. Actual policy terms vary by insurer, state, risk profile, and individual underwriting. The equipment schedule, payout comparisons, and depreciation curves shown are illustrative examples, not quotes or guarantees of coverage. Nothing in this article creates an insurance contract or obligation.
+Insuring GPU servers?
+All-risk property insurance for GPU servers you own or lease in a third-party facility, including EDP and inland marine forms, placed by a licensed broker. Start a submission
+Frequently Asked Questions
+What insurance does a GPU cluster need?
+Four types of coverage protect your hardware: all-risk property insurance, transit insurance, an OEM warranty, and residual value insurance. All-risk property insurance is the most important. It covers the full replacement cost of your hardware against physical damage and theft. Your colocation contract also requires general liability and workers' comp, but most businesses already carry those.
+What is all-risk property insurance for GPU hardware?
+All-risk property insurance is the core policy for GPU hardware: a policy covering your equipment against physical damage and theft at a fixed location. You will also see Inland Marine and EDP (Electronic Data Processing) coverage, but the terms are not interchangeable: inland marine is a class of insurance, EDP is coverage written for computer equipment (often on an inland marine form), and all-risk describes which causes of loss a policy covers. All risk means the policy covers any cause of loss unless the policy specifically excludes it. With all-risk, the insurer has to prove an exclusion applies.
+Does standard property insurance cover terrorism for data centers?
+Standard property policies exclude terrorism. After September 11, 2001, insurers pulled terrorism coverage from commercial policies. Congress passed the Terrorism Risk Insurance Act (TRIA) in 2002 to create a federal backstop: insurers offer terrorism coverage, and the government absorbs catastrophic losses above a threshold. Adding TRIA coverage often costs about 4% of the base premium.
+How does location affect GPU cluster insurance costs?
+Insurance companies price natural disaster risk by geography. Certain perils are excluded from base all-risk policies in high-risk regions, or priced with much higher deductibles. Hurricane coverage in Florida carries 2-5% deductibles of insured value. California earthquake coverage requires 10-15% deductibles. The same GPU cluster insured in Ashburn, Virginia costs less to cover than the same cluster in Miami or San Jose.
+Why is transit insurance more expensive than property insurance?
+Transit insurance is 4-6x the corresponding property insurance cost. Despite covering only a week of travel, the risk exceeds a year in a secure data center. The risk of damage is highest when hardware is moving: on a truck, on a forklift, on a loading dock. Your property insurance doesn't apply until hardware reaches the insured location, and the OEM warranty doesn't cover shipping damage.
+What is residual value insurance for GPUs?
+Residual value insurance (RVI) puts an insured floor under what your hardware will be worth at set future dates. You agree the floor when you buy the policy, and if eligible equipment is sold at a covered trigger date for less, the insurer pays the shortfall, subject to the policy terms, limits, and exclusions. RVI can support the lender's position. Whether that improves your financing terms depends on the lender and the deal.
+Get the Rack Report
+Monthly resale prices for GPUs, memory, storage, CPUs and networking. Free by email.
+Work email Get the report
+You'll get future issues and occasional updates from us. Unsubscribe anytime.
+Share LinkedIn X Facebook
+Written by
+Bernie Margulies , CEO
+Bernie leads program business at American Compute. He maintains relationships with reinsurers and a range of capacity managers, and enjoys the nuances of designing unique coverages for specialty risk. He holds the Chartered Property Casualty Underwriter (CPCU) and Associate in Captive Insurance (ACI) designations. His background spans technology investment, insurtech leadership, and underwriting for emerging asset classes. Previously held senior roles at multi-billion dollar venture-backed insurance and technology companies.
+AC Research
+The AC Research team publishes analysis on GPU economics, AI infrastructure financing, and hardware depreciation. Our work is informed by direct experience underwriting GPU residual value insurance solutions.
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

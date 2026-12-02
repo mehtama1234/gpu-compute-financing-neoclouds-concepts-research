@@ -1,0 +1,159 @@
+# [02] Where GPU deals break, our diligence deck
+# Original URL: https://lnkd.in/gN5-Yy-g
+# Resolved URL: https://www.amcompute.com/diligence-deck
+# Content-Type: text/html; charset=utf-8
+
+Where GPU Deals Break: the Diligence Deck | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+Where GPU deals break
+What appraisals and technical due diligence find before a GPU deal funds, one diagram per slide.
+Where GPU Deals Break
+October 2026 · 67 slides · PDF
+Company website
+Full Name
+Company Name
+Work Email
+Company type Select one Equipment finance Private credit Equity investor Neocloud / GPU operator Compute buyer (AI lab or enterprise) Colocation Equipment vendor Consultant & advisory Student Media Other
+Do you have a specific transaction in mind? Select one Yes, I have an active transaction Not yet, but exploring one No, just researching Email me the deck
+By downloading you agree we may email you about this deck . We don't share your email.
+A few of the slides
+Lent on cost, sold for less
+More servers than power
+Old contract, new contract
+99.9%: 43 minutes a month
+From invoice to recovery
+Cooled by the landlord
+What to check before a GPU deal funds
+Six areas, in the order a deal meets them. The deck has a slide for each way they break.
+The contracts
+Read the customer contract for the term, the walk-away dates and notice periods, and where the rent is paid.
+Inside the GPU lease
+Behind the 36 months
+Before the walk-away date
+Walk away on 90 days
+One order can end both
+Warranty ends first
+If the rent goes elsewhere
+If the operator walks
+Old contract, new contract
+The order and delivery
+Match the servers ordered to the quote, the spec and the delivery dates, and know who installs them.
+Sales tax nobody budgeted
+The list is not the fleet
+Ordered to another spec
+Through the integrator
+Spent, and may be owed back
+Equity on paper
+Late by the week
+Credits off the first rent
+From the dock to rent
+No contract for the install
+Failed at burn-in
+Power, cooling and uptime
+Check the site's power and cooling against the servers, and the uptime the customer contract promises.
+More servers than power
+Backed up, but not the cooling
+N+1 in words only
+One switch, every server
+The hottest day
+99.9%: 43 minutes a month
+Active means billed
+Power back, servers not
+Promised down, not up
+Response is not repair
+No spare, 6 hours to swap
+The site
+Know who else has a claim on the servers: the colo, the landlord and the landlord's lender.
+The colo's hold on the servers
+The landlord's lender
+The site lease ends first
+When the site lease ends
+Another lender's servers
+Cooled by the landlord
+Value and recovery
+Value the servers on resale, not on cost, and know how you would get them out and sell them.
+From invoice to recovery
+Owed more than it's worth
+Month 36 at today's price
+Memory bought at the peak
+Built for one customer
+Beyond the servers
+Lent on cost, sold for less
+Worth more where it stands
+Getting the servers out
+100 servers, one sale
+Find a new offtaker?
+Insurance
+Confirm the policy covers the servers where they sit, from delivery, and pays the lender.
+Covered where, and when?
+Who the claim pays
+The cover the lease asks
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

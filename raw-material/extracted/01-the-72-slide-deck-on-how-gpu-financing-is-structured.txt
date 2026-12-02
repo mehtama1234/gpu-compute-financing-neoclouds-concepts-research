@@ -1,0 +1,153 @@
+# [01] The 72-slide deck on how GPU financing is structured
+# Original URL: https://amcompute.com/deck
+# Resolved URL: https://www.amcompute.com/deck
+# Content-Type: text/html; charset=utf-8
+
+How GPU Financing Is Structured: the Deck | American Compute
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Get GPU financing
+A- Rated capacity Read the announcement →
+Customers
+Resources
+GPU Resale Index
+Neocloud Directory
+Structures Deck
+Residual Value Report
+Neolab Directory
+Loan Default Playbook
+Blog
+Rack Report GPU Resale Index Read the latest issue →
+Our firm
+Contact us
+How GPU financing is structured
+Every party, payment and risk in a GPU deal, one diagram per slide.
+How GPU Financing Is Structured
+October 2026 · 72 slides · PDF
+Company website
+Full Name
+Company Name
+Work Email
+Company type Select one Equipment finance Private credit Equity investor Neocloud / GPU operator Compute buyer (AI lab or enterprise) Colocation Equipment vendor Consultant & advisory Student Media Other
+Do you have a specific transaction in mind? Select one Yes, I have an active transaction Not yet, but exploring one No, just researching Email me the deck
+By downloading you agree we may email you about this deck . We don't share your email.
+A few of the slides
+A GPU loan, end to end
+The first 72 hours of a default
+No cash in: a 24-month loan on 18 months of offtake
+Run it, or take it back?
+The price is not the value
+Who’s who in a GPU deal
+What's inside
+How GPU deals are structured
+A GPU loan, end to end
+Where each payment goes
+The term sheet, decoded
+Nine steps to a GPU loan
+The GPU capital stack
+Bridging the hardware PO
+Who’s who in a GPU deal
+Three ways to share a loan
+When GPU debt gets rated
+When NVIDIA backs the deal
+Covenants on a GPU loan
+Residual value, leases and exits
+No cash in, 24-month loan
+Equity's floor at month 36
+The lessor's residual
+A senior note on the floor
+How much RVI, by loan term
+Three ways to lease a GPU
+How a sale-leaseback works
+Four ways out of a bridge
+Three clocks, one server
+Planes at day 60. GPUs?
+The collateral and what it is worth
+The price is not the value
+How fast a GPU loses value
+Where the value sits
+Rack Report, every month
+The 40 kW wall
+Book life vs resale life
+Filing a lien on GPUs
+Is a GPU good collateral?
+The equipment costs more
+Own or rent the GPUs?
+Checked before funding
+Where GPU loans break
+Seven signs before default
+The first 72 hours
+Run it, or take it back?
+When a neocloud files
+The worst case: a sale
+Colo step-in, five steps
+The colo contract traps
+The offtaker stops paying
+Where a deployment slips
+When a GPU dies
+Offtakers, operators and the site
+The clauses a lender reads
+Where a GPU-hour goes
+Scoring a neocloud
+Scoring the offtaker
+How power reaches a GPU
+Power behind the meter
+Financing a modular site
+Bitcoin miners as AI hosts
+Insuring a GPU cluster
+GPU loans onchain
+Data center tiers
+Rack Report
+Monthly GPU resale prices by email.
+Work email
+Agree to emails. Unsubscribe anytime.
+Raising financing? Get seen by 50+ lenders
+Want your own GPUs? We’ll deploy and run them
+San Francisco 1160 Battery Street East Suite 100 San Francisco, CA 94111
+New York 430 Park Avenue New York, NY 10022
+Proud to be
+BACKED BY
+INSURERS
+Solutions
+Deal flow
+Managed GPUs
+Appraisals and Tech DD
+Compute default protection
+Residual insurance
+Standard insurance
+Backup operator
+Operators
+Get GPU financing
+GPU loans
+GPU loan calculator
+GPU lenders directory
+GPU financing rates
+GPU Financing 101
+Resources
+GPU Resale Index (Rack Report)
+Neocloud Directory
+How GPU Financing Is Structured (Deck)
+2026 GPU Residual Value Report
+Neolab Directory
+GPU Loan Default Playbook
+GPU Residual Insurance Primer
+Residual value protection compared
+Blog
+All research
+Company
+Customers
+Our firm
+Contact us
+LinkedIn
+Twitter
+Privacy
+Terms
+© 2026 American Compute, Inc.
+Insurance solutions are placed by Matcha Specialty Insurance Services (Matcha Specialty LLC), a licensed surplus lines broker, CA License No. 6018236, which operates the American Compute program. Matcha Specialty LLC is an Accelerant Member and accesses insurance capacity through the Accelerant Risk Exchange, including capacity from Incline P&C Group, which does not write every policy placed under the program. American Compute, Inc. is not an insurer, a licensed insurance producer, or a lender. Coverage is bound only when confirmed in writing, may be placed with nonadmitted insurers, and is subject to the policy's terms, limits, and exclusions. Licensing and disclosures
+Modified NVIDIA SimReady DSX ( CC BY 4.0 ).

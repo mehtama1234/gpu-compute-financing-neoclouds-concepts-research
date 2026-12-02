@@ -1,0 +1,383 @@
+[
+  {
+    "item_num": 1,
+    "title": "The 72-slide deck on how GPU financing is structured",
+    "original_url": "https://amcompute.com/deck",
+    "resolved_url": "https://www.amcompute.com/deck",
+    "status": "ok",
+    "file": "raw-material/extracted/01-the-72-slide-deck-on-how-gpu-financing-is-structured.txt",
+    "sha256": "b924661c78ab688ac16d1f941d3a441b08c2b3e31872ae9c36f79d086a6f592d",
+    "chars": 4621,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 2,
+    "title": "Where GPU deals break, our diligence deck",
+    "original_url": "https://lnkd.in/gN5-Yy-g",
+    "resolved_url": "https://www.amcompute.com/diligence-deck",
+    "status": "ok",
+    "file": "raw-material/extracted/02-where-gpu-deals-break-our-diligence-deck.txt",
+    "sha256": "2875416a1a36bea1086419908709a44315308d0d4d9ff7f580eb9d77f3a7e672",
+    "chars": 5187,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 3,
+    "title": "GPU Financing 101",
+    "original_url": "https://lnkd.in/gDVeN9fE",
+    "resolved_url": "https://www.amcompute.com/gpulenders/gpu-financing-101",
+    "status": "ok",
+    "file": "raw-material/extracted/03-gpu-financing-101.txt",
+    "sha256": "af995f072170c6819d455aa2df9be4ca4d2aa3ba412332a6157fc24325a43307",
+    "chars": 35127,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 4,
+    "title": "KBRA on GPU re-leasing risk",
+    "original_url": "https://lnkd.in/gH-egnBx",
+    "resolved_url": "https://www.kbra.com/publications/BhxpJMrf/ai-compute-financings-evaluating-re-leasing-risk-for-gpus-and-tpus?format=web",
+    "status": "ok",
+    "file": "raw-material/extracted/04-kbra-on-gpu-re-leasing-risk.txt",
+    "sha256": "926c2bc30b5e103d60a027158cd6cdeb06c09e157c7ccc4bec2ee4a8ae10df30",
+    "chars": 2925,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 5,
+    "title": "GPU residual value report 2026",
+    "original_url": "https://lnkd.in/gQih-sRG",
+    "resolved_url": "https://www.amcompute.com/blog/gpu-depreciation-residual-value-report-2026",
+    "status": "ok",
+    "file": "raw-material/extracted/05-gpu-residual-value-report-2026.txt",
+    "sha256": "221418d84b453fb01759b6d8ed4f6382fd5dc17d5a8e646c13316fd589721ba1",
+    "chars": 38350,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 6,
+    "title": "GPU loan default playbook",
+    "original_url": "https://lnkd.in/gBx9Q77Z",
+    "resolved_url": "https://www.amcompute.com/blog/gpu-loan-default-playbook",
+    "status": "ok",
+    "file": "raw-material/extracted/06-gpu-loan-default-playbook.txt",
+    "sha256": "b266b786ef0bd5e901b23c8cc88cf251ef9e0ef8717c8fed599e9ca4d125a244",
+    "chars": 28646,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 7,
+    "title": "Magnetar on No Priors",
+    "original_url": "https://lnkd.in/gY6Btdsq",
+    "resolved_url": "https://www.youtube.com/watch?v=WSxVh5WvWZ4",
+    "status": "ok",
+    "file": "raw-material/extracted/07-magnetar-on-no-priors.txt",
+    "sha256": "ae45348cbaaa54bdb74571be099f88345279042c5ad66c9c648a1d472c029cd8",
+    "chars": 328,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 8,
+    "title": "What lenders recover when GPU loans default",
+    "original_url": "https://lnkd.in/gxbfDVQW",
+    "resolved_url": "https://www.amcompute.com/blog/gpu-loan-default-recovery-casebook",
+    "status": "ok",
+    "file": "raw-material/extracted/08-what-lenders-recover-when-gpu-loans-default.txt",
+    "sha256": "95f78ec1d34d27a0671fa459d1aab8541073c3174120c061c62fd10ac86ae20d",
+    "chars": 29331,
+    "pages": null,
+    "error": null,
+    "embedded_pdf_links": [
+      "https://archive.nyu.edu/bitstream/2451/27147/2/wpa03010.pdf"
+    ]
+  },
+  {
+    "item_num": 9,
+    "title": "How to read the BOM",
+    "original_url": "https://lnkd.in/gkNmhCKq",
+    "resolved_url": "https://www.amcompute.com/blog/how-to-read-the-bom",
+    "status": "ok",
+    "file": "raw-material/extracted/09-how-to-read-the-bom.txt",
+    "sha256": "1b04652475f2f7b549272538b72643fddacd6419cd0db8f20338ac762c6a5fd7",
+    "chars": 4838,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 10,
+    "title": "GPU deployment and schedule risk",
+    "original_url": "https://lnkd.in/gj3FbM-V",
+    "resolved_url": "https://www.amcompute.com/blog/gpu-deployment-and-schedule-risk",
+    "status": "ok",
+    "file": "raw-material/extracted/10-gpu-deployment-and-schedule-risk.txt",
+    "sha256": "882a263b9ad016b27731d206b7c5a99d0994e6cbffae97efd9dbcc95bc96cbff",
+    "chars": 5151,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 11,
+    "title": "Compute offtake agreement",
+    "original_url": "https://www.amcompute.com/blog/compute-offtake-agreements",
+    "resolved_url": "https://www.amcompute.com/blog/compute-offtake-agreements",
+    "status": "ok",
+    "file": "raw-material/extracted/11-compute-offtake-agreement.txt",
+    "sha256": "85fb018e76691634a4761e50a2f2cfb739013e70f578ea02622b6fe3c4b25872",
+    "chars": 38326,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 12,
+    "title": "GPU financing requirements",
+    "original_url": "https://lnkd.in/gk6C2Byh",
+    "resolved_url": "https://www.amcompute.com/gpulenders/gpu-financing-requirements",
+    "status": "ok",
+    "file": "raw-material/extracted/12-resource-12-clipped-title.txt",
+    "sha256": "438af9ce16eee9c35aa30dfc7d0a6a5682681d8b5f462b709a194411373293fd",
+    "chars": 8903,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 13,
+    "title": "GPU finance glossary",
+    "original_url": "https://amcompute.com/glossary",
+    "resolved_url": "https://www.amcompute.com/glossary",
+    "status": "ok",
+    "file": "raw-material/extracted/13-gpu-finance-glossary.txt",
+    "sha256": "df52740cb0bcc5aff08821696a32ad5fe435fd5a13ed3adea09bc7ba21a52f97",
+    "chars": 42365,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 14,
+    "title": "Residual value insurance primer",
+    "original_url": "https://lnkd.in/gUKFwUk5",
+    "resolved_url": "https://www.amcompute.com/gpu-residual-value-insurance-primer",
+    "status": "ok",
+    "file": "raw-material/extracted/14-residual-value-insurance-primer.txt",
+    "sha256": "099721d7d799dbd9ada7ae232ee42e6b906e089b49292f8e464335948266bc6f",
+    "chars": 37894,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 15,
+    "title": "How to finance a GPU cluster",
+    "original_url": "https://lnkd.in/gW4Evga8",
+    "resolved_url": "https://www.amcompute.com/blog/how-to-finance-a-gpu-cluster",
+    "status": "ok",
+    "file": "raw-material/extracted/15-how-to-finance-a-gpu-cluster.txt",
+    "sha256": "21ac22cb09f8ab3902954782babb7e45b082a01fd056e92206e5d3f0f2c94127",
+    "chars": 24315,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 16,
+    "title": "The neocloud business model",
+    "original_url": "https://lnkd.in/gpu-K2zB",
+    "resolved_url": "https://www.amcompute.com/blog/neocloud-business-model",
+    "status": "ok",
+    "file": "raw-material/extracted/16-the-neocloud-business-model.txt",
+    "sha256": "925e42a75bba2599cd5a250171aec651831c0e199bd6488344b11a2d83dc297e",
+    "chars": 22854,
+    "pages": null,
+    "error": null,
+    "embedded_pdf_links": [
+      "https://www.eaton.com/content/dam/eaton/digital/eaton-data-center-segment-report-2025-whitepaper-wp152032-en-sg.pdf"
+    ]
+  },
+  {
+    "item_num": 17,
+    "title": "State of the neoclouds 2026",
+    "original_url": "https://lnkd.in/gAu3zMyP",
+    "resolved_url": "https://www.amcompute.com/blog/state-of-the-neoclouds-2026",
+    "status": "ok",
+    "file": "raw-material/extracted/17-state-of-the-neoclouds-2026.txt",
+    "sha256": "0580e6520e9807640c307de49a034e1b4fded54973214023b6444c8e2ff17487",
+    "chars": 28406,
+    "pages": null,
+    "error": null,
+    "embedded_pdf_links": [
+      "https://eu-space.europa.eu/sites/default/files/2026-06/03_Pelegrin_AIF%20-%20AIGF%202026.pdf",
+      "https://s201.q4cdn.com/141608511/files/doc_financials/2026/q4/NVDA-Q4-2026-Earnings-Call-25-February-2026-5_00-PM-ET.pdf"
+    ]
+  },
+  {
+    "item_num": 18,
+    "title": "Private credit and ABS for GPUs",
+    "original_url": "https://lnkd.in/gdhukHNx",
+    "resolved_url": "https://www.amcompute.com/blog/private-credit-abs-gpu-financing",
+    "status": "ok",
+    "file": "raw-material/extracted/18-private-credit-and-abs-for-gpus.txt",
+    "sha256": "58ea2c92c1861e8b61f8ec54f3c4bff970dbdbbbee4c352ccce837df834537eb",
+    "chars": 28939,
+    "pages": null,
+    "error": null,
+    "embedded_pdf_links": [
+      "https://finpolicy.georgetown.edu/wp-content/uploads/2025/06/The-Explosive-Growth-of-Private-Credit.pdf",
+      "https://istat.org/Portals/0/ISTAT%20Online/Session%20PDFs/EETC_ISTATLearning%20Lab.pdf"
+    ]
+  },
+  {
+    "item_num": 19,
+    "title": "How to underwrite AI infrastructure",
+    "original_url": "https://lnkd.in/gDRqwYTT",
+    "resolved_url": "https://www.amcompute.com/blog/how-to-underwrite-ai-infrastructure-and-gpu-financing",
+    "status": "ok",
+    "file": "raw-material/extracted/19-how-to-underwrite-ai-infrastructure.txt",
+    "sha256": "c27246aa103f96e4d4df79fb5964a5e0dda63eea50a62cbbc7318aa2801ec9c7",
+    "chars": 20648,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 20,
+    "title": "GPUs as loan collateral",
+    "original_url": "https://lnkd.in/gana8Yzp",
+    "resolved_url": "https://www.amcompute.com/blog/gpus-as-collateral",
+    "status": "ok",
+    "file": "raw-material/extracted/20-gpus-as-loan-collateral.txt",
+    "sha256": "74011a0b69e3dfe030552c419ace3e4f1eeb3de45715bbeb5131ef7b6c06400a",
+    "chars": 18045,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 21,
+    "title": "GPU depreciation vs resale data",
+    "original_url": "https://lnkd.in/g_hzH6x8",
+    "resolved_url": "https://www.amcompute.com/blog/gpu-useful-life-depreciation-schedules",
+    "status": "ok",
+    "file": "raw-material/extracted/21-gpu-depreciation-vs-resale-data.txt",
+    "sha256": "ff153aff6b70362c4924540b47348820eeaa581d67599a9cb5374e8c27ebe78a",
+    "chars": 19978,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 22,
+    "title": "NVIDIA's financing backstops",
+    "original_url": "https://lnkd.in/gjtwceig",
+    "resolved_url": "https://www.amcompute.com/blog/nvidia-gpu-financing-backstop",
+    "status": "ok",
+    "file": "raw-material/extracted/22-nvidia-s-financing-backstops.txt",
+    "sha256": "0a878ace1587ce3240aecd579be4cd56fdc154b531016ea8d8e10fd2b87ff5d1",
+    "chars": 20547,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 23,
+    "title": "Risk management for GPU loans",
+    "original_url": "https://lnkd.in/g8fj-vms",
+    "resolved_url": "https://www.amcompute.com/blog/risk-management-for-gpu-loans",
+    "status": "ok",
+    "file": "raw-material/extracted/23-risk-management-for-gpu-loans.txt",
+    "sha256": "4ee0855d13e1ec92e5e8a9870998ed4062a589145791514fc427d2cfdb8e2f65",
+    "chars": 10321,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 24,
+    "title": "What happens if a neocloud fails",
+    "original_url": "https://lnkd.in/gdD5iusj",
+    "resolved_url": "https://www.amcompute.com/blog/what-happens-to-gpus-when-a-neocloud-goes-bankrupt",
+    "status": "ok",
+    "file": "raw-material/extracted/24-what-happens-if-a-neocloud-fails.txt",
+    "sha256": "434a0076c6fea68ceebd5b62a1685388cc4983481ea808bb38ef4bdd8ceca76c",
+    "chars": 16754,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 25,
+    "title": "How to read colocation contracts",
+    "original_url": "https://lnkd.in/g94bYtNN",
+    "resolved_url": "https://www.amcompute.com/blog/colocation-contracts-for-gpu-clusters",
+    "status": "ok",
+    "file": "raw-material/extracted/25-how-to-read-colocation-contracts.txt",
+    "sha256": "ec7c91ed2686819a841110dc22ea7adc2efc1b349b3d679719fc235b475de876",
+    "chars": 23413,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 26,
+    "title": "Insurance for GPU clusters",
+    "original_url": "https://lnkd.in/gfJi6aHC",
+    "resolved_url": "https://www.amcompute.com/blog/gpu-cluster-insurance",
+    "status": "ok",
+    "file": "raw-material/extracted/26-insurance-for-gpu-clusters.txt",
+    "sha256": "1c37c6f919ce6bd35167a1fc6dc9cd31d323ce37ad8bdfa4c166598d023e6dd6",
+    "chars": 26582,
+    "pages": null,
+    "error": null,
+    "embedded_pdf_links": [
+      "https://www.insurance.ca.gov/01-consumers/105-type/95-guides/upload/Earthquake-Insurance-For-Commercial-Properties.pdf"
+    ]
+  },
+  {
+    "item_num": 27,
+    "title": "Owning vs renting GPU clusters",
+    "original_url": "https://lnkd.in/gnvVSpng",
+    "resolved_url": "https://www.amcompute.com/blog/tco-own-vs-rent-gpu-clusters",
+    "status": "ok",
+    "file": "raw-material/extracted/27-owning-vs-renting-gpu-clusters.txt",
+    "sha256": "33f279fe7d679f510b12057cc47803ab420bde1cc965fbbc5fa7087f87e042ed",
+    "chars": 15343,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 28,
+    "title": "Who is building compute, and why",
+    "original_url": "https://lnkd.in/gTyDpmw8",
+    "resolved_url": "https://www.amcompute.com/blog/who-is-building-compute",
+    "status": "ok",
+    "file": "raw-material/extracted/28-who-is-building-compute-and-why.txt",
+    "sha256": "122b7866017c5fd5cea14e6a1e87e6206145de883da2cd6ad169c60eb99f19e6",
+    "chars": 19010,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 29,
+    "title": "NVIDIA GPUs, Ampere to Blackwell",
+    "original_url": "https://lnkd.in/gj3FqNq4",
+    "resolved_url": "https://www.amcompute.com/blog/nvidia-gpu-generations",
+    "status": "ok",
+    "file": "raw-material/extracted/29-nvidia-gpus-ampere-to-blackwell.txt",
+    "sha256": "36fcd144acedb773ee602778939afb4f19282b1a225b4de4553eb28315e946ea",
+    "chars": 24031,
+    "pages": null,
+    "error": null
+  },
+  {
+    "item_num": 30,
+    "title": "Best OEMs for GPU servers",
+    "original_url": "https://lnkd.in/gkVzk584",
+    "resolved_url": "https://www.amcompute.com/blog/best-oems-for-ai-gpu-servers",
+    "status": "ok",
+    "file": "raw-material/extracted/30-best-oems-for-gpu-servers.txt",
+    "sha256": "ddc6b5870fb40e90860706b98ea3c665f6c7c8602deeb6b8ee4a56ce318731a1",
+    "chars": 39980,
+    "pages": null,
+    "error": null,
+    "embedded_pdf_links": [
+      "https://investors.hpe.com/~/media/Files/H/HP-Enterprise-IR/documents/q4-2025/q4-2025-earnings-press-release.pdf",
+      "https://www.dell.com/en-us/learn/assets/shared-content~data-sheets~en/documents~dell-prosupport-plus-datasheet_en.pdf"
+    ]
+  }
+]
