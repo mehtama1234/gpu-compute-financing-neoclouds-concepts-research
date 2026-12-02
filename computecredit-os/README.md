@@ -128,3 +128,17 @@ A newly seeded Aster facility is revolving. Repayment restores availability on r
 GET the draw's **/servicing** endpoint for the current version, facility balances, racks and receipt history. POST to the same endpoint with the version, rack, action (book, release or repay), amount_cents and reference. Posting references are unique per facility. An identical retry by the same officer returns the original receipt. Refresh after a stale version conflict. A rack can qualify for a new reservation once its prior reservation and booked principal both reach zero.
 
 The ledger services reservations recorded here. External opening balances, amendments, accrued interest and cash transfers stay in the lender's servicing system. Reconcile each posted line with that system.
+
+### Reconcile and independently review a facility
+
+In **Draw review → Statement reconciliation**, import the lender's UTF-8 CSV or paste its text. Required columns are reference, rack, action and amount_cents, in that order. The date range covers every ledger posting recorded during the inclusive UTC days. Each reference must be unique on the statement. A header-only statement is valid. Use a distinct reference for a revised statement. Each import preserves its own comparison as of import time.
+
+A matched line agrees on reference, rack, action and cents. An amount difference shows its absolute variance. A missing entry shows the full amount. A rack or action mismatch shows the larger of the two amounts for investigation. These figures measure the scope of an exception, not a realized loss. Statements covering overlapping periods can include the same underlying transaction.
+
+Inspect the source, ledger sequence and dollar impact. Document an explanation or enter an independently confirmed recovery trigger, rationale and supporting evidence. Escalation opens a linked recovery case in the same transaction and preserves the facility collateral list. Dispositions do not change principal or available capacity. Monitor open exceptions and active escalations in Credit radar.
+
+In **Independent facility review**, seal and download a JSON file. A second officer with workspace read access can download the same saved file. From the application directory, run **python -m packages.reviewer.verify PATH_TO_FILE** in the project environment. For uploaded PDFs and text files, the file retains the original upload digest plus a separate extract digest. Verify the upload digest against the original in the lender’s document store. The verifier checks the included text hashes, rack eligibility, ledger balances, statement comparisons and recovery links. Compare the SHA-256 to the value published by the trusted workspace. A file digest alone does not establish document authenticity.
+
+**Worked journey.** After booking $1 million, releasing $250,000 and repaying $400,000 on simulated Aster A-01, import the three matching references with the lender repayment shown as $399,900. Review the $100 difference and attach the servicer's explanation. Escalate only when the officer has separately confirmed a supported default or damage event. The browser regression uses fictional default evidence to exercise the case handoff and verifies the sealed file after download.
+
+The pilot still needs real lender statements, consent to retain outcomes, a second officer's timed replay and a comparison with the lender's normal process. CI demonstrates reproducibility on synthetic inputs.

@@ -2,6 +2,21 @@
 
 A credit officer should be able to take a proposed draw, show which physical racks qualify, put a dollar amount on each exception, and hand a second officer the same evidence. The second officer should be able to reproduce the recommendation before the funding deadline.
 
+## The end-to-end vision
+
+Give a lender one credit file that follows the same facility, order, rack and dollars from the first underwriting question to final collection or disposition. At any decision date a second officer should be able to say what was known, which evidence governed, what the lender did, how much capital was exposed, and what happened afterward.
+
+| Decision | What the officer needs to establish | What the next officer inherits |
+| --- | --- | --- |
+| Underwrite | Which contract pays, when the customer can walk away, which assets secure the loan and who controls site access | Governing extracts, clauses, asset serials, insurance assumptions and open conditions |
+| Fund | Which racks meet the signed milestone and fit inside available capacity | Dated evidence, exact amounts approved or held, officer rationale and remaining availability |
+| Service | Which reservations became advances, which were released and which principal was repaid | Receipts linking each change to the rack and the before-and-after ledger |
+| Reconcile | Whether the lender statement agrees on reference, rack, action and cents, including entries absent from either side | The original statement, the compared postings, the exception amount and an evidenced disposition |
+| Intervene and recover | Whether a discrepancy has a documented explanation or an independently confirmed event warrants recovery | A monitoring signal, a linked case, collateral as recorded at escalation, and evidence of the recovery steps actually taken |
+| Review and learn | Whether the decision can be reproduced and how collections or realized proceeds compare to the original assumptions | A sealed file, a replayable calculation and, with permission, observed outcomes for future underwriting |
+
+The immediate product is a credit officer's decision record. The long-term advantage would come from permissioned outcomes across facilities: how often forecast acceptance became actual acceptance, how long capacity stayed tied up, what cash was collected, and what collateral realized after costs. A simulated recovery or an indicative index supplies no realized outcome. Distribution starts with lenders that already have a draw committee and a servicing process.
+
 ## The first financing decision
 
 Start with the portfolio team at an equipment lender or private-credit manager that already finances GPU deployments. Its analyst owns a recurring decision with a named borrower, a deadline and money at stake. The operator gets a rack-specific list of documents that would release a held amount. The committee gets a dated recommendation it can challenge and retain.

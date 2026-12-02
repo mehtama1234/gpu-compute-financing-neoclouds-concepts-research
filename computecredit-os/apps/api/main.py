@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from . import collateral, deals, draws, facility, oracle, radar, recovery
+from . import collateral, deals, draws, facility, facility_file, reconciliation, oracle, radar, recovery
 import os
 from .security.access import WorkspaceAccess
 
@@ -14,7 +14,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "Authorization", "X-Workspace-Token"],
 )
-for module in (deals, collateral, draws, facility, radar, recovery, oracle):
+for module in (deals, collateral, draws, facility, facility_file, reconciliation, radar, recovery, oracle):
     app.include_router(module.router, prefix="/api/v1")
 
 

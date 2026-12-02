@@ -1,0 +1,237 @@
+"""Verify a downloaded facility record with python -m packages.reviewer.verify FILE."""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+from apps.api.draws import canonical
+from apps.api.reconciliation import parse_statement, reconcile
+from packages.draw_policy.review import DrawRequest, evaluate
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def replay_ledger(record, reviews):
+    opening = record["opening"]
+    if not opening:
+        require(
+            not record["servicing"]
+            and not record["authorizations"]
+            and record["balances"] is None,
+            "Ledger has no opening",
+        )
+        return
+    positions = {}
+    initial = set(k.casefold() for k in opening["encumbered_racks"])
+    revolving = opening.get("redraw_policy") == "revolving"
+
+    def totals():
+        reserved = sum(b[0] for b in positions.values())
+        booked = sum(b[1] for b in positions.values())
+        retired = 0 if revolving else sum(b[2] for b in positions.values())
+        all_reserved = opening["external_reserved_cents"] + reserved
+        all_booked = opening["outstanding_cents"] + booked
+        return dict(
+            ledger_reserved_cents=reserved,
+            ledger_outstanding_cents=booked,
+            total_reserved_cents=all_reserved,
+            total_outstanding_cents=all_booked,
+            retired_cents=retired,
+            available_cents=opening["commitment_cents"]
+            - all_reserved
+            - all_booked
+            - retired,
+        )
+
+    timeline = sorted(
+        [(a["recorded_at"], 0, i, a) for i, a in enumerate(record["authorizations"])]
+        + [(e["recorded_at"], 1, e["sequence"], e) for e in record["servicing"]],
+        key=lambda row: row[:3],
+    )
+    for _, kind, _, item in timeline:
+        before = totals()
+        if kind == 0:
+            draw = reviews[item["review_id"]]
+            require(
+                item["packet_sha256"] == draw["packet_sha256"]
+                and item["opening"] == opening,
+                "Authorization packet differs",
+            )
+            require(
+                item["available_before_cents"] == before["available_cents"]
+                and len(item["racks"]) == len(draw["racks"]),
+                "Authorization opening balance differs",
+            )
+            available = before["available_cents"]
+            used = initial | {
+                key[1].casefold() for key, b in positions.items() if b[0] or b[1]
+            }
+            for call, line in zip(draw["racks"], item["racks"]):
+                amount = call["requested_cents"]
+                qualifies = (
+                    call["call"] == "FUND"
+                    and call["rack"].casefold() not in used
+                    and amount <= available
+                    and not item["instruction"]["hold_all"]
+                )
+                approved = amount if qualifies else 0
+                require(
+                    (
+                        line["rack"],
+                        line["order"],
+                        line["requested_cents"],
+                        line["approved_cents"],
+                        line["held_cents"],
+                    )
+                    == (
+                        call["rack"],
+                        call["order"],
+                        amount,
+                        approved,
+                        amount - approved,
+                    ),
+                    "Rack allocation differs",
+                )
+                available -= approved
+                if approved:
+                    positions[(draw["id"], call["rack"])] = [approved, 0, 0]
+            require(
+                item["available_after_cents"] == available
+                and item["approved_cents"] == before["available_cents"] - available
+                and item["held_cents"]
+                == draw["requested_cents"] - item["approved_cents"],
+                "Authorization closing balance differs",
+            )
+            continue
+        require(item["facility_before"] == before, "Receipt opening balance differs")
+        b = positions[(item["review_id"], item["rack"])]
+        fields = ("reserved_cents", "outstanding_cents", "repaid_cents")
+        require(
+            b == [item["rack_before"][k] for k in fields],
+            "Receipt opening rack differs",
+        )
+        amount = item["amount_cents"]
+        require(
+            amount > 0 and item["action"] in {"book", "release", "repay"},
+            "Unknown posting",
+        )
+        if item["action"] in ("book", "release"):
+            b[0] -= amount
+        if item["action"] == "book":
+            b[1] += amount
+        if item["action"] == "repay":
+            b[1] -= amount
+            b[2] += amount
+        require(
+            min(b) >= 0
+            and b == [item["rack_after"][k] for k in fields]
+            and item["facility_after"] == totals(),
+            "Receipt closing balance differs",
+        )
+    require(record["balances"] == totals(), "Facility balance differs")
+
+
+def verify(file):
+    r = file["record"]
+    require(
+        file["sha256"] == hashlib.sha256(canonical(r)).hexdigest(),
+        "Facility file digest differs",
+    )
+    require(r["format"] == "computecredit-facility/1", "Unknown file format")
+    for d in r["underwriting"]:
+        if "text" in d and "digest" in d:
+            require(
+                hashlib.sha256(d["text"].encode()).hexdigest() == d["text_sha256"],
+                "Underwriting source changed",
+            )
+    reviews = {d["id"]: d for d in r["draws"]}
+    for d in reviews.values():
+        for e in d["evidence"]:
+            start, end = e["span"]
+            require(
+                e["text"][start:end] == e["excerpt"]
+                and hashlib.sha256(e["text"].encode()).hexdigest()
+                == e["source_sha256"],
+                "Draw evidence changed",
+            )
+        req = DrawRequest(
+            reference=d["reference"],
+            as_of=d["as_of"],
+            racks=[
+                {k: line[k] for k in ("rack", "order", "requested_cents")}
+                for line in d["racks"]
+            ],
+        )
+        result = evaluate(req, d["evidence"])
+        core = {k: v for k, v in result.items() if k != "evidence"}
+        core.update(
+            deal_id=r["facility"]["id"],
+            prepared_by=d["prepared_by"],
+            evidence_ids=[e["id"] for e in result["evidence"]],
+        )
+        require(
+            hashlib.sha256(canonical(core)).hexdigest() == d["packet_sha256"],
+            "Original draw digest differs",
+        )
+        require(
+            all(
+                result[k] == d[k]
+                for k in (
+                    "policy",
+                    "racks",
+                    "fund_cents",
+                    "hold_cents",
+                    "requested_cents",
+                )
+            ),
+            "Rack decision differs",
+        )
+    replay_ledger(r, reviews)
+    for s in r["statements"]:
+        require(
+            hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
+            "Statement source changed",
+        )
+        postings = {
+            e["reference"]: e
+            for e in r["servicing"]
+            if s["period_start"] <= e["recorded_at"][:10] <= s["period_end"]
+            and e["sequence"] <= s["through_sequence"]
+        }
+        lines = reconcile(parse_statement(s["csv_text"]), postings)
+        require(
+            lines
+            == [
+                {k: v for k, v in line.items() if k != "disposition"}
+                for line in s["lines"]
+            ],
+            "Statement reconciliation differs",
+        )
+        for line in s["lines"]:
+            disposition = line["disposition"]
+            if disposition and disposition["case_id"]:
+                require(
+                    any(
+                        c["case_id"] == disposition["case_id"]
+                        and c["statement_exception"]["statement_id"] == s["id"]
+                        for c in r["recovery"]
+                    ),
+                    "Recovery link differs",
+                )
+    return dict(
+        facility=r["facility"]["name"],
+        draws=len(reviews),
+        statements=len(r["statements"]),
+        available_cents=r["balances"]["available_cents"] if r["balances"] else None,
+    )
+
+
+if __name__ == "__main__":
+    print(
+        json.dumps(
+            verify(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))), indent=2
+        )
+    )

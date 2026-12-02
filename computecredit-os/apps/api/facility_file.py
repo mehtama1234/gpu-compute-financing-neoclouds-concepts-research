@@ -1,0 +1,128 @@
+"""Seal a transaction-consistent, portable facility record for a second reviewer."""
+
+from hashlib import sha256
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from .db import (
+    Deal,
+    Document,
+    Asset,
+    Bom,
+    Policy,
+    DrawReview,
+    DrawAuthorization,
+    Case,
+    FacilityFile,
+    FacilityOpening,
+    Event,
+    db,
+    utc,
+)
+from .deals import find
+from .draws import canonical, detail
+from .facility import identity
+from .servicing import ledger
+from .reconciliation import statements
+from .radar import snapshot
+from .recovery import details
+
+router = APIRouter(prefix="/deals/{deal_id}/facility-files")
+
+
+@router.post("", status_code=201)
+async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
+    await s.execute(
+        text(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"
+            if s.get_bind().dialect.name == "postgresql"
+            else "BEGIN"
+        )
+    )
+    deal = await find(s, Deal, deal_id)
+
+    async def records(model):
+        return list(
+            await s.scalars(
+                select(model).where(model.deal_id == deal_id).order_by(model.id)
+            )
+        )
+
+    opening = await s.get(FacilityOpening, deal_id)
+    postings = []
+    balances = None
+    if opening:
+        _, postings, balances, _ = await ledger(s, deal_id, opening.data)
+    cases = []
+    for case in await records(Case):
+        c = await details(case.id, s)
+        c["deadline"] = c["deadline"].isoformat()
+        events = await s.scalars(
+            select(Event).where(Event.case_id == case.id).order_by(Event.ts, Event.id)
+        )
+        c["history"] = [dict(recorded_at=e.ts.isoformat(), **e.data) for e in events]
+        cases.append(c)
+    draws = []
+    for review in await records(DrawReview):
+        d = await detail(deal_id, review.id, s)
+        d["recorded_at"] = d["recorded_at"].isoformat()
+        draws.append(d)
+    record = dict(
+        format="computecredit-facility/1",
+        sealed_at=utc().isoformat(),
+        sealed_by=identity(request),
+        facility={**deal.data, "id": deal.id, "name": deal.name},
+        underwriting=[
+            {
+                **d.data,
+                "id": d.id,
+                "digest": d.digest,
+                "text_sha256": sha256(d.data["text"].encode()).hexdigest()
+                if "text" in d.data
+                else None,
+            }
+            for d in await records(Document)
+        ],
+        collateral=[{**a.data, "serial": a.serial} for a in await records(Asset)],
+        bill_of_materials=[b.data for b in await records(Bom)],
+        insurance=[p.data for p in await records(Policy)],
+        draws=draws,
+        opening=opening.data if opening else None,
+        authorizations=[a.data for a in await records(DrawAuthorization)],
+        servicing=postings,
+        balances=balances,
+        statements=await statements(s, deal_id),
+        monitoring=await snapshot(deal_id, s),
+        recovery=cases,
+    )
+    row = FacilityFile(
+        deal_id=deal_id,
+        data={"record": record, "sha256": sha256(canonical(record)).hexdigest()},
+    )
+    s.add(row)
+    await s.flush()
+    return {"id": row.id, "sha256": row.data["sha256"]}
+
+
+@router.get("")
+async def index(deal_id: str, s: AsyncSession = Depends(db)):
+    await find(s, Deal, deal_id)
+    # Read metadata without transferring complete facility files.
+    rows = await s.execute(
+        select(
+            FacilityFile.id,
+            FacilityFile.data["sha256"].as_string(),
+            FacilityFile.data["record"]["sealed_at"].as_string(),
+        )
+        .where(FacilityFile.deal_id == deal_id)
+        .order_by(FacilityFile.data["record"]["sealed_at"].as_string().desc())
+    )
+    return [dict(id=i, sha256=h, sealed_at=t) for i, h, t in rows]
+
+
+@router.get("/{file_id}")
+async def download(deal_id: str, file_id: str, s: AsyncSession = Depends(db)):
+    row = await s.get(FacilityFile, file_id)
+    if not row or row.deal_id != deal_id:
+        raise HTTPException(404, "Facility file not found")
+    return {"id": row.id, **row.data}

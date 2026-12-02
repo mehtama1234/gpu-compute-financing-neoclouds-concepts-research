@@ -27,6 +27,9 @@ def test_production_access(monkeypatch):
     def ticks():
         return {"ok": True}
 
+    @app.post("/api/v1/deals/test/statements")
+    @app.post("/api/v1/deals/test/statements/id/disposition")
+    @app.post("/api/v1/deals/test/facility-files")
     @app.post("/api/v1/deals/test/draws/review/servicing")
     @app.post("/api/v1/deals/test/draws/review/authorization")
     @app.post("/api/v1/deals/test/facility-opening")
@@ -38,6 +41,9 @@ def test_production_access(monkeypatch):
             "facility-opening",
             "draws/review/authorization",
             "draws/review/servicing",
+            "statements",
+            "statements/id/disposition",
+            "facility-files",
         ):
             for role in hashes.values():
                 expected = 200 if role in {"officer", "admin"} else 403

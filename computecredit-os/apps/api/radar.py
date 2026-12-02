@@ -4,7 +4,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import select, extract, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from .db import Deal, Invoice, Session, Telemetry, db
+from .db import (
+    Deal,
+    Invoice,
+    Session,
+    Telemetry,
+    FacilityStatement,
+    StatementDisposition,
+    Case,
+    db,
+)
+from .recovery import BRANCHES
 from .deals import find
 from .security.kms_escrow import custodian
 from .schema import RequestModel
@@ -143,6 +153,27 @@ async def snapshot(key, s):
         )
     ).all()
     a = t.data if t else {}
+    imported, exceptions = (
+        await s.execute(
+            select(
+                func.count(FacilityStatement.id),
+                func.sum(FacilityStatement.exception_count),
+            ).where(FacilityStatement.deal_id == key)
+        )
+    ).one()
+    disposed = await s.scalar(
+        select(func.count(StatementDisposition.id)).where(
+            StatementDisposition.deal_id == key
+        )
+    )
+    escalated = (
+        await s.execute(
+            select(Case.step, Case.trigger)
+            .join(StatementDisposition, StatementDisposition.case_id == Case.id)
+            .where(StatementDisposition.deal_id == key)
+        )
+    ).all()
+    active_cases = sum(step < len(BRANCHES[trigger]) for step, trigger in escalated)
     conditions = [
         (
             "Days-to-pay drift",
@@ -159,6 +190,10 @@ async def snapshot(key, s):
         ),
         ("Utility arrears", a.get("arrears")),
         ("Competing filings or serial drift", a.get("serial_drift")),
+        (
+            "Servicing statement exceptions",
+            bool((exceptions or 0) - disposed + active_cases) if imported else None,
+        ),
     ]
     return dict(
         deal_id=deal.id,

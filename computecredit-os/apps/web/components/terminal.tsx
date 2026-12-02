@@ -14,6 +14,7 @@ import {
 import { api, Deal, money } from "./api";
 import { Metric, useError } from "./shared";
 import { Room, Collateral } from "./underwriting";
+import FacilityRecord from "./facility-record";
 import { DrawReview } from "./draw-review";
 import { Radar, Recovery, Oracle } from "./operations";
 export default function Terminal({
@@ -286,7 +287,7 @@ export default function Terminal({
                 </details>
               </>
             ) : mode === "Draw review" ? (
-              <DrawReview deal={d}/>
+              <><DrawReview deal={d}/><FacilityRecord key={d.id} deal={d.id}/></>
             ) : mode === "Collateral" ? (
               <Collateral d={d} />
             ) : mode === "Radar" ? (

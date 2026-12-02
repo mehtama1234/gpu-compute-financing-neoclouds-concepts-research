@@ -146,6 +146,8 @@ type Case = {
   approvals: string[];
   serials: { serial: string; ucc_serial: string }[];
   packet?: unknown;
+  statement_exception?: {reference:string;source_sha256:string;affected_cents:number;officer:string;rationale:string;evidence:string};
+  collateral_at_escalation?: {serial:string}[];
 };
 export function Recovery({ id }: { id: string }) {
   const [c, set] = useState<Case>(),
@@ -207,6 +209,7 @@ export function Recovery({ id }: { id: string }) {
           </div>
           <div className="grid">
             <section className="panel">
+              {c.statement_exception && <div><h2>Originating statement exception</h2><p>{c.statement_exception.reference} · {(c.statement_exception.affected_cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"})} affected</p><p>{c.statement_exception.rationale} · {c.statement_exception.evidence}</p><small>Statement SHA-256 {c.statement_exception.source_sha256}</small><p>Facility serials at escalation: {c.collateral_at_escalation?.map(a=>a.serial).join(", ") || "None recorded"}</p></div>}
               <h2>Recovery checklist</h2>
               {c.steps.map((s, i) => (
                 <div className="row between" key={s}>

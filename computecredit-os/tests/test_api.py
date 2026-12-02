@@ -90,7 +90,11 @@ def test_radar_and_quote(client):
     base = pre + "/radar/" + d["id"]
     assert client.get(base + "/critical-path").json()["late"]
     alerts = client.get(base + "/alerts").json()
-    assert len(alerts["signals"]) == 7 and alerts["signals"][0]["status"] == "BLOCKER"
+    assert alerts["signals"][-1] == {
+        "name": "Servicing statement exceptions",
+        "status": "UNKNOWN",
+    }
+    assert len(alerts["signals"]) == 8 and alerts["signals"][0]["status"] == "BLOCKER"
     with client.websocket_connect(base + "/stream") as ws:
         assert ws.receive_json() == alerts
     r = client.post(

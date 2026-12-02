@@ -169,6 +169,78 @@ with sync_playwright() as p:
     page.get_by_label("Saved review").select_option(demo["id"])
     page.get_by_role("button", name="A-02", exact=True).wait_for()
     print("PASS prepare a new draw and reopen the original", flush=True)
+    # Reconcile the same three receipts, then hand the sealed file to another browser context.
+    import subprocess
+    import sys
+    from datetime import datetime, timezone
+
+    ref = "SMOKE-STATEMENT-" + datetime.now(timezone.utc).date().isoformat()
+    page.get_by_text("Import lender statement", exact=True).click()
+    page.get_by_label("Statement reference", exact=True).fill(ref)
+    page.get_by_label("Statement CSV", exact=True).fill(
+        "reference,rack,action,amount_cents\nSMOKE-A01-book,A-01,book,100000000\nSMOKE-A01-release,A-01,release,25000000\nSMOKE-A01-repay,A-01,repay,39990000\n"
+    )
+    page.get_by_role("button", name="Compare statement").click()
+    table = page.get_by_role("table", name="Reconciled statement lines")
+    discrepancy = table.get_by_role("row").filter(has_text="SMOKE-A01-repay")
+    discrepancy.wait_for()
+    assert (
+        "$100.00" in discrepancy.inner_text()
+        and "Amount differs" in discrepancy.inner_text()
+    )
+    discrepancy.get_by_role("button", name="SMOKE-A01-repay").click()
+    if not page.get_by_role("link", name="Open linked recovery case").count():
+        page.get_by_label("Exception disposition").select_option("escalated")
+        page.get_by_label("Confirmed recovery trigger").select_option(
+            "borrower_default"
+        )
+        page.get_by_label("Supporting evidence reference").fill(
+            "Simulated default notice N-17"
+        )
+        page.get_by_label("Officer rationale").fill(
+            "Default independently confirmed in the simulated notice; retain the disputed repayment line."
+        )
+        page.get_by_role("button", name="Record disposition").click()
+    case_link = page.get_by_role("link", name="Open linked recovery case")
+    case_link.wait_for()
+    page.get_by_role("button", name="Seal facility record").click()
+    download_button = page.get_by_role("button", name="Download facility record").first
+    download_button.wait_for()
+    with page.expect_download() as export:
+        download_button.click()
+    exported = Path(export.value.path())
+    artifact = json.loads(exported.read_text(encoding="utf-8"))
+    report = subprocess.run(
+        [sys.executable, "-m", "packages.reviewer.verify", str(exported)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert json.loads(report.stdout)["available_cents"] == int(
+        final_capacity.replace("$", "").replace(",", "").replace(".", "")
+    )
+    assert artifact["record"]["underwriting"] and artifact["record"]["collateral"]
+    assert any(
+        s["name"] == "Servicing statement exceptions" and s["status"] == "BLOCKER"
+        for s in artifact["record"]["monitoring"]["signals"]
+    )
+    case_link.click()
+    page.get_by_role("heading", name="Originating statement exception").wait_for()
+    page.get_by_text("Facility serials at escalation:", exact=False).wait_for()
+    second = browser.new_context()
+    reviewer = second.new_page()
+    reviewer.goto(web + "/deals/" + aster["id"] + "/draws")
+    with reviewer.expect_download() as independent:
+        reviewer.get_by_role("button", name="Download facility record").first.click()
+    assert (
+        json.loads(Path(independent.value.path()).read_text(encoding="utf-8"))
+        == artifact
+    )
+    second.close()
+    print(
+        "PASS reconcile statement, confirm recovery trigger, inspect collateral and independently replay sealed facility file",
+        flush=True,
+    )
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True

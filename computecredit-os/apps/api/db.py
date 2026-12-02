@@ -66,6 +66,23 @@ class DrawReview(Linked):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
 
 
+class FacilityStatement(Linked):
+    __tablename__ = "facility_statements"
+    reference = Column(String(160), nullable=False)
+    exception_count = Column(Integer, nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id","reference"),)
+
+
+class StatementDisposition(Linked):
+    __tablename__ = "statement_dispositions"
+    statement_id = Column(ForeignKey("facility_statements.id"), nullable=False)
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=True)
+
+
+class FacilityFile(Linked):
+    __tablename__ = "facility_files"
+
+
 class ServicingEvent(Record):
     __tablename__ = "servicing_events"
     deal_id = Column(ForeignKey("deals.id"), nullable=False)
