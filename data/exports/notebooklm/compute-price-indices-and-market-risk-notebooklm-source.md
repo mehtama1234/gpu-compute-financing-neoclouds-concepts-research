@@ -2,35 +2,52 @@
 
 # Compute Price Indices, Re-Leasing Risk, and Thin-Market Settlement
 
-## Provenance & Pinned Local Sources
-- `raw-material/extracted/04-kbra-on-gpu-re-leasing-risk.txt` (KBRA: AI Compute Financings — Evaluating Re-Leasing Risk for GPUs and TPUs)
-- `raw-material/extracted/05-gpu-residual-value-report-2026.txt` (American Compute, GPU Residual Value Report 2026)
-- `raw-material/extracted/13-gpu-finance-glossary.txt` (American Compute, GPU Finance Glossary)
-- `raw-material/frontier-sources/arxiv-2611-20242-markets-for-compute-and-inference.md` (arXiv:2611.20242, Markets for Compute and Inference: Structure, Financing, and Risk, Nov 15, 2026)
+> **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/04`, `05`, `13`, `17`; `raw-material/frontier-sources/arxiv-2611-20242-markets-for-compute-and-inference.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Why Re-Leasing Risk Needs a Trustworthy Price Signal
-When an initial 3-year hyperscaler offtake contract expires—or terminates early—the SPV or lender faces **re-leasing risk** (`04-kbra-on-gpu-re-leasing-risk.txt`): the cluster must be re-contracted to new customers at prevailing market rates for aging silicon, often after a downtime gap.
+## 1. First-Principles Mechanism: Re-Leasing Risk & The Missing Price Oracle
+Every GPU-backed loan or ABS faces a structural cliff the day its initial 2–5 year take-or-pay offtake expires or terminates early: **re-leasing risk** (`04-kbra-on-gpu-re-leasing-risk.txt`). As **KBRA's June 2026 research** (*AI Compute Financings: Evaluating Re-Leasing Risk for GPUs and TPUs*) defines it, the decisive credit question is *"not simply whether GPUs or TPUs remain physically functional,"* but *"whether customers would continue using the capacity at an attractive price."*
 
-To price re-leasing haircuts, enforce dynamic Loan-to-Value (LTV) covenants, or settle compute-price hedges, lenders need a transparent, manipulation-resistant benchmark index of GPU rental rates.
+Even in the landmark **$29.6B Saturn Funding Trust** (SpaceX Vera Rubin NVL72 5-year triple-net hell-or-high-water finance lease, preliminary KBRA A-, Nov 16, 2026), KBRA emphasized that while lease payments are irrevocable under UCC § 2A-407 during the term, ratings must still weigh *"technological obsolescence and uncertainty surrounding the realizable value of the GPU equipment"* once the contract ends.
 
-## 2. Empirical Audit of Live Compute Indices (arXiv:2611.20242, Nov 2026)
-The November 2026 academic study *Markets for Compute and Inference: Structure, Financing, and Risk* (`arxiv-2611-20242-markets-for-compute-and-inference.md`) audited the three major live GPU rental indices and uncovered severe structural information limits:
+To model re-leasing haircuts, enforce dynamic Loan-to-Value (LTV) margin calls, or settle compute-price hedges, lenders require a **clean, immutable, manipulation-resistant market price signal**. As of late 2026, that signal does not yet exist in settlement-grade form.
 
-| Index | Data Source | Verified Structural Weakness (arXiv:2611.20242) |
-|---|---|---|
-| **Silicon Data** | Normalized daily rental offers (on-demand, interruptible, reserved) | Normalization described only in words; proprietary subscription data. |
-| **Ornn** | Volume-weighted trimmed mean of running rental transactions (1-hr windows) | **Retroactive revisions:** Between captures on Sept 23 and Nov 10, 2026, **143 of 172 overlapping daily values changed** by up to **5.6%**. |
-| **GPU Rental Prices** | Free chain-linked posted rate-card index | **Formula restatement:** On Oct 26, 2026, restated entire history after arithmetic-mean drift caused upward bias—dropping that day's print from **122.96** to **109.72** (-10.8%). |
+---
 
-## 3. Two Opposite Manipulation Vectors
-As `arxiv-2611-20242-markets-for-compute-and-inference.md` proves, the two index constructions fail in opposite ways:
-1. **Posted-Price (Rate-Card) Indices:** Can be moved at **near-zero cost without executing a single trade**, simply by editing posted prices on capacity a provider barely sells. Requires strict volume weighting and staleness filters.
-2. **Transaction-Based Indices:** Require real trades to move, but in a **thin spot market**, the cost of a small loss-making trade to push the settlement print can be tiny compared to the payout on a large derivative or loan covenant tied to that index. Requires minimum volume thresholds, per-participant share caps, and multi-day settlement windows.
+## 2. Empirical Audit of Live GPU Rental Indices (`arXiv:2611.20242`, Nov 15, 2026)
+The November 2026 academic study *Markets for Compute and Inference: Structure, Financing, and Risk* (`arxiv-2611-20242-markets-for-compute-and-inference.md`) audited the three leading public/commercial GPU rental benchmarks alongside spot volatility tracked in `17-state-of-the-neoclouds-2026.md`:
 
-## 4. Fundamental Limit
-**`information`**: Because GPU rental markets remain fragmented, opaque, and thin, published price indices suffer from retroactive restatements, rate-card noise, and thin-market manipulation—preventing lenders from reliably marking collateral to market or settling financial hedges without explicit revision and volume-guard rules.
+| Benchmark Index | Methodology & Data Source | Live 2026 Readings & Volatility | Verified Structural Weaknesses (`arXiv:2611.20242`) |
+|---|---|---|---|
+| **Silicon Data** | Daily normalized rental offers across on-demand, interruptible, and reserved tiers | Tracks H100 compression from >$8/hr (2023) to $2.85–$3.50/hr (early 2026) | Normalization described **only in words** (no auditable formula); closed subscription data. |
+| **Ornn (`OCPI`)** | Volume-weighted trimmed mean of **executed running rentals** over rolling 1-hour windows (excludes quotes/reserved); also publishes 4-lab token price index | `OCPI-B200` surged from **$2.31/hr** (early Mar 2026) to **$8.14/hr** (Sep 29, 2026) -> **$7.46/hr** (Oct 9, 2026); `H100` $2.79, `H200` $5.70 | **Severe retroactive revisions:** Between captures on Sep 23 and Nov 10, 2026, **143 of 172 overlapping daily values (83.1%) changed** by up to **5.6%**; token index publishes no methodology. |
+| **GPU Rental Prices** | Free, chain-linked index covering **posted rate cards** only | Base 100.0 (Jul 5, 2026) -> 111.4 (Nov 12, 2026) | **Retroactive formula restatement:** On **Oct 26, 2026**, restated entire history after arithmetic mean of family medians drifted upward on round-trip moves—dropping that day's level from **122.96 to 109.72 (-10.77%)**. |
+| **American Compute Rack Report (Resale)** | Arm's-length secondary-market **hardware sales** (76,775 transactions, 622,098 units; 1H 2025 = 100) | Stood at **75** in Aug 2026 (-12.3% MoM, -22.1% YoY); used H200 at $348.5k vs $340k new | Hardware resale and hourly rental **diverge for 12+ months** (`05-gpu-residual-value-report-2026.txt`, Ex. 15). |
+
+---
+
+## 3. The Two Opposite Manipulation Vectors (`arXiv:2611.20242`)
+Financial contracts settling on an immature index fail via two opposite attack surfaces:
+1. **Posted-Price (Rate-Card) Manipulation (Zero Cost):** A provider can shift a posted-price index **without executing a single transaction**, simply by editing rate cards on capacity it barely sells. Defending against rate-card noise requires **volume weighting** and strict **staleness filters**.
+2. **Thin-Market Transaction Manipulation (Asymmetric Payoff):** A transaction-only index (like Ornn's 1-hour rolling window) requires real trades to move—yet in a **thin spot market**, executing a small loss-making rental trade (e.g., overpaying $0.60/hr across 800 GPU-hours = **$480 total cost**) can lift a 2,000-GPU-hour settlement window by **5.71%**, generating millions in avoided LTV margin calls or derivative payouts.
+
+### Required Governance Rules Before Financial Settlement (`arXiv:2611.20242`)
+Any loan covenant, RVI exclusion clause, or compute derivative referencing a published index MUST explicitly specify:
+1. **Revision & Formula-Change Governance:** Lock settlement to the **first-published print** (or defined fallback) so retroactive 5.6%–10.8% restatements do not trigger litigation.
+2. **Minimum Volume Thresholds:** Suppress or roll settlement windows when cleared GPU-hours drop below a liquidity floor.
+3. **Per-Participant Share Caps:** Cap any single provider or buyer (e.g., at **10% of window volume**), cutting the same $480 manipulation lift from **5.71% down to 2.0%**.
+4. **Multi-Day Settlement Windows:** Replace 1-hour windows with multi-day VWAP windows so moving the settlement price becomes prohibitively expensive.
+
+---
+
+## 4. Why Rental Indices Cannot Proxy Collateral Resale Value
+Backtesting across 2025–2026 (`05-gpu-residual-value-report-2026.txt`, Exhibit 15) demonstrates a crucial underwriting boundary: **rental rates govern the borrower's cash flow (DSCR), whereas arm's-length hardware transactions govern the lender's recovery (LTV)**—and the two can move in opposite directions for a full year. When H100 spot rentals collapsed from >$8/hr toward $2–$3/hr, H100 secondary resale prices simultaneously rose because air-cooled data centers could not yet host liquid-cooled Blackwells.
+
+Equally dangerous: some market-linked residual protection products embed **hidden index-lapse exclusions** that void coverage if a public GPU index falls past a set threshold—canceling protection in the exact downturn the lender insured against (`05-gpu-residual-value-report-2026.txt`).
+
+### Fundamental Limit (`information`)
+Because GPU rental and secondary hardware markets remain fragmented, heterogeneous across interconnects/SLAs, and thinly traded, published benchmarks suffer from retroactive revisions, rate-card noise, and low-cost manipulation—leaving lenders without a trustworthy, settlement-grade price oracle for dynamic collateral valuation or re-leasing hedges.
 
 ---
 
@@ -60,5 +77,5 @@ A rental chart built from menu prices can be nudged without a single real trade,
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Re-Leasing Risk** (the exposure a lender faces when an initial contract ends and aging hardware must rent at market rates), **Posted-Price vs Transaction-Index Manipulation** (nudging a menu chart for free versus moving a thin trade chart with a small loss-making deal), **Retroactive Index Restatement** (rewriting previously printed daily benchmark numbers after contracts referenced them)
-- **Source:** `research/deep-surveys/compute-price-indices-and-market-risk.md` (SHA-256: `92f12f7709a96253…`)
+- **Source:** `research/deep-surveys/compute-price-indices-and-market-risk.md` (SHA-256: `64a25ce6f79ed42b…`)
 - **What proof does not establish:** Findings from Sept-Nov 2026 index captures (arXiv:2611.20242) document current benchmark immaturity and do not prove compute indices cannot become settlement-grade once transaction volume deepens.

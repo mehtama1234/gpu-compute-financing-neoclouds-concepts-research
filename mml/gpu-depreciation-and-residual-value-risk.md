@@ -24,5 +24,5 @@ A machine runs on two clocks: how long it works and how long it beats newer gear
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Economic Useful Life vs Accounting Depreciation** (the gap between the market competitiveness clock and the bookkeeping lifespan clock), **Residual Value Risk** (the wide uncertainty in cash resale price at the end of a contract (e.g., $3M vs $7M on a $10M fleet)), **Mid-Life LTV Inversion** (when remaining loan balance rises above the used machine's actual resale value)
-- **Source:** `research/deep-surveys/gpu-depreciation-and-residual-value-risk.md` (SHA-256: `0e985ef55d18ced0…`)
+- **Source:** `research/deep-surveys/gpu-depreciation-and-residual-value-risk.md` (SHA-256: `60e423bb64effe14…`)
 - **What proof does not establish:** Observed H100 price compression from 2023 to 2026 does not establish a single universal decay rate for Blackwell or future generations if supply constraints or inference workloads shift.

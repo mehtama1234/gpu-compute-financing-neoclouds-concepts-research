@@ -19,7 +19,7 @@
     "why_it_helps": "Mapping each contract to the exact trigger event it actually pays on prevents lenders from mistaking demand support or fire coverage for a legally binding year-4 liquidation floor.",
     "why_that_matters": "A chipmaker's primary incentive is selling new-generation silicon; relying on vendor promises tied to the same demand cycle substitutes correlated wrong-way risk for independent collateral protection.",
     "fundamental_limit": "incentive_or_proxy_gap",
-    "simple_picture": "Imagine a carmaker promising to rent unsold sedans from a rental agency during slow months while the agency also carries crash insurance—neither contract pays the bank if used sedan prices plunge in year four when the carmaker launches a cheaper model.",
+    "simple_picture": "Imagine a carmaker promising to rent unsold sedans from a rental agency during slow months while the agency also carries crash insurance\u2014neither contract pays the bank if used sedan prices plunge in year four when the carmaker launches a cheaper model.",
     "disproof_test": "Inspect NVIDIA SEC filings (Form 10-Q Aug 2026 and Form 8-K Sept 2025) alongside standard EDP property policies; if signed capacity backstops legally obligate the vendor to buy back used year-4 servers at fixed prices regardless of market value, the gap claim is falsified."
   },
   "familiar_situation": {
@@ -37,7 +37,7 @@
     },
     {
       "word": "fire",
-      "meaning": "Physical perils like fire, water leaks, and theft covered by property insurance—not market price drops."
+      "meaning": "Physical perils like fire, water leaks, and theft covered by property insurance\u2014not market price drops."
     },
     {
       "word": "resale",
@@ -76,9 +76,9 @@
     "source": "research/deep-surveys/nvidia-backstops-and-circular-financing.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "SEC filings through October 2026 show zero signed GPU resale guarantees, but do not rule out future insurer-backed programs if negotiations reported in September 2026 close.",
-    "source_sha256": "78ed95dd083de728d5fd5e9710d9fb27fd9e3a11033c3e4e62c415169f8ede88"
+    "source_sha256": "ad232f94a691ea0fde30eec0b5feba5a9195b5285eadce54c73bc417ade35564"
   },
-  "challenge": "Objection: If NVIDIA has $36B in unsold-capacity commitments, doesn't that make neocloud debt practically risk-free? Check: Verify what triggers payment—capacity backstops cover idle hours on specific contracts through maturity, not used hardware liquidation value or refinancing risk across the broader 2027-2029 debt wall.",
+  "challenge": "Objection: If NVIDIA has $36B in unsold-capacity commitments, doesn't that make neocloud debt practically risk-free? Check: Verify what triggers payment\u2014capacity backstops cover idle hours on specific contracts through maturity, not used hardware liquidation value or refinancing risk across the broader 2027-2029 debt wall.",
   "transfer": {
     "scenario": "A dominant wind-turbine maker invests equity in a power developer, promises to buy unsold electricity for four years, and requires storm-damage insurance on the turbines. Lenders assume their 7-year loan is protected against year-5 resale losses.",
     "question": "Which exact risk remains uncovered in year 5, and why is relying on the turbine maker dangerous during an energy downturn?"

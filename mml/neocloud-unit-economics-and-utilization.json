@@ -76,9 +76,9 @@
     "source": "research/deep-surveys/neocloud-unit-economics-and-utilization.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "CoreWeave's Q2 2026 net loss ($626M on $640M net interest) and the 1,024-GPU H100 model do not prove all neoclouds are unprofitable if equity-funded or locked into higher-margin multi-year contracts.",
-    "source_sha256": "9ebdb149b9e498d8e69557c522f0513b08f98001e441976a67efae50684357e8"
+    "source_sha256": "7598330da9abc204466b6202edbed8dfd17fca09f571aee6ac8f285050d1f01c"
   },
-  "challenge": "Objection: A 60% adjusted EBITDA margin looks very profitable—why worry about net losses? Check: Compare cash interest and principal amortization against EBITDA; when debt service consumes operating cash, positive EBITDA still produces negative equity cash flow.",
+  "challenge": "Objection: A 60% adjusted EBITDA margin looks very profitable\u2014why worry about net losses? Check: Compare cash interest and principal amortization against EBITDA; when debt service consumes operating cash, positive EBITDA still produces negative equity cash flow.",
   "transfer": {
     "scenario": "A diagnostic imaging clinic finances four MRI scanners with 80% debt and fixed hospital-suite rent. At 85% daily scan bookings it nets $180k/month, but when a competing clinic opens and bookings slip to 58%, it loses $120k/month despite keeping scan prices unchanged.",
     "question": "Why did profits flip negative without any price cut, and what contract or capacity design reduces this risk?"

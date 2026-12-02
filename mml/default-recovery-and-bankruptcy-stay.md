@@ -24,5 +24,5 @@ When a borrower enters court protection, a legal freeze blocks the lender from t
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Automatic Stay (11 U.S.C. § 362)** (the instant legal freeze stopping lenders from touching hardware after bankruptcy filing), **Adequate Protection** (court-ordered payments that cover proven collateral value decay, not the cost of waiting), **Colocation Cure & Remarketing Friction** (the cash and time required to remove the cage, unrack, test, and resell hardware)
-- **Source:** `research/deep-surveys/default-recovery-and-bankruptcy-stay.md` (SHA-256: `82b2bbd6f583e239…`)
+- **Source:** `research/deep-surveys/default-recovery-and-bankruptcy-stay.md` (SHA-256: `2e77deca91b25377…`)
 - **What proof does not establish:** Core Scientific's 15-month crypto-miner reorganization and historical hardware credit cases do not guarantee identical stay durations for every future GPU SPV if tri-party step-in agreements hold up in court.

@@ -1,48 +1,93 @@
 # SPV Debt Stack, Private Credit vs ABS, and Compute Offtake Underwriting
 
-## Provenance & Pinned Local Sources
-- `raw-material/extracted/03-gpu-financing-101.txt` (American Compute, GPU Financing 101)
-- `raw-material/extracted/11-compute-offtake-agreement.txt` (American Compute, Compute Offtake Agreements)
-- `raw-material/extracted/12-resource-12-clipped-title.txt` (American Compute, GPU Financing Requirements)
-- `raw-material/extracted/15-how-to-finance-a-gpu-cluster.txt` (American Compute, How to Finance a GPU Cluster)
-- `raw-material/extracted/18-private-credit-and-abs-for-gpus.txt` (American Compute, Private Credit and ABS for GPUs)
-- `raw-material/extracted/19-how-to-underwrite-ai-infrastructure.txt` (American Compute, How to Underwrite AI Infrastructure)
-- `raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md` (Houlihan Lokey Q1 2026 Digital Infrastructure Update)
-- `raw-material/frontier-sources/peony-neocloud-capital-raise-2026.md` (Peony 2026 Neocloud Capital Raise)
-- `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md` (New Market Pitch, Nov 2026)
+> **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/03`, `11`, `12`, `15`, `17`, `18`, `19`; `raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md`, `peony-neocloud-capital-raise-2026.md`, `newmarketpitch-ai-infrastructure-debt-boom-2026.md`, `quinn-emanuel-ai-datacenter-litigation-2026.md`).
 
 ---
 
 ## 1. First-Principles Mechanism: Why Bare Metal Cannot Carry Cheap Debt
-A single 8-GPU H100 server costs $200,000–$400,000, and a 576-GPU training cluster runs $35–$36 million (`18-private-credit-and-abs-for-gpus.txt`). Unlike real estate, GPUs depreciate rapidly as new silicon generations ship. Consequently, institutional lenders do **not** underwrite GPU loans primarily against the secondary resale value of bare metal. They underwrite the **contracted cash flow** of a **compute offtake agreement** held inside a bankruptcy-remote Special Purpose Vehicle (SPV).
+A single 8-GPU H100 server costs **$200,000–$400,000**, an 8-GPU B200 server runs roughly **$600,000** including networking, and a 576-GPU training cluster costs **$35–$36 million** (`03-gpu-financing-101.txt`, `18-private-credit-and-abs-for-gpus.txt`). Scaling to tens of thousands of GPUs requires billions of dollars—capital that hyperscalers fund from operating cash flow (Microsoft $80B, Amazon $100B, Google $75B AI CapEx in 2025) while independent neoclouds must raise externally.
 
-Every compute offtake agreement splits into two legal layers (`11-compute-offtake-agreement.txt`):
-1. **Master Services Agreement (MSA):** Sets structural rules—liability caps, termination rights, SLA credit remedies, and force majeure.
-2. **Order Form:** Sets the cash-flow engine—GPU model and count, hourly or monthly rate, fixed term (typically 3–5 years), payment schedule, and upfront prepayments (e.g., IREN's Microsoft deal requiring 20% tranche prepayments before delivery).
+Why do institutional lenders refuse to lend cheaply against uncontracted GPU hardware?
+- **Asymmetric payoff cap:** Equity investors capture 5x–10x upside if spot AI demand surges, whereas debt lenders are capped at their contractual coupon (typically 7%–15% depending on credit quality) while facing 100% downside if spot rates crash (`03-gpu-financing-101.txt`).
+- **Two-factor underwriting rule:** Consequently, lenders underwrite GPU debt primarily against **contracted cash flows (Debt Service Coverage Ratio, DSCR)** held inside a bankruptcy-remote **Special Purpose Vehicle (SPV)**—not against projected on-demand or token-inference revenue. As `03-gpu-financing-101.txt` emphasizes, without signed offtake, a new operator must hold ~150% of equipment value in cash/funding and put up 50%–60% equity.
 
-Traditional GPU loans require a **3-year take-or-pay offtake contract** (`03-gpu-financing-101.txt`) because the customer's unconditional payment obligation—not spot market demand—amortizes the principal before the hardware loses commercial relevance.
+---
 
-## 2. The Capital-Stack Progression & Spread Compression (2023–2026)
-Verified deal history across `houlihan-lokey-digital-infra-q1-2026.md` and `peony-neocloud-capital-raise-2026.md` documents how ring-fenced SPVs with investment-grade offtakers compressed borrowing costs by over 600 basis points in three years:
+## 2. The Capital-Stack Ladder & 2023–2026 Spread Compression
+Between 2023 and late 2026, GPU-backed credit matured from bespoke high-yield private credit (SOFR+850 bps) into rated investment-grade delayed-draw term loans (SOFR+225 bps), high-yield senior secured notes, mixed equipment ABS pools, and multi-billion-dollar **UCC § 2A-407 hell-or-high-water finance leases**.
 
-| Borrower | Structure / Milestone | Date | Pricing / Rating | Pinned Source |
-|---|---|---|---|---|
-| CoreWeave | First GPU-backed facility (Blackstone TacOpps) | 2023 | SOFR + 850 bps | `houlihan-lokey-digital-infra-q1-2026.md` |
-| Lambda | First dedicated SPV GPU facility (Macquarie) | Apr 2024 | $500M SPV | `peony-neocloud-capital-raise-2026.md` |
-| CoreWeave | $7.5B GPU + contract secured facility | May 2024 | ~11% avg variable | `quinn-emanuel-ai-datacenter-litigation-2026.md` |
-| xAI | $5.4B compute SPV (Apollo) | Jan 2026 | SPV structure | `18-private-credit-and-abs-for-gpus.txt` |
-| Nscale | $1.4B Delayed Draw Term Loan | Feb 2026 | GPU-backed DDTL | `18-private-credit-and-abs-for-gpus.txt` |
-| CoreWeave | $8.5B Investment-Grade DDTL (MUFG-led) | Mar 31, 2026 | Moody's A3 / DBRS A (low), SOFR + 225 bps (fixed ~5.9%), matures Mar 2032 | `peony-neocloud-capital-raise-2026.md`, `houlihan-lokey-digital-infra-q1-2026.md` |
-| Lambda | Syndicated senior secured facility (J.P. Morgan) | May 2026 | $1B (upsized from $275M) | `peony-neocloud-capital-raise-2026.md` |
-| Nebius | Senior secured facility | 2026 | $775M, SOFR + 250 bps, matures Oct 2030 | `peony-neocloud-capital-raise-2026.md` |
+### Verified 2023–2026 Institutional Deal Ledger (SEC Filings & Market Reports)
 
-## 3. Where the Incentive & Proxy Gap Hides
-Despite CoreWeave's senior SPV pricing at SOFR + 225 bps, tracked corporate-level CoreWeave bonds traded at a median yield of **14.04%** (~9.3 percentage points over Treasuries) on October 29, 2026 (`newmarketpitch-ai-infrastructure-debt-boom-2026.md`), even with a ~$104 billion revenue backlog.
+| Borrower | Date | Amount | Instrument | Pricing / Rating / Key Collateral | Pinned Source |
+|---|---|---|---|---|---|
+| **CoreWeave** | 2023 | Initial facility | Private credit GPU loan (Blackstone TacOpps) | **SOFR + 850 bps** | `houlihan-lokey-digital-infra-q1-2026.md` |
+| **Lambda** | Apr 2024 | $500M | Dedicated GPU SPV (Macquarie) | First-of-its-kind SPV GPU-backed vehicle | `peony-neocloud-capital-raise-2026.md` |
+| **CoreWeave** | May 2024 | $7.5B | GPU + customer contract secured debt (Blackstone-led) | **~11% avg variable**; IG + spec-grade tranches; repayments started Jan 2026 | `quinn-emanuel-ai-datacenter-litigation-2026.md` |
+| **Galaxy (Helios)** | Aug 2025 | $1.4B | Bank project term loan (Deutsche Bank) | **SOFR (2.50% floor) + 475 bps**; up to 80% LTC; matures Aug 2028 | `17-state-of-the-neoclouds-2026.txt` |
+| **TeraWulf** | Oct 2025 | $3.2B | Senior secured notes | **7.75%** due 2030; secured in part by Fluidstack lockbox | `17-state-of-the-neoclouds-2026.txt` |
+| **Cipher Mining** | Nov 2025 | $1.4B | Senior secured notes | **7.125%** due 2030 (Barber Lake site) | `17-state-of-the-neoclouds-2026.txt` |
+| **Applied Digital** | Nov 2025–Jun 2026 | $6.1B (3 issues) | Senior secured notes | $2.35B @ **9.25%**, $2.15B @ **6.75%**, $1.59B @ **7.00%** | `17-state-of-the-neoclouds-2026.txt` |
+| **xAI / Valor** | Jan 2026 | $5.4B | Compute SPV (Apollo) | Dedicated SPV infrastructure transaction | `18-private-credit-and-abs-for-gpus.txt` |
+| **Nscale** | Feb 2026 | $1.4B | Delayed-draw term loan (DDTL) | GPU-backed DDTL | `18-private-credit-and-abs-for-gpus.txt` |
+| **CoreWeave** | Mar 31, 2026 | Up to $8.5B | First IG-rated GPU DDTL (MUFG-led) | **Moody's A3 / DBRS A (low)**; floating **SOFR + 225 bps**, fixed ~5.9%; matures Mar 2032 | `peony-neocloud-capital-raise-2026.md`, `houlihan-lokey-digital-infra-q1-2026.md` |
+| **CoreWeave** | May 18, 2026 | $3.1B | Delayed-draw term loan | **Moody's Ba2**; **SOFR + 450 bps** | `17-state-of-the-neoclouds-2026.txt` |
+| **Nebius** | Jul 17, 2026 | $775M | Senior secured GPU facility | **SOFR + 250 bps**; matures Oct 2030; backed by IG customer contract | `17-state-of-the-neoclouds-2026.txt` |
+| **Lambda** | May–Oct 2026 | $1.0B | Syndicated / fixed-rate senior secured | **Moody's Baa1**; **6.78% fixed** backed by two IG offtakers | `17-state-of-the-neoclouds-2026.txt` |
+| **Stonebriar / Wingspire** | Oct 2026 | $869M / $407M+ | Mixed equipment ABS pools | GPUs comprise **~15%** (Stonebriar) and **~20%** (Wingspire) of collateral | `17-state-of-the-neoclouds-2026.txt` |
+| **Saturn Funding Trust (SpaceX)** | Nov 16, 2026 | $29.6B rated ($27.2B sr / $2.4B sub) | 5-yr triple-net **hell-or-high-water** finance lease (Vera Rubin NVL72) | Preliminary **KBRA A-**; largest tranche reported at **8.259%** (~332 bps over 7-yr UST) | KBRA / Reuters (Nov 2026) |
 
-Why does a single borrower simultaneously command investment-grade spreads at the SPV level and near-distressed yields at the parent level?
-- **Structural subordination:** SPVs lock up the highest-credit customer receivables (hyperscalers) and first-lien hardware pledges for senior lenders, leaving parent-level creditors exposed to residual tail risk, construction delays, and non-contracted capacity.
-- **Contract-clause fragility:** Offtake contracts are only as strong as their **delivery dates, cure periods, and termination clauses** (`11-compute-offtake-agreement.txt`). If power or OEM delays cause the operator to miss a delivery milestone past the cure window, the investment-grade offtaker can walk away—instantly collapsing a "take-or-pay" loan back into bare-metal collateral risk.
-- **Buyer concentration:** When 70%+ of backlog sits with two or three mega-buyers, an idiosyncratic renegotiation or strategy pivot by one buyer breaks portfolio diversification assumptions.
+### The "Missing Middle" in GPU Debt Markets
+While the top 10 operators hold **87% of disclosed equity funding** and access rated A3/Baa1 term loans, **174 mid-sized GPU-native operators** (11–200 employees, $10M–$99M equity raised) sit in a financing gap (`17-state-of-the-neoclouds-2026.txt`): too small for rated public syndication, yet too large for simple bilateral bank lines. They rely on four lender categories (`03-gpu-financing-101.txt`):
+1. **Boutique tech-focused private credit funds** (since giants like Apollo/Blue Owl focus on $500M+ checks).
+2. **Infrastructure funds** (e.g., Macquarie, DigitalBridge).
+3. **Crypto-native yield capital / DePIN credit pools** (e.g., USD.AI).
+4. **IT Equipment Finance Lessors** (e.g., Data Sales, NFS Capital) offering **FMV operating leases** (~20% down payment vs ~30%–50% equity for loans, lower monthly payments, and end-of-term return/extend/buyout options capped around ~50% OEC or 12-month extensions at ~30%–40% of original monthly rent).
 
-## 4. Fundamental Limit
-**`incentive_or_proxy_gap`**: Lenders use ring-fenced SPVs and take-or-pay offtake agreements as proxies for riskless principal repayment, but borrowers retain asymmetric incentives to accept aggressive delivery deadlines, thin equity cushions, and concentrated customer rosters that leave parent creditors and junior tranches exposed whenever execution slips.
+---
+
+## 3. Anatomy of a Compute Offtake Agreement (MSA + Order Form)
+Every institutional compute offtake deal splits into two legal layers (`11-compute-offtake-agreement.txt`):
+- **Master Services Agreement (MSA)** (sometimes titled *Partner Statement of Work* in IREN/Microsoft or *Commercial Agreement* in Nebius/Meta): Negotiated once, no fixed end date, sets legal guardrails (liability caps, SLA structure, indemnification, termination, affiliate ordering rights so global subsidiaries can sign under the same framework).
+- **Order Form:** Negotiated per cluster, defines the cash-flow engine (exact GPU SKU and count, interconnect, hourly/monthly price, fixed term, payment schedule, upfront deposits, and delivery dates).
+
+### Major SEC-Filed Compute Offtake Contracts
+
+| Provider / Customer | Contract Value | Term | Notable Structural Terms (SEC Filings) |
+|---|---|---|---|
+| **CoreWeave / OpenAI** | **$11.9B** | 5 years | Bare-metal MSA (Exhibit 10.24); CoreWeave issues **$350M in IPO stock** to OpenAI; Section 10(c) grants OpenAI right to force assignment to a substitute operator within **2 business days** upon CoreWeave insolvency. |
+| **CoreWeave / Microsoft** | **$10.0B** | 7 years (2023–2030) | At least 5 Order Forms; **62% of CoreWeave 2024 rev** and **67% of 2025 rev**; includes **120-day stale-invoice waiver** and hardware-specific SLA payment suspension on broken nodes. |
+| **IREN / Microsoft** | **$9.7B** | 5 years (to 2031) | Partner SOW (Form 8-K); NVIDIA GB300s at Childress; requires **20% upfront prepayment per tranche**, credited against fees due **after month 24**. |
+| **Nebius / Meta** | **$2.9B** | 5 years | Commercial Agreement (Form 6-K, 2025). |
+| **SharonAI / ESDS** | **$1.25B** | 5 years | 8,200 NVIDIA B300s in Australia (Form 10-Q Ex 10.17); requires **$140M in letters of credit / bank guarantees** + monthly advance billing; prohibits termination for convenience during first **36 months**. |
+| **HPE / Soluna** | **$34.3M** | 36 months | SEC Exhibit 10.105 (2024); required **$10,293,350 (30%) upfront deposit** before effective date; **6 consecutive months** of SLA breach triggers Material Adverse Change (MAC) termination + refund. |
+
+### The Three Commercial Commitment Models (`11-compute-offtake-agreement.txt`)
+1. **Reserved Instances (Take-or-Pay):** Exclusive named hardware, locked rate, fixed monthly advance payment whether used or not, typically 30–60 day pre-start deposit. High lender visibility (Bit Digital 10-K cites **$2.15–$3.40/card-hr** across 36-month H200/Blackwell deals).
+2. **Bulk Credits:** Prepaid non-refundable dollar pool drawn down at prevailing rates; committed spend, but uncertain monthly drawdown timing.
+3. **On-Demand:** Requires MSA execution for enterprise procurement, billed monthly in arrears at variable posted rates; **not bankable** for traditional GPU debt.
+
+---
+
+## 4. The Clauses Lenders Read First (Cash-Flow Protection & Traps)
+A lender's underwriting team audits six exact clauses before issuing a term sheet (`11-compute-offtake-agreement.txt`, `03-gpu-financing-101.txt`):
+1. **No-Offset Clause:** Customer must pay invoices on schedule even during a billing or SLA dispute; disputes settle separately via later refund. Without no-offset, a customer can starve SPV debt service over a minor technical disagreement.
+2. **UCC § 2A-407 Hell-or-High-Water vs. Hardware-Specific SLAs:** Under a hell-or-high-water finance lease (e.g., SpaceX/Saturn Funding Trust), once equipment is accepted, rent is *"irrevocable and independent"* and cannot be excused even if chips break or become obsolete. By contrast, a **hardware-specific SLA** (e.g., CoreWeave/Microsoft) stops billing on broken nodes after consecutive failed days, whereas a **credit SLA** keeps cash flowing and only issues future-purchase credits (claimed within 30–60 days).
+3. **SLA Material Adverse Change (MAC):** Sustained SLA breach (e.g., 6 consecutive months in HPE/Soluna) lets the offtaker terminate and demand a refund—an instant loan default trigger.
+4. **Asymmetric Termination Remedies:** On customer breach (after a 30–45 day cure period), the provider accelerates **100% of remaining contract fees** (offset by re-leasing proceeds). On provider breach (including missed deployment deadlines), the provider refunds only unused prepaid fees—leaving the lender holding idle hardware.
+5. **Three-Tier Liability Caps:** Standard on a $10M/month contract: **General cap = 6 months of fees ($60M)**; **Security/data breach cap = 12 months ($120M)**; **Uncapped** for willful misconduct, gross negligence, IP indemnification, and confidentiality. Consequential damages are waived, *except* government fines, breach notification, and 1-year credit monitoring often count as direct damages inside the cap.
+6. **Three Force Majeure Regimes:** Lenders insist on *"payments delayed but not excused"* rather than *"30-day termination + prepaid refund"* or *"exempt from payment during outage"* (which exposes debt service during export bans or grid failures).
+
+---
+
+## 5. RVI-Backed Short-Offtake Loans & The 9-Step Financing Playbook
+Because most emerging neocloud customers refuse 3-year take-or-pay commitments, **RVI-based loans** (`03-gpu-financing-101.txt`) bridge the gap:
+- **Months 1–9:** Covered by a 9-month take-or-pay offtake contract (which commands higher $/GPU-hr than 3-year deals).
+- **Months 10–18:** Backed by A- rated Residual Value Insurance covering resale value if the operator stops paying, letting the operator pivot to higher-margin on-demand or token inference from month 10 onward.
+- **Standard Term Sheet Parameters:** 50%–80% LTV (new operators bring ~50% equity + 6 months OpEx cash reserve; emerging operators 30%–40% equity), 2–3 year traditional term (18 months with RVI), 7%–10% interest with an S&P investment-grade offtaker vs ~15% for smaller/unrated deals, and **Compute Default Protection** (surety/contractual liability cover paying up to 12 months of missed payments during a qualifying offtaker interruption).
+
+---
+
+## 6. Structural Subordination & The Incentive / Proxy Gap
+Why did CoreWeave simultaneously price an **$8.5B Moody's A3 SPV at SOFR + 225 bps** (March 2026) while tracked unsecured parent-level CoreWeave bonds traded at a **14.04% median yield** (~9.3 percentage points over Treasuries, October 29, 2026; `newmarketpitch-ai-infrastructure-debt-boom-2026.md`) despite a **$104B revenue backlog**?
+- **Structural Subordination:** Ring-fenced SPVs pledge the crown-jewel hyperscaler receivables and first-lien hardware exclusively to senior SPV lenders. Parent-level creditors absorb everything left outside the fence: construction delays, uncontracted capacity, buyer concentration (Microsoft at 67% of 2025 revenue), and refinancing risk.
+- **Fundamental Limit (`incentive_or_proxy_gap`):** Senior SPVs and take-or-pay contracts serve as legal proxies for riskless cash flow, yet borrowers retain asymmetric incentives to accept tight delivery cutoffs, thin parent equity cushions, and concentrated buyers—leaving parent creditors and junior tranches exposed the moment execution slips.

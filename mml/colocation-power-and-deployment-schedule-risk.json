@@ -76,7 +76,7 @@
     "source": "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "Private U.S. colocation MSA reviews and litigation alerts do not establish that every facility operator will exercise rack-relocation clauses in practice, only that the legal right exists absent lender amendments.",
-    "source_sha256": "4b83a101c75877fb711887ceb0977f64173273c842cc9061a6a3813e18921c77"
+    "source_sha256": "047d045385a6428975ed14a77d85ee628db2530cd47e68f03f9df58ad34e0f33"
   },
   "challenge": "Objection: Why not just move the servers to a different data center if power is delayed? Check: High-density racks require 120kW+ liquid-cooling loops and months of optical recabling, so relocating mid-deployment usually blows past the buyer's cutoff anyway.",
   "transfer": {

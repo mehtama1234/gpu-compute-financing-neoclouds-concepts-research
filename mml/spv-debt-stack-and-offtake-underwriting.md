@@ -24,5 +24,5 @@ A lender charges a low rate only when a strong buyer signs a firm promise to pay
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Special Purpose Vehicle (SPV)** (the separate legal fence holding one cluster's machines and customer receivables), **Compute Offtake Agreement (MSA + Order Form)** (the customer's binding multi-year payment promise split into legal rules and payment schedules), **Structural Subordination** (leaving parent-level bondholders behind fenced-off senior lenders in the repayment line)
-- **Source:** `research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md` (SHA-256: `c6ace7746bd7a2ff…`)
+- **Source:** `research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md` (SHA-256: `0fc0bff38fea63ff…`)
 - **What proof does not establish:** Observed spread compression from SOFR+850 to SOFR+225 reflects 2023-2026 hyperscaler demand and does not prove SPV structures will hold investment-grade ratings through a broad AI capex downturn.

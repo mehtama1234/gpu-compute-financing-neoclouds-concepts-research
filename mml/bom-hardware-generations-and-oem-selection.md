@@ -24,5 +24,5 @@ Raw chip count hides the supporting parts, fast data pipes, and heat removal nee
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Bill of Materials (BOM) Audit** (line-by-line inspection of all supporting parts, networking, and markups beyond raw chip count), **Memory & Interconnect Roofline (HBM / NVLink / InfiniBand)** (the data pipes that determine actual computing speed rather than peak advertised numbers), **OEM Warranty Transferability & Thermal Envelope** (whether a second-hand buyer can legally service and physically cool the used racks)
-- **Source:** `research/deep-surveys/bom-hardware-generations-and-oem-selection.md` (SHA-256: `016457f578ebf980…`)
+- **Source:** `research/deep-surveys/bom-hardware-generations-and-oem-selection.md` (SHA-256: `6d394fdc82b933d4…`)
 - **What proof does not establish:** 2025 OEM revenue rankings (Dell $43.6B, Supermicro $21.3B, HPE $17.8B, Lenovo $14.5B) reflect total server/storage/networking sales and do not by themselves guarantee uniform resale premiums across every GPU SKU.

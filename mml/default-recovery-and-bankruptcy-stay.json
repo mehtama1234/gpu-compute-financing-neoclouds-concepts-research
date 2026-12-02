@@ -19,7 +19,7 @@
     "why_it_helps": "Modeling the 6-18 month legal freeze and remarketing delay alongside monthly hardware depreciation reveals true net liquidation recovery instead of inflated day-one collateral value.",
     "why_that_matters": "Legal enforcement delay acts as a destructive multiplier on rapidly depreciating collateral: every month trapped in bankruptcy erodes secondary-market value while courts compensate only for proven decline, not delay.",
     "fundamental_limit": "feedback_or_delay",
-    "simple_picture": "Imagine lending money against a truck full of fresh seafood that gets impounded in a court dispute for six months—even if you eventually win the truck, the cargo has spoiled during the wait.",
+    "simple_picture": "Imagine lending money against a truck full of fresh seafood that gets impounded in a court dispute for six months\u2014even if you eventually win the truck, the cargo has spoiled during the wait.",
     "disproof_test": "Audit historical compute-equipment bankruptcies (such as Core Scientific's ~15-month Chapter 11); if lenders routinely repossess and liquidate GPU clusters within 30 days of default at >85% of day-one value, the delay-destruction claim is falsified."
   },
   "familiar_situation": {
@@ -53,14 +53,14 @@
     "Compounded monthly value decay plus colocation cure and de-installation costs turn a conservative 70% initial loan-to-value into a net principal loss."
   ],
   "mechanism": [
-    "Upon Chapter 11 filing, 11 U.S.C. § 362 imposes an automatic stay barring self-help repossession, remote lockouts, or late lien perfection.",
+    "Upon Chapter 11 filing, 11 U.S.C. \u00a7 362 imposes an automatic stay barring self-help repossession, remote lockouts, or late lien perfection.",
     "The debtor continues operating the machines during reorganization (as in Core Scientific's 15-month stay) while the lender fights for adequate protection.",
     "Once released, the lender must pay colocation access/cure costs, unrack and re-test tightly coupled servers, and liquidate into a secondary market that has already repriced downward."
   ],
   "boundary": "If collateral sits inside a truly bankruptcy-remote SPV with pre-perfected liens, direct colocation tri-party step-in agreements, and a solvent offtaker that keeps paying in place, lenders can avoid physical liquidation altogether.",
   "precise_terms": [
     {
-      "term": "Automatic Stay (11 U.S.C. § 362)",
+      "term": "Automatic Stay (11 U.S.C. \u00a7 362)",
       "plain_anchor": "the instant legal freeze stopping lenders from touching hardware after bankruptcy filing"
     },
     {
@@ -76,9 +76,9 @@
     "source": "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "Core Scientific's 15-month crypto-miner reorganization and historical hardware credit cases do not guarantee identical stay durations for every future GPU SPV if tri-party step-in agreements hold up in court.",
-    "source_sha256": "82b2bbd6f583e2395ee615464bb7bcf3d222ddbf1863bb5cc94f1a174637f48c"
+    "source_sha256": "2e77deca91b2537798dfe74390fe041479904786bce83c7815107fe397df6664"
   },
-  "challenge": "Objection: Can't the lender simply switch off the servers remotely or tell the data center to lock the borrower out? Check: Review 11 U.S.C. § 362—both remote self-help and third-party colocation lockouts violate the automatic stay and expose the lender to court sanctions.",
+  "challenge": "Objection: Can't the lender simply switch off the servers remotely or tell the data center to lock the borrower out? Check: Review 11 U.S.C. \u00a7 362\u2014both remote self-help and third-party colocation lockouts violate the automatic stay and expose the lender to court sanctions.",
   "transfer": {
     "scenario": "A finance company lends 70% of purchase value against a fleet of high-end robotic surgical-prep machines leased to a hospital network. When the network files for bankruptcy protection, a court freeze bars removal for 11 months while a next-generation model launches and hospital maintenance fees accumulate.",
     "question": "Why does the lender suffer a large loss despite holding a senior lien at 70% initial value, and what pre-default structure mitigates this?"

@@ -76,9 +76,9 @@
     "source": "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "Observed spread compression from SOFR+850 to SOFR+225 reflects 2023-2026 hyperscaler demand and does not prove SPV structures will hold investment-grade ratings through a broad AI capex downturn.",
-    "source_sha256": "c6ace7746bd7a2ffce4e7aad1ca0f3d676a6048731fa63c8e99dea273e8ce849"
+    "source_sha256": "0fc0bff38fea63ff1f898ef391f641791a8bd92670aafdbc1d6d9ce40b8d9ba0"
   },
-  "challenge": "Objection: If the parent company has over $100B in backlog, shouldn't its corporate bonds also trade at low yields? Check: Inspect where the receivables sit—when SPVs pledge the best contracts to senior lenders and parent interest exceeds operating income, parent bonds price the leftover concentration and execution risk.",
+  "challenge": "Objection: If the parent company has over $100B in backlog, shouldn't its corporate bonds also trade at low yields? Check: Inspect where the receivables sit\u2014when SPVs pledge the best contracts to senior lenders and parent interest exceeds operating income, parent bonds price the leftover concentration and execution risk.",
   "transfer": {
     "scenario": "A regional airline buys ten new cargo jets inside a separate subsidiary backed by a five-year fixed-payment contract from a major parcel carrier, while its parent airline still pays 13% on unsecured notes. Halfway through setup, a parts shortage delays jet certification past the parcel carrier's 60-day cancellation cutoff.",
     "question": "What happens to the cheap subsidiary loan once the cancellation cutoff passes, and which single contract guard would have prevented the collapse?"

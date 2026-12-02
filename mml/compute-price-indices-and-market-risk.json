@@ -16,7 +16,7 @@
   "layer_1_plain_answer": "A rental chart built from menu prices can be nudged without a single real trade, while a trade chart in a thin market can be shifted by one small loss-making deal. Worse, live charts still rewrite past numbers after printing. The answer changes only with deep, locked volume rules.",
   "why_ladder": {
     "what_changed": "Empirical market-structure researchers audited live GPU rental indices (Silicon Data, Ornn, GPU Rental Prices) for retroactive revisions, formula drift, and manipulation cost.",
-    "why_it_helps": "Separating posted rate-card indices from thin transaction indices exposes the exact rules—volume thresholds, participant share caps, multi-day windows, and revision policies—needed before tying financial contracts to a benchmark.",
+    "why_it_helps": "Separating posted rate-card indices from thin transaction indices exposes the exact rules\u2014volume thresholds, participant share caps, multi-day windows, and revision policies\u2014needed before tying financial contracts to a benchmark.",
     "why_that_matters": "Without an immutable, manipulation-resistant price signal, lenders lack reliable market information to price re-leasing risk, mark collateral to market, or settle compute derivatives.",
     "fundamental_limit": "information",
     "simple_picture": "Imagine pricing every house loan in a town off a local website where listings can be edited for free without selling, only two houses actually sell each week, and the site quietly rewrites last month's average.",
@@ -76,7 +76,7 @@
     "source": "research/deep-surveys/compute-price-indices-and-market-risk.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "Findings from Sept-Nov 2026 index captures (arXiv:2611.20242) document current benchmark immaturity and do not prove compute indices cannot become settlement-grade once transaction volume deepens.",
-    "source_sha256": "92f12f7709a96253e10bebcde27f51869f6c3d4949a7bf968dfe21bbcdb39644"
+    "source_sha256": "64a25ce6f79ed42b312f2e4d4c77576a14c4149626037df54ef108543116716c"
   },
   "challenge": "Objection: Isn't a transaction-only index automatically immune to manipulation because it ignores fake quotes? Check: Compare the cost of executing a small loss-making rental in a thin 1-hour window against the payout on a large loan or derivative settling on that print.",
   "transfer": {

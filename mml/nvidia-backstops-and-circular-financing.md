@@ -24,5 +24,5 @@ A chip maker may promise to rent unsold hours, while property policies cover fir
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Capacity Backstop vs Residual Value Insurance (RVI)** (a maker's promise to rent unsold hours versus an independent contractual floor on used resale value), **All-Risk EDP / Inland Marine Insurance** (physical coverage for fire, water, and theft that pays nothing for market price drops), **Wrong-Way Circular Credit Risk** (linked risk where the backstop provider faces maximum stress in the exact same slump as the borrower)
-- **Source:** `research/deep-surveys/nvidia-backstops-and-circular-financing.md` (SHA-256: `78ed95dd083de728…`)
+- **Source:** `research/deep-surveys/nvidia-backstops-and-circular-financing.md` (SHA-256: `ad232f94a691ea0f…`)
 - **What proof does not establish:** SEC filings through October 2026 show zero signed GPU resale guarantees, but do not rule out future insurer-backed programs if negotiations reported in September 2026 close.

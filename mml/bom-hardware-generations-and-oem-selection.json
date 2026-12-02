@@ -29,7 +29,7 @@
   "concepts": [
     {
       "word": "parts",
-      "meaning": "The full Bill of Materials—servers, networking cards, optical cables, switches, and storage—beyond just the GPUs."
+      "meaning": "The full Bill of Materials\u2014servers, networking cards, optical cables, switches, and storage\u2014beyond just the GPUs."
     },
     {
       "word": "pipes",
@@ -55,7 +55,7 @@
   "mechanism": [
     "An 8x H100 server ranges from $200k-$300k bare to $400k fully configured; a 10% BOM overcharge across 64 nodes wipes out millions in collateral cushion.",
     "Across Ampere, Hopper, and Blackwell, real MLPerf throughput depends on HBM bandwidth, NVLink/InfiniBand fabrics, and FP8/FP4 support rather than headline TFLOPS.",
-    "Tier-1 OEMs (Dell, Supermicro, HPE, Lenovo) differ in lead time, liquid-cooling readiness, and transferable enterprise support—creating divergent secondary-market liquidity."
+    "Tier-1 OEMs (Dell, Supermicro, HPE, Lenovo) differ in lead time, liquid-cooling readiness, and transferable enterprise support\u2014creating divergent secondary-market liquidity."
   ],
   "boundary": "Hyperscalers buying custom ODM racks at massive volume can ignore secondary-market resale liquidity because they self-fund and run hardware internally to end-of-life; debt-financed neoclouds cannot.",
   "precise_terms": [
@@ -76,9 +76,9 @@
     "source": "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "2025 OEM revenue rankings (Dell $43.6B, Supermicro $21.3B, HPE $17.8B, Lenovo $14.5B) reflect total server/storage/networking sales and do not by themselves guarantee uniform resale premiums across every GPU SKU.",
-    "source_sha256": "016457f578ebf980ccc3fb81761fd6f8b5d9142f38e0293913944c671063f05a"
+    "source_sha256": "6d394fdc82b933d43e9f52fc6a3ba3873700dfa6c0aa1656ecdecfc8aa7ba472"
   },
-  "challenge": "Objection: Why not always pick the cheapest ODM server to maximize ROI? Check: Compare upfront savings against lender advance rates and secondary-market haircuts—a 10% cheaper custom build with no transferable warranty can lose 25%+ more on liquidation.",
+  "challenge": "Objection: Why not always pick the cheapest ODM server to maximize ROI? Check: Compare upfront savings against lender advance rates and secondary-market haircuts\u2014a 10% cheaper custom build with no transferable warranty can lose 25%+ more on liquidation.",
   "transfer": {
     "scenario": "A medical lab borrows 70% to buy 40 gene-sequencing units from a low-cost custom builder whose service warranty voids upon resale and whose units require proprietary liquid-nitrogen lines, rather than a standard air-cooled Tier-1 brand.",
     "question": "Why will the lender's true collateral safety be much lower than 70% LTV even if the sequencing chips inside are identical?"

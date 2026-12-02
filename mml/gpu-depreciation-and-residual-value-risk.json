@@ -76,9 +76,9 @@
     "source": "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md",
     "inspection_scope": "complete_source_read",
     "what_proof_does_not_establish": "Observed H100 price compression from 2023 to 2026 does not establish a single universal decay rate for Blackwell or future generations if supply constraints or inference workloads shift.",
-    "source_sha256": "0e985ef55d18ced08c14a13a52e5f7b63f3e4a6acdd76d65343a025addc5699b"
+    "source_sha256": "60e423bb64effe1455a1e4fda39ef6e7535f4df70ea88dcfdb9216c51aa5e363"
   },
-  "challenge": "Objection: Major hyperscalers extended server useful lives to 5.5-6 years because their chips rarely fail physically, so shouldn't lenders trust 6-year loans? Check: Separate physical uptime from cash margin—a chip that runs for 6 years can still earn less than its debt service in year 4 once rental prices drop 65%.",
+  "challenge": "Objection: Major hyperscalers extended server useful lives to 5.5-6 years because their chips rarely fail physically, so shouldn't lenders trust 6-year loans? Check: Separate physical uptime from cash margin\u2014a chip that runs for 6 years can still earn less than its debt service in year 4 once rental prices drop 65%.",
   "transfer": {
     "scenario": "A solar-battery leasing firm finances five-year loans on industrial battery packs assuming straight-line 10-year depreciation. After 24 months, a new chemistry cuts per-kilowatt-hour cost by 50%, and used pack resale prices drop 60% even though the older packs still hold 92% charge.",
     "question": "Why does the lender face principal loss in year 3 despite 92% battery health, and how should loan amortization be structured?"

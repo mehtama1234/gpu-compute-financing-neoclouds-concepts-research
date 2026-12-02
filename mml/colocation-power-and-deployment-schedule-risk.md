@@ -24,5 +24,5 @@ A server owner sits in a third-party building as a guest without normal tenant r
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Colocation Services License (vs Real-Property Lease)** (the guest pass that lets the building enter or move racks without tenant eviction protections), **Ready-for-Service (RFS) Critical Path** (the strict serial line of power, cooling, and testing steps before billing starts), **Tri-Party Lender Access / Step-In Agreement** (the contract letting lenders keep power on and enter the cage if the operator defaults)
-- **Source:** `research/deep-surveys/colocation-power-and-deployment-schedule-risk.md` (SHA-256: `4b83a101c75877fb…`)
+- **Source:** `research/deep-surveys/colocation-power-and-deployment-schedule-risk.md` (SHA-256: `047d045385a64289…`)
 - **What proof does not establish:** Private U.S. colocation MSA reviews and litigation alerts do not establish that every facility operator will exercise rack-relocation clauses in practice, only that the legal right exists absent lender amendments.

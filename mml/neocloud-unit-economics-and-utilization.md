@@ -24,5 +24,5 @@ An idle hour cannot be placed in a store and sold next week, yet the rent, power
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Utilization Breakeven Cliff** (the ~70% busy threshold below which fixed meters exceed hourly revenue), **Operating & Financial Leverage** (fixed hosting and debt meters amplifying small changes in how busy the room stays), **Adjusted EBITDA vs Net Interest Burden** (paper operating profit before counting the mandatory cash debt meter)
-- **Source:** `research/deep-surveys/neocloud-unit-economics-and-utilization.md` (SHA-256: `9ebdb149b9e498d8…`)
+- **Source:** `research/deep-surveys/neocloud-unit-economics-and-utilization.md` (SHA-256: `7598330da9abc204…`)
 - **What proof does not establish:** CoreWeave's Q2 2026 net loss ($626M on $640M net interest) and the 1,024-GPU H100 model do not prove all neoclouds are unprofitable if equity-funded or locked into higher-margin multi-year contracts.

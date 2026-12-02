@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-02T06:59:01+00:00",
+  "generated_at": "2026-12-02T07:14:28+00:00",
   "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
   "source_type": "course",
   "drive_subfolder": "gpu-compute-financing-neoclouds-concepts-research",
   "files_scanned": 48,
-  "new_files": 47,
-  "changed_files": 0,
-  "unchanged_files": 1,
+  "new_files": 0,
+  "changed_files": 8,
+  "unchanged_files": 40,
   "existing_mml_packets": 8,
   "cluster_count": 3,
   "wave_size": 4,
@@ -14,17 +14,42 @@
     {
       "wave": 1,
       "clusters": [
-        "raw-material",
         "research-deep-surveys",
+        "raw-material",
         "analysis"
       ]
     }
   ],
   "clusters": [
     {
+      "cluster": "research-deep-surveys",
+      "file_count": 8,
+      "new_or_changed": 8,
+      "total_kb": 72.2,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
+        "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
+        "research/deep-surveys/compute-price-indices-and-market-risk.md",
+        "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
+        "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md"
+      ],
+      "all_files": [
+        "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
+        "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
+        "research/deep-surveys/compute-price-indices-and-market-risk.md",
+        "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
+        "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md",
+        "research/deep-surveys/neocloud-unit-economics-and-utilization.md",
+        "research/deep-surveys/nvidia-backstops-and-circular-financing.md",
+        "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md"
+      ]
+    },
+    {
       "cluster": "raw-material",
       "file_count": 39,
-      "new_or_changed": 38,
+      "new_or_changed": 0,
       "total_kb": 1056.3,
       "has_mml_packet": false,
       "needs_action": true,
@@ -78,34 +103,9 @@
       ]
     },
     {
-      "cluster": "research-deep-surveys",
-      "file_count": 8,
-      "new_or_changed": 8,
-      "total_kb": 31.5,
-      "has_mml_packet": false,
-      "needs_action": true,
-      "sample_files": [
-        "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
-        "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
-        "research/deep-surveys/compute-price-indices-and-market-risk.md",
-        "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
-        "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md"
-      ],
-      "all_files": [
-        "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
-        "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
-        "research/deep-surveys/compute-price-indices-and-market-risk.md",
-        "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
-        "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md",
-        "research/deep-surveys/neocloud-unit-economics-and-utilization.md",
-        "research/deep-surveys/nvidia-backstops-and-circular-financing.md",
-        "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md"
-      ]
-    },
-    {
       "cluster": "analysis",
       "file_count": 1,
-      "new_or_changed": 1,
+      "new_or_changed": 0,
       "total_kb": 17.5,
       "has_mml_packet": false,
       "needs_action": true,

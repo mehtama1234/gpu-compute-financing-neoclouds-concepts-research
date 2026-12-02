@@ -24,5 +24,5 @@ A rental chart built from menu prices can be nudged without a single real trade,
 
 ## Layer 3 — Technical Names & Provenance
 - **Technical names:** **Re-Leasing Risk** (the exposure a lender faces when an initial contract ends and aging hardware must rent at market rates), **Posted-Price vs Transaction-Index Manipulation** (nudging a menu chart for free versus moving a thin trade chart with a small loss-making deal), **Retroactive Index Restatement** (rewriting previously printed daily benchmark numbers after contracts referenced them)
-- **Source:** `research/deep-surveys/compute-price-indices-and-market-risk.md` (SHA-256: `92f12f7709a96253…`)
+- **Source:** `research/deep-surveys/compute-price-indices-and-market-risk.md` (SHA-256: `64a25ce6f79ed42b…`)
 - **What proof does not establish:** Findings from Sept-Nov 2026 index captures (arXiv:2611.20242) document current benchmark immaturity and do not prove compute indices cannot become settlement-grade once transaction volume deepens.
