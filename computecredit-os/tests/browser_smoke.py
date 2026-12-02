@@ -101,6 +101,59 @@ with sync_playwright() as p:
         "PASS facility reconciliation, reservation and frozen authorization", flush=True
     )
     print("PASS rack draw, evidence inspection and export", flush=True)
+    servicing = (
+        page.locator("section")
+        .filter(
+            has=page.get_by_role("heading", name="Rack servicing ledger", exact=True)
+        )
+        .last
+    )
+    servicing.get_by_role("table", name="Current facility balances").wait_for()
+    state_url = (
+        api + "/api/v1/deals/" + aster["id"] + "/draws/" + demo["id"] + "/servicing"
+    )
+    initial = json.load(urlopen(state_url))
+    final_capacity = (
+        "$900,000.00" if initial["redraw_policy"] == "revolving" else "$500,000.00"
+    )
+    for kind, amount, expected in [
+        ("book", "1000000.00", "$250,000.00"),
+        ("release", "250000.00", "$500,000.00"),
+        ("repay", "400000.00", final_capacity),
+    ]:
+        ref = "SMOKE-A01-" + kind
+        if any(e["reference"] == ref for e in initial["history"]):
+            continue
+        servicing.get_by_label("Servicing action").select_option(kind)
+        servicing.get_by_label("Posting amount USD").fill(amount)
+        servicing.get_by_label("Posting reference").fill(ref)
+        assert (
+            expected
+            in servicing.get_by_text("Available capacity after posting:").inner_text()
+        )
+        servicing.get_by_role("button", name="Post servicing event").click()
+        servicing.get_by_role("listitem").filter(has_text=ref).wait_for()
+        assert (
+            expected
+            in servicing.get_by_role("row", name="Available capacity").inner_text()
+        )
+    page.reload()
+    page.get_by_label("Saved review").select_option(demo["id"])
+    servicing.get_by_role("listitem").filter(has_text="SMOKE-A01-repay").wait_for()
+    assert (
+        final_capacity
+        in servicing.get_by_role("row", name="Available capacity").inner_text()
+    )
+    assert (
+        "$600,000.00"
+        in servicing.get_by_role(
+            "table", name="Racks on this authorization"
+        ).inner_text()
+    )
+    print(
+        "PASS book, release, repay, capacity preview and persistent receipt history",
+        flush=True,
+    )
     page.get_by_role("button", name="New draw").click()
     page.get_by_label("Draw reference").fill("Browser smoke")
     page.get_by_label("Decision date").fill("2020-11-20")

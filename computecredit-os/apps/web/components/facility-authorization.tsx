@@ -1,5 +1,7 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
+import RackServicing from "./rack-servicing";
+import { usd, readCents } from "./credit-money";
 import { api } from "./api";
 
 type Position = {
@@ -20,6 +22,8 @@ type Decision = {
   status: "preview" | "recorded";
   opening: Position;
   prior_reserved_cents: number;
+  booked_ledger_cents?: number;
+  retired_cents?: number;
   available_before_cents: number;
   available_after_cents: number;
   approved_cents: number;
@@ -31,20 +35,6 @@ type Decision = {
   instruction?: { rationale: string; hold_all: boolean };
 };
 type Result = Decision | { status: "unconfigured" };
-const usd = (c: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
-    c / 100,
-  );
-function readCents(form: FormData, k: string) {
-  const value = String(form.get(k));
-  if (!/^\d+(\.\d{1,2})?$/.test(value))
-    throw Error("Enter USD amounts with up to two decimal places.");
-  const [whole, frac = ""] = value.split(".");
-  const cents = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
-  if (!Number.isSafeInteger(cents))
-    throw Error("Amount exceeds supported precision.");
-  return cents;
-}
 export default function FacilityAuthorization({
   deal,
   review,
@@ -89,6 +79,7 @@ export default function FacilityAuthorization({
     void run(async () => {
       await api(base + "/facility-opening", {
         as_of: f.get("as_of"),
+        redraw_policy: f.get("redraw_policy"),
         commitment_cents: readCents(f, "commitment"),
         outstanding_cents: readCents(f, "outstanding"),
         external_reserved_cents: readCents(f, "reserved"),
@@ -149,6 +140,17 @@ export default function FacilityAuthorization({
             <input type="date" name="as_of" required />
           </label>
           <label>
+            Repayment terms
+            <select name="redraw_policy" defaultValue="non_revolving">
+              <option value="non_revolving">
+                Non-revolving · principal retires capacity
+              </option>
+              <option value="revolving">
+                Revolving · principal restores availability
+              </option>
+            </select>
+          </label>
+          <label>
             Statement reference
             <input required name="source" maxLength={1000} />
           </label>
@@ -180,9 +182,14 @@ export default function FacilityAuthorization({
                   result.opening.external_reserved_cents,
                 ],
                 [
-                  "Previously authorized in this ledger",
+                  "Outstanding ledger reservations",
                   result.prior_reserved_cents,
                 ],
+                [
+                  "Outstanding ledger advances",
+                  result.booked_ledger_cents ?? 0,
+                ],
+                ["Retired capacity", result.retired_cents ?? 0],
                 ["Available before decision", result.available_before_cents],
                 ["Reserved by this decision", result.approved_cents],
                 ["Held by this decision", result.held_cents],
@@ -226,6 +233,7 @@ export default function FacilityAuthorization({
                 {result.officer} · {result.recorded_at}
               </p>
               <p>{result.instruction?.rationale}</p>
+              <RackServicing route={base + "/draws/" + review + "/servicing"} />
             </>
           ) : (
             <form

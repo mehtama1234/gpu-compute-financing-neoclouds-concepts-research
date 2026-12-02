@@ -147,3 +147,157 @@ def test_officer_hold_preserves_capacity(client):
     assert decision["racks"][0]["reason"].startswith("Officer hold")
     retry = client.get(draw(client, base, "Retry", [("H", 5701)])).json()
     assert retry["approved_cents"] == 5701
+
+
+def reserved_draw(client, policy="revolving"):
+    base = facility(client)
+    client.post(
+        base + "/facility-opening", json=dict(opening(), redraw_policy=policy)
+    ).raise_for_status()
+    auth = draw(client, base, "Servicing", [("R", 6000), ("HELD", 7100)])
+    saved = client.post(auth, json=instruction(client.get(auth).json())).json()
+    return base, auth, auth.removesuffix("/authorization") + "/servicing", saved
+
+
+def post_command(client, url, action, amount, ref):
+    return dict(
+        version=client.get(url).json()["version"],
+        rack="R",
+        action=action,
+        amount_cents=amount,
+        reference=ref,
+    )
+
+
+@pytest.mark.parametrize("policy,restored", [("revolving", 3101), ("non_revolving", 0)])
+def test_book_release_repay_and_reuse(client, policy, restored):
+    base, auth, url, saved = reserved_draw(client, policy)
+    later = draw(client, base, "Fresh review", [("R", 2000)])
+    initial = client.get(url).json()
+    assert initial["facility"]["available_cents"] == 1000
+    cmd = post_command(client, url, "book", 3101, "bank-book")
+    receipt = client.post(url, json=cmd).json()
+    assert receipt["rack_after"]["reserved_cents"] == 2899
+    assert receipt["facility_after"]["available_cents"] == 1000
+    assert receipt["facility_after"]["total_outstanding_cents"] == 5101
+    assert client.post(url, json=cmd).json() == receipt
+    assert client.post(url, json=dict(cmd, amount_cents=4)).status_code == 409
+    assert client.post(url, json=dict(cmd, reference="new")).status_code == 409
+    for action, amount in [("release", 2900), ("repay", 3102), ("book", 2900)]:
+        assert (
+            client.post(
+                url, json=post_command(client, url, action, amount, "excess")
+            ).status_code
+            == 409
+        )
+    for amount in (0, -1, 1.3, True):
+        assert client.post(url, json=dict(cmd, amount_cents=amount)).status_code == 422
+    assert (
+        client.post(
+            url,
+            json=dict(post_command(client, url, "release", 1, "bad rack"), rack="HELD"),
+        ).status_code
+        == 422
+    )
+    assert client.get(url.replace(base, facility(client))).status_code == 404
+    released = client.post(
+        url, json=post_command(client, url, "release", 2899, "release")
+    ).json()
+    assert released["facility_after"]["available_cents"] == 3899
+    assert client.get(later).json()["approved_cents"] == 0
+    paid = client.post(
+        url, json=post_command(client, url, "repay", 3101, "principal")
+    ).json()
+    assert paid["facility_after"]["available_cents"] == 3899 + restored
+    assert (
+        paid["rack_after"]["reserved_cents"]
+        == paid["rack_after"]["outstanding_cents"]
+        == 0
+    )
+    assert paid["facility_after"]["retired_cents"] == 3101 - restored
+    fresh = client.get(later).json()
+    assert fresh["approved_cents"] == 2000
+    assert fresh["available_before_cents"] == paid["facility_after"]["available_cents"]
+    assert client.get(url).json()["history"] == [receipt, released, paid]
+    assert client.get(auth).json() == saved
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_competing_servicing_postings(client, duplicate):
+    _, _, url, _ = reserved_draw(client)
+    first = post_command(client, url, "book", 6000, "booking")
+    second = first if duplicate else dict(first, action="release", reference="release")
+    barrier = Barrier(2)
+
+    def post(cmd):
+        barrier.wait(timeout=10)
+        return client.post(url, json=cmd)
+
+    with ThreadPoolExecutor(2) as pool:
+        responses = list(pool.map(post, [first, second]))
+    assert sorted(r.status_code for r in responses) == (
+        [200, 200] if duplicate else [200, 409]
+    )
+    assert len(client.get(url).json()["history"]) == 1
+
+
+def test_servicing_events_are_immutable(client):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    _, _, url, _ = reserved_draw(client)
+    client.post(
+        url, json=post_command(client, url, "release", 1, "release")
+    ).raise_for_status()
+
+    async def attempt(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE servicing_events SET reference=reference",
+        "DELETE FROM servicing_events",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt, statement)
+
+
+def test_legacy_opening_and_two_racks(client):
+    from apps.api.db import FacilityOpening, Session
+
+    base = facility(client)
+
+    async def insert_old_opening():
+        async with Session.begin() as session:
+            session.add(
+                FacilityOpening(
+                    id=base.split("/")[-1],
+                    data=dict(opening(), recorded_by="original officer"),
+                )
+            )
+
+    client.portal.call(insert_old_opening)
+    assert client.post(base + "/facility-opening", json=opening()).status_code == 201
+    auth = draw(client, base, "Two reserved racks", [("R", 3500), ("S", 3000)])
+    client.post(auth, json=instruction(client.get(auth).json())).raise_for_status()
+    url = auth.removesuffix("/authorization") + "/servicing"
+    assert client.get(url).json()["redraw_policy"] == "non_revolving"
+    client.post(
+        url, json=post_command(client, url, "book", 2000, "r-book")
+    ).raise_for_status()
+    client.post(
+        url, json=post_command(client, url, "repay", 1500, "r-repay")
+    ).raise_for_status()
+    state = client.get(url).json()
+    assert state["facility"]["available_cents"] == 500
+    assert state["facility"]["retired_cents"] == 1500
+    assert state["racks"][1] == dict(
+        rack="S", reserved_cents=3000, outstanding_cents=0, repaid_cents=0
+    )
+    assert (
+        client.post(
+            url, json=dict(post_command(client, url, "repay", 1, "s-repay"), rack="S")
+        ).status_code
+        == 409
+    )

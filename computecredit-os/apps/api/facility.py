@@ -2,7 +2,7 @@
 
 from datetime import date
 from hashlib import sha256
-from typing import Annotated
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field, model_validator
 from sqlalchemy import select, update
@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db import db, Deal, FacilityOpening, DrawAuthorization, DrawReview, utc
 from .draws import canonical
 from .schema import RequestModel
+from .db import ServicingEvent
+from .servicing import Posting, ledger, redraw_policy, movement
 
 router = APIRouter(prefix="/deals/{deal_id}")
 Money = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
@@ -17,6 +19,7 @@ Rack = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 class Opening(RequestModel):
+    redraw_policy: Literal["revolving", "non_revolving"] = "non_revolving"
     as_of: date
     commitment_cents: Money
     outstanding_cents: Money
@@ -62,6 +65,7 @@ async def seed_opening(s, deal_id):
                 id=deal_id,
                 data=dict(
                     as_of="2026-11-20",
+                    redraw_policy="revolving",
                     commitment_cents=500000000,
                     outstanding_cents=300000000,
                     external_reserved_cents=50000000,
@@ -81,7 +85,8 @@ async def open_facility(
     data = body.model_dump(mode="json")
     existing = await s.get(FacilityOpening, deal_id)
     if existing:
-        if all(existing.data[k] == v for k, v in data.items()):
+        previous = {"redraw_policy": "non_revolving", **existing.data}
+        if all(previous[k] == v for k, v in data.items()):
             return existing.data
         raise HTTPException(409, "The facility already has an opening position")
     data["recorded_by"] = identity(request)
@@ -101,24 +106,14 @@ async def preview(s, deal_id, review):
     if opening is None:
         return {"status": "unconfigured"}
     base = opening.data
-    reservations = 0
+    positions, _, balance, _ = await ledger(s, deal_id, base)
     used = {rack.casefold() for rack in base["encumbered_racks"]}
-    prior = await s.scalars(
-        select(DrawAuthorization).where(DrawAuthorization.deal_id == deal_id)
+    used.update(
+        line["rack"].casefold()
+        for line in positions.values()
+        if line["reserved_cents"] or line["outstanding_cents"]
     )
-    for item in prior:
-        reservations += item.data["approved_cents"]
-        used.update(
-            line["rack"].casefold()
-            for line in item.data["racks"]
-            if line["approved_cents"]
-        )
-    before = (
-        base["commitment_cents"]
-        - base["outstanding_cents"]
-        - base["external_reserved_cents"]
-        - reservations
-    )
+    before = balance["available_cents"]
     remaining = before
     lines = []
     for line in review.data["racks"]:
@@ -152,7 +147,9 @@ async def preview(s, deal_id, review):
         packet_sha256=review.data["packet_sha256"],
         eligibility_as_of=review.data["as_of"],
         opening=base,
-        prior_reserved_cents=reservations,
+        prior_reserved_cents=balance["ledger_reserved_cents"],
+        booked_ledger_cents=balance["ledger_outstanding_cents"],
+        retired_cents=balance["retired_cents"],
         available_before_cents=before,
         available_after_cents=remaining,
         approved_cents=before - remaining,
@@ -215,3 +212,84 @@ async def authorize(
     )
     s.add(DrawAuthorization(id=review_id, deal_id=deal_id, data=p))
     return p
+
+
+async def servicing_state(s, deal_id, review_id):
+    saved = await s.get(DrawAuthorization, review_id)
+    if not saved or saved.deal_id != deal_id:
+        raise HTTPException(404, "Recorded authorization not found for this facility")
+    opening = await s.get(FacilityOpening, deal_id)
+    positions, events, balance, version = await ledger(s, deal_id, opening.data)
+    return dict(
+        review_id=review_id,
+        redraw_policy=redraw_policy(opening.data),
+        version=version,
+        facility=balance,
+        racks=[
+            positions[(review_id, line["rack"])]
+            for line in saved.data["racks"]
+            if line["approved_cents"]
+        ],
+        history=[e for e in events if e["review_id"] == review_id],
+        last_sequence=len(events),
+    )
+
+
+@router.get("/draws/{review_id}/servicing")
+async def servicing(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
+    return await servicing_state(s, deal_id, review_id)
+
+
+@router.post("/draws/{review_id}/servicing")
+async def post_servicing(
+    deal_id: str,
+    review_id: str,
+    body: Posting,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    await lock_deal(s, deal_id)
+    state = await servicing_state(s, deal_id, review_id)
+    actor = identity(request)
+    existing = await s.scalar(
+        select(ServicingEvent).where(
+            ServicingEvent.deal_id == deal_id,
+            ServicingEvent.reference == body.reference,
+        )
+    )
+    command = body.model_dump(exclude={"version"})
+    if existing:
+        if (
+            existing.review_id == review_id
+            and existing.data["command"] == command
+            and existing.data["officer"] == actor
+        ):
+            return existing.data
+        raise HTTPException(
+            409, "Posting reference already used for another instruction."
+        )
+    if body.version != state["version"]:
+        raise HTTPException(409, "Ledger changed. Refresh the balances before posting.")
+    rack = next((r for r in state["racks"] if r["rack"] == body.rack), None)
+    if not rack:
+        raise HTTPException(422, "Select a rack reserved under this authorization.")
+    after, balances = movement(body, rack, state["facility"], state["redraw_policy"])
+    event = dict(
+        **command,
+        command=command,
+        review_id=review_id,
+        officer=actor,
+        recorded_at=utc().isoformat(),
+        sequence=state["last_sequence"] + 1,
+        redraw_policy=state["redraw_policy"],
+        rack_before=rack,
+        rack_after=after,
+        facility_before=state["facility"],
+        facility_after=balances,
+    )
+    s.add(
+        ServicingEvent(
+            deal_id=deal_id, review_id=review_id, reference=body.reference, data=event
+        )
+    )
+    return event

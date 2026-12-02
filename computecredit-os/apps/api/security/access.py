@@ -51,7 +51,7 @@ class WorkspaceAccess:
                 if scope["path"].endswith("/oracle/ticks")
                 else {"analyst", "admin"}
             )
-            if scope["path"].rstrip("/").endswith(("/facility-opening", "/authorization")):
+            if scope["path"].rstrip("/").endswith(("/facility-opening", "/authorization", "/servicing")):
                 allowed = {"officer", "admin"}
             if role not in allowed:
                 status = 403

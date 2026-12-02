@@ -112,4 +112,19 @@ The preview considers racks in the order submitted. Each eligible rack receives 
 
 Use `POST /api/v1/deals/{id}/facility-opening` to initialize the ledger. Read `GET /api/v1/deals/{id}/draws/{review_id}/authorization` for the preview or saved authorization. POST to the same authorization URL with its `preview_hash`, `hold_all` and `rationale` to record it. API amounts are integer USD cents.
 
-This ledger covers a fixed opening position followed by reservations in this application. The servicing statement and rack IDs are officer-attested. External bookings after opening, repayments, releases, amendments and cash settlement require reconciliation in the lender's servicing system. Use a controlled ledger with no parallel external booking for this pilot.
+### Service a rack reservation
+
+Open **Rack servicing ledger** beneath a recorded authorization. Select the rack and action, enter an amount and a unique statement-line reference, inspect the projected available capacity, then post. The receipt freezes the officer, timestamp, reference, and rack and facility balances before and after. The original authorization remains available above the live ledger.
+
+| Aster A-01 transaction | Rack reserved | Rack principal outstanding | Facility available |
+| --- | ---: | ---: | ---: |
+| Original reservation | $1,250,000 | $0 | $250,000 |
+| Book a $1,000,000 advance | $250,000 | $1,000,000 | $250,000 |
+| Release the remaining $250,000 | $0 | $1,000,000 | $500,000 |
+| Record $400,000 in principal repayments | $0 | $600,000 | $900,000 |
+
+A newly seeded Aster facility is revolving. Repayment restores availability on revolving facilities. On non-revolving facilities it retires capacity, so the same last transaction leaves $500,000 available. Facilities opened before repayment terms were recorded use the conservative non-revolving treatment. Use the effective opening commitment net of previously retired capacity. The opening statement, prior external encumbrances and terms remain officer-attested.
+
+GET the draw's **/servicing** endpoint for the current version, facility balances, racks and receipt history. POST to the same endpoint with the version, rack, action (book, release or repay), amount_cents and reference. Posting references are unique per facility. An identical retry by the same officer returns the original receipt. Refresh after a stale version conflict. A rack can qualify for a new reservation once its prior reservation and booked principal both reach zero.
+
+The ledger services reservations recorded here. External opening balances, amendments, accrued interest and cash transfers stay in the lender's servicing system. Reconcile each posted line with that system.

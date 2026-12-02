@@ -27,13 +27,18 @@ def test_production_access(monkeypatch):
     def ticks():
         return {"ok": True}
 
+    @app.post("/api/v1/deals/test/draws/review/servicing")
     @app.post("/api/v1/deals/test/draws/review/authorization")
     @app.post("/api/v1/deals/test/facility-opening")
     def record():
         return {"ok": True}
 
     with TestClient(app) as c:
-        for endpoint in ("facility-opening", "draws/review/authorization"):
+        for endpoint in (
+            "facility-opening",
+            "draws/review/authorization",
+            "draws/review/servicing",
+        ):
             for role in hashes.values():
                 expected = 200 if role in {"officer", "admin"} else 403
                 assert (

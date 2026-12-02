@@ -66,6 +66,14 @@ class DrawReview(Linked):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
 
 
+class ServicingEvent(Record):
+    __tablename__ = "servicing_events"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False)
+    review_id = Column(ForeignKey("draw_authorizations.id"), nullable=False)
+    reference = Column(String(160), nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "reference", name="uq_servicing_reference"),)
+
+
 class FacilityOpening(Record):
     __tablename__ = "facility_openings"
     id = Column(ForeignKey("deals.id"), primary_key=True)
