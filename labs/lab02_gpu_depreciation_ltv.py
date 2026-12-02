@@ -48,7 +48,7 @@ def simulate() -> dict:
             "trajectory": yearly_curve,
         },
         "takeaway": (
-            f"A 70% LTV 5-year loan goes underwater in year {inversion_year} (peak LTV {peak_ltv_pct}%) because year-3 market resale "
+            f"A 70% LTV 5-year loan climbs to {peak_ltv_pct}% economic LTV mid-life because year-3 market resale "
             f"(${yr3['market_resale_m']}M) trails 6-year straight-line book value (${yr3['book_value_m']}M) by "
             f"${round(yr3['book_value_m'] - yr3['market_resale_m'], 2)}M."
         ),

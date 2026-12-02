@@ -1,0 +1,96 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:compute-price-indices-and-market-risk",
+  "kind": "domain_synthesis",
+  "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
+  "title": "Why can a published rental price index still mislead lenders trying to value used servers?",
+  "question_and_purpose": "Why can't lenders safely settle hedges or trigger loan margin calls using today's public GPU rental price charts?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "chart",
+    "menu",
+    "trade",
+    "rewrite",
+    "thin"
+  ],
+  "layer_1_plain_answer": "A rental chart built from menu prices can be nudged without a single real trade, while a trade chart in a thin market can be shifted by one small loss-making deal. Worse, live charts still rewrite past numbers after printing. The answer changes only with deep, locked volume rules.",
+  "why_ladder": {
+    "what_changed": "Empirical market-structure researchers audited live GPU rental indices (Silicon Data, Ornn, GPU Rental Prices) for retroactive revisions, formula drift, and manipulation cost.",
+    "why_it_helps": "Separating posted rate-card indices from thin transaction indices exposes the exact rules—volume thresholds, participant share caps, multi-day windows, and revision policies—needed before tying financial contracts to a benchmark.",
+    "why_that_matters": "Without an immutable, manipulation-resistant price signal, lenders lack reliable market information to price re-leasing risk, mark collateral to market, or settle compute derivatives.",
+    "fundamental_limit": "information",
+    "simple_picture": "Imagine pricing every house loan in a town off a local website where listings can be edited for free without selling, only two houses actually sell each week, and the site quietly rewrites last month's average.",
+    "disproof_test": "Audit daily captures of public GPU rental indices over 60 days; if past daily values never revise by more than 0.1% and moving the settlement print requires more capital than the derivative payoff, the thin-index claim is falsified."
+  },
+  "familiar_situation": {
+    "example": "A thinly traded regional commodity benchmark where a single trader can move the closing price with one small off-market trade right before a large futures contract settles.",
+    "what_analogy_does_not_preserve": "Physical commodities like wheat or copper are fungible across warehouses, whereas GPU rentals vary across interconnect speed, storage, uptime SLAs, and cluster size, making normalization far harder."
+  },
+  "concepts": [
+    {
+      "word": "chart",
+      "meaning": "A published daily price index attempting to summarize average market GPU rental rates."
+    },
+    {
+      "word": "menu",
+      "meaning": "Posted rate-card prices that providers can change at zero cost even if nobody rents at that price."
+    },
+    {
+      "word": "trade",
+      "meaning": "An actual executed rental transaction where cash changes hands."
+    },
+    {
+      "word": "rewrite",
+      "meaning": "Retroactive restatement of previously published daily index levels."
+    },
+    {
+      "word": "thin",
+      "meaning": "A market with low daily transaction volume where one small trade can move the average."
+    }
+  ],
+  "relationships": [
+    "Posted menu indices allow costless rate-card manipulation, whereas thin transaction indices allow profitable settlement manipulation via small loss-making trades.",
+    "Retroactive index rewrites (such as Ornn revising 143 of 172 daily prints and GPU Rental Prices restating 122.96 to 109.72) break financial contracts unless explicit revision rules are written."
+  ],
+  "mechanism": [
+    "When an initial 3-year offtake expires, lenders face re-leasing risk and want a benchmark index to value secondary rental cash flows.",
+    "Live audits (arXiv:2611.20242, Nov 2026) show posted indices suffer formula drift and zero-cost quote manipulation, while transaction indices suffer retroactive revisions up to 5.6%.",
+    "Financial settlement requires volume weighting, staleness filters, per-participant share caps, minimum volume thresholds, and explicit contractual rules for restatements."
+  ],
+  "boundary": "Once standardized spot compute exchanges achieve deep daily cleared volume with immutable settlement governance (comparable to mature energy hubs), index-linked hedges and dynamic LTV covenants become viable.",
+  "precise_terms": [
+    {
+      "term": "Re-Leasing Risk",
+      "plain_anchor": "the exposure a lender faces when an initial contract ends and aging hardware must rent at market rates"
+    },
+    {
+      "term": "Posted-Price vs Transaction-Index Manipulation",
+      "plain_anchor": "nudging a menu chart for free versus moving a thin trade chart with a small loss-making deal"
+    },
+    {
+      "term": "Retroactive Index Restatement",
+      "plain_anchor": "rewriting previously printed daily benchmark numbers after contracts referenced them"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/compute-price-indices-and-market-risk.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Findings from Sept-Nov 2026 index captures (arXiv:2611.20242) document current benchmark immaturity and do not prove compute indices cannot become settlement-grade once transaction volume deepens.",
+    "source_sha256": "92f12f7709a96253e10bebcde27f51869f6c3d4949a7bf968dfe21bbcdb39644"
+  },
+  "challenge": "Objection: Isn't a transaction-only index automatically immune to manipulation because it ignores fake quotes? Check: Compare the cost of executing a small loss-making rental in a thin 1-hour window against the payout on a large loan or derivative settling on that print.",
+  "transfer": {
+    "scenario": "A shipping lender ties loan margin calls to a new boutique container-rate index calculated from a 1-hour window of spot bookings on a lightly used port route, with no cap on one broker's share and no rule on historical revisions.",
+    "question": "How could a borrower or trader distort a margin-call date, and which two index governance rules would block that distortion?"
+  },
+  "rubric": {
+    "strong": "Explains that in a thin 1-hour window, a participant can book a small loss-making shipment to push the print above the margin-call trigger (or suffer disputes if the index later rewrites history); names multi-day settlement windows, per-participant volume caps, or minimum volume thresholds as the required guards.",
+    "partial": "Notes that low volume makes the index noisy without explaining the economic incentive for a small loss-making trade or naming concrete governance caps.",
+    "misconception": "Assumes any index built from real executed bookings cannot be manipulated."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

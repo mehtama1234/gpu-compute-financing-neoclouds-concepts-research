@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-02T06:55:03+00:00",
-  "lab_count": 4,
+  "generated_at": "2026-12-02T06:58:45+00:00",
+  "lab_count": 8,
   "labs": [
     {
       "lab_id": "lab01_spv_debt_stack",
@@ -76,7 +76,7 @@
           }
         ]
       },
-      "takeaway": "A 70% LTV 5-year loan goes underwater in year None (peak LTV 93.5%) because year-3 market resale ($3.01M) trails 6-year straight-line book value ($5.0M) by $1.99M."
+      "takeaway": "A 70% LTV 5-year loan climbs to 93.5% economic LTV mid-life because year-3 market resale ($3.01M) trails 6-year straight-line book value ($5.0M) by $1.99M."
     },
     {
       "lab_id": "lab03_neocloud_utilization_cliff",
@@ -129,6 +129,72 @@
         "delay_induced_extra_loss_m": 9.41
       },
       "takeaway": "A 15-month Chapter 11 stay (matching Core Scientific's duration) slashes lender recovery from 88.0% (2-month step-in) down to 56.6%, adding $9.41M in delay-driven principal loss."
+    },
+    {
+      "lab_id": "lab05_colocation_schedule_delay",
+      "topic": "Colocation Contracts, Power Delivery, and Deployment Schedule Risk",
+      "fundamental_limit": "waiting_or_movement",
+      "metrics": {
+        "baseline_rfs_days": 120,
+        "offtake_cancellation_cutoff_days": 150,
+        "delayed_rfs_days": 165,
+        "breaches_offtake_cutoff": true,
+        "daily_interest_and_standby_usd": 34821.92,
+        "baseline_pre_revenue_burn_usd": 4178630.14,
+        "delayed_pre_revenue_burn_usd": 5745616.44,
+        "extra_burn_from_45d_slip_usd": 1566986.3
+      },
+      "takeaway": "A 45-day substation slip pushes Ready-for-Service from 120 to 165 days (breaching the 150-day buyer cancellation cutoff) while burning an extra $1,566,986 in pre-revenue interest and standby fees."
+    },
+    {
+      "lab_id": "lab06_vendor_backstop_vs_rvi",
+      "topic": "NVIDIA Financing Backstops, Residual Value Insurance, and Circular Credit Risk",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "fleet_purchase_cost_m": 10.0,
+        "loan_balance_yr3_m": 4.2,
+        "slump_market_resale_m": 3.0,
+        "edp_property_payout_on_price_drop_m": 0.0,
+        "vendor_capacity_backstop_resale_payout_m": 0.0,
+        "rvi_floor_m": 4.5,
+        "rvi_payout_m": 1.5,
+        "unprotected_lender_loss_m": 1.2,
+        "rvi_protected_lender_loss_m": 0.05
+      },
+      "takeaway": "In a year-3 resale crash to $3.0M on a $10M fleet, physical EDP insurance and vendor capacity backstops both pay $0.0M (leaving a $1.2M loss), whereas a $4.5M RVI floor cuts net lender loss to $0.05M."
+    },
+    {
+      "lab_id": "lab07_bom_oem_haircut",
+      "topic": "Reading the BOM, Ampere-to-Blackwell Economics, and OEM/ODM Supply Chains",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "nodes": 64,
+        "fair_cluster_bom_m": 17.92,
+        "inflated_cluster_bom_m": 20.16,
+        "bom_overpayment_m": 2.24,
+        "true_day1_ltv_audited_bom_pct": 70.0,
+        "true_day1_ltv_inflated_bom_pct": 78.7,
+        "yr2_tier1_oem_resale_m": 9.86,
+        "yr2_custom_no_warranty_resale_m": 6.81,
+        "oem_liquidity_advantage_m": 3.05
+      },
+      "takeaway": "A 12.5% BOM overcharge on 64 nodes silently lifts true day-1 LTV from 70.0% to 78.7%, while choosing a non-transferable custom build cuts year-2 resale by $3.05M."
+    },
+    {
+      "lab_id": "lab08_compute_index_manipulation",
+      "topic": "Compute Price Indices, Re-Leasing Risk, and Thin-Market Settlement",
+      "fundamental_limit": "information",
+      "metrics": {
+        "gpu_rental_prices_restatement_pct": -10.77,
+        "ornn_days_revised_pct": 83.1,
+        "ornn_max_revision_pct": 5.6,
+        "thin_window_uncapped_vwap_usd": 3.1714,
+        "thin_window_uncapped_lift_pct": 5.71,
+        "manipulation_cost_usd": 480.0,
+        "share_capped_10pct_vwap_usd": 3.06,
+        "share_capped_10pct_lift_pct": 2.0
+      },
+      "takeaway": "Real GPU indices revised up to 10.77% (GPU Rental Prices) and 83.1% of days (Ornn); in a thin 1-hour window, just $480 of overpaying lifts an uncapped index by 5.71% versus 2.0% under a 10% participant share cap."
     }
   ]
 }
