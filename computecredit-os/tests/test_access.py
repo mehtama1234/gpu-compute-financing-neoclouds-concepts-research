@@ -13,7 +13,7 @@ def test_production_access(monkeypatch):
         WorkspaceAccess(None)
     hashes = {
         hashlib.sha256(s.encode()).hexdigest(): s
-        for s in ["reader", "analyst", "settlement"]
+        for s in ["reader", "analyst", "settlement", "officer", "admin"]
     }
     monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(hashes))
     app = FastAPI()
@@ -27,7 +27,22 @@ def test_production_access(monkeypatch):
     def ticks():
         return {"ok": True}
 
+    @app.post("/api/v1/deals/test/draws/review/authorization")
+    @app.post("/api/v1/deals/test/facility-opening")
+    def record():
+        return {"ok": True}
+
     with TestClient(app) as c:
+        for endpoint in ("facility-opening", "draws/review/authorization"):
+            for role in hashes.values():
+                expected = 200 if role in {"officer", "admin"} else 403
+                assert (
+                    c.post(
+                        "/api/v1/deals/test/" + endpoint,
+                        headers={"X-Workspace-Token": role},
+                    ).status_code
+                    == expected
+                )
         assert c.get("/deals").status_code == 401
         assert (
             c.get("/deals", headers={"X-Workspace-Token": "reader"}).status_code == 200

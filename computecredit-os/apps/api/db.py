@@ -66,6 +66,17 @@ class DrawReview(Linked):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
 
 
+class FacilityOpening(Record):
+    __tablename__ = "facility_openings"
+    id = Column(ForeignKey("deals.id"), primary_key=True)
+
+
+class DrawAuthorization(Record):
+    __tablename__ = "draw_authorizations"
+    id = Column(ForeignKey("draw_reviews.id"), primary_key=True)
+    deal_id = Column(ForeignKey("deals.id"), index=True, nullable=False)
+
+
 class Colo(Linked):
     __tablename__ = "colocation_licenses"
 

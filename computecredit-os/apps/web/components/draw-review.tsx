@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, FormEvent } from "react";
 import { api, Deal } from "./api";
+import FacilityAuthorization from "./facility-authorization";
 import { Metric } from "./shared";
 
 type Line = { rack: string; order: string; requested_cents: number };
@@ -515,10 +516,7 @@ export function DrawReview({ deal }: { deal: Deal }) {
                 Re-evaluate these racks
               </button>
             </div>
-            <p>
-              Rack eligibility recommendation. Confirm available facility
-              balance and obtain authorized approval before disbursement.
-            </p>
+            <FacilityAuthorization key={packet.id} deal={deal.id} review={packet.id} />
           </>
         ))}
     </div>

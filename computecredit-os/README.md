@@ -56,7 +56,7 @@ The clause catalog implements 32 colocation and 12 offtake deterministic review 
 
 ## Authenticated deployment
 
-Set `COMPUTECREDIT_MODE=production` and `WORKSPACE_TOKEN_HASHES` to a JSON object mapping SHA-256 hex token digests to `reader`, `analyst`, `settlement` or `admin`. Supply the individual URL-safe token to the workspace sign-in form, or use the `X-Workspace-Token` header. A settlement identity can submit oracle prints. Analysts run underwriting and recovery workflows. Keep production traffic behind TLS and use separate database roles for migrations and application traffic.
+Set `COMPUTECREDIT_MODE=production` and `WORKSPACE_TOKEN_HASHES` to a JSON object mapping SHA-256 hex token digests to `reader`, `analyst`, `officer`, `settlement` or `admin`. Supply the individual URL-safe token to the workspace sign-in form, or use the `X-Workspace-Token` header. A settlement identity can submit oracle prints. Analysts run underwriting and recovery workflows. Keep production traffic behind TLS and use separate database roles for migrations and application traffic.
 
 Escrow requires a configured AWS KMS symmetric key in `KMS_KEY_ID` and a workload identity with `kms:GenerateDataKey` and `kms:Decrypt` permissions scoped to that key. Set `CUSTODIANS` in a secret manager as a JSON object mapping distinct custodian and operator identities to their bearer tokens. Production privileged requests carry both workspace and custodian credentials. Provision each vault item via `POST /api/v1/recovery/{deal_id}/vault` with a designated operator. The application stores a wrapped data key and AES-GCM ciphertext bound to the deal. The one-time release is recorded transactionally and delivered with `Cache-Control: no-store`.
 
@@ -102,3 +102,14 @@ Use **New draw** to enter a draw reference, decision date and requested USD per 
 Choose **Re-evaluate these racks** after new evidence arrives. The decision uses only evidence recorded for the same deal, rack and order with an availability date on or before the selected date. Availability is analyst-supplied for historical replay. Each saved packet pins the policy version, reviewer identity and evidence used. Prior packets remain accessible through **Saved review**. FUND and HOLD are whole-rack policy recommendations. A credit officer retains approval authority and disbursement takes place outside this workflow.
 
 The API exposes `POST /api/v1/deals/{id}/draw-evidence`, `GET|POST /api/v1/deals/{id}/draws` and `GET /api/v1/deals/{id}/draws/{review_id}`. API amounts are integer USD cents.
+### Facility authorization
+
+In **Draw review → Facility authorization**, Aster opens with a $5 million draw sublimit, $3 million outstanding and $500,000 in existing reservations. That leaves $1.5 million available. Recording the proposed $1.25 million A-01 reservation leaves $250,000. The $750,000 A-02 eligibility hold consumes no capacity.
+
+For a new facility, enter its opening servicing statement, commitment, outstanding advances, external reservations and previously encumbered rack IDs. Select a saved eligibility packet, verify its date and sources, inspect the facility calculation and enter a rationale. Choose the displayed allocation or hold the entire draw. Only officer and admin identities can save an opening position or authorization in production.
+
+The preview considers racks in the order submitted. Each eligible rack receives its full requested amount when it fits the remaining balance and has no prior encumbrance. A rack that cannot fit stays on hold and later smaller racks can qualify. Each recorded decision preserves the opening statement reference, previous reservations, before and after balances, rack allocations, officer identity, rationale and eligibility packet fingerprint. Concurrent requests serialize per deal. Refresh a stale preview before authorizing. An identical retry by the same officer returns the saved decision.
+
+Use `POST /api/v1/deals/{id}/facility-opening` to initialize the ledger. Read `GET /api/v1/deals/{id}/draws/{review_id}/authorization` for the preview or saved authorization. POST to the same authorization URL with its `preview_hash`, `hold_all` and `rationale` to record it. API amounts are integer USD cents.
+
+This ledger covers a fixed opening position followed by reservations in this application. The servicing statement and rack IDs are officer-attested. External bookings after opening, repayments, releases, amendments and cash settlement require reconciliation in the lender's servicing system. Use a controlled ledger with no parallel external booking for this pilot.

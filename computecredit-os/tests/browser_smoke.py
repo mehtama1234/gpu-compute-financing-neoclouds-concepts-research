@@ -60,6 +60,46 @@ with sync_playwright() as p:
     packet = json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
     assert packet["hold_cents"] == 75_000_000
     assert packet["fund_cents"] == 125_000_000 and len(packet["evidence"]) == 7
+    facility = (
+        page.locator("section")
+        .filter(
+            has=page.get_by_role("heading", name="Facility authorization", exact=True)
+        )
+        .last
+    )
+    facility.get_by_text("Available before decision", exact=True).wait_for()
+    assert (
+        "$1,500,000.00"
+        in facility.get_by_role("row", name="Available before decision").inner_text()
+    )
+    assert (
+        "$250,000.00"
+        in facility.get_by_role("row", name="Available after decision").inner_text()
+    )
+    if not facility.get_by_role("heading", name="Recorded authorization").count():
+        facility.get_by_label("Officer decision").select_option("hold")
+        assert (
+            "$0.00"
+            in facility.get_by_role(
+                "row", name="Reserved by this decision"
+            ).inner_text()
+        )
+        assert (
+            "$1,500,000.00"
+            in facility.get_by_role("row", name="Available after decision").inner_text()
+        )
+        facility.get_by_label("Officer decision").select_option("reserve")
+        facility.get_by_label("Decision rationale").fill(
+            "Verified opening statement and rack evidence."
+        )
+        facility.get_by_role("button", name="Record authorization").click()
+    facility.get_by_role("heading", name="Recorded authorization").wait_for()
+    page.reload()
+    page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_role("heading", name="Recorded authorization").wait_for()
+    print(
+        "PASS facility reconciliation, reservation and frozen authorization", flush=True
+    )
     print("PASS rack draw, evidence inspection and export", flush=True)
     page.get_by_role("button", name="New draw").click()
     page.get_by_label("Draw reference").fill("Browser smoke")
@@ -68,7 +108,9 @@ with sync_playwright() as p:
     page.get_by_label("Order reference").fill("SAMPLE-ORDER")
     page.get_by_label("Requested USD").fill("12.34")
     page.get_by_role("button", name="Evaluate and save").click()
-    row = page.get_by_role("row").filter(has=page.get_by_role("button", name="SMOKE-RACK"))
+    row = page.get_by_role("row").filter(
+        has=page.get_by_role("button", name="SMOKE-RACK")
+    )
     row.wait_for()
     assert "HOLD" in row.inner_text() and "$12.34" in row.inner_text()
     page.get_by_label("Saved review").select_option(demo["id"])

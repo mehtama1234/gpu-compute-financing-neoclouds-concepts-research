@@ -15,7 +15,7 @@ class WorkspaceAccess:
         if self.production and (
             not self.members
             or not all(
-                len(k) == 64 and v in {"reader", "analyst", "settlement", "admin"}
+                len(k) == 64 and v in {"reader", "analyst", "officer", "settlement", "admin"}
                 for k, v in self.members.items()
             )
         ):
@@ -51,6 +51,8 @@ class WorkspaceAccess:
                 if scope["path"].endswith("/oracle/ticks")
                 else {"analyst", "admin"}
             )
+            if scope["path"].rstrip("/").endswith(("/facility-opening", "/authorization")):
+                allowed = {"officer", "admin"}
             if role not in allowed:
                 status = 403
         if status != 200:

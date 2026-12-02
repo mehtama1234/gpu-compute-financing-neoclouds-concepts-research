@@ -16,7 +16,7 @@ A signed commitment can have conditions. A shipped rack can still lack power. Po
 - The issuer, issue date, date available, quoted passage and fingerprint of each source extract. An analyst owns the classification of a signed document and the facts transcribed from it.
 - The policy version, each check and its result, the dollars attributed to each rack, and the evidence needed to clear a hold. Missing and conflicting records stay visible.
 - The record as it was reviewed. Later information can produce a new packet. A historical packet must remain reproducible.
-- The boundary of the recommendation. Rack eligibility is one input to committee approval. Availability under the facility, prior advances, lender waivers, legal enforceability and cash movement belong to the authorized lender process.
+- The boundary of the recommendation. Rack eligibility is one input to committee approval. An officer reconciles an opening facility statement, outstanding advances and reservations, then records the whole racks to reserve or hold against remaining capacity. Preserve the before and after balances, rationale and eligibility packet. The lender retains responsibility for waivers, enforceability, ongoing servicing and disbursement.
 
 ## How the five modules earn their place
 

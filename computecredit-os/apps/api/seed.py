@@ -146,7 +146,10 @@ async def seed():
                         ),
                     )
                 )
-        await seed_draw(s,key("Aster · RVI bridge"))
+        aster_id = key("Aster · RVI bridge")
+        await seed_draw(s, aster_id)
+        from .facility import seed_opening
+        await seed_opening(s, aster_id)
         for family, price in [("rental_dscr", 3), ("resale_ltv", 10000)]:
             for offset in range(7, 0, -1):
                 day = now.date() - timedelta(days=offset)

@@ -1,0 +1,217 @@
+"""Facility opening balances and transactionally serialized whole-rack reservations."""
+
+from datetime import date
+from hashlib import sha256
+from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import Field, model_validator
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from .db import db, Deal, FacilityOpening, DrawAuthorization, DrawReview, utc
+from .draws import canonical
+from .schema import RequestModel
+
+router = APIRouter(prefix="/deals/{deal_id}")
+Money = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
+Rack = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class Opening(RequestModel):
+    as_of: date
+    commitment_cents: Money
+    outstanding_cents: Money
+    external_reserved_cents: Money
+    encumbered_racks: list[Rack] = Field(max_length=10000)
+    source: str = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_position(self):
+        if (
+            self.outstanding_cents + self.external_reserved_cents
+            > self.commitment_cents
+        ):
+            raise ValueError("Opening obligations exceed this facility commitment")
+        if self.as_of > utc().date():
+            raise ValueError("Opening date must be today or earlier")
+        return self
+
+
+class Instruction(RequestModel):
+    preview_hash: str = Field(pattern="^[0-9a-f]{64}$")
+    hold_all: bool = False
+    rationale: str = Field(min_length=1, max_length=2000)
+
+
+def identity(request):
+    return getattr(request.state, "actor", "local officer")
+
+
+async def lock_deal(s, deal_id):
+    # First statement takes the SQLite writer lock / PostgreSQL deal-row lock.
+    result = await s.execute(
+        update(Deal).where(Deal.id == deal_id).values(name=Deal.name)
+    )
+    if not result.rowcount:
+        raise HTTPException(404, "Facility not found")
+
+
+async def seed_opening(s, deal_id):
+    if not await s.get(FacilityOpening, deal_id):
+        s.add(
+            FacilityOpening(
+                id=deal_id,
+                data=dict(
+                    as_of="2026-11-20",
+                    commitment_cents=500000000,
+                    outstanding_cents=300000000,
+                    external_reserved_cents=50000000,
+                    encumbered_racks=["A-00"],
+                    source="Simulated Aster draw sublimit and servicing statement, November 20",
+                    recorded_by="demo fixture",
+                ),
+            )
+        )
+
+
+@router.post("/facility-opening", status_code=201)
+async def open_facility(
+    deal_id: str, body: Opening, request: Request, s: AsyncSession = Depends(db)
+):
+    await lock_deal(s, deal_id)
+    data = body.model_dump(mode="json")
+    existing = await s.get(FacilityOpening, deal_id)
+    if existing:
+        if all(existing.data[k] == v for k, v in data.items()):
+            return existing.data
+        raise HTTPException(409, "The facility already has an opening position")
+    data["recorded_by"] = identity(request)
+    s.add(FacilityOpening(id=deal_id, data=data))
+    return data
+
+
+async def review_context(s, deal_id, review_id):
+    review = await s.get(DrawReview, review_id)
+    if not review or review.deal_id != deal_id:
+        raise HTTPException(404, "Draw review not found for this deal")
+    return review
+
+
+async def preview(s, deal_id, review):
+    opening = await s.get(FacilityOpening, deal_id)
+    if opening is None:
+        return {"status": "unconfigured"}
+    base = opening.data
+    reservations = 0
+    used = {rack.casefold() for rack in base["encumbered_racks"]}
+    prior = await s.scalars(
+        select(DrawAuthorization).where(DrawAuthorization.deal_id == deal_id)
+    )
+    for item in prior:
+        reservations += item.data["approved_cents"]
+        used.update(
+            line["rack"].casefold()
+            for line in item.data["racks"]
+            if line["approved_cents"]
+        )
+    before = (
+        base["commitment_cents"]
+        - base["outstanding_cents"]
+        - base["external_reserved_cents"]
+        - reservations
+    )
+    remaining = before
+    lines = []
+    for line in review.data["racks"]:
+        amount = line["requested_cents"]
+        if line["call"] != "FUND":
+            reason = "Eligibility hold: " + next(
+                c["reason"] for c in line["checks"] if not c["passed"]
+            )
+        elif line["rack"].casefold() in used:
+            reason = "Rack already encumbered by the opening ledger or a recorded reservation."
+        elif amount > remaining:
+            reason = "Insufficient availability for this whole rack."
+        else:
+            reason = ""
+        approved = 0 if reason else amount
+        remaining -= approved
+        lines.append(
+            dict(
+                rack=line["rack"],
+                order=line["order"],
+                requested_cents=amount,
+                approved_cents=approved,
+                held_cents=amount - approved,
+                reason=reason or "Eligible and within facility availability.",
+            )
+        )
+    p = dict(
+        status="preview",
+        deal_id=deal_id,
+        review_id=review.id,
+        packet_sha256=review.data["packet_sha256"],
+        eligibility_as_of=review.data["as_of"],
+        opening=base,
+        prior_reserved_cents=reservations,
+        available_before_cents=before,
+        available_after_cents=remaining,
+        approved_cents=before - remaining,
+        held_cents=review.data["requested_cents"] - (before - remaining),
+        racks=lines,
+    )
+    p["preview_hash"] = sha256(canonical(p)).hexdigest()
+    return p
+
+
+@router.get("/draws/{review_id}/authorization")
+async def get_decision(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
+    review = await review_context(s, deal_id, review_id)
+    saved = await s.get(DrawAuthorization, review_id)
+    return saved.data if saved else await preview(s, deal_id, review)
+
+
+@router.post("/draws/{review_id}/authorization")
+async def authorize(
+    deal_id: str,
+    review_id: str,
+    body: Instruction,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    await lock_deal(s, deal_id)
+    review = await review_context(s, deal_id, review_id)
+    saved = await s.get(DrawAuthorization, review_id)
+    command = body.model_dump()
+    actor = identity(request)
+    if saved:
+        if saved.data["instruction"] == command and saved.data["officer"] == actor:
+            return saved.data
+        raise HTTPException(
+            409, "This review already has a recorded decision. Reload to inspect it."
+        )
+    p = await preview(s, deal_id, review)
+    if p.get("preview_hash") != body.preview_hash:
+        raise HTTPException(
+            409, "Facility availability changed. Reload the preview before deciding."
+        )
+    if body.hold_all:
+        for line in p["racks"]:
+            if line["approved_cents"]:
+                line.update(
+                    approved_cents=0,
+                    held_cents=line["requested_cents"],
+                    reason="Officer hold: " + body.rationale,
+                )
+        p.update(
+            approved_cents=0,
+            held_cents=review.data["requested_cents"],
+            available_after_cents=p["available_before_cents"],
+        )
+    p.update(
+        status="recorded",
+        instruction=command,
+        officer=actor,
+        recorded_at=utc().isoformat(),
+    )
+    s.add(DrawAuthorization(id=review_id, deal_id=deal_id, data=p))
+    return p
