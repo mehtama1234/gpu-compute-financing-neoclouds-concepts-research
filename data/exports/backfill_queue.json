@@ -1,36 +1,119 @@
 {
-  "generated_at": "2026-12-02T06:44:19+00:00",
+  "generated_at": "2026-12-02T06:59:01+00:00",
   "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
   "source_type": "course",
   "drive_subfolder": "gpu-compute-financing-neoclouds-concepts-research",
-  "files_scanned": 1,
-  "new_files": 1,
+  "files_scanned": 48,
+  "new_files": 47,
   "changed_files": 0,
-  "unchanged_files": 0,
-  "existing_mml_packets": 0,
-  "cluster_count": 1,
+  "unchanged_files": 1,
+  "existing_mml_packets": 8,
+  "cluster_count": 3,
   "wave_size": 4,
   "waves": [
     {
       "wave": 1,
       "clusters": [
-        "raw-material"
+        "raw-material",
+        "research-deep-surveys",
+        "analysis"
       ]
     }
   ],
   "clusters": [
     {
       "cluster": "raw-material",
-      "file_count": 1,
-      "new_or_changed": 1,
-      "total_kb": 4.4,
+      "file_count": 39,
+      "new_or_changed": 38,
+      "total_kb": 1056.3,
       "has_mml_packet": false,
       "needs_action": true,
       "sample_files": [
-        "raw-material/auto-ingested/https-amcompute-com-deck.txt"
+        "raw-material/auto-ingested/https-amcompute-com-deck.txt",
+        "raw-material/extracted/01-the-72-slide-deck-on-how-gpu-financing-is-structured.txt",
+        "raw-material/extracted/02-where-gpu-deals-break-our-diligence-deck.txt",
+        "raw-material/extracted/03-gpu-financing-101.txt",
+        "raw-material/extracted/04-kbra-on-gpu-re-leasing-risk.txt"
       ],
       "all_files": [
-        "raw-material/auto-ingested/https-amcompute-com-deck.txt"
+        "raw-material/auto-ingested/https-amcompute-com-deck.txt",
+        "raw-material/extracted/01-the-72-slide-deck-on-how-gpu-financing-is-structured.txt",
+        "raw-material/extracted/02-where-gpu-deals-break-our-diligence-deck.txt",
+        "raw-material/extracted/03-gpu-financing-101.txt",
+        "raw-material/extracted/04-kbra-on-gpu-re-leasing-risk.txt",
+        "raw-material/extracted/05-gpu-residual-value-report-2026.txt",
+        "raw-material/extracted/06-gpu-loan-default-playbook.txt",
+        "raw-material/extracted/07-magnetar-on-no-priors.txt",
+        "raw-material/extracted/08-what-lenders-recover-when-gpu-loans-default.txt",
+        "raw-material/extracted/09-how-to-read-the-bom.txt",
+        "raw-material/extracted/10-gpu-deployment-and-schedule-risk.txt",
+        "raw-material/extracted/11-compute-offtake-agreement.txt",
+        "raw-material/extracted/12-resource-12-clipped-title.txt",
+        "raw-material/extracted/13-gpu-finance-glossary.txt",
+        "raw-material/extracted/14-residual-value-insurance-primer.txt",
+        "raw-material/extracted/15-how-to-finance-a-gpu-cluster.txt",
+        "raw-material/extracted/16-the-neocloud-business-model.txt",
+        "raw-material/extracted/17-state-of-the-neoclouds-2026.txt",
+        "raw-material/extracted/18-private-credit-and-abs-for-gpus.txt",
+        "raw-material/extracted/19-how-to-underwrite-ai-infrastructure.txt",
+        "raw-material/extracted/20-gpus-as-loan-collateral.txt",
+        "raw-material/extracted/21-gpu-depreciation-vs-resale-data.txt",
+        "raw-material/extracted/22-nvidia-s-financing-backstops.txt",
+        "raw-material/extracted/23-risk-management-for-gpu-loans.txt",
+        "raw-material/extracted/24-what-happens-if-a-neocloud-fails.txt",
+        "raw-material/extracted/25-how-to-read-colocation-contracts.txt",
+        "raw-material/extracted/26-insurance-for-gpu-clusters.txt",
+        "raw-material/extracted/27-owning-vs-renting-gpu-clusters.txt",
+        "raw-material/extracted/28-who-is-building-compute-and-why.txt",
+        "raw-material/extracted/29-nvidia-gpus-ampere-to-blackwell.txt",
+        "raw-material/extracted/30-best-oems-for-gpu-servers.txt",
+        "raw-material/frontier-sources/arxiv-2611-20242-markets-for-compute-and-inference.md",
+        "raw-material/frontier-sources/hbs-meta-ai-datacenter-depreciation-2026.md",
+        "raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md",
+        "raw-material/frontier-sources/moduledge-neocloud-unit-economics-2026.md",
+        "raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md",
+        "raw-material/frontier-sources/peony-neocloud-capital-raise-2026.md",
+        "raw-material/frontier-sources/quinn-emanuel-ai-datacenter-litigation-2026.md",
+        "raw-material/frontier-sources/state-of-ai-gpu-lifetime-2026.md"
+      ]
+    },
+    {
+      "cluster": "research-deep-surveys",
+      "file_count": 8,
+      "new_or_changed": 8,
+      "total_kb": 31.5,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
+        "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
+        "research/deep-surveys/compute-price-indices-and-market-risk.md",
+        "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
+        "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md"
+      ],
+      "all_files": [
+        "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
+        "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
+        "research/deep-surveys/compute-price-indices-and-market-risk.md",
+        "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
+        "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md",
+        "research/deep-surveys/neocloud-unit-economics-and-utilization.md",
+        "research/deep-surveys/nvidia-backstops-and-circular-financing.md",
+        "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md"
+      ]
+    },
+    {
+      "cluster": "analysis",
+      "file_count": 1,
+      "new_or_changed": 1,
+      "total_kb": 17.5,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "analysis/survey/themes-and-3-lens-survey.md"
+      ],
+      "all_files": [
+        "analysis/survey/themes-and-3-lens-survey.md"
       ]
     }
   ]
