@@ -3,7 +3,9 @@
   "source_type": "course",
   "drive_subfolder": "gpu-compute-financing-neoclouds-concepts-research",
   "watch_urls": [
-    "https://amcompute.com/deck"
+    "https://www.amcompute.com/deck",
+    "https://www.amcompute.com/glossary",
+    "https://www.amcompute.com/gpulenders/gpu-financing-101"
   ],
   "include_roots": [
     "analysis",

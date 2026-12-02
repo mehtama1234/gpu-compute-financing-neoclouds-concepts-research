@@ -1,0 +1,128 @@
+{
+  "root_folder_id": "1QJhgTUV1xJFXwEN8HOiIeI6eON80WCmu",
+  "subfolder_id": "1_EO13ZR3SVPYB-zSbZWZGYsKdkHiCwi5",
+  "files": {
+    "bom-hardware-generations-and-oem-selection-clean-writeup.md": {
+      "id": "1bqOs6iH7RrrCz2OeyYnjo7x77YpbjJGDu8B0Gehlvvs",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:16+00:00"
+    },
+    "bom-hardware-generations-and-oem-selection-notebooklm-source.md": {
+      "id": "1CmsrXFzros8iYBhSjYekbItgQxQw1sCOvDPaIYYpsog",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:19+00:00"
+    },
+    "colocation-power-and-deployment-schedule-risk-clean-writeup.md": {
+      "id": "1iAUrOnLvKeh4mtHLhVTCXZYzpXl0xNIEut5FYwzP0TM",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:21+00:00"
+    },
+    "colocation-power-and-deployment-schedule-risk-notebooklm-source.md": {
+      "id": "1r0RiOmZ5cilHzxulTVAbjjA8Kru8x9kYZjkhra9uESI",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:23+00:00"
+    },
+    "compute-price-indices-and-market-risk-clean-writeup.md": {
+      "id": "1pmBi6AJKC_4QYXb0-wGKdcSDyyXGDEIW5gT0JxPMHZw",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:26+00:00"
+    },
+    "compute-price-indices-and-market-risk-notebooklm-source.md": {
+      "id": "1I7Jv12JEWXfITRP8D7ceWtJdsNFFkZ2zqONnmL_GSHQ",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:28+00:00"
+    },
+    "default-recovery-and-bankruptcy-stay-clean-writeup.md": {
+      "id": "1bPhaewjlFyyQI4AXaqMCnINo-c1eHHzVQc3b1P_Mivw",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:30+00:00"
+    },
+    "default-recovery-and-bankruptcy-stay-notebooklm-source.md": {
+      "id": "1N_qWL82AEag7fSC_JEmIh7jAWtYOw_zWXfIv4UAafnk",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:33+00:00"
+    },
+    "gpu-depreciation-and-residual-value-risk-clean-writeup.md": {
+      "id": "1J7fWph2zZJDPTDeDVvpht_IycnY8r2OiIaj6SO45dLM",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:36+00:00"
+    },
+    "gpu-depreciation-and-residual-value-risk-notebooklm-source.md": {
+      "id": "15ecleTXJAQlTDPcKhUKPNK8IImp2NpHO-LmpZ5uXqm4",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:39+00:00"
+    },
+    "neocloud-unit-economics-and-utilization-clean-writeup.md": {
+      "id": "1cEYaLGwoqdh-APIkecSi6x7_AuYdCPTH0xlSrIGNAlA",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:41+00:00"
+    },
+    "neocloud-unit-economics-and-utilization-notebooklm-source.md": {
+      "id": "18nwSyupDUtefDPwpSyxCUYWvONuov0WoE6YWGVU9Yho",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:42+00:00"
+    },
+    "nvidia-backstops-and-circular-financing-clean-writeup.md": {
+      "id": "1Blf6XnN8e1DPpsAP4W0aITbim7N1tkVlDCm94KSxTf0",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:45+00:00"
+    },
+    "nvidia-backstops-and-circular-financing-notebooklm-source.md": {
+      "id": "11nTDDF7sIXRtk_uHowNuVrJNRo9t6-b_YObVBXXtZhA",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:48+00:00"
+    },
+    "spv-debt-stack-and-offtake-underwriting-clean-writeup.md": {
+      "id": "1IaEGfTbkE3slm2-plrpRbI0X4rV_yfSbG_oqaCb32Rs",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:51+00:00"
+    },
+    "spv-debt-stack-and-offtake-underwriting-notebooklm-source.md": {
+      "id": "1P9hkGK0DIzEuFWq9aXUqtQHWJlEOBd2wbhm04mM_sQ0",
+      "as_gdoc": true,
+      "updated_at": "2026-12-02T06:59:53+00:00"
+    },
+    "bom-hardware-generations-and-oem-selection-podcast-prompt.txt": {
+      "id": "1nnVIHHsolHEkGWZK-TEmG-lk0rQuf8vj",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T06:59:54+00:00"
+    },
+    "colocation-power-and-deployment-schedule-risk-podcast-prompt.txt": {
+      "id": "18Ii6FbtWDDE1I7rJBpOPjyDH40AJbWYp",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T06:59:55+00:00"
+    },
+    "compute-price-indices-and-market-risk-podcast-prompt.txt": {
+      "id": "1wEYsFiaSt7QnMSOt-QOlFhvR3OAFbSJR",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T06:59:56+00:00"
+    },
+    "default-recovery-and-bankruptcy-stay-podcast-prompt.txt": {
+      "id": "1X_IHdCXKIXsBwruH8-vJ0SsfBwSWC-D-",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T06:59:57+00:00"
+    },
+    "gpu-depreciation-and-residual-value-risk-podcast-prompt.txt": {
+      "id": "1nqnpwi0EGkvezjKMLEdxjDiq77LfKF00",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T06:59:57+00:00"
+    },
+    "neocloud-unit-economics-and-utilization-podcast-prompt.txt": {
+      "id": "1pVVhsSNV73Ebvk3Ki6UBa8Pn_CfEdMvg",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T06:59:58+00:00"
+    },
+    "nvidia-backstops-and-circular-financing-podcast-prompt.txt": {
+      "id": "1lNvglZxNsPGQU6Eoi3gWyG3KbXL_2v14",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T06:59:59+00:00"
+    },
+    "spv-debt-stack-and-offtake-underwriting-podcast-prompt.txt": {
+      "id": "1lSBkem6qMKHpEFIb5s8_oDf8xIs1cI3c",
+      "as_gdoc": false,
+      "updated_at": "2026-12-02T07:00:00+00:00"
+    }
+  },
+  "subfolder_url": "https://drive.google.com/drive/folders/1_EO13ZR3SVPYB-zSbZWZGYsKdkHiCwi5",
+  "updated_at": "2026-12-02T07:00:00+00:00"
+}

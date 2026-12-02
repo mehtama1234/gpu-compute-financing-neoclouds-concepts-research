@@ -1,6 +1,31 @@
-# gpu-compute-financing-neoclouds-concepts-research
+# GPU & Data Center Compute Financing — First-Principles Signal-Desk OS Repository
 
-First-principles research desk, Zero-GPU verification labs, and NotebookLM podcast packs.
+A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing the 30-resource GPU financing & neocloud crash course (`amcompute.com` + KBRA + SEC filings) alongside an 8-source external **State-of-the-Field Frontier Scan** (arXiv:2611.20242, Houlihan Lokey Q1 2026, Quinn Emanuel, Harvard Business School, State of AI Report, Peony, ModulEdge, New Market Pitch).
 
-## Watched Sources
-- https://amcompute.com/deck
+- **Google Drive NotebookLM Folder (24 native Google Docs + prompts):** [Signal-Desk-NotebookLM / gpu-compute-financing-neoclouds-concepts-research](https://drive.google.com/drive/folders/1_EO13ZR3SVPYB-zSbZWZGYsKdkHiCwi5)
+- **Active Learning Workbench:** [`site/learn.html`](site/learn.html)
+- **Unified 3-Lens Survey:** [`analysis/survey/themes-and-3-lens-survey.md`](analysis/survey/themes-and-3-lens-survey.md)
+- **Automated Weekly Engine:** Wired to `mehtama1234/frontier-signal-atlas/.github/workflows/reusable-signal-desk.yml@main` via `.github/workflows/signal-desk.yml`.
+
+---
+
+## 8 Thematic Pillars, Fundamental Limits & Verification Labs
+
+| # | Theme Slug | Fundamental Limit | MML Brief (Validated) | Zero-GPU Lab (`labs/`) |
+|---|---|---|---|---|
+| 1 | `spv-debt-stack-and-offtake-underwriting` | `incentive_or_proxy_gap` | [Brief](mml/spv-debt-stack-and-offtake-underwriting.md) | [`lab01_spv_debt_stack.py`](labs/lab01_spv_debt_stack.py) — 625 bps spread compression; DSCR drops `1.29x -> 0.58x` on cancellation |
+| 2 | `gpu-depreciation-and-residual-value-risk` | `boundary_constraint` | [Brief](mml/gpu-depreciation-and-residual-value-risk.md) | [`lab02_gpu_depreciation_ltv.py`](labs/lab02_gpu_depreciation_ltv.py) — 70% LTV climbs to `93.5%` mid-life LTV ($1.99M book vs market gap) |
+| 3 | `neocloud-unit-economics-and-utilization` | `waiting_or_movement` | [Brief](mml/neocloud-unit-economics-and-utilization.md) | [`lab03_neocloud_utilization_cliff.py`](labs/lab03_neocloud_utilization_cliff.py) — `69.79%` breakeven; 55% vs 85% swings monthly cash by `$672,768` |
+| 4 | `default-recovery-and-bankruptcy-stay` | `feedback_or_delay` | [Brief](mml/default-recovery-and-bankruptcy-stay.md) | [`lab04_bankruptcy_stay_recovery.py`](labs/lab04_bankruptcy_stay_recovery.py) — 15-mo stay cuts recovery `88.0% -> 56.6%` (`+$9.41M` extra loss) |
+| 5 | `colocation-power-and-deployment-schedule-risk` | `waiting_or_movement` | [Brief](mml/colocation-power-and-deployment-schedule-risk.md) | [`lab05_colocation_schedule_delay.py`](labs/lab05_colocation_schedule_delay.py) — 45-day substation slip breaches 150-day cutoff (`+$1.57M` burn) |
+| 6 | `nvidia-backstops-and-circular-financing` | `incentive_or_proxy_gap` | [Brief](mml/nvidia-backstops-and-circular-financing.md) | [`lab06_vendor_backstop_vs_rvi.py`](labs/lab06_vendor_backstop_vs_rvi.py) — EDP & vendor backstops pay `$0` on resale crash; RVI cuts loss `$1.2M -> $0.05M` |
+| 7 | `bom-hardware-generations-and-oem-selection` | `boundary_constraint` | [Brief](mml/bom-hardware-generations-and-oem-selection.md) | [`lab07_bom_oem_haircut.py`](labs/lab07_bom_oem_haircut.py) — 12.5% BOM inflation lifts day-1 LTV `70.0% -> 78.7%`; OEM resale edge `$3.05M` |
+| 8 | `compute-price-indices-and-market-risk` | `information` | [Brief](mml/compute-price-indices-and-market-risk.md) | [`lab08_compute_index_manipulation.py`](labs/lab08_compute_index_manipulation.py) — `$480` trade lifts uncapped thin index `5.71%` vs `2.0%` under 10% cap |
+
+---
+
+## Verification & Governance Status
+- **Pinned Primary Sources:** 30/30 course links (`raw-material/extracted/index.json`) + 8/8 external frontier sources (`raw-material/frontier-sources/index.json`), all SHA-256 verified.
+- **MML Validation Gate:** 8/8 packets pass `why_ladder.py validate` (`exit 0`), preserving `review_status: "draft_awaiting_meaning_review"` and `claims_allowed: false` pending human Meaning Review.
+- **Zero-GPU Labs:** 8/8 labs pass `python3 labs/run_all_labs.py` (`data/exports/lab-verification-results.json`).
+- **NotebookLM Kits:** 24 files (`8 x {notebooklm-source.md, clean-writeup.md, podcast-prompt.txt}`) + `INDEX.md` synced to Google Drive.
