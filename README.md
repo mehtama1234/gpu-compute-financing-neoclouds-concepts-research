@@ -3,6 +3,8 @@
 A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing the 30-resource GPU financing & neocloud crash course (`amcompute.com` + KBRA + SEC filings) alongside an 8-source external **State-of-the-Field Frontier Scan** (arXiv:2611.20242, Houlihan Lokey Q1 2026, Quinn Emanuel, Harvard Business School, State of AI Report, Peony, ModulEdge, New Market Pitch).
 
 - **Google Drive NotebookLM Folder (24 native Google Docs + prompts):** [Signal-Desk-NotebookLM / gpu-compute-financing-neoclouds-concepts-research](https://drive.google.com/drive/folders/1_EO13ZR3SVPYB-zSbZWZGYsKdkHiCwi5)
+- **Papers & Empirical Findings Hub:** [`PAPERS-AND-FILINGS-LEDGER.md`](research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md) · [`THEME-SUBTHEME-TAXONOMY.md`](research/papers-and-findings/THEME-SUBTHEME-TAXONOMY.md)
+- **Platform North Star Suite (`ComputeCredit OS`):** [`NORTH-STAR-VISION.md`](platform-north-star/NORTH-STAR-VISION.md) · [`PRODUCT-SUITE-ARCHITECTURE.md`](platform-north-star/PRODUCT-SUITE-ARCHITECTURE.md) · [`BUILD-ROADMAP-AND-MOATS.md`](platform-north-star/BUILD-ROADMAP-AND-MOATS.md) · [`site/north-star.html`](site/north-star.html)
 - **Active Learning Workbench:** [`site/learn.html`](site/learn.html)
 - **Unified 3-Lens Survey:** [`analysis/survey/themes-and-3-lens-survey.md`](analysis/survey/themes-and-3-lens-survey.md)
 - **Automated Weekly Engine:** Wired to `mehtama1234/frontier-signal-atlas/.github/workflows/reusable-signal-desk.yml@main` via `.github/workflows/signal-desk.yml`.

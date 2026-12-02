@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ComputeCredit OS — Platform North Star & First-Principles Blueprint</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel-2: #182032;
+    --border: #263147;
+    --text: #e6edf7;
+    --muted: #93a4bf;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.55;
+  }
+  header {
+    padding: 36px 24px 24px; max-width: 1200px; margin: 0 auto;
+    border-bottom: 1px solid var(--border);
+  }
+  .eyebrow {
+    font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin-bottom: 8px;
+  }
+  h1 { margin: 0 0 10px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); max-width: 820px; margin: 0 0 18px; font-size: 15px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 12px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; font-size: 13px;
+  }
+  .stat strong { color: var(--accent); font-size: 16px; margin-right: 6px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 28px 24px 64px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+  .tab {
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .tab.active { background: var(--accent); color: #07111e; border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; padding: 3px 9px; border-radius: 999px; width: fit-content;
+  }
+  .lim-incentive { background: rgba(251,191,36,0.14); color: var(--amber); }
+  .lim-boundary { background: rgba(56,189,248,0.14); color: var(--accent); }
+  .lim-waiting { background: rgba(129,140,248,0.16); color: var(--accent-2); }
+  .lim-feedback { background: rgba(251,113,133,0.15); color: var(--rose); }
+  .lim-info { background: rgba(52,211,153,0.15); color: var(--green); }
+  .card h3 { margin: 0; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .metric-box {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-size: 12.5px; color: #cbd5e1;
+  }
+  .metric-box strong { color: var(--green); }
+  ul.clean { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  ul.clean li { margin-bottom: 4px; }
+  .hidden { display: none; }
+  .flow {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    justify-content: space-between;
+  }
+  .flow-step {
+    flex: 1 1 180px; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; font-size: 12.5px;
+  }
+  .flow-step strong { display: block; color: var(--accent); margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Platform North Star &amp; First-Principles Blueprint</div>
+  <h1>ComputeCredit OS — AI Compute Credit, Collateral &amp; Risk-Transfer Suite</h1>
+  <p class="subtitle">
+    A 5-module institutional operating system derived 1-to-1 from 5 Fundamental Limits proved across 30 primary GPU-financing resources, 8 frontier papers/filings, 8 deep dossiers, and 8 deterministic Zero-GPU labs.
+  </p>
+  <div class="stats">
+    <div class="stat"><strong>5</strong> Interoperable Products</div>
+    <div class="stat"><strong>8</strong> Themes · <strong>32</strong> Subthemes</div>
+    <div class="stat"><strong>38</strong> SHA-256 Pinned Sources</div>
+    <div class="stat"><strong>8/8</strong> Verified Python Labs</div>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('suite', this)">5-Product North Star Suite</button>
+    <button class="tab" onclick="showTab('taxonomy', this)">8 Themes &amp; 32 Subthemes</button>
+    <button class="tab" onclick="showTab('roadmap', this)">Phased Roadmap &amp; Moats</button>
+  </div>
+
+  <section id="tab-suite">
+    <div class="flow">
+      <div class="flow-step"><strong>1. Credit Copilot</strong>Audit Offtake, Colo MSA &amp; BOM</div>
+      <div class="flow-step"><strong>2. Residual Engine</strong>3-Band Collaterals &amp; RVI Sizing</div>
+      <div class="flow-step"><strong>3. Credit Radar</strong>Pre-RFS Clock &amp; 70% Util Cliff</div>
+      <div class="flow-step"><strong>4. Recovery OS</strong>72-Hr Step-In &amp; Art. 9 Protocol</div>
+      <div class="flow-step"><strong>5. Compute Oracle</strong>10%-Capped Indices &amp; Risk Hub</div>
+    </div>
+    <div class="grid" id="suite-grid"></div>
+  </section>
+
+  <section id="tab-taxonomy" class="hidden">
+    <div class="grid" id="taxonomy-grid"></div>
+  </section>
+
+  <section id="tab-roadmap" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <span class="badge lim-boundary">Phase 1 · Months 0–4</span>
+        <h3>Underwriting Wedge (Modules 1 &amp; 2)</h3>
+        <p>Target boutique private-credit funds, equipment lessors, and the 174 mid-market neoclouds ($10M–$99M equity).</p>
+        <ul class="clean">
+          <li>32-clause Colo MSA + 12-clause Offtake red-flag parser</li>
+          <li>OEM BOM auditor (catching 12.5% day-1 LTV inflation)</li>
+          <li>3-band Residual Engine + 9-mo offtake / 18-mo RVI deal sizer</li>
+        </ul>
+        <div class="metric-box"><strong>Wedge Outcome:</strong> Cuts diligence from 8–12 weeks to &lt;72 hours.</div>
+      </div>
+      <div class="card">
+        <span class="badge lim-waiting">Phase 2 · Months 4–9</span>
+        <h3>Closing Lock-In &amp; Live Radar (Modules 3 &amp; 4)</h3>
+        <p>Embed Recovery OS into credit-agreement closing checklists and activate live post-close telemetry.</p>
+        <ul class="clean">
+          <li>Tri-party Landlord Waivers + 30-day Backup Operator SLAs</li>
+          <li>Pre-RFS substation tracker ($34.8k/day negative carry guard)</li>
+          <li>70% utilization cliff + 7 early-warning covenant alerts</li>
+        </ul>
+        <div class="metric-box"><strong>Lock-In Outcome:</strong> Shifts default recovery from 37–65% handbacks to 80–100% energized continuity.</div>
+      </div>
+      <div class="card">
+        <span class="badge lim-info">Phase 3 · Months 9–18</span>
+        <h3>Network Oracle &amp; Risk-Transfer Hub (Module 5)</h3>
+        <p>Aggregate verified clearing prints and utilization curves across monitored clusters into settlement-grade benchmarks.</p>
+        <ul class="clean">
+          <li>First-print-locked, 10%-capped dual indices (Rental vs. Resale)</li>
+          <li>One-click RVI, Compute Default Protection &amp; EDP placement</li>
+          <li>Cross-lender UCC-1 serial graph blocking double-pledging</li>
+        </ul>
+        <div class="metric-box"><strong>Moat Outcome:</strong> Eliminates vendor wrong-way risk &amp; 83% index restatements.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const PRODUCTS = [
+  {
+    badge: "lim-incentive", limit: "incentive_or_proxy_gap",
+    title: "1. Deal & Clause Underwriter (Credit Copilot)",
+    desc: "Audits Offtake MSAs/Order Forms, 32-clause Colocation Licenses, and OEM BOMs before capital is drawn.",
+    bullets: [
+      "Flags missing no-offset, 6-mo SLA MACs, 3-mo colo caps ($900k vs $25M gear) & UCC Art. 9 surplus retention",
+      "Models SPV Term Loan vs FMV Lease vs 9-mo Offtake + 18-mo RVI vs UCC 2A-407 Hell-or-High-Water",
+      "Audits GPU (~75% BOM) + InfiniBand pricing & OEM governance/sanctions exposure"
+    ],
+    lab: "Lab 01 & 07: 625 bps SPV spread compression; cancellation drops DSCR 1.29x -> 0.58x; 12.5% BOM markup lifts day-1 LTV 70.0% -> 78.7%."
+  },
+  {
+    badge: "lim-boundary", limit: "boundary_constraint",
+    title: "2. Actuarial Residual Band & Collateral Engine",
+    desc: "Replaces straight-line depreciation curves with 3-band probability distributions keyed to technology age.",
+    bullets: [
+      "Separate risk bands for Lessors (existential), Lenders (default floor) & Equity (upside)",
+      "5-shock stress tests: NVIDIA 75%->65% margin cut (-29%), 5% Cast AI util pop, bullwhip, refresh, cooling walls",
+      "Sizes RVI floors & strips fake index-lapse exclusions"
+    ],
+    lab: "Lab 02 & 06: 70% LTV hits 93.5% mid-life LTV ($1.99M book vs market gap); RVI cuts slump loss $1.20M -> $0.05M vs $0 from EDP/vendor backstops."
+  },
+  {
+    badge: "lim-waiting", limit: "waiting_or_movement",
+    title: "3. Live Credit Radar & Schedule Telemetry",
+    desc: "Tracks pre-RFS critical-path waiting and post-RFS utilization against the ~70% cash breakeven cliff.",
+    bullets: [
+      "Monitors Substation -> Liquid Cooling -> OEM -> Burn-in vs offtake cancellation cutoffs",
+      "Tracks live utilization, EBITDA-to-interest coverage & hybrid own/rent TCO",
+      "Fires 7 early-warning alerts (2-mo days-to-pay drift, <12-mo runway, colo utility arrears, UCC-1 drift)"
+    ],
+    lab: "Lab 03 & 05: 69.79% breakeven (55% vs 85% = $672,768/mo swing); 45-day substation slip breaches 150-day cutoff (+$1.57M burn)."
+  },
+  {
+    badge: "lim-feedback", limit: "feedback_or_delay",
+    title: "4. 72-Hour Default & Step-In Orchestrator (Recovery OS)",
+    desc: "Neutralizes the missing Section 1110 bankruptcy fast track by keeping clusters energized in place.",
+    bullets: [
+      "Pre-wires tri-party Landlord Waivers (2-day notice, 120-day removal) & 30-day Backup Operators",
+      "Orders petition-date appraisals (Timbers § 361 adequate protection) & maps overlapping lender exposure",
+      "Automates 10-day UCC Art. 9 notices, NIST SP 800-88 wiping, 2.25-hr DCGM tests & BIS export screening"
+    ],
+    lab: "Lab 04: 15-mo Chapter 11 stay (Core Scientific precedent) slashes net recovery 88.0% -> 56.6%, adding $9.41M in delay-driven loss."
+  },
+  {
+    badge: "lim-info", limit: "information",
+    title: "5. Settlement-Grade Compute Oracle & Risk Hub",
+    desc: "Separates rental cash-flow (DSCR) and hardware resale (LTV) benchmarks with anti-manipulation rules.",
+    bullets: [
+      "Enforces first-print locking (eliminating 83.1% Ornn revisions & -10.77% restatements)",
+      "10% per-participant caps & multi-day VWAP windows block thin-market settlement gaming",
+      "Connects verified deals to independent RVI, Compute Default Protection & All-Risk EDP capacity"
+    ],
+    lab: "Lab 08: $480 loss-making trade lifts uncapped 1-hr index 5.71% vs 2.0% under a 10% participant share cap."
+  }
+];
+
+const THEMES = [
+  ["Theme 1 · SPV Debt Stack & Offtake", "incentive_or_proxy_gap", ["SPV ring-fencing vs parent subordination", "174-operator missing middle", "MSA vs Order Form & no-offset", "9-mo RVI loans & 2A-407 leases"]],
+  ["Theme 2 · GPU Depreciation & Residuals", "boundary_constraint", ["4–6 yr GAAP vs 18–24 mo obsolescence", "Lender vs Lessor vs Equity asymmetry", "1979 IBM crash & 5 adverse events", "40->600 kW cooling wall & 8 traps"]],
+  ["Theme 3 · Neocloud Unit Economics", "waiting_or_movement", ["536-operator census & $192B miner leases", "Contract ($6.16) vs spot ($1.35) rates", "60% EBITDA vs $1.23B interest loss", "70% cliff & 256-B200 TCO ($28M/$31M)"]],
+  ["Theme 4 · Defaults & Automatic Stay", "feedback_or_delay", ["§ 362 stay & missing § 1110 fast track", "80–100% energized vs 37–65% handback", "72-hr playbook & 30-day Backup Operator", "Art. 9, NIST 800-88, DCGM & BIS screening"]],
+  ["Theme 5 · Colocation & Schedule Risk", "waiting_or_movement", ["Licensee vs tenant zero-notice moves", "CPI+2% & 5-min upward power ratchets", "$900k 3-mo cap vs $25M gear & Art. 9 seizure", "Serial substation -> RFS critical path"]],
+  ["Theme 6 · NVIDIA Backstops & Insurance", "incentive_or_proxy_gap", ["$36B capacity / $105B PORTS (zero GPU floor)", "All-risk EDP, 80% coinsurance, TRIA & Transit", "FL 2–5% / CA 10–15% cat deductibles", "IMF circularity & 2027–29 debt wall"]],
+  ["Theme 7 · BOM, Silicon Gens & OEMs", "boundary_constraint", ["GPUs (~75% BOM) & day-1 LTV inflation", "V100 -> R200 specs (22 TB/s HBM4, FP4)", "SXM lock-in & 120–600 kW buyer shrinkage", "Dell (+18%) vs Supermicro DOJ/SEC risks"]],
+  ["Theme 8 · Compute Indices & Re-Leasing", "information", ["KBRA re-leasing risk post-offtake", "Ornn 83.1% revisions & -10.77% restatement", "Rate-card vs thin-window manipulation", "Rental (DSCR) vs resale (LTV) decoupling"]]
+];
+
+document.getElementById("suite-grid").innerHTML = PRODUCTS.map(p => `
+  <div class="card">
+    <span class="badge ${p.badge}">${p.limit}</span>
+    <h3>${p.title}</h3>
+    <p>${p.desc}</p>
+    <ul class="clean">${p.bullets.map(b => `<li>${b}</li>`).join("")}</ul>
+    <div class="metric-box"><strong>Verified Lab Evidence:</strong> ${p.lab}</div>
+  </div>
+`).join("");
+
+document.getElementById("taxonomy-grid").innerHTML = THEMES.map(([t, lim, subs]) => {
+  const cls = lim.startsWith("incentive") ? "lim-incentive" : lim.startsWith("boundary") ? "lim-boundary" : lim.startsWith("waiting") ? "lim-waiting" : lim.startsWith("feedback") ? "lim-feedback" : "lim-info";
+  return `
+    <div class="card">
+      <span class="badge ${cls}">${lim}</span>
+      <h3>${t}</h3>
+      <ul class="clean">${subs.map(s => `<li>${s}</li>`).join("")}</ul>
+    </div>
+  `;
+}).join("");
+
+function showTab(id, btn) {
+  ["suite", "taxonomy", "roadmap"].forEach(k => {
+    document.getElementById("tab-" + k).classList.toggle("hidden", k !== id);
+  });
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+</script>
+</body>
+</html>
