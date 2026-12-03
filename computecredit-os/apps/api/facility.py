@@ -216,10 +216,6 @@ async def authorize(
         )
     follow = review.data.get("follow_up")
     if follow:
-        if utc() > datetime.fromisoformat(follow["deadline"]):
-            raise HTTPException(
-                409, "Funding deadline passed. Open a new funding decision."
-            )
         prior = await s.scalars(
             select(DrawAuthorization).where(DrawAuthorization.deal_id == deal_id)
         )
@@ -249,11 +245,16 @@ async def authorize(
             held_cents=review.data["requested_cents"],
             available_after_cents=p["available_before_cents"],
         )
+    recorded_at = utc()
+    if follow and recorded_at > datetime.fromisoformat(follow["deadline"]):
+        raise HTTPException(
+            409, "Funding deadline passed. Open a new funding decision."
+        )
     p.update(
         status="recorded",
         instruction=command,
         officer=actor,
-        recorded_at=utc().isoformat(),
+        recorded_at=recorded_at.isoformat(),
     )
     s.add(DrawAuthorization(id=review_id, deal_id=deal_id, data=p))
     return p
@@ -313,23 +314,27 @@ async def post_servicing(
         raise HTTPException(
             409, "Posting reference already used for another instruction."
         )
-    if body.action == "book":
-        review = await review_context(s, deal_id, review_id)
-        follow = review.data.get("follow_up")
-        if follow and utc() > datetime.fromisoformat(follow["deadline"]):
-            raise HTTPException(409, "The booking deadline has passed")
     if body.version != state["version"]:
         raise HTTPException(409, "Ledger changed. Refresh the balances before posting.")
     rack = next((r for r in state["racks"] if r["rack"] == body.rack), None)
     if not rack:
         raise HTTPException(422, "Select a rack reserved under this authorization.")
     after, balances = movement(body, rack, state["facility"], state["redraw_policy"])
+    saved = await s.get(DrawAuthorization, review_id)
+    follow = saved.data.get("follow_up")
+    recorded_at = utc()
+    if (
+        body.action == "book"
+        and follow
+        and recorded_at > datetime.fromisoformat(follow["deadline"])
+    ):
+        raise HTTPException(409, "The booking deadline has passed")
     event = dict(
         **command,
         command=command,
         review_id=review_id,
         officer=actor,
-        recorded_at=utc().isoformat(),
+        recorded_at=recorded_at.isoformat(),
         sequence=state["last_sequence"] + 1,
         redraw_policy=state["redraw_policy"],
         rack_before=rack,

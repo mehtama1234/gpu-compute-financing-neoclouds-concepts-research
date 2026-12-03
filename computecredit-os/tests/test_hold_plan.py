@@ -165,6 +165,12 @@ def test_deadline_resolution(client, monkeypatch):
     )
     preview = client.get(child + "/authorization").json()
     assert preview["racks"][1]["blockers"] == ["Insufficient whole-rack capacity"]
+    monkeypatch.setattr(
+        facility_api, "utc", lambda: deadline + timedelta(microseconds=1)
+    )
+    expired = client.post(child + "/authorization", json=instruction(preview))
+    assert expired.status_code == 409 and "deadline" in expired.json()["detail"]
+    monkeypatch.undo()
     auth = client.post(child + "/authorization", json=instruction(preview)).json()
     assert (
         auth["approved_cents"],

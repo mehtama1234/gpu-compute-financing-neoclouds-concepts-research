@@ -85,9 +85,10 @@ async def assign(
         if all(saved.data[k] == v for k, v in data.items()):
             return saved.data
         raise HTTPException(409, "This hold plan has already been fixed")
-    if stamp <= utc():
+    recorded_at = utc()
+    if stamp <= recorded_at:
         raise HTTPException(422, "Choose a future funding deadline")
-    data["recorded_at"] = utc().isoformat()
+    data["recorded_at"] = recorded_at.isoformat()
     s.add(HoldPlan(id=review_id, deal_id=deal_id, data=data))
     return data
 
