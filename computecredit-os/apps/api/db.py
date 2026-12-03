@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     Date,
@@ -195,6 +196,14 @@ class CustodianAssertionUse(Base):
     jti = Column(String(128), primary_key=True)
     subject = Column(String(128), nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class WorkspaceDatabaseBinding(Base):
+    __tablename__ = "workspace_database_binding"
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(String(128), nullable=False, unique=True)
+    bound_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (CheckConstraint("id = 1", name="ck_workspace_binding_singleton"),)
 
 
 class Vault(Linked):

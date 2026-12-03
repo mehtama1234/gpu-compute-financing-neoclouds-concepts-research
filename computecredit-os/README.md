@@ -36,7 +36,7 @@ npm --prefix apps/web run build
 npm --prefix apps/web start
 ```
 
-The local default is a SQLite file. To run PostgreSQL locally, set `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST:5432/DATABASE` before migration, seeding and API startup. `WEB_ORIGINS` is a comma-separated list of permitted web origins. Set `NEXT_PUBLIC_API_URL` before building the browser bundle if the API origin changes. The optional TimescaleDB conversion script is in `migrations/optional_timescale.sql`.
+The local default is a SQLite file. To run PostgreSQL locally, set `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST:5432/DATABASE` before migration, seeding and API startup. `WEB_ORIGINS` is a comma-separated list of permitted web origins. Set `NEXT_PUBLIC_API_URL` before building the browser bundle if the API origin changes. The optional TimescaleDB conversion script is in `migrations/optional_timescale.sql`. Production uses a dedicated database per workspace. On startup the API records the configured workspace in an immutable database binding; a different workspace ID pointed at that database is rejected. This is a single-workspace deployment boundary and does not provide row-level tenant isolation.
 
 ## Workspaces
 

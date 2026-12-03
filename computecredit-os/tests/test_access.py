@@ -8,6 +8,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, update
+from sqlalchemy.exc import IntegrityError
 from apps.api.security.access import WorkspaceAccess, roles_for_write
 from apps.api.security.kms_escrow import verified_workspace_identity
 
@@ -199,3 +201,31 @@ def test_every_post_route_has_an_explicit_write_policy():
         if "post" in operations:
             assert roles_for_write(path) is not None, path
     assert roles_for_write("/api/v1/unregistered/write") is None
+
+
+def test_database_binding_fails_closed_for_a_second_workspace_and_is_immutable(client):
+    from apps.api.db import Session, WorkspaceDatabaseBinding
+    from apps.api.security.workspace import bind_database_to_workspace
+
+    client.portal.call(bind_database_to_workspace, "institution-one")
+    client.portal.call(bind_database_to_workspace, "institution-one")
+    with pytest.raises(RuntimeError, match="different workspace"):
+        client.portal.call(bind_database_to_workspace, "institution-two")
+
+    async def mutate_binding(statement):
+        async with Session() as session:
+            await session.execute(statement)
+            await session.commit()
+
+    with pytest.raises(IntegrityError):
+        client.portal.call(
+            mutate_binding,
+            update(WorkspaceDatabaseBinding)
+            .where(WorkspaceDatabaseBinding.id == 1)
+            .values(workspace_id="institution-two"),
+        )
+    with pytest.raises(IntegrityError):
+        client.portal.call(
+            mutate_binding,
+            delete(WorkspaceDatabaseBinding).where(WorkspaceDatabaseBinding.id == 1),
+        )

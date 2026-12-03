@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from . import (
@@ -23,8 +24,17 @@ from . import (
 import os
 from .security import attestation
 from .security.access import WorkspaceAccess
+from .security.workspace import bind_database_to_workspace
 
-app = FastAPI(title="ComputeCredit OS", version="1.0")
+
+@asynccontextmanager
+async def lifespan(_app):
+    if os.getenv("COMPUTECREDIT_MODE") == "production":
+        await bind_database_to_workspace(os.getenv("COMPUTECREDIT_WORKSPACE_ID", ""))
+    yield
+
+
+app = FastAPI(title="ComputeCredit OS", version="1.0", lifespan=lifespan)
 app.add_middleware(WorkspaceAccess)
 app.add_middleware(
     CORSMiddleware,
