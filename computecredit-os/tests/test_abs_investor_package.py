@@ -20,7 +20,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     deal_1 = base_1.split("/")[-1]
     deal_2 = base_2.split("/")[-1]
 
-    # Book & repay on both facilities so real servicing repayments exist on the ledger
+    # Book & repay on both facilities; these are ledger entries, not verified cash receipts.
     for url, book_ref, repay_ref, repay_amt in [
         (url_1, "book-abs-1", "repay-abs-1", 1500),
         (url_2, "book-abs-2", "repay-abs-2", 2500),
@@ -47,7 +47,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     ).json()
     remit_base = f"/api/v1/portfolio/abs-pools/{pool['id']}/remittances"
 
-    # 3. Period 1: Automatically collect real servicing repayments (1500 + 2500 = 4000 cents)
+    # 3. Period 1: Exclude reported repayments until independent receipts are verified.
     p1 = client.post(
         remit_base + "/collect",
         json=dict(
@@ -61,11 +61,11 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert p1.status_code == 201, p1.text
     r1 = p1.json()
-    assert r1["collected_cash_cents"] == 4000
-    assert len(r1["cash_sources"]) == 2
+    assert r1["collected_cash_cents"] == 0
+    assert r1["cash_sources"] == []
     assert r1["rapid_amortization"] is False
-    assert r1["waterfall"]["super_senior_principal_paid_cents"] == 1000
-    assert r1["waterfall"]["equity_distribution_paid_cents"] == 2500
+    assert r1["waterfall"]["super_senior_principal_paid_cents"] == 0
+    assert r1["waterfall"]["equity_distribution_paid_cents"] == 0
 
     # 4. Period 2: Record an oracle-pinned re-mark with an LTV breach and a modeled 1500-cent RVI claim.
     day = str(date.today() - timedelta(days=25))
@@ -113,10 +113,10 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     summary = verify_abs_package(pkg)
     assert summary["verified"] is True
     assert summary["periods_verified"] == 2
-    assert summary["receipts_reconciled"] == 2
+    assert summary["receipts_reconciled"] == 0
 
-    # Tampering with a single cent on an underlying cash receipt must fail offline replay
+    # Tampering with a single cent in the sealed remittance must fail offline replay.
     tampered = deepcopy(pkg)
-    tampered["record"]["remittances"][0]["cash_sources"][0]["amount_cents"] += 1
+    tampered["record"]["remittances"][0]["collected_cash_cents"] += 1
     with pytest.raises(ValueError, match="digest"):
         verify_abs_package(tampered)

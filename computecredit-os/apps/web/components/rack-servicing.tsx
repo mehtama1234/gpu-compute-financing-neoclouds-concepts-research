@@ -32,6 +32,7 @@ type Entry = {
   action: Action;
   amount_cents: number;
   reference: string;
+  receipt_status?: string;
   officer: string;
   recorded_at: string;
   rack_before: Rack;
@@ -250,6 +251,9 @@ export default function RackServicing({
                   <p>
                     {e.reference} · {e.officer} · {e.recorded_at}
                   </p>
+                  {e.action === "repay" && (
+                    <p>Cash receipt status: {e.receipt_status ?? "UNKNOWN"}</p>
+                  )}
                   {e.correction && (
                     <p>
                       Correction to {e.correction.original_reference} ·

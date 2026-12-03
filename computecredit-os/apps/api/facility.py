@@ -366,6 +366,10 @@ async def append_posting(s, deal_id, review_id, body, actor, state, correction=N
         facility_before=state["facility"],
         facility_after=balances,
     )
+    if body.action == "repay":
+        # A ledger instruction does not prove that cash settled. A future
+        # evidence intake must bind an independently verified receipt here.
+        event["receipt_status"] = "POSTED_UNVERIFIED"
     if correction:
         event["correction"] = correction
     s.add(

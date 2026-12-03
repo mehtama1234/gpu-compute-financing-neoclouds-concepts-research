@@ -347,7 +347,14 @@ async def collect_and_post_remittance(
     already_collected = set()
     for pr in prior_rows:
         for src in pr.data.get("cash_sources", []):
-            already_collected.add((src["deal_id"], src["source_type"], src["reference"]))
+            source_reference = (
+                src.get("posting_reference", src["reference"])
+                if src["source_type"] == "servicing_repay"
+                else src["reference"]
+            )
+            already_collected.add(
+                (src["deal_id"], src["source_type"], source_reference)
+            )
 
     member_ids = [m["deal_id"] for m in pool_row.data["members"]]
     cash_sources = []
@@ -359,14 +366,19 @@ async def collect_and_post_remittance(
             .order_by(ServicingEvent.id)
         )
         for ev in events:
-            if ev.data.get("action") == "repay":
+            if (
+                ev.data.get("action") == "repay"
+                and ev.data.get("receipt_status") == "INDEPENDENTLY_VERIFIED"
+                and ev.data.get("receipt_reference")
+            ):
                 k = (deal_id, "servicing_repay", ev.reference)
                 if k not in already_collected:
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
                             source_type="servicing_repay",
-                            reference=ev.reference,
+                            reference=ev.data["receipt_reference"],
+                            posting_reference=ev.reference,
                             amount_cents=int(ev.data["amount_cents"]),
                         )
                     )
