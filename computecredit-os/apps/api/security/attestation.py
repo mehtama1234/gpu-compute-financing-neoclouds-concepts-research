@@ -136,23 +136,9 @@ def verify_quorum(
     )
 
 
-_CREATE_COSIGN_TABLE_SQL = """
-CREATE TABLE IF NOT EXISTS attestation_cosignatures (
-    target_type VARCHAR(64) NOT NULL,
-    target_id VARCHAR(64) NOT NULL,
-    digest VARCHAR(64) NOT NULL,
-    signer_role VARCHAR(64) NOT NULL,
-    seq INTEGER NOT NULL,
-    attestation_json TEXT NOT NULL,
-    PRIMARY KEY (target_type, target_id, digest, signer_role)
-)
-"""
-
-
 async def load_cosignatures(
     s, target_type: str, target_id: str, digest: str
 ) -> list[dict]:
-    await s.execute(text(_CREATE_COSIGN_TABLE_SQL))
     rows = await s.execute(
         text(
             "SELECT attestation_json FROM attestation_cosignatures "
@@ -173,7 +159,6 @@ async def save_cosignature(
     seq: int,
     attestation: dict,
 ) -> None:
-    await s.execute(text(_CREATE_COSIGN_TABLE_SQL))
     await s.execute(
         text(
             "INSERT INTO attestation_cosignatures "

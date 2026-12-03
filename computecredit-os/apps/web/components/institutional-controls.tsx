@@ -202,7 +202,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
             onClick={() =>
               void run(async () => {
                 await api(`/deals/${d.id}/covenants/simulate-breach`, {
-                  reference: `breach-${new Date().toISOString().slice(0, 19)}`,
+                  reference: `breach-${crypto.randomUUID()}`,
                   utilization_pct: 62.0,
                   dscr: 0.92,
                   ltv_pct: 84.0,

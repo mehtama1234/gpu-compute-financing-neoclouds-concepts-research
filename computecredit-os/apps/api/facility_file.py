@@ -4,7 +4,7 @@ from hashlib import sha256
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
-from sqlalchemy import select, text
+from sqlalchemy import and_, column, select, table, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
     Deal,
@@ -168,16 +168,35 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
 async def index(deal_id: str, s: AsyncSession = Depends(db)):
     await find(s, Deal, deal_id)
     # Read metadata without transferring complete facility files.
+    signatures = table(
+        "attestation_cosignatures",
+        column("target_type"), column("target_id"), column("digest"), column("signer_role"),
+    )
+    digest = FacilityFile.data["sha256"].as_string()
+    sealed_at = FacilityFile.data["record"]["sealed_at"].as_string()
     rows = await s.execute(
         select(
-            FacilityFile.id,
-            FacilityFile.data["sha256"].as_string(),
-            FacilityFile.data["record"]["sealed_at"].as_string(),
+            FacilityFile.id, digest, sealed_at,
+            FacilityFile.data["attestation"]["signer_role"].as_string(),
+            signatures.c.signer_role,
         )
+        .outerjoin(signatures, and_(
+            signatures.c.target_type == "facility_file",
+            signatures.c.target_id == FacilityFile.id,
+            signatures.c.digest == digest,
+        ))
         .where(FacilityFile.deal_id == deal_id)
-        .order_by(FacilityFile.data["record"]["sealed_at"].as_string().desc())
+        .order_by(sealed_at.desc(), FacilityFile.id)
     )
-    return [dict(id=i, sha256=h, sealed_at=t) for i, h, t in rows]
+    files = {}
+    roles = {}
+    for file_id, sha, timestamp, original_role, cosigner in rows:
+        roles.setdefault(file_id, set()).update(role for role in (original_role, cosigner) if role)
+        files[file_id] = dict(
+            id=file_id, sha256=sha, sealed_at=timestamp,
+            quorum_status="ATTESTED_FINAL" if len(roles[file_id]) >= 2 else "PENDING_COSIGN",
+        )
+    return list(files.values())
 
 
 @router.get("/{file_id}")
