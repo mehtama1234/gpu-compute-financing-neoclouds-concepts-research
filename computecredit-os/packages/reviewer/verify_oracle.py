@@ -133,7 +133,7 @@ def verify_oracle_bundle(
     elif all(status is False for status in statuses) and all(
         tick.get("source_observation_ids") for tick in ticks
     ):
-        data_status = "PERMISSIONED_RECOVERY_OBSERVATIONS"
+        data_status = "REVIEWED_RECOVERY_OBSERVATIONS"
     elif all(status is False for status in statuses):
         data_status = "UNVERIFIED_OBSERVED_DATA"
     else:

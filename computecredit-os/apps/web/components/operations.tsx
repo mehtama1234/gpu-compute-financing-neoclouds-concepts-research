@@ -571,7 +571,7 @@ function oracleDataStatus(ticks: Tick[]) {
   if (labels.size > 1) return "MIXED DATA · REVIEW SOURCES";
   if (labels.has(true)) return "SYNTHETIC SCENARIO";
   if (ticks.every((tick) => !!tick.source_observation_ids?.length))
-    return "PERMISSIONED RECOVERY OBSERVATIONS";
+    return "REVIEWED RECOVERY OBSERVATIONS";
   return "UNVERIFIED OBSERVED DATA";
 }
 export function Oracle({ d }: { d: Deal }) {
