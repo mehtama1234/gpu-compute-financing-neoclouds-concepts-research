@@ -2,8 +2,6 @@ from datetime import datetime, timezone, timedelta
 from copy import deepcopy
 from hashlib import sha256
 from test_facility import facility, instruction
-from packages.reviewer.verify import verify
-from apps.api.draws import canonical
 import pytest
 
 
@@ -113,6 +111,8 @@ def plan_input(deadline):
 
 
 def test_deadline_resolution(client, monkeypatch):
+    from packages.reviewer.verify import verify
+    from apps.api.draws import canonical
     from apps.api import facility as facility_api, holds, draws, facility_file
 
     base, route, day = seed_holds(client)
