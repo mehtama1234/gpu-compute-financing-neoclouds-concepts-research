@@ -394,7 +394,11 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
     for path, operations in app.openapi()["paths"].items():
         if "post" in operations:
             assert roles_for_write(path) is not None, path
-        if "get" in operations and path not in {"/health", "/api/v1/health"}:
+        if "get" in operations and path not in {
+            "/health",
+            "/api/v1/health",
+            "/health/ready",
+        }:
             assert roles_for_read(path) is not None, path
     assert roles_for_write("/api/v1/unregistered/write") is None
     assert roles_for_read("/api/v1/unregistered/read") is None
