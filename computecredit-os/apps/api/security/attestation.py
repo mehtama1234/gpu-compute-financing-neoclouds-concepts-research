@@ -29,7 +29,17 @@ def _signing_key(role: str = "credit_officer") -> Ed25519PrivateKey:
     if not raw_hex and role == "credit_officer":
         raw_hex = os.getenv("ATTESTATION_PRIVATE_KEY_HEX", "").strip()
     if raw_hex:
-        return Ed25519PrivateKey.from_private_bytes(bytes.fromhex(raw_hex))
+        try:
+            key_bytes = bytes.fromhex(raw_hex)
+            return Ed25519PrivateKey.from_private_bytes(key_bytes)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX must contain a valid Ed25519 private key"
+            ) from exc
+    if os.getenv("COMPUTECREDIT_MODE") == "production":
+        raise RuntimeError(
+            f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX is required in production"
+        )
     return Ed25519PrivateKey.generate()
 
 

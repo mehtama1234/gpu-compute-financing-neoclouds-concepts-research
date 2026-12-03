@@ -77,3 +77,35 @@ def test_ed25519_attestation_blocks_recomputed_sha256_forgery_and_rogue_keys(cli
     forged_pkg["sha256"] = sha256(canonical(forged_pkg["record"])).hexdigest()
     with pytest.raises(ValueError, match="Attestation digest mismatch"):
         verify_abs_package(forged_pkg, trusted_pubkeys=trusted)
+
+
+def test_production_signing_requires_configured_role_keys(monkeypatch):
+    from apps.api.security.attestation import _signing_key
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    for role in ("credit_officer", "collateral_agent", "trustee"):
+        monkeypatch.delenv(f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX", raising=False)
+    monkeypatch.delenv("ATTESTATION_PRIVATE_KEY_HEX", raising=False)
+    _signing_key.cache_clear()
+    try:
+        for role in ("credit_officer", "collateral_agent", "trustee"):
+            with pytest.raises(RuntimeError, match="required in production"):
+                _signing_key(role)
+    finally:
+        _signing_key.cache_clear()
+
+
+def test_nonproduction_signing_can_generate_demo_role_keys(monkeypatch):
+    from apps.api.security.attestation import _signing_key
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "demo")
+    for role in ("credit_officer", "collateral_agent", "trustee"):
+        monkeypatch.delenv(f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX", raising=False)
+    monkeypatch.delenv("ATTESTATION_PRIVATE_KEY_HEX", raising=False)
+    _signing_key.cache_clear()
+    try:
+        assert _signing_key("credit_officer") is not None
+        assert _signing_key("collateral_agent") is not None
+        assert _signing_key("trustee") is not None
+    finally:
+        _signing_key.cache_clear()
