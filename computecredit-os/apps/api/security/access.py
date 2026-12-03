@@ -211,6 +211,15 @@ class WorkspaceAccess:
                 allowed is None or role not in allowed
             ):
                 status = 403
+        if (
+            role
+            and scope["type"] == "http"
+            and scope["path"].startswith("/api/v1/")
+            and method not in _WRITE_METHODS | {"GET", "HEAD"}
+        ):
+            # Unknown verbs must not become authorized implicitly if a route
+            # is added before its method-specific policy is reviewed.
+            status = 403
         if role and is_socket and scope["path"].startswith("/api/v1/"):
             allowed = roles_for_websocket(scope["path"])
             if allowed is None or role not in allowed:
