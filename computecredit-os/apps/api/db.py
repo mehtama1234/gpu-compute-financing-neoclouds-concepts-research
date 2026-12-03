@@ -205,6 +205,11 @@ class DrawGateSnapshot(Linked):
     __table_args__ = (UniqueConstraint("deal_id", "reference"),)
 
 
+class AbsPool(Record):
+    __tablename__ = "abs_pools"
+    reference = Column(String(160), nullable=False, unique=True)
+
+
 async def db():
     async with Session() as session:
         async with session.begin():

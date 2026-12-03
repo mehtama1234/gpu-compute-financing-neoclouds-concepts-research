@@ -14,6 +14,7 @@ from . import (
     oracle,
     radar,
     recovery,
+    securitization,
 )
 import os
 from .security.access import WorkspaceAccess
@@ -42,6 +43,7 @@ for module in (
     radar,
     recovery,
     oracle,
+    securitization,
 ):
     app.include_router(module.router, prefix="/api/v1")
 

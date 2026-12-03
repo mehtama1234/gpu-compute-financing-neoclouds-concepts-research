@@ -44,21 +44,40 @@ type Exposure = {
   }[];
 };
 
+type AbsPool = {
+  id: string;
+  reference: string;
+  total_pool_cents: number;
+  rvi_floor_cents: number;
+  super_senior_loss_cents: number;
+  indicative_senior_tier: string;
+  tranches: {
+    name: string;
+    share_pct: number;
+    principal_cents: number;
+    loss_cents: number;
+    recovery_pct: number;
+  }[];
+};
+
 export function CreditControls({ d }: { d: Deal }) {
   const [remarks, setRemarks] = useState<Remark[]>([]);
   const [gates, setGates] = useState<Gate[]>([]);
   const [exposure, setExposure] = useState<Exposure | null>(null);
+  const [pools, setPools] = useState<AbsPool[]>([]);
   const { run, error } = useError();
 
   async function refresh() {
-    const [r, g, e] = await Promise.all([
+    const [r, g, e, p] = await Promise.all([
       api(`/deals/${d.id}/collateral-remarks`),
       api(`/radar/${d.id}/draw-gates`),
       api(`/deals/${d.id}/exposure`),
+      api(`/portfolio/abs-pools`),
     ]);
     setRemarks(r);
     setGates(g);
     setExposure(e);
+    setPools(p);
   }
 
   useEffect(() => {
@@ -174,6 +193,38 @@ export function CreditControls({ d }: { d: Deal }) {
               </p>
             ))}
           </>
+        )}
+      </div>
+
+      <div className="panel">
+        <h2>Multi-facility GPU ABS waterfall</h2>
+        {pools.length === 0 ? (
+          <p className="muted">
+            No securitized GPU ABS pools recorded yet. Pool 2+ facilities via
+            /api/v1/portfolio/abs-pools to model an RVI-floored super-senior
+            tranche.
+          </p>
+        ) : (
+          pools.map((p) => (
+            <div key={p.id} style={{ marginBottom: 10 }}>
+              <div className="row between">
+                <strong>{p.reference}</strong>
+                <Pill
+                  value={p.super_senior_loss_cents === 0 ? "PASS" : "BLOCKER"}
+                />
+              </div>
+              <p className="muted">
+                Pool {usd(p.total_pool_cents)} · RVI floor{" "}
+                {usd(p.rvi_floor_cents)} · {p.indicative_senior_tier}
+              </p>
+              {p.tranches.map((t) => (
+                <p key={t.name} className="muted">
+                  {t.name} ({t.share_pct}%): {usd(t.principal_cents)} · Loss{" "}
+                  {usd(t.loss_cents)} ({t.recovery_pct}% recovery)
+                </p>
+              ))}
+            </div>
+          ))
         )}
       </div>
     </div>
