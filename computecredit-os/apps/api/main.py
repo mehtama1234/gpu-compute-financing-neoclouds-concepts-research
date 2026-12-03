@@ -17,6 +17,7 @@ from . import (
     radar,
     recovery,
     securitization,
+    step_in_readiness,
     stress_engine,
 )
 import os
@@ -51,6 +52,7 @@ for module in (
     recovery,
     oracle,
     securitization,
+    step_in_readiness,
     stress_engine,
 ):
     app.include_router(module.router, prefix="/api/v1")

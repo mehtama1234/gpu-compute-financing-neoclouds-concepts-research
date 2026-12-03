@@ -108,6 +108,35 @@ async def indices(family: Family, sku: str, s: AsyncSession = Depends(db)):
     ]
 
 
+@router.get("/indices/{family}/{sku}/signed-bundle")
+async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depends(db)):
+    from .draws import canonical
+    from .security.attestation import sign_digest
+
+    ticks = [
+        dict(day=p.day, **p.data)
+        for p in await s.scalars(
+            select(Print)
+            .where(Print.family == family, Print.sku == sku)
+            .order_by(Print.day)
+        )
+    ]
+    record = {
+        "format": "computecredit-oracle-index/1",
+        "family": family,
+        "sku": sku,
+        "tick_count": len(ticks),
+        "ticks": ticks,
+    }
+    digest = sha256(canonical(record)).hexdigest()
+    attestation = sign_digest(digest, role="trustee")
+    return {
+        "record": record,
+        "sha256": digest,
+        "attestation": attestation,
+    }
+
+
 class Quote(RequestModel):
     deal_id: str
     product: Literal["RVI", "Compute Default Protection", "All-Risk EDP"]

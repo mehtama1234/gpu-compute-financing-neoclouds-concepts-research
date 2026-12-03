@@ -73,26 +73,38 @@ type RoleKey = {
   algorithm: string;
 };
 
+type StepInReadiness = {
+  readiness_score_pct: number;
+  ready_rails: number;
+  total_rails: number;
+  closing_gate: "PASS" | "HOLD";
+  abs_eligible: boolean;
+  rails: { rail: string; label: string; status: string; detail: string }[];
+};
+
 export function InstitutionalControls({ d }: { d: Deal }) {
   const [breaches, setBreaches] = useState<BreachNotice[]>([]);
   const [presets, setPresets] = useState<StressPreset[]>([]);
   const [stress, setStress] = useState<StressResult | null>(null);
   const [files, setFiles] = useState<SealedFileMeta[]>([]);
   const [keys, setKeys] = useState<RoleKey[]>([]);
+  const [stepIn, setStepIn] = useState<StepInReadiness | null>(null);
   const [cosignStatus, setCosignStatus] = useState<Record<string, string>>({});
   const { run, error } = useError();
 
   async function refresh() {
-    const [b, p, f, k] = await Promise.all([
+    const [b, p, f, k, si] = await Promise.all([
       api(`/deals/${d.id}/covenants/breaches`),
       api(`/portfolio/stress-test/presets`),
       api(`/deals/${d.id}/facility-files`),
       api(`/attestations/public-keys`),
+      api(`/deals/${d.id}/step-in/readiness`),
     ]);
     setBreaches(b);
     setPresets(p);
     setFiles(f);
     setKeys(k.keys ?? []);
+    setStepIn(si);
   }
 
   useEffect(() => {
@@ -357,6 +369,78 @@ export function InstitutionalControls({ d }: { d: Deal }) {
               </div>
             ))}
           </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <div className="row between">
+          <h2>72-hour step-in &amp; risk-transfer desk</h2>
+          {stepIn && (
+            <Pill value={stepIn.abs_eligible ? "PASS" : "BLOCKER"} />
+          )}
+        </div>
+        {stepIn ? (
+          <>
+            <p className="muted">
+              Readiness: {stepIn.ready_rails}/{stepIn.total_rails} rails (
+              {stepIn.readiness_score_pct}%) · Closing gate:{" "}
+              <strong>{stepIn.closing_gate}</strong>
+            </p>
+            {stepIn.rails.map((r) => (
+              <div
+                key={r.rail}
+                className="row between"
+                style={{ marginBottom: 4 }}
+              >
+                <span className="muted">{r.label}</span>
+                <Pill value={r.status === "READY" ? "PASS" : "WARNING"} />
+              </div>
+            ))}
+            <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  void run(async () => {
+                    await api(`/deals/${d.id}/step-in/backup-operator`, {
+                      operator_name: "Apex Cluster Ops",
+                      takeover_window_hours: 48,
+                      sla_days: 45,
+                      monthly_standby_fee_cents: 3_500_000,
+                      bis_nist_cleared: true,
+                      evidence_reference: `SLA-${new Date().toISOString().slice(0, 10)}`,
+                    });
+                    await refresh();
+                  })
+                }
+              >
+                Register 48h backup operator
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  void run(async () => {
+                    await api(`/deals/${d.id}/step-in/bind-policy`, {
+                      product: "RVI",
+                      insurer_name: "Zurich Specialty RVI",
+                      insurer_rating: "AA-",
+                      vendor_affiliated: false,
+                      attachment_cents: 0,
+                      limit_cents: 1_500_000_000,
+                      insured_value_cents: 4_000_000_000,
+                      annual_premium_bps: 185,
+                      tria_included: true,
+                      policy_reference: `RVI-${new Date().toISOString().slice(0, 19)}`,
+                    });
+                    await refresh();
+                  })
+                }
+              >
+                Bind non-captive RVI
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="muted">Loading step-in readiness rails...</p>
         )}
       </div>
     </div>
