@@ -44,6 +44,8 @@ For each decision, preserve a stable facility and asset identity; request and po
 
 A servicing repayment posting is a ledger assertion, not proof of cash settlement. Before admitting it as ABS cash, require a unique receipt reference linked to the posting, exact settled amount and date, source identity and authority, a retained digest of the source record, and independent verification. Bind the source manifest into the remittance hash chain and verify that its amounts sum to collected cash. Preserve unmatched, stale, self-reported, and legacy events as unverified. The current prototype has no source integration or review workflow that can meet this contract, so its collector must continue excluding those repayments.
 
+Have offline package verification report content integrity, signature validity, and signer trust separately. A self-declared public key can validate a signature mathematically but must not establish signer trust; trusted keys must come from an independent trust bundle.
+
 Keep evidence classes distinct throughout storage, UI, API, and exports:
 
 - **Observed and authorized:** partner or transaction evidence with documented purpose, access, retention, and reuse rights.

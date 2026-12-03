@@ -110,8 +110,18 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
 
     # 5. Export sealed computecredit-abs-trustee/1 Investor Package & verify offline!
     pkg = client.get(remit_base + "/investor-package").json()
-    summary = verify_abs_package(pkg)
+    untrusted_summary = verify_abs_package(pkg)
+    assert untrusted_summary["integrity_verified"] is True
+    assert untrusted_summary["signature_verified"] is True
+    assert untrusted_summary["signer_trust_established"] is False
+    assert untrusted_summary["verified"] is False
+    trusted = {
+        key["public_key_hex"]
+        for key in client.get("/api/v1/attestations/public-keys").json()["keys"]
+    }
+    summary = verify_abs_package(pkg, trusted_pubkeys=trusted)
     assert summary["verified"] is True
+    assert summary["signer_trust_established"] is True
     assert summary["periods_verified"] == 2
     assert summary["receipts_reconciled"] == 0
     assert summary["cash_source_manifests_bound"] == 2

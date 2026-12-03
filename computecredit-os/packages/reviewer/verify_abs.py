@@ -1,11 +1,12 @@
-"""Offline independent verifier for sealed computecredit-abs-trustee/1 investor packages.
+"""Offline verifier for sealed computecredit-abs-trustee/1 investor packages.
 
-Usage: python -m packages.reviewer.verify_abs PACKAGE.json
+Without an independent trust bundle, the CLI reports structural integrity but
+does not claim signer trust. Supply one with --trusted-public-keys to verify it.
 """
 
 import hashlib
+import argparse
 import json
-import sys
 from pathlib import Path
 
 from apps.api.abs_trustee import verify_remittance_chain
@@ -19,6 +20,10 @@ def verify_abs_package(
     require_quorum: bool = False,
     required_roles: set[str] | None = None,
 ) -> dict:
+    if (
+        require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
+    ) and trusted_pubkeys is None:
+        raise ValueError("Trusted public keys are required to verify signer quorum")
     record = pkg["record"]
     if pkg["sha256"] != hashlib.sha256(canonical(record)).hexdigest():
         raise ValueError("ABS investor package digest differs")
@@ -77,6 +82,11 @@ def verify_abs_package(
     elif trusted_pubkeys is not None:
         raise ValueError("Missing Ed25519 attestation")
 
+    integrity_verified = True
+    signature_verified = bool(verified_attestations)
+    trust_established = signature_verified and trusted_pubkeys is not None
+    verification_complete = integrity_verified and trust_established
+
     if require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL":
         from apps.api.security.attestation import verify_quorum
 
@@ -94,7 +104,10 @@ def verify_abs_package(
         )
 
     return dict(
-        verified=True,
+        verified=verification_complete,
+        integrity_verified=integrity_verified,
+        signature_verified=signature_verified,
+        signer_trust_established=trust_established,
         format=record["format"],
         pool=pool_check["reference"],
         periods_verified=chain_check["periods_verified"],
@@ -113,9 +126,41 @@ def verify_abs_package(
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Verify an ABS investor package")
+    parser.add_argument("package", type=Path)
+    parser.add_argument(
+        "--trusted-public-keys",
+        type=Path,
+        help="JSON trust bundle containing public_key_hex values from an independent source",
+    )
+    parser.add_argument(
+        "--require-quorum",
+        action="store_true",
+        help="Require a trusted multi-signer quorum",
+    )
+    args = parser.parse_args()
+    trusted_pubkeys = None
+    if args.trusted_public_keys:
+        trust_bundle = json.loads(
+            args.trusted_public_keys.read_text(encoding="utf-8")
+        )
+        keys = (
+            trust_bundle.get("keys", [])
+            if isinstance(trust_bundle, dict)
+            else trust_bundle
+        )
+        if not isinstance(keys, list) or not keys:
+            raise ValueError("Trusted public key bundle must contain a nonempty keys list")
+        trusted_pubkeys = {
+            item if isinstance(item, str) else item["public_key_hex"] for item in keys
+        }
     print(
         json.dumps(
-            verify_abs_package(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))),
+            verify_abs_package(
+                json.loads(args.package.read_text(encoding="utf-8")),
+                trusted_pubkeys=trusted_pubkeys,
+                require_quorum=args.require_quorum,
+            ),
             indent=2,
         )
     )
