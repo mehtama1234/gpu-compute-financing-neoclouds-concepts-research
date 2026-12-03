@@ -560,7 +560,20 @@ type Tick = {
   value: number;
   max_share_pct: number;
   participants: number;
+  synthetic?: boolean;
+  source_observation_ids?: string[];
 };
+function oracleDataStatus(ticks: Tick[]) {
+  if (!ticks.length) return "NO PRINTS";
+  if (ticks.some((tick) => typeof tick.synthetic !== "boolean"))
+    return "UNCLASSIFIED LEGACY DATA";
+  const labels = new Set(ticks.map((tick) => tick.synthetic));
+  if (labels.size > 1) return "MIXED DATA · REVIEW SOURCES";
+  if (labels.has(true)) return "SYNTHETIC SCENARIO";
+  if (ticks.every((tick) => !!tick.source_observation_ids?.length))
+    return "PERMISSIONED RECOVERY OBSERVATIONS";
+  return "UNVERIFIED OBSERVED DATA";
+}
 export function Oracle({ d }: { d: Deal }) {
   const [rental, rent] = useState<Tick[]>([]),
     [resale, sell] = useState<Tick[]>([]),
@@ -612,7 +625,9 @@ export function Oracle({ d }: { d: Deal }) {
       <div className="grid">
         <section className="panel">
           <h2>Rental & resale divergence</h2>
-          <p>H100 · first observation = 100 · simulated prints</p>
+          <p>H100 · first observation = 100</p>
+          <p>Rental source status: {oracleDataStatus(rental)}</p>
+          <p>Resale source status: {oracleDataStatus(resale)}</p>
           <Chart rows={rows} keys={["rental", "resale"]} x="day" />
           <p>
             {rental.at(-1)?.participants || 0} rental participants · 3-day VWAP

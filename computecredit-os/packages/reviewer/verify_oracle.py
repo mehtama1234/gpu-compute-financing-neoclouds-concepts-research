@@ -13,10 +13,7 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _validate_recovery_provenance(tick: dict, idx: int) -> None:
-    if not any(
-        key in tick
-        for key in ("synthetic", "source_observation_ids", "source_reviews")
-    ):
+    if not any(key in tick for key in ("source_observation_ids", "source_reviews")):
         return
     observations = tick.get("source_observation_ids")
     reviews = tick.get("source_reviews")
@@ -101,6 +98,12 @@ def verify_oracle_bundle(
     for idx, tick in enumerate(ticks):
         if not isinstance(tick, dict):
             raise ValueError(f"Invalid oracle tick {idx}")
+        if "synthetic" in tick and not isinstance(tick["synthetic"], bool):
+            raise ValueError(f"Oracle tick {idx} has an invalid synthetic status")
+        if tick.get("synthetic") is False and "source_observation_ids" not in tick:
+            raise ValueError(
+                f"Oracle tick {idx} claims observed data without reviewed source observations"
+            )
         _validate_recovery_provenance(tick, idx)
         if not tick.get("locked"):
             raise ValueError(f"Oracle tick {idx} is not first-print locked")
@@ -120,10 +123,26 @@ def verify_oracle_bundle(
     att_result = verify_attestation(
         expected, attestation, trusted_pubkeys=trusted_pubkeys
     )
+    statuses = [tick.get("synthetic") for tick in ticks]
+    if not ticks:
+        data_status = "NO_TICKS"
+    elif any(status is None for status in statuses):
+        data_status = "UNCLASSIFIED_LEGACY_DATA"
+    elif all(status is True for status in statuses):
+        data_status = "SYNTHETIC_SCENARIO"
+    elif all(status is False for status in statuses) and all(
+        tick.get("source_observation_ids") for tick in ticks
+    ):
+        data_status = "PERMISSIONED_RECOVERY_OBSERVATIONS"
+    elif all(status is False for status in statuses):
+        data_status = "UNVERIFIED_OBSERVED_DATA"
+    else:
+        data_status = "MIXED_DATA"
     return {
         "family": record["family"],
         "sku": record["sku"],
         "tick_count": len(ticks),
+        "data_status": data_status,
         "sha256": expected,
         "attestation": att_result,
     }

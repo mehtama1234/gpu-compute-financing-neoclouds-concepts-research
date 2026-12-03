@@ -5,7 +5,7 @@ from hashlib import sha256
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from .schema import RequestModel
-from pydantic import Field, PositiveFloat
+from pydantic import Field, PositiveFloat, StrictBool
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,6 +50,7 @@ class Window(RequestModel):
     sku: str = Field(min_length=1, max_length=50)
     day: date
     trades: list[Trade] = Field(min_length=1, max_length=50000)
+    synthetic: StrictBool
 
 
 class RecoveryObservationInput(RequestModel):
@@ -357,7 +358,13 @@ async def settle_recovery_observations(
                 sku=observation.sku,
             )
         )
-    window = Window(family="resale_ltv", sku=body.sku, day=body.day, trades=trades)
+    window = Window(
+        family="resale_ltv",
+        sku=body.sku,
+        day=body.day,
+        trades=trades,
+        synthetic=observations[0].synthetic,
+    )
     result = settle(window)
     result["synthetic"] = observations[0].synthetic
     result["source_observation_ids"] = sorted(body.observation_ids)
@@ -439,12 +446,18 @@ def settle(b):
         window_days=3,
         max_share_pct=float(max(weights.values()) * 100),
         locked=True,
+        synthetic=b.synthetic,
         manifest=sha256(b.model_dump_json().encode()).hexdigest(),
     )
 
 
 @router.post("/ticks", status_code=201)
 async def tick(b: Window, s: AsyncSession = Depends(db)):
+    if not b.synthetic:
+        raise HTTPException(
+            422,
+            "Observed trade windows require a permissioned, independently reviewed ingestion path; only synthetic windows are supported here",
+        )
     if b.day >= datetime.now(timezone.utc).date():
         raise HTTPException(422, "Settlement window must have closed")
     result = settle(b)

@@ -157,7 +157,13 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
     bundle = client.get(
         "/api/v1/oracle/indices/resale_ltv/H100/signed-bundle"
     ).json()
-    assert verify_oracle_bundle(bundle, trusted_pubkeys=trusted)["attestation"]["verified"]
+    verified_index = verify_oracle_bundle(bundle, trusted_pubkeys=trusted)
+    assert verified_index["attestation"]["verified"]
+    assert verified_index["data_status"] == (
+        "SYNTHETIC_SCENARIO"
+        if synthetic
+        else "MIXED_DATA"
+    )
     witness_url = (
         f"/api/v1/oracle/indices/resale_ltv/H100/recovery-witness/{settlement_day}"
     )

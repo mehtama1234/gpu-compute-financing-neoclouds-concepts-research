@@ -32,7 +32,7 @@ def _seed_locked_oracle_print(client, family: str, sku: str, day: str, price: fl
         )
     res = client.post(
         "/api/v1/oracle/ticks",
-        json=dict(family=family, sku=sku, day=day, trades=trades),
+        json=dict(family=family, sku=sku, day=day, trades=trades, synthetic=True),
     )
     assert res.status_code == 201, res.text
     return res.json()

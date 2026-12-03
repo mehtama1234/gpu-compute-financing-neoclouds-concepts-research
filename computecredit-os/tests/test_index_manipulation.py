@@ -10,6 +10,7 @@ def trades():
         "family": "rental_dscr",
         "sku": "TEST",
         "day": str(day),
+        "synthetic": True,
         "trades": [
             dict(
                 reference=str(i),
@@ -35,13 +36,25 @@ def test_attack():
 
 def test_first_print_and_families(client):
     b = trades()
-    assert client.post("/api/v1/oracle/ticks", json=b).status_code == 201
+    response = client.post("/api/v1/oracle/ticks", json=b)
+    assert response.status_code == 201
+    assert response.json()["synthetic"] is True
     b["trades"][0]["price"] = 99
     assert client.post("/api/v1/oracle/ticks", json=b).status_code == 409
     assert client.get("/api/v1/oracle/indices/resale_ltv/TEST").json() == []
     assert (
         client.get("/api/v1/oracle/indices/rental_dscr/TEST").json()[0]["value"] == 3.06
     )
+
+
+def test_observed_trade_windows_are_rejected_without_reviewed_ingestion(client):
+    body = trades()
+    body.pop("synthetic")
+    assert client.post("/api/v1/oracle/ticks", json=body).status_code == 422
+    body["synthetic"] = False
+    response = client.post("/api/v1/oracle/ticks", json=body)
+    assert response.status_code == 422
+    assert "permissioned, independently reviewed" in response.json()["detail"]
 
 
 def test_thin_and_mixed():

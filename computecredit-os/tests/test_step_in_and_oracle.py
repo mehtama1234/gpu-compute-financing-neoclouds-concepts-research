@@ -7,7 +7,7 @@ import json
 import pytest
 
 from apps.api.draws import canonical
-from apps.api.security.attestation import verify_attestation
+from apps.api.security.attestation import sign_digest, verify_attestation
 from packages.reviewer.verify_oracle import verify_oracle_bundle
 
 
@@ -174,6 +174,7 @@ def test_signed_oracle_index_bundle_offline_verification_and_tamper_rejection(cl
             sku="B200-SIGNED",
             day=day.isoformat(),
             trades=trades,
+            synthetic=True,
         ),
     )
     assert tick_res.status_code == 201, tick_res.text
@@ -187,8 +188,24 @@ def test_signed_oracle_index_bundle_offline_verification_and_tamper_rejection(cl
     assert verified["family"] == "rental_dscr"
     assert verified["sku"] == "B200-SIGNED"
     assert verified["tick_count"] == 1
+    assert verified["data_status"] == "SYNTHETIC_SCENARIO"
     assert verified["attestation"]["verified"] is True
     assert verified["attestation"]["signer_role"] == "trustee"
+
+    legacy = deepcopy(bundle)
+    legacy["record"]["ticks"][0].pop("synthetic")
+    legacy["sha256"] = sha256(canonical(legacy["record"])).hexdigest()
+    legacy["attestation"] = sign_digest(legacy["sha256"], "trustee")
+    assert verify_oracle_bundle(legacy, trusted_pubkeys=trusted)["data_status"] == (
+        "UNCLASSIFIED_LEGACY_DATA"
+    )
+
+    mislabeled = deepcopy(bundle)
+    mislabeled["record"]["ticks"][0]["synthetic"] = False
+    mislabeled["sha256"] = sha256(canonical(mislabeled["record"])).hexdigest()
+    mislabeled["attestation"] = sign_digest(mislabeled["sha256"], "trustee")
+    with pytest.raises(ValueError, match="without reviewed source observations"):
+        verify_oracle_bundle(mislabeled, trusted_pubkeys=trusted)
 
     # Tamper test: mutating index value + recomputing sha256 MUST be rejected by Ed25519!
     forged = deepcopy(bundle)
