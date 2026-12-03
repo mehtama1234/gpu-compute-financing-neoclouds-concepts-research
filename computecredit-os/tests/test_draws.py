@@ -21,6 +21,11 @@ def test_saved_draw_and_executed_amendment(client):
         75_000_000,
     ]
     assert [r["call"] for r in original["racks"]] == ["FUND", "HOLD"]
+    (conflict,) = original["racks"][1]["conflicts"]
+    assert conflict["rule"] == "executed_cutoff_governs"
+    assert [s["claim"] for s in conflict["competing"]] == ["2026-12-15"]
+    assert conflict["governing"][0]["claim"].startswith("2026-11-30")
+    assert conflict["governing"][0]["id"] != conflict["competing"][0]["id"]
     sources = {s["id"]: s for s in original["evidence"]}
     for rack in original["racks"]:
         for check in rack["checks"]:
@@ -118,6 +123,21 @@ def test_policy_boundaries():
             "hold_cents"
         ]
         == 37
+    )
+    conflicting = evaluate(req, docs + [accepted, source("acceptance", "2020-04-02")])[
+        "racks"
+    ][0]["conflicts"]
+    tie = next(c for c in conflicting if c["rule"] == "same_issue_unresolved")
+    assert not tie["governing"] and len(tie["competing"]) == 2
+    older = dict(superseded, issued_on="2020-04-01")
+    newer = evaluate(req, docs + [older])["racks"][0]["conflicts"][0]
+    assert (
+        newer["rule"] == "latest_issue_governs"
+        and newer["competing"][0]["id"] == older["id"]
+    )
+    actual = evaluate(req, docs + [older, accepted])["racks"][0]["conflicts"][0]
+    assert (
+        actual["rule"] == "actual_acceptance_governs" and len(actual["competing"]) == 2
     )
     docs[0]["milestone"] = "shipment"
     docs[2]["fact_date"] = "2020-04-04"

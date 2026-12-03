@@ -20,7 +20,11 @@ def statement(ref, csv):
 def test_facility_file_reconciles_and_escalates(client):
     base, _, url, _ = reserved_draw(client)
     raw = b"\xef\xbb\xbfCustomer pays monthly."
-    client.post(base+"/ingest-documents", data={"kind":"offtake"}, files={"file":("order.txt",raw,"text/plain")}).raise_for_status()
+    client.post(
+        base + "/ingest-documents",
+        data={"kind": "offtake"},
+        files={"file": ("order.txt", raw, "text/plain")},
+    ).raise_for_status()
     for action, amount, ref in [
         ("book", 4000, "advance"),
         ("release", 2000, "release"),
@@ -98,7 +102,10 @@ def test_facility_file_reconciles_and_escalates(client):
     path = files + "/" + saved.json()["id"]
     packet = client.get(path).json()
     source = packet["record"]["underwriting"][0]
-    assert source["digest"] == sha256(raw).hexdigest() and source["text_sha256"] != source["digest"]
+    assert (
+        source["digest"] == sha256(raw).hexdigest()
+        and source["text_sha256"] != source["digest"]
+    )
     assert verify(packet)["available_cents"] == 3500
     other = facility(client)
     assert client.get(path.replace(base, other)).status_code == 404
@@ -154,3 +161,76 @@ def test_wrong_action_and_empty_period(client):
     )
     client.post(base + "/statements", json=d).raise_for_status()
     assert client.get(base + "/statements").json()[0]["lines"] == []
+
+
+@pytest.mark.parametrize("origin", ["opening", "reservation"])
+def test_replay_mica_encumbrance_conflict(client, origin):
+    from test_facility import draw, opening, instruction
+
+    base = facility(client)
+    op = opening()
+    op["encumbered_racks"] = ["M1"] if origin == "opening" else []
+    client.post(base + "/facility-opening", json=op).raise_for_status()
+    if origin == "reservation":
+        prior = draw(client, base, "Prior", [("M1", 5000)])
+        client.post(
+            prior, json=instruction(client.get(prior).json())
+        ).raise_for_status()
+    claim = client.post(
+        base + "/draw-evidence",
+        json=dict(
+            kind="borrower_schedule_free",
+            rack="M1",
+            order="ORDER",
+            fact_date="2020-01-15",
+            issued_on="2020-01-15",
+            available_on="2020-01-15",
+            title="Borrower inventory",
+            issuer="Borrower",
+            text="Row M1: unencumbered",
+            excerpt="M1: unencumbered",
+        ),
+    )
+    claim.raise_for_status()
+    url = draw(client, base, "Mica dispute", [("M1", 8000)])
+    preview = client.get(url).json()
+    line = preview["racks"][0]
+    assert line["held_cents"] == 8000 and line["approved_cents"] == 0
+    assert line["blockers"] == [
+        "Active encumbrance",
+        "Insufficient whole-rack capacity",
+    ]
+    (conflict,) = line["conflicts"]
+    (source,) = conflict["governing"]
+    assert source["id"] == (
+        "opening/" + base.split("/")[-1]
+        if origin == "opening"
+        else "authorization/" + prior.split("/")[-2] + "/M1"
+    )
+    (competing,) = conflict["competing"]
+    assert (
+        competing["id"] == claim.json()["id"]
+        and competing["excerpt"] == "M1: unencumbered"
+    )
+    client.post(url, json=instruction(preview)).raise_for_status()
+    files = base + "/facility-files"
+    frozen = client.post(files, json={}).json()["id"]
+    packet = client.get(files + "/" + frozen).json()
+    verify(packet)
+    auth = next(
+        a
+        for a in packet["record"]["authorizations"]
+        if a["review_id"] == url.split("/")[-2]
+    )
+    auth["racks"][0]["conflicts"][0]["governing"][0]["id"] = "wrong-source"
+    packet["sha256"] = sha256(canonical(packet["record"])).hexdigest()
+    with pytest.raises(ValueError, match="Authorization source attribution differs"):
+        verify(packet)
+
+
+def test_original_v1_packet_digest_replays():
+    import json
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures" / "legacy-rack-draw-v1.json"
+    assert verify(json.loads(fixture.read_text()))["draws"] == 1

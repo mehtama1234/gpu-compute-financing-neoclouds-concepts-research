@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 from apps.api.draws import canonical
 from apps.api.reconciliation import parse_statement, reconcile
-from packages.draw_policy.review import DrawRequest, evaluate
+from packages.draw_policy.review import DrawRequest, evaluate, POLICY
+from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 
 
 def require(ok, message):
@@ -69,8 +70,27 @@ def replay_ledger(record, reviews):
             used = initial | {
                 key[1].casefold() for key, b in positions.items() if b[0] or b[1]
             }
+            proposed_remaining = available
+            origins = encumbrance_sources(
+                record["facility"]["id"],
+                opening,
+                {k: (b[0], b[1]) for k, b in positions.items()},
+            )
             for call, line in zip(draw["racks"], item["racks"]):
                 amount = call["requested_cents"]
+                if draw["policy"] == POLICY:
+                    # Officer hold-all changes final allocations, but the saved policy preview used its proposed allocation order.
+                    attribution = facility_attribution(
+                        call,
+                        origins.get(call["rack"].casefold(), []),
+                        proposed_remaining,
+                    )
+                    require(
+                        all(line.get(k) == v for k, v in attribution.items()),
+                        "Authorization source attribution differs",
+                    )
+                    if not attribution["blockers"]:
+                        proposed_remaining -= amount
                 qualifies = (
                     call["call"] == "FUND"
                     and call["rack"].casefold() not in used
@@ -165,7 +185,7 @@ def verify(file):
                 for line in d["racks"]
             ],
         )
-        result = evaluate(req, d["evidence"])
+        result = evaluate(req, d["evidence"], policy=d["policy"])
         core = {k: v for k, v in result.items() if k != "evidence"}
         core.update(
             deal_id=r["facility"]["id"],

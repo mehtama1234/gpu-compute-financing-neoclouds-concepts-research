@@ -2,6 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import RackServicing from "./rack-servicing";
 import { usd, readCents } from "./credit-money";
+import { SourceConflicts, type Conflict } from "./source-conflicts";
 import { api } from "./api";
 
 type Position = {
@@ -17,6 +18,8 @@ type Line = {
   approved_cents: number;
   held_cents: number;
   reason: string;
+  blockers?: string[];
+  conflicts?: Conflict[];
 };
 type Decision = {
   status: "preview" | "recorded";
@@ -221,7 +224,13 @@ export default function FacilityAuthorization({
                   <th scope="row">{x.rack}</th>
                   <td>{usd(x.approved_cents)}</td>
                   <td>{usd(x.held_cents)}</td>
-                  <td>{x.reason}</td>
+                  <td>
+                    {x.reason}
+                    {!!x.blockers?.length && (
+                      <p>Policy conditions: {x.blockers.join(" · ")}</p>
+                    )}
+                    <SourceConflicts items={x.conflicts} />
+                  </td>
                 </tr>
               ))}
             </tbody>

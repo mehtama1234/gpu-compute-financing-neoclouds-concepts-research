@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, FormEvent } from "react";
+import { SourceConflicts, type Conflict } from "./source-conflicts";
 import { api, Deal } from "./api";
 import FacilityAuthorization from "./facility-authorization";
 import { Metric } from "./shared";
@@ -11,7 +12,11 @@ type Check = {
   reason: string;
   evidence_ids: string[];
 };
-type Rack = Line & { call: "FUND" | "HOLD"; checks: Check[] };
+type Rack = Line & {
+  call: "FUND" | "HOLD";
+  checks: Check[];
+  conflicts?: Conflict[];
+};
 type Summary = {
   id: string;
   reference: string;
@@ -45,6 +50,7 @@ const kinds: Record<string, string> = {
   signed_order: "Executed order",
   signed_extension: "Executed extension",
   extension_email: "Extension correspondence",
+  borrower_schedule_free: "Borrower schedule reporting rack free",
   shipment: "OEM shipment receipt",
   site_schedule: "Site ready-for-service forecast",
   acceptance: "Customer acceptance",
@@ -368,6 +374,7 @@ export function DrawReview({ deal }: { deal: Deal }) {
                     signed_order: "Signed cutoff",
                     signed_extension: "Amended cutoff",
                     extension_email: "Proposed cutoff",
+                    borrower_schedule_free: "Borrower status date",
                     shipment: "Actual shipment date",
                     site_schedule: "Forecast RFS date",
                     acceptance: "Actual acceptance date",
@@ -476,6 +483,9 @@ export function DrawReview({ deal }: { deal: Deal }) {
                         </span>
                       </td>
                       <td>
+                        {!!r.conflicts?.length && (
+                          <strong>Conflicting sources · </strong>
+                        )}
                         {r.checks.find((c) => !c.passed)?.reason ||
                           "Applicable funding conditions evidenced."}
                       </td>
@@ -492,6 +502,7 @@ export function DrawReview({ deal }: { deal: Deal }) {
                     {dollars(row.requested_cents)} · {row.call}
                   </span>
                 </div>
+                <SourceConflicts items={row.conflicts} />
                 {row.checks.map((c, i) => (
                   <div className="draw-check" key={i}>
                     <h3>{c.name}</h3>
@@ -516,7 +527,11 @@ export function DrawReview({ deal }: { deal: Deal }) {
                 Re-evaluate these racks
               </button>
             </div>
-            <FacilityAuthorization key={packet.id} deal={deal.id} review={packet.id} />
+            <FacilityAuthorization
+              key={packet.id}
+              deal={deal.id}
+              review={packet.id}
+            />
           </>
         ))}
     </div>

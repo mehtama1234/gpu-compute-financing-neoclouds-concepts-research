@@ -53,7 +53,15 @@ with sync_playwright() as p:
     assert "750,000" in held.inner_text() and "HOLD" in held.inner_text()
     funded = page.get_by_role("row").filter(has=page.get_by_role("button", name="A-01"))
     assert "1,250,000" in funded.inner_text() and "FUND" in funded.inner_text()
-    page.locator("summary").filter(has_text="Extension discussion").click()
+    conflict = page.get_by_role("table", name="Source conflicts")
+    assert (
+        "2026-11-30" in conflict.inner_text() and "2026-12-15" in conflict.inner_text()
+    )
+    conflict.locator("summary").filter(has_text="Extension discussion").click()
+    conflict.get_by_text("We can discuss", exact=False).wait_for()
+    page.locator("details.source summary").filter(
+        has_text="Extension discussion"
+    ).click()
     page.locator("mark:visible").filter(has_text="yet to be signed").wait_for()
     with page.expect_download() as downloaded:
         page.get_by_role("button", name="Export evidence packet").click()
@@ -241,6 +249,52 @@ with sync_playwright() as p:
     print(
         "PASS reconcile statement, confirm recovery trigger, inspect collateral and independently replay sealed facility file",
         flush=True,
+    )
+    import httpx
+    from test_facility import (
+        facility as new_facility,
+        opening as opening_terms,
+        draw as prepare_draw,
+    )
+
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        base = new_facility(backend)
+        backend.post(
+            base + "/facility-opening",
+            json=dict(opening_terms(), encumbered_racks=["M1"]),
+        ).raise_for_status()
+        prepare_draw(backend, base, "Mica UI", [("M1", 8000)])
+    page.goto(web + "/deals/" + base.split("/")[-1] + "/draws")
+    page.get_by_role("button", name="M1", exact=True).wait_for()
+    page.get_by_role("button", name="Add evidence").click()
+    page.get_by_label("Document type").select_option("borrower_schedule_free")
+    for field, value in [
+        ("Document title", "Borrower inventory"),
+        ("Issuer", "Borrower"),
+        ("Issued on", "2020-01-10"),
+        ("Available to lender on", "2020-01-10"),
+        ("Borrower status date", "2020-01-10"),
+        ("Source text", "M1 is unencumbered."),
+        ("Exact supporting excerpt", "M1 is unencumbered."),
+    ]:
+        page.get_by_label(field, exact=True).fill(value)
+    page.get_by_role("button", name="Save evidence").click()
+    page.get_by_text("Evidence saved.", exact=False).wait_for()
+    page.get_by_role("button", name="Re-evaluate these racks").click()
+    page.get_by_label("Decision date").fill("2020-02-01")
+    page.get_by_role("button", name="Evaluate and save").click()
+    conflict = page.get_by_role("table", name="Source conflicts")
+    conflict.locator("summary").filter(has_text="Opening servicing statement").click()
+    conflict.locator("summary").filter(has_text="Borrower inventory").click()
+    assert (
+        "Opening ledger p. 4" in conflict.inner_text()
+        and "M1 is unencumbered." in conflict.inner_text()
+    )
+    page.get_by_text(
+        "Policy conditions: Active encumbrance · Insufficient whole-rack capacity"
+    ).wait_for()
+    print(
+        "PASS source attribution for Aster cutoff and Mica ledger conflict", flush=True
     )
     assert not errors, errors
     print(

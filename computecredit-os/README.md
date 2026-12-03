@@ -142,3 +142,9 @@ In **Independent facility review**, seal and download a JSON file. A second offi
 **Worked journey.** After booking $1 million, releasing $250,000 and repaying $400,000 on simulated Aster A-01, import the three matching references with the lender repayment shown as $399,900. Review the $100 difference and attach the servicer's explanation. Escalate only when the officer has separately confirmed a supported default or damage event. The browser regression uses fictional default evidence to exercise the case handoff and verifies the sealed file after download.
 
 The pilot still needs real lender statements, consent to retain outcomes, a second officer's timed replay and a comparison with the lender's normal process. CI demonstrates reproducibility on synthetic inputs.
+
+### Conflicting source claims
+
+New rack-draw/2 packets pair the governing evidence with competing dated claims, the precedence rule and both extracts. Equal-date contradictions that the policy cannot resolve show no governing source. The rack amount and decision are shown once; several conflicts or holds can apply to the same dollars.
+
+In **Add evidence**, choose **Borrower schedule reporting rack free** only for an affirmative borrower claim that the identified rack is unencumbered. A new draw pins the claim. During facility authorization, an opening encumbrance or an active reservation/advance takes precedence; inspect the named statement or reservation, the borrower extract and all policy blockers. Releasing a reservation or repaying principal flows through the servicing ledger. The independent verifier reconstructs active encumbrances for each authorization and checks the saved source attribution. Older rack-draw/1 packets retain their original replay and digest. Re-evaluate to produce a new version.

@@ -9,6 +9,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import db, Deal, FacilityOpening, DrawAuthorization, DrawReview, utc
 from .draws import canonical
+from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
+from packages.draw_policy.review import POLICY
 from .schema import RequestModel
 from .db import ServicingEvent
 from .servicing import Posting, ledger, redraw_policy, movement
@@ -107,11 +109,13 @@ async def preview(s, deal_id, review):
         return {"status": "unconfigured"}
     base = opening.data
     positions, _, balance, _ = await ledger(s, deal_id, base)
-    used = {rack.casefold() for rack in base["encumbered_racks"]}
-    used.update(
-        line["rack"].casefold()
-        for line in positions.values()
-        if line["reserved_cents"] or line["outstanding_cents"]
+    used = encumbrance_sources(
+        deal_id,
+        base,
+        {
+            key: (p["reserved_cents"], p["outstanding_cents"])
+            for key, p in positions.items()
+        },
     )
     before = balance["available_cents"]
     remaining = before
@@ -128,11 +132,17 @@ async def preview(s, deal_id, review):
             reason = "Insufficient availability for this whole rack."
         else:
             reason = ""
+        attribution = (
+            facility_attribution(line, used.get(line["rack"].casefold(), []), remaining)
+            if review.data["policy"] == POLICY
+            else {}
+        )
         approved = 0 if reason else amount
         remaining -= approved
         lines.append(
             dict(
                 rack=line["rack"],
+                **attribution,
                 order=line["order"],
                 requested_cents=amount,
                 approved_cents=approved,

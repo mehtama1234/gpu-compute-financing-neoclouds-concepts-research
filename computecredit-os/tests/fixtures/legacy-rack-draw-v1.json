@@ -1,0 +1,55 @@
+{
+  "record": {
+    "format": "computecredit-facility/1",
+    "underwriting": [],
+    "draws": [
+      {
+        "policy": "rack-draw/1",
+        "reference": "Legacy draw",
+        "as_of": "2020-01-02",
+        "racks": [
+          {
+            "rack": "OLD",
+            "order": "OLD-1",
+            "requested_cents": 400,
+            "call": "HOLD",
+            "checks": [
+              {
+                "name": "Governing order",
+                "passed": false,
+                "reason": "Obtain the executed order and confirm its draw milestone.",
+                "evidence_ids": []
+              },
+              {
+                "name": "Shipment",
+                "passed": false,
+                "reason": "Obtain the rack-specific shipping receipt.",
+                "evidence_ids": []
+              }
+            ]
+          }
+        ],
+        "requested_cents": 400,
+        "fund_cents": 0,
+        "hold_cents": 400,
+        "prepared_by": "legacy fixture",
+        "evidence_ids": [],
+        "deal_id": "legacy",
+        "id": "draw-1",
+        "packet_sha256": "99dcb482ecea641acfa38836827a2037dbd8d92fed5ed3ef890fb70dd0216c18",
+        "evidence": []
+      }
+    ],
+    "facility": {
+      "id": "legacy",
+      "name": "Legacy fixture"
+    },
+    "opening": null,
+    "servicing": [],
+    "authorizations": [],
+    "balances": null,
+    "statements": [],
+    "recovery": []
+  },
+  "sha256": "f005444df9bd8a82cab1ec0c5585c9302dca91d2970ff2e8928c9a3eec5327c4"
+}
