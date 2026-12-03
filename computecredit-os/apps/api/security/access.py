@@ -8,6 +8,7 @@ from .kms_escrow import validate_custodian_auth_config, verified_workspace_ident
 _ANALYST = frozenset({"analyst", "admin"})
 _OFFICER = frozenset({"officer", "admin"})
 _SETTLEMENT = frozenset({"settlement", "admin"})
+_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 # Every POST route must be assigned deliberately. New writes are denied until
 # their role is added here and covered by the route-inventory test.
@@ -110,8 +111,12 @@ class WorkspaceAccess:
         except HTTPException as exc:
             actor, role = None, None
             status = exc.status_code
-        if role and scope.get("method") == "POST":
-            allowed = roles_for_write(scope["path"])
+        method = scope.get("method")
+        if role and method in _WRITE_METHODS:
+            # Route policy is deliberately method-specific. Only POST routes
+            # currently have reviewed policies; a future PUT/PATCH/DELETE
+            # must be denied until its own policy is added.
+            allowed = roles_for_write(scope["path"]) if method == "POST" else None
             if allowed is None or role not in allowed:
                 status = 403
         if status != 200:

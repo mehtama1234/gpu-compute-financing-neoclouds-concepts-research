@@ -100,6 +100,10 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     def ticks():
         return {"ok": True}
 
+    @app.put("/api/v1/oracle/ticks")
+    def replace_ticks():
+        return {"ok": True}
+
     @app.post("/api/v1/deals/test/statements")
     @app.post("/api/v1/deals/test/statements/id/disposition")
     @app.post("/api/v1/deals/test/draws/review/hold-plan")
@@ -149,6 +153,11 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
             "/api/v1/oracle/ticks",
             headers={"X-Workspace-Assertion": assertions["settlement"]},
         ).status_code == 200
+        for role, assertion in assertions.items():
+            assert client.put(
+                "/api/v1/oracle/ticks",
+                headers={"X-Workspace-Assertion": assertion},
+            ).status_code == 403
         with client.websocket_connect(
             "/stream",
             subprotocols=["computecredit", "credit." + assertions["analyst"]],
