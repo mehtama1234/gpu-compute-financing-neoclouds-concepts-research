@@ -26,6 +26,49 @@ router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
 
 
+def _verified_receipt_fields(
+    record: dict,
+    status_field: str,
+    actor_field: str,
+    expected_status: str = "INDEPENDENTLY_VERIFIED",
+):
+    """Return only independently reviewed receipt metadata with a retained source digest."""
+    receipt_reference = record.get("receipt_reference")
+    source_identity = record.get("receipt_source_identity")
+    source_authority = record.get("receipt_source_authority")
+    evidence_sha256 = record.get("receipt_source_sha256")
+    settled_at = record.get("receipt_settled_at")
+    verified_by = record.get("receipt_verified_by")
+    verified_at = record.get("receipt_verified_at")
+    recorded_by = record.get(actor_field)
+    if (
+        record.get(status_field) != expected_status
+        or not receipt_reference
+        or not source_identity
+        or not source_authority
+        or not isinstance(evidence_sha256, str)
+        or len(evidence_sha256) != 64
+        or any(c not in "0123456789abcdef" for c in evidence_sha256)
+        or not verified_by
+        or not verified_at
+        or not settled_at
+        or not recorded_by
+        or verified_by == recorded_by
+    ):
+        return None
+    return dict(
+        reference=receipt_reference,
+        receipt_status=record[status_field],
+        source_identity=source_identity,
+        source_authority=source_authority,
+        evidence_sha256=evidence_sha256,
+        settled_at=settled_at,
+        verified_by=verified_by,
+        verified_at=verified_at,
+        recorded_by=recorded_by,
+    )
+
+
 def run_monthly_waterfall(
     opening_balances: dict[str, int],
     collected_cash_cents: int,
@@ -113,6 +156,9 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
     """Independently replay and verify the entire multi-period ABS trustee hash chain."""
     expected_balances = {t["name"]: t["principal_cents"] for t in pool["tranches"]}
     prev_hash = pool["pool_sha256"]
+    source_keys = set()
+    bound_source_manifests = 0
+    legacy_unbound_source_manifests = 0
 
     for idx, r in enumerate(remittances, start=1):
         if r["period_index"] != idx:
@@ -121,6 +167,70 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
             raise ValueError(f"Hash chain broken at period {idx}")
         if r["opening_balances"] != expected_balances:
             raise ValueError(f"Opening balances mismatch at period {idx}")
+
+        binding_version = r.get("cash_source_binding_version")
+        if binding_version == 1:
+            sources = r.get("cash_sources")
+            if not isinstance(sources, list):
+                raise ValueError(f"Cash source manifest missing at period {idx}")
+            source_sum = 0
+            for src in sources:
+                required = (
+                    "deal_id",
+                    "source_type",
+                    "reference",
+                    "amount_cents",
+                    "receipt_status",
+                    "source_identity",
+                    "source_authority",
+                    "evidence_sha256",
+                    "settled_at",
+                    "verified_by",
+                    "verified_at",
+                    "recorded_by",
+                )
+                if any(k not in src for k in required):
+                    raise ValueError(f"Malformed cash source at period {idx}")
+                if (
+                    not isinstance(src["deal_id"], str)
+                    or not src["deal_id"]
+                    or not isinstance(src["source_type"], str)
+                    or not isinstance(src["reference"], str)
+                    or not src["reference"]
+                    or src["receipt_status"]
+                    not in {"INDEPENDENTLY_VERIFIED", "PAID_VERIFIED"}
+                ):
+                    raise ValueError(f"Invalid cash source identity at period {idx}")
+                amount = src["amount_cents"]
+                if type(amount) is not int or amount <= 0:
+                    raise ValueError(f"Invalid cash source amount at period {idx}")
+                digest = src["evidence_sha256"]
+                if (
+                    not isinstance(digest, str)
+                    or len(digest) != 64
+                    or any(c not in "0123456789abcdef" for c in digest)
+                    or not src["source_identity"]
+                    or not src["source_authority"]
+                    or not src["settled_at"]
+                    or not src["verified_at"]
+                    or not src["verified_by"]
+                    or src["verified_by"] == src["recorded_by"]
+                ):
+                    raise ValueError(f"Invalid cash source evidence at period {idx}")
+                key = (src["deal_id"], src["source_type"], src["reference"])
+                if key in source_keys:
+                    raise ValueError(f"Duplicate cash source across periods: {key}")
+                source_keys.add(key)
+                source_sum += amount
+            if source_sum != r["collected_cash_cents"]:
+                raise ValueError(
+                    f"Cash source manifest total differs at period {idx}"
+                )
+            bound_source_manifests += 1
+        elif binding_version is not None:
+            raise ValueError(f"Unknown cash source binding version at period {idx}")
+        elif r.get("cash_sources") or r.get("collected_cash_cents", 0) > 0:
+            legacy_unbound_source_manifests += 1
 
         replayed = run_monthly_waterfall(
             opening_balances=r["opening_balances"],
@@ -145,6 +255,9 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
             scheduled_mezz_principal_cents=r["scheduled_mezz_principal_cents"],
             **replayed,
         )
+        if binding_version == 1:
+            core["cash_source_binding_version"] = binding_version
+            core["cash_sources"] = r["cash_sources"]
         digest = sha256(canonical(core)).hexdigest()
         if digest != r["remittance_sha256"]:
             raise ValueError(f"Remittance digest differs at period {idx}")
@@ -159,6 +272,8 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
         periods_verified=len(remittances),
         final_balances=expected_balances,
         chain_head_sha256=prev_hash,
+        cash_source_manifests_bound=bound_source_manifests,
+        legacy_unbound_source_manifests=legacy_unbound_source_manifests,
     )
 
 
@@ -258,13 +373,8 @@ async def collect_and_post_remittance(
     already_collected = set()
     for pr in prior_rows:
         for src in pr.data.get("cash_sources", []):
-            source_reference = (
-                src.get("posting_reference", src["reference"])
-                if src["source_type"] == "servicing_repay"
-                else src["reference"]
-            )
             already_collected.add(
-                (src["deal_id"], src["source_type"], source_reference)
+                (src["deal_id"], src["source_type"], src["reference"])
             )
 
     member_ids = [m["deal_id"] for m in pool_row.data["members"]]
@@ -277,18 +387,18 @@ async def collect_and_post_remittance(
             .order_by(ServicingEvent.id)
         )
         for ev in events:
+            receipt = _verified_receipt_fields(ev.data, "receipt_status", "officer")
             if (
                 ev.data.get("action") == "repay"
-                and ev.data.get("receipt_status") == "INDEPENDENTLY_VERIFIED"
-                and ev.data.get("receipt_reference")
+                and receipt
             ):
-                k = (deal_id, "servicing_repay", ev.reference)
+                k = (deal_id, "servicing_repay", receipt["reference"])
                 if k not in already_collected:
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
                             source_type="servicing_repay",
-                            reference=ev.data["receipt_reference"],
+                            **receipt,
                             posting_reference=ev.reference,
                             amount_cents=int(ev.data["amount_cents"]),
                         )
@@ -300,22 +410,26 @@ async def collect_and_post_remittance(
             .order_by(RecoveryDisposition.id)
         )
         for dp in disps:
+            receipt = _verified_receipt_fields(
+                dp.data, "proceeds_status", "officer"
+            )
             # Scenario, reported, and legacy-unclassified proceeds are not
             # trustee cash receipts. Admit only a separately verified status.
             if (
                 dp.data.get("synthetic") is not False
-                or dp.data.get("proceeds_status") != "INDEPENDENTLY_VERIFIED"
+                or not receipt
             ):
                 continue
             proceeds = int(dp.data.get("command", {}).get("proceeds_cents", 0))
             if proceeds > 0:
-                k = (deal_id, "recovery_proceeds", dp.reference)
+                k = (deal_id, "recovery_proceeds", receipt["reference"])
                 if k not in already_collected:
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
                             source_type="recovery_proceeds",
-                            reference=dp.reference,
+                            **receipt,
+                            disposition_reference=dp.reference,
                             amount_cents=proceeds,
                         )
                     )
@@ -327,19 +441,29 @@ async def collect_and_post_remittance(
         )
         for rm in remarks:
             rvi = rm.data.get("rvi_claim")
+            receipt = (
+                _verified_receipt_fields(
+                    {**rvi, "recorded_by": rm.data.get("recorded_by")},
+                    "payment_status",
+                    "recorded_by",
+                    expected_status="PAID_VERIFIED",
+                )
+                if rvi
+                else None
+            )
             if (
                 rvi
-                and rvi.get("payment_status") == "PAID_VERIFIED"
-                and rvi.get("receipt_reference")
+                and receipt
                 and int(rvi.get("rvi_payout_cents", 0)) > 0
             ):
-                k = (deal_id, "rvi_payout", rm.reference)
+                k = (deal_id, "rvi_payout", receipt["reference"])
                 if k not in already_collected:
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
                             source_type="rvi_payout",
-                            reference=rm.reference,
+                            **receipt,
+                            remark_reference=rm.reference,
                             amount_cents=int(rvi["rvi_payout_cents"]),
                         )
                     )
@@ -374,6 +498,8 @@ async def collect_and_post_remittance(
         period_ref=body.period_ref,
         prev_sha256=prev_sha256,
         collected_cash_cents=collected_cash_cents,
+        cash_source_binding_version=1,
+        cash_sources=cash_sources,
         servicing_fee_bps=body.servicing_fee_bps,
         super_senior_coupon_bps=body.super_senior_coupon_bps,
         mezzanine_coupon_bps=body.mezzanine_coupon_bps,
@@ -384,7 +510,6 @@ async def collect_and_post_remittance(
     digest = sha256(canonical(core)).hexdigest()
     payload = dict(
         **core,
-        cash_sources=cash_sources,
         remittance_sha256=digest,
         recorded_by=identity(request),
         recorded_at=utc().isoformat(),

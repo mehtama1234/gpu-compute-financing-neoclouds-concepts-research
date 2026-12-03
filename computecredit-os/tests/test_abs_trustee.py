@@ -151,11 +151,13 @@ def test_monthly_abs_trustee_normal_then_turbo_sweep_and_chain_replay(
     v = verified.json()
     assert v["verified"] is True
     assert v["periods_verified"] == 2
+    assert v["cash_source_manifests_bound"] == 2
     assert v["final_balances"] == r2["closing_balances"]
 
     # Tamper detection: changing 1 cent in Period 1 breaks Period 2 hash chain / digest
     chain = client.get(remit_url).json()
     tampered = deepcopy(chain)
-    tampered[0]["collected_cash_cents"] += 1
+    tampered[0].pop("cash_sources")
+    tampered[0].pop("cash_source_binding_version")
     with pytest.raises(ValueError, match="digest"):
         verify_remittance_chain(pool, tampered)

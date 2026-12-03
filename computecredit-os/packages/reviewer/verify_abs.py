@@ -29,12 +29,23 @@ def verify_abs_package(
     seen_receipt_keys = set()
     for remit in record["remittances"]:
         sources = remit.get("cash_sources")
+        if (
+            remit.get("collected_cash_cents", 0) > 0 or sources
+        ) and remit.get("cash_source_binding_version") != 1:
+            raise ValueError(
+                f"Remittance period {remit['period_index']} has cash sources not bound by its hash chain"
+            )
         if sources is not None:
             source_sum = 0
             for src in sources:
                 key = (src["deal_id"], src["source_type"], src["reference"])
                 if key in seen_receipt_keys:
                     raise ValueError(f"Duplicate cash receipt across periods: {key}")
+                if src.get("receipt_status") not in {
+                    "INDEPENDENTLY_VERIFIED",
+                    "PAID_VERIFIED",
+                }:
+                    raise ValueError(f"Cash receipt status is not verified: {key}")
                 seen_receipt_keys.add(key)
                 source_sum += src["amount_cents"]
             if source_sum != remit["collected_cash_cents"]:
@@ -88,6 +99,10 @@ def verify_abs_package(
         pool=pool_check["reference"],
         periods_verified=chain_check["periods_verified"],
         receipts_reconciled=len(seen_receipt_keys),
+        cash_source_manifests_bound=chain_check["cash_source_manifests_bound"],
+        legacy_unbound_source_manifests=chain_check[
+            "legacy_unbound_source_manifests"
+        ],
         final_balances=chain_check["final_balances"],
         chain_head_sha256=chain_check["chain_head_sha256"],
         attestation=attestation_info,

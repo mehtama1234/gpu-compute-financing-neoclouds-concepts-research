@@ -114,6 +114,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["verified"] is True
     assert summary["periods_verified"] == 2
     assert summary["receipts_reconciled"] == 0
+    assert summary["cash_source_manifests_bound"] == 2
 
     # Tampering with a single cent in the sealed remittance must fail offline replay.
     tampered = deepcopy(pkg)
