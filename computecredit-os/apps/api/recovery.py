@@ -161,6 +161,9 @@ async def record_disposition(
         case_id=key,
         deal_id=c.deal_id,
         synthetic=body.synthetic,
+        proceeds_status=(
+            "SYNTHETIC_SCENARIO" if body.synthetic else "REPORTED_UNVERIFIED"
+        ),
         officer=actor,
         approvals=sorted(approvals),
         recorded_at=utc().isoformat(),
@@ -184,6 +187,7 @@ async def record_disposition(
                 "reference": body.reference,
                 "proceeds_cents": body.proceeds_cents,
                 "synthetic": body.synthetic,
+                "proceeds_status": data["proceeds_status"],
                 "serials": body.serials,
                 "facility_before": balance,
                 "facility_after": after,

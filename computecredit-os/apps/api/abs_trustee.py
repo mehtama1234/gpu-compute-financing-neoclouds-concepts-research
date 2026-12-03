@@ -377,6 +377,13 @@ async def collect_and_post_remittance(
             .order_by(RecoveryDisposition.id)
         )
         for dp in disps:
+            # Scenario, reported, and legacy-unclassified proceeds are not
+            # trustee cash receipts. Admit only a separately verified status.
+            if (
+                dp.data.get("synthetic") is not False
+                or dp.data.get("proceeds_status") != "INDEPENDENTLY_VERIFIED"
+            ):
+                continue
             proceeds = int(dp.data.get("command", {}).get("proceeds_cents", 0))
             if proceeds > 0:
                 k = (deal_id, "recovery_proceeds", dp.reference)
