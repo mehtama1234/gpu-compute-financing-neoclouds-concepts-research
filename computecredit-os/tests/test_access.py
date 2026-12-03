@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import secrets
@@ -10,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from apps.api.security.access import WorkspaceAccess, roles_for_write
 from apps.api.security.kms_escrow import verified_workspace_identity
 
@@ -203,29 +205,63 @@ def test_every_post_route_has_an_explicit_write_policy():
     assert roles_for_write("/api/v1/unregistered/write") is None
 
 
-def test_database_binding_fails_closed_for_a_second_workspace_and_is_immutable(client):
-    from apps.api.db import Session, WorkspaceDatabaseBinding
+def test_database_binding_requires_an_empty_database_and_is_immutable():
+    from apps.api.db import Base, Deal, WorkspaceDatabaseBinding
     from apps.api.security.workspace import bind_database_to_workspace
 
-    client.portal.call(bind_database_to_workspace, "institution-one")
-    client.portal.call(bind_database_to_workspace, "institution-one")
-    with pytest.raises(RuntimeError, match="different workspace"):
-        client.portal.call(bind_database_to_workspace, "institution-two")
+    async def exercise():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+                await connection.exec_driver_sql(
+                    "CREATE TRIGGER immutable_workspace_database_binding_UPDATE "
+                    "BEFORE UPDATE ON workspace_database_binding BEGIN "
+                    "SELECT RAISE(ABORT,'immutable workspace database binding'); END"
+                )
+                await connection.exec_driver_sql(
+                    "CREATE TRIGGER immutable_workspace_database_binding_DELETE "
+                    "BEFORE DELETE ON workspace_database_binding BEGIN "
+                    "SELECT RAISE(ABORT,'immutable workspace database binding'); END"
+                )
+            session_factory = async_sessionmaker(engine, expire_on_commit=False)
+            async with session_factory() as session:
+                session.add(Deal(name="pre-existing"))
+                await session.commit()
+            with pytest.raises(RuntimeError, match="already contains application records"):
+                await bind_database_to_workspace(
+                    "institution-one", session_factory=session_factory
+                )
+            async with session_factory() as session:
+                await session.execute(delete(Deal))
+                await session.commit()
 
-    async def mutate_binding(statement):
-        async with Session() as session:
-            await session.execute(statement)
-            await session.commit()
+            await bind_database_to_workspace(
+                "institution-one", session_factory=session_factory
+            )
+            await bind_database_to_workspace(
+                "institution-one", session_factory=session_factory
+            )
+            with pytest.raises(RuntimeError, match="different workspace"):
+                await bind_database_to_workspace(
+                    "institution-two", session_factory=session_factory
+                )
 
-    with pytest.raises(IntegrityError):
-        client.portal.call(
-            mutate_binding,
-            update(WorkspaceDatabaseBinding)
-            .where(WorkspaceDatabaseBinding.id == 1)
-            .values(workspace_id="institution-two"),
-        )
-    with pytest.raises(IntegrityError):
-        client.portal.call(
-            mutate_binding,
-            delete(WorkspaceDatabaseBinding).where(WorkspaceDatabaseBinding.id == 1),
-        )
+            async with session_factory() as session:
+                with pytest.raises(IntegrityError):
+                    await session.execute(
+                        update(WorkspaceDatabaseBinding)
+                        .where(WorkspaceDatabaseBinding.id == 1)
+                        .values(workspace_id="institution-two")
+                    )
+            async with session_factory() as session:
+                with pytest.raises(IntegrityError):
+                    await session.execute(
+                        delete(WorkspaceDatabaseBinding).where(
+                            WorkspaceDatabaseBinding.id == 1
+                        )
+                    )
+        finally:
+            await engine.dispose()
+
+    asyncio.run(exercise())
