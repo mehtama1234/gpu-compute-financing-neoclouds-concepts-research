@@ -4,6 +4,7 @@ from . import (
     abs_trustee,
     collateral,
     collateral_lifecycle,
+    covenant_breach,
     deals,
     draw_gate,
     draws,
@@ -16,6 +17,7 @@ from . import (
     radar,
     recovery,
     securitization,
+    stress_engine,
 )
 import os
 from .security import attestation
@@ -37,6 +39,7 @@ for module in (
     deals,
     collateral,
     collateral_lifecycle,
+    covenant_breach,
     draws,
     draw_gate,
     holds,
@@ -48,6 +51,7 @@ for module in (
     recovery,
     oracle,
     securitization,
+    stress_engine,
 ):
     app.include_router(module.router, prefix="/api/v1")
 

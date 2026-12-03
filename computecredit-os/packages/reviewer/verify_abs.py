@@ -13,7 +13,12 @@ from apps.api.draws import canonical
 from apps.api.securitization import verify_abs_pool
 
 
-def verify_abs_package(pkg: dict, trusted_pubkeys: set[str] | None = None) -> dict:
+def verify_abs_package(
+    pkg: dict,
+    trusted_pubkeys: set[str] | None = None,
+    require_quorum: bool = False,
+    required_roles: set[str] | None = None,
+) -> dict:
     record = pkg["record"]
     if pkg["sha256"] != hashlib.sha256(canonical(record)).hexdigest():
         raise ValueError("ABS investor package digest differs")
@@ -39,14 +44,44 @@ def verify_abs_package(pkg: dict, trusted_pubkeys: set[str] | None = None) -> di
 
     chain_check = verify_remittance_chain(record["pool"], record["remittances"])
     attestation_info = None
-    if pkg.get("attestation") is not None:
+    verified_attestations = []
+    quorum_info = None
+    raw_attestations = pkg.get("attestations")
+    if pkg.get("attestation") is not None or raw_attestations is not None:
         from apps.api.security.attestation import verify_attestation
 
-        attestation_info = verify_attestation(
-            pkg["sha256"], pkg["attestation"], trusted_pubkeys=trusted_pubkeys
-        )
+        if pkg.get("attestation") is not None:
+            attestation_info = verify_attestation(
+                pkg["sha256"], pkg["attestation"], trusted_pubkeys=trusted_pubkeys
+            )
+        if raw_attestations is not None:
+            verified_attestations = [
+                verify_attestation(
+                    pkg["sha256"], att, trusted_pubkeys=trusted_pubkeys
+                )
+                for att in raw_attestations
+            ]
+        elif attestation_info is not None:
+            verified_attestations = [attestation_info]
     elif trusted_pubkeys is not None:
         raise ValueError("Missing Ed25519 attestation")
+
+    if require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL":
+        from apps.api.security.attestation import verify_quorum
+
+        att_list = (
+            raw_attestations
+            if raw_attestations is not None
+            else ([pkg["attestation"]] if pkg.get("attestation") is not None else [])
+        )
+        quorum_info = verify_quorum(
+            pkg["sha256"],
+            att_list,
+            required_roles=required_roles,
+            min_signers=2,
+            trusted_pubkeys=trusted_pubkeys,
+        )
+
     return dict(
         verified=True,
         format=record["format"],
@@ -56,6 +91,9 @@ def verify_abs_package(pkg: dict, trusted_pubkeys: set[str] | None = None) -> di
         final_balances=chain_check["final_balances"],
         chain_head_sha256=chain_check["chain_head_sha256"],
         attestation=attestation_info,
+        attestations=verified_attestations,
+        quorum_status=pkg.get("quorum_status"),
+        quorum=quorum_info,
     )
 
 

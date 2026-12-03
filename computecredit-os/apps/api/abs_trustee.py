@@ -1,7 +1,7 @@
 """Monthly ABS Trustee Priority-of-Payments Waterfall, Rapid-Amortization Triggers & Hash-Chained Replay."""
 
 from hashlib import sha256
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -467,6 +467,38 @@ async def collect_and_post_remittance(
     return {"id": row.id, **payload}
 
 
+class CosignInvestorPackageRequest(RequestModel):
+    role: Literal["collateral_agent", "credit_officer"]
+    expected_sha256: str = Field(min_length=64, max_length=64)
+    note: str | None = Field(default=None, max_length=500)
+
+
+def _build_investor_package_record(
+    pool_row: AbsPool, rows: list[AbsRemittance]
+) -> dict:
+    pool_data = {
+        k: v for k, v in pool_row.data.items() if k != "package_cosignatures"
+    }
+    remittances = [r.data for r in rows]
+    sealed_at = (
+        remittances[-1]["recorded_at"]
+        if remittances
+        else pool_data.get("created_at", "")
+    )
+    sealed_by = (
+        remittances[-1]["recorded_by"]
+        if remittances
+        else pool_data.get("created_by", "")
+    )
+    return dict(
+        format="computecredit-abs-trustee/1",
+        sealed_at=sealed_at,
+        sealed_by=sealed_by,
+        pool=pool_data,
+        remittances=remittances,
+    )
+
+
 @router.get("/investor-package")
 async def export_investor_package(
     pool_id: str, request: Request, s: AsyncSession = Depends(db)
@@ -475,23 +507,95 @@ async def export_investor_package(
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
         raise HTTPException(404, "ABS pool not found")
-    rows = await s.scalars(
-        select(AbsRemittance)
-        .where(AbsRemittance.pool_id == pool_id)
-        .order_by(AbsRemittance.period_index)
+    rows = list(
+        await s.scalars(
+            select(AbsRemittance)
+            .where(AbsRemittance.pool_id == pool_id)
+            .order_by(AbsRemittance.period_index)
+        )
     )
-    record = dict(
-        format="computecredit-abs-trustee/1",
-        sealed_at=utc().isoformat(),
-        sealed_by=identity(request),
-        pool=pool_row.data,
-        remittances=[r.data for r in rows],
-    )
-    from .security.attestation import sign_digest
+    record = _build_investor_package_record(pool_row, rows)
+    from .security.attestation import load_cosignatures, sign_digest
 
     digest = sha256(canonical(record)).hexdigest()
+    trustee_att = sign_digest(digest, role="trustee")
+    stored_cosigns = await load_cosignatures(
+        s, "abs_investor_package", pool_row.id, digest
+    )
+    attestations = [trustee_att, *stored_cosigns]
+    distinct_roles = {
+        a.get("signer_role") for a in attestations if a.get("signer_role")
+    }
+    quorum_status = "ATTESTED_FINAL" if len(distinct_roles) >= 2 else "PENDING_COSIGN"
     return dict(
         record=record,
         sha256=digest,
-        attestation=sign_digest(digest, role="trustee"),
+        attestation=trustee_att,
+        attestations=attestations,
+        quorum_status=quorum_status,
+    )
+
+
+@router.post("/investor-package/cosign")
+async def cosign_investor_package(
+    pool_id: str,
+    body: CosignInvestorPackageRequest,
+    s: AsyncSession = Depends(db),
+):
+    """Co-sign the current ABS investor package digest to achieve 2-party quorum."""
+    from .security.attestation import load_cosignatures, save_cosignature, sign_digest
+
+    pool_row = await s.get(AbsPool, pool_id)
+    if not pool_row:
+        raise HTTPException(404, "ABS pool not found")
+    rows = list(
+        await s.scalars(
+            select(AbsRemittance)
+            .where(AbsRemittance.pool_id == pool_id)
+            .order_by(AbsRemittance.period_index)
+        )
+    )
+    record = _build_investor_package_record(pool_row, rows)
+    digest = sha256(canonical(record)).hexdigest()
+    if body.expected_sha256 != digest:
+        raise HTTPException(
+            409,
+            "Investor package digest mismatch; re-fetch the latest investor package before co-signing",
+        )
+
+    stored_cosigns = await load_cosignatures(
+        s, "abs_investor_package", pool_row.id, digest
+    )
+    if any(a.get("signer_role") == body.role for a in stored_cosigns):
+        raise HTTPException(
+            409, f"Role '{body.role}' has already co-signed this investor package"
+        )
+
+    cosig = sign_digest(digest, role=body.role)
+    cosig["signed_at"] = utc().isoformat()
+    if body.note is not None:
+        cosig["note"] = body.note
+
+    await save_cosignature(
+        s,
+        "abs_investor_package",
+        pool_row.id,
+        digest,
+        body.role,
+        len(stored_cosigns) + 1,
+        cosig,
+    )
+    stored_cosigns.append(cosig)
+
+    trustee_att = sign_digest(digest, role="trustee")
+    attestations = [trustee_att, *stored_cosigns]
+    distinct_roles = {
+        a.get("signer_role") for a in attestations if a.get("signer_role")
+    }
+    quorum_status = "ATTESTED_FINAL" if len(distinct_roles) >= 2 else "PENDING_COSIGN"
+    return dict(
+        pool_id=pool_row.id,
+        sha256=digest,
+        quorum_status=quorum_status,
+        attestations=attestations,
     )

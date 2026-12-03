@@ -15,8 +15,8 @@ from test_facility import facility, reserved_draw
 def test_ed25519_attestation_blocks_recomputed_sha256_forgery_and_rogue_keys(client):
     # 1. Fetch clearinghouse trusted public keys
     keys = client.get("/api/v1/attestations/public-keys").json()["keys"]
-    assert len(keys) == 1
-    trusted = {keys[0]["public_key_hex"]}
+    assert len(keys) == 3
+    trusted = {k["public_key_hex"] for k in keys}
 
     # 2. Seal a facility file and verify Ed25519 credit_officer attestation
     base, _, _, _ = reserved_draw(client)

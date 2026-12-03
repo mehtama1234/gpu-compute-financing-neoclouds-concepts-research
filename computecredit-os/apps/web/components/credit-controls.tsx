@@ -4,6 +4,7 @@ import { api, Deal } from "./api";
 import { usd } from "./credit-money";
 import { Pill, useError } from "./shared";
 import { Button } from "./ui/button";
+import { InstitutionalControls } from "./institutional-controls";
 
 type Remark = {
   id: string;
@@ -85,6 +86,7 @@ export function CreditControls({ d }: { d: Deal }) {
   }, [d.id]);
 
   return (
+    <>
     <div className="grid" style={{ marginTop: 16 }}>
       <div className="panel">
         <div className="row between">
@@ -268,5 +270,7 @@ export function CreditControls({ d }: { d: Deal }) {
         )}
       </div>
     </div>
+    <InstitutionalControls d={d} />
+    </>
   );
 }

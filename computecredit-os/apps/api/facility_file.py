@@ -1,7 +1,9 @@
 """Seal a transaction-consistent, portable facility record for a second reviewer."""
 
 from hashlib import sha256
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
@@ -29,8 +31,14 @@ from .servicing import ledger
 from .reconciliation import statements
 from .radar import snapshot
 from .recovery import details
+from .schema import RequestModel
 
 router = APIRouter(prefix="/deals/{deal_id}/facility-files")
+
+
+class CosignFacilityFileRequest(RequestModel):
+    role: Literal["collateral_agent", "trustee"]
+    note: str | None = Field(default=None, max_length=500)
 
 
 @router.post("", status_code=201)
@@ -133,13 +141,27 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
 
     digest = sha256(canonical(record)).hexdigest()
     attestation = sign_digest(digest, role="credit_officer")
+    attestations = [attestation]
+    quorum_status = "PENDING_COSIGN"
     row = FacilityFile(
         deal_id=deal_id,
-        data={"record": record, "sha256": digest, "attestation": attestation},
+        data={
+            "record": record,
+            "sha256": digest,
+            "attestation": attestation,
+            "attestations": attestations,
+            "quorum_status": quorum_status,
+        },
     )
     s.add(row)
     await s.flush()
-    return {"id": row.id, "sha256": digest, "attestation": attestation}
+    return {
+        "id": row.id,
+        "sha256": digest,
+        "attestation": attestation,
+        "attestations": attestations,
+        "quorum_status": quorum_status,
+    }
 
 
 @router.get("")
@@ -160,7 +182,77 @@ async def index(deal_id: str, s: AsyncSession = Depends(db)):
 
 @router.get("/{file_id}")
 async def download(deal_id: str, file_id: str, s: AsyncSession = Depends(db)):
+    from .security.attestation import load_cosignatures
+
     row = await s.get(FacilityFile, file_id)
     if not row or row.deal_id != deal_id:
         raise HTTPException(404, "Facility file not found")
-    return {"id": row.id, **row.data}
+    base_atts = list(
+        row.data.get("attestations")
+        or ([row.data["attestation"]] if row.data.get("attestation") else [])
+    )
+    stored_cosigns = await load_cosignatures(
+        s, "facility_file", row.id, row.data["sha256"]
+    )
+    seen = {a.get("signer_role") for a in base_atts if a.get("signer_role")}
+    attestations = [*base_atts, *[c for c in stored_cosigns if c.get("signer_role") not in seen]]
+    distinct_roles = {
+        a.get("signer_role") for a in attestations if a.get("signer_role")
+    }
+    quorum_status = (
+        "ATTESTED_FINAL"
+        if len(distinct_roles) >= 2
+        else row.data.get("quorum_status", "PENDING_COSIGN")
+    )
+    return {
+        "id": row.id,
+        **row.data,
+        "attestations": attestations,
+        "quorum_status": quorum_status,
+    }
+
+
+@router.post("/{file_id}/cosign")
+async def cosign(
+    deal_id: str,
+    file_id: str,
+    body: CosignFacilityFileRequest,
+    s: AsyncSession = Depends(db),
+):
+    from .security.attestation import load_cosignatures, save_cosignature, sign_digest
+
+    row = await s.get(FacilityFile, file_id)
+    if not row or row.deal_id != deal_id:
+        raise HTTPException(404, "Facility file not found")
+
+    digest = row.data["sha256"]
+    base_atts = list(
+        row.data.get("attestations")
+        or ([row.data["attestation"]] if row.data.get("attestation") else [])
+    )
+    stored_cosigns = await load_cosignatures(s, "facility_file", row.id, digest)
+    existing = [*base_atts, *stored_cosigns]
+    if any(a.get("signer_role") == body.role for a in existing):
+        raise HTTPException(
+            409, f"Role '{body.role}' has already co-signed this facility file"
+        )
+
+    cosig = sign_digest(digest, role=body.role)
+    cosig["signed_at"] = utc().isoformat()
+    if body.note is not None:
+        cosig["note"] = body.note
+
+    await save_cosignature(
+        s, "facility_file", row.id, digest, body.role, len(stored_cosigns) + 1, cosig
+    )
+    attestations = [*existing, cosig]
+    distinct_roles = {
+        a.get("signer_role") for a in attestations if a.get("signer_role")
+    }
+    quorum_status = "ATTESTED_FINAL" if len(distinct_roles) >= 2 else "PENDING_COSIGN"
+    return {
+        "id": row.id,
+        "sha256": digest,
+        "quorum_status": quorum_status,
+        "attestations": attestations,
+    }

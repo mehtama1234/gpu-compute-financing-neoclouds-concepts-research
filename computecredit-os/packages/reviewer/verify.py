@@ -206,7 +206,12 @@ def replay_ledger(record, reviews):
     require(record["balances"] == totals(), "Facility balance differs")
 
 
-def verify(file, trusted_pubkeys=None):
+def verify(
+    file,
+    trusted_pubkeys=None,
+    require_quorum=False,
+    required_roles=None,
+):
     r = file["record"]
     require(
         file["sha256"] == hashlib.sha256(canonical(r)).hexdigest(),
@@ -454,14 +459,44 @@ def verify(file, trusted_pubkeys=None):
             "Draw gate snapshot differs",
         )
     attestation_info = None
-    if file.get("attestation") is not None:
+    verified_attestations = []
+    quorum_info = None
+    raw_attestations = file.get("attestations")
+    if file.get("attestation") is not None or raw_attestations is not None:
         from apps.api.security.attestation import verify_attestation
 
-        attestation_info = verify_attestation(
-            file["sha256"], file["attestation"], trusted_pubkeys=trusted_pubkeys
-        )
+        if file.get("attestation") is not None:
+            attestation_info = verify_attestation(
+                file["sha256"], file["attestation"], trusted_pubkeys=trusted_pubkeys
+            )
+        if raw_attestations is not None:
+            verified_attestations = [
+                verify_attestation(
+                    file["sha256"], att, trusted_pubkeys=trusted_pubkeys
+                )
+                for att in raw_attestations
+            ]
+        elif attestation_info is not None:
+            verified_attestations = [attestation_info]
     elif trusted_pubkeys is not None:
         raise ValueError("Missing Ed25519 attestation")
+
+    if require_quorum or file.get("quorum_status") == "ATTESTED_FINAL":
+        from apps.api.security.attestation import verify_quorum
+
+        att_list = (
+            raw_attestations
+            if raw_attestations is not None
+            else ([file["attestation"]] if file.get("attestation") is not None else [])
+        )
+        quorum_info = verify_quorum(
+            file["sha256"],
+            att_list,
+            required_roles=required_roles,
+            min_signers=2,
+            trusted_pubkeys=trusted_pubkeys,
+        )
+
     return dict(
         facility=r["facility"]["name"],
         draws=len(reviews),
@@ -469,6 +504,9 @@ def verify(file, trusted_pubkeys=None):
         collateral_remarks=len(r.get("collateral_remarks", [])),
         draw_gates=len(r.get("draw_gates", [])),
         attestation=attestation_info,
+        attestations=verified_attestations,
+        quorum_status=file.get("quorum_status"),
+        quorum=quorum_info,
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
     )
 
