@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, FormEvent } from "react";
 import Link from "next/link";
-import { api } from "./api";
+import { api, apiResponse } from "./api";
 import { usd } from "./credit-money";
 
 type Side = {
@@ -128,10 +128,8 @@ export default function FacilityRecord({
     });
   }
   async function download(id: string) {
-    const packet = await api(base + "/facility-files/" + id);
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(packet, null, 2)], { type: "application/json" }),
-    );
+    const response = await apiResponse(base + "/facility-files/" + id);
+    const url = URL.createObjectURL(await response.blob());
     const a = document.createElement("a");
     a.href = url;
     a.download = "facility-review-" + id + ".json";

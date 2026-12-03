@@ -1,6 +1,6 @@
 export const origin =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-export async function api(path: string, body?: unknown, token?: string) {
+export async function apiResponse(path: string, body?: unknown, token?: string) {
   const form = body instanceof FormData;
   const res = await fetch(origin + "/api/v1" + path, {
     method: body === undefined ? "GET" : "POST",
@@ -24,7 +24,10 @@ export async function api(path: string, body?: unknown, token?: string) {
         : "Request failed (" + res.status + ")",
     );
   }
-  return res.json();
+  return res;
+}
+export async function api(path: string, body?: unknown, token?: string) {
+  return (await apiResponse(path, body, token)).json();
 }
 export type Deal = {
   id: string;

@@ -418,10 +418,14 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Seal facility record").click()
     with page.expect_download() as cash_file:
         page.get_by_role("button", name="Download facility record").first.click()
+    saved_cash_file = Path(cash_file.value.path()).read_bytes()
+    file_id = json.loads(saved_cash_file)["id"]
+    with urlopen(api + base + "/facility-files/" + file_id) as sealed:
+        assert saved_cash_file == sealed.read(), "Browser changed the sealed file bytes"
     cash_result = subprocess.run(
         [sys.executable, "-m", "packages.reviewer.verify", str(cash_file.value.path())],
         check=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         text=True,
         timeout=60,
     )
