@@ -16,6 +16,7 @@ from .db import (
     FacilityFile,
     HoldPlan,
     OpeningRelease,
+    RecoveryDisposition,
     FacilityOpening,
     Event,
     db,
@@ -56,8 +57,12 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
     if opening:
         _, postings, balances, _ = await ledger(s, deal_id, opening.data)
     cases = []
+    dispositions = {
+        d.case_id: d.data for d in await records(RecoveryDisposition)
+    }
     for case in await records(Case):
         c = await details(case.id, s)
+        c["disposition"] = dispositions.get(case.id)
         c["deadline"] = c["deadline"].isoformat()
         events = await s.scalars(
             select(Event).where(Event.case_id == case.id).order_by(Event.ts, Event.id)
