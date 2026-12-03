@@ -29,6 +29,9 @@ def test_production_access(monkeypatch):
 
     @app.post("/api/v1/deals/test/statements")
     @app.post("/api/v1/deals/test/statements/id/disposition")
+    @app.post("/api/v1/deals/test/draws/review/hold-plan")
+    @app.post("/api/v1/deals/test/draws/review/opening-release")
+    @app.post("/api/v1/deals/test/draws/review/redecision")
     @app.post("/api/v1/deals/test/facility-files")
     @app.post("/api/v1/deals/test/draws/review/servicing")
     @app.post("/api/v1/deals/test/draws/review/authorization")
@@ -41,6 +44,9 @@ def test_production_access(monkeypatch):
             "facility-opening",
             "draws/review/authorization",
             "draws/review/servicing",
+            "draws/review/hold-plan",
+            "draws/review/opening-release",
+            "draws/review/redecision",
             "statements",
             "statements/id/disposition",
             "facility-files",

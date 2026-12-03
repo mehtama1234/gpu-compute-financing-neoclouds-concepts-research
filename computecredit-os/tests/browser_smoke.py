@@ -296,6 +296,94 @@ with sync_playwright() as p:
     print(
         "PASS source attribution for Aster cutoff and Mica ledger conflict", flush=True
     )
+    from test_hold_plan import seed_holds
+    from datetime import timedelta
+
+    with httpx.Client(base_url=api, timeout=20) as backend:
+        base, parent, day = seed_holds(backend)
+    page.goto(web + "/deals/" + base.split("/")[-1] + "/draws")
+    plan = page.get_by_role("region", name="Hold resolution")
+    deadline_value = page.evaluate(
+        "() => { const d=new Date(Date.now()+3600000); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16) }"
+    )
+    plan.get_by_label("Funding deadline").fill(deadline_value)
+    for rack, owner, condition in [
+        ("Q-17", "Kai", "Signed extension covering the site forecast"),
+        ("Q-29", "Ren", "Secured party release and sufficient availability"),
+    ]:
+        plan.get_by_label("Owner for " + rack).fill(owner)
+        plan.get_by_label("Release condition for " + rack).fill(condition)
+    plan.get_by_role("button", name="Save hold plan").click()
+    plan.get_by_text("Kai", exact=False).wait_for()
+    page.get_by_role("button", name="Q-17", exact=True).click()
+    page.get_by_role("button", name="Add evidence").click()
+    page.get_by_label("Document type").select_option("signed_extension")
+    for label, value in [
+        ("Document title", "AM-17"),
+        ("Issuer", "Meridian customer"),
+        ("Issued on", str(day)),
+        ("Available to lender on", str(day)),
+        ("Amended cutoff", str(day + timedelta(days=8))),
+        ("Source text", "Signed amendment extends delivery by eight days."),
+        (
+            "Exact supporting excerpt",
+            "Signed amendment extends delivery by eight days.",
+        ),
+    ]:
+        page.get_by_label(label, exact=True).fill(value)
+    page.get_by_role("button", name="Save evidence").click()
+    plan.get_by_role(
+        "button", name="Review held racks against current evidence"
+    ).click()
+    page.get_by_role("button", name="Open original hold").wait_for()
+    page.get_by_label("Decision rationale").fill(
+        "AM-17 covers Q-17. Q-29 remains restricted."
+    )
+    page.get_by_role("button", name="Record authorization").click()
+    page.get_by_label("Servicing action").select_option("book")
+    page.get_by_label("Posting amount USD").fill("750000")
+    page.get_by_label("Posting reference").fill("BANK-17")
+    page.get_by_role("button", name="Post servicing event").click()
+    page.get_by_role("listitem").filter(has_text="BANK-17").wait_for()
+    plan.get_by_label("Funding deadline").fill(deadline_value)
+    plan.get_by_label("Owner for Q-29").fill("Ren")
+    plan.get_by_label("Release condition for Q-29").fill(
+        "Check release and whole-rack capacity"
+    )
+    plan.get_by_role("button", name="Save hold plan").click()
+    plan.get_by_text("Record a release of an opening encumbrance").click()
+    for label, value in [
+        ("Release reference", "REL-29"),
+        ("Releasing issuer", "Meridian secured party"),
+        (
+            "Release evidence",
+            "Remove Q-29 only from opening statement ML-04; no cash movement.",
+        ),
+    ]:
+        plan.get_by_label(label).fill(value)
+    plan.get_by_role("button", name="Record opening release").click()
+    plan.get_by_text("Opening release recorded", exact=False).wait_for()
+    plan.get_by_role(
+        "button", name="Review held racks against current evidence"
+    ).click()
+    page.get_by_text(
+        "Policy conditions: Insufficient whole-rack capacity", exact=True
+    ).wait_for()
+    page.get_by_label("Decision rationale").fill(
+        "REL-29 clears the restriction. The request exceeds capacity by $150,000."
+    )
+    page.get_by_role("button", name="Record authorization").click()
+    page.get_by_role("heading", name="Recorded authorization").wait_for()
+    page.get_by_label("Saved review").select_option(parent.split("/")[-1])
+    plan.get_by_text("Kai", exact=False).wait_for()
+    plan.get_by_role("button", name="Check deadline outcome").click()
+    plan.get_by_text(
+        "Booked $750,000.00 · Held $400,000.00 · Available $250,000.00", exact=False
+    ).wait_for()
+    print(
+        "PASS assigned holds, signed cure, booked advance, later opening release and linked capacity-only hold",
+        flush=True,
+    )
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True

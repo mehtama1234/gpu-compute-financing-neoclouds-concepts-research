@@ -83,7 +83,7 @@ def summary(row):
     }
 
 
-async def prepare(session, deal_id, body, actor):
+async def prepare(session, deal_id, body, actor, follow_up=None):
     pairs = [(r.rack, r.order) for r in body.racks]
     stmt = select(DrawEvidence).where(
         DrawEvidence.deal_id == deal_id,
@@ -92,6 +92,8 @@ async def prepare(session, deal_id, body, actor):
     )
     data = evaluate(body, [source(x) for x in await session.scalars(stmt)])
     sources = data.pop("evidence")
+    if follow_up:
+        data["follow_up"] = follow_up
     data.update(prepared_by=actor, evidence_ids=[d["id"] for d in sources])
     data["packet_sha256"] = hashlib.sha256(
         canonical({"deal_id": deal_id, **data})

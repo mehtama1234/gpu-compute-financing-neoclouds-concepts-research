@@ -1,6 +1,6 @@
 """Facility opening balances and transactionally serialized whole-rack reservations."""
 
-from datetime import date
+from datetime import date, datetime
 from hashlib import sha256
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,7 +12,7 @@ from .draws import canonical
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 from packages.draw_policy.review import POLICY
 from .schema import RequestModel
-from .db import ServicingEvent
+from .db import ServicingEvent, OpeningRelease
 from .servicing import Posting, ledger, redraw_policy, movement
 
 router = APIRouter(prefix="/deals/{deal_id}")
@@ -109,9 +109,23 @@ async def preview(s, deal_id, review):
         return {"status": "unconfigured"}
     base = opening.data
     positions, _, balance, _ = await ledger(s, deal_id, base)
+    release_rows = list(
+        await s.scalars(
+            select(OpeningRelease)
+            .where(OpeningRelease.deal_id == deal_id)
+            .order_by(OpeningRelease.rack_key)
+        )
+    )
+    released = {r.rack_key for r in release_rows}
+    effective = dict(
+        base,
+        encumbered_racks=[
+            r for r in base["encumbered_racks"] if r.casefold() not in released
+        ],
+    )
     used = encumbrance_sources(
         deal_id,
-        base,
+        effective,
         {
             key: (p["reserved_cents"], p["outstanding_cents"])
             for key, p in positions.items()
@@ -166,6 +180,10 @@ async def preview(s, deal_id, review):
         held_cents=review.data["requested_cents"] - (before - remaining),
         racks=lines,
     )
+    if review.data.get("follow_up"):
+        p["follow_up"] = review.data["follow_up"]
+    if release_rows:
+        p["opening_releases"] = [r.data for r in release_rows]
     p["preview_hash"] = sha256(canonical(p)).hexdigest()
     return p
 
@@ -196,6 +214,23 @@ async def authorize(
         raise HTTPException(
             409, "This review already has a recorded decision. Reload to inspect it."
         )
+    follow = review.data.get("follow_up")
+    if follow:
+        if utc() > datetime.fromisoformat(follow["deadline"]):
+            raise HTTPException(
+                409, "Funding deadline passed. Open a new funding decision."
+            )
+        prior = await s.scalars(
+            select(DrawAuthorization).where(DrawAuthorization.deal_id == deal_id)
+        )
+        for auth in prior:
+            if (
+                auth.data.get("follow_up", {}).get("parent_review_id")
+                == follow["parent_review_id"]
+            ):
+                raise HTTPException(
+                    409, "This hold plan already has a recorded redecision"
+                )
     p = await preview(s, deal_id, review)
     if p.get("preview_hash") != body.preview_hash:
         raise HTTPException(
@@ -278,6 +313,11 @@ async def post_servicing(
         raise HTTPException(
             409, "Posting reference already used for another instruction."
         )
+    if body.action == "book":
+        review = await review_context(s, deal_id, review_id)
+        follow = review.data.get("follow_up")
+        if follow and utc() > datetime.fromisoformat(follow["deadline"]):
+            raise HTTPException(409, "The booking deadline has passed")
     if body.version != state["version"]:
         raise HTTPException(409, "Ledger changed. Refresh the balances before posting.")
     rack = next((r for r in state["racks"] if r["rack"] == body.rack), None)

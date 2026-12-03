@@ -53,6 +53,12 @@ In days 1–30, recruit two lenders and replay a clean draw, a delay and a waive
 
 Over time, compare predictions with actual acceptance, collections, continuity costs and realized proceeds, with permission. Market spreads and historical recovery ranges describe context. Evidence of product impact must come from observed decisions and subsequent outcomes.
 
+## From a hold to a booked advance
+
+In the internal pilot, each held rack has an accountable owner, a release condition and a funding deadline. The officer follows the original draw to its next decision, identifies the document that cured or sustained the hold, and traces the reserved dollars into a booked advance. A secured party can release a specific rack from the opening restriction while the facility still lacks enough capacity to fund it. The deadline record must preserve both facts after subsequent evidence or repayments arrive.
+
+Measure whether a blinded reviewer can reconstruct each rack call, the governing source, the booked and held amounts, and remaining availability by a preset deadline. Score a missed citation separately from a dollar or timing error.
+
 ## Evidence behind the strategy
 
 The delay and acceptance mechanism is described in [IREN's September 2026 quarterly filing](https://www.sec.gov/Archives/edgar/data/1878848/000187884826000066/iren-20260930.htm). Contract cancellability is discussed in [CoreWeave's September 2026 quarterly filing](https://www.sec.gov/Archives/edgar/data/1769628/000176962826000465/crwv-20260930.htm). The existing market includes [American Compute's GPU loan-sale services](https://www.amcompute.com/sell-gpu-loans) and [Solifi's asset-based lending software](https://www.solifi.com/asset-based-lending-software/). These sources motivate the pilot. They establish neither willingness to pay nor loss reduction.

@@ -79,6 +79,17 @@ class StatementDisposition(Linked):
     case_id = Column(ForeignKey("recovery_cases.id"), nullable=True)
 
 
+class HoldPlan(Linked):
+    __tablename__ = "hold_plans"
+    id = Column(ForeignKey("draw_authorizations.id"), primary_key=True)
+
+
+class OpeningRelease(Linked):
+    __tablename__ = "opening_releases"
+    rack_key = Column(String, nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "rack_key"),)
+
+
 class FacilityFile(Linked):
     __tablename__ = "facility_files"
 

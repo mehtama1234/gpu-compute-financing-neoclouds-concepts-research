@@ -1,5 +1,6 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
+import HoldPlan from "./hold-plan";
 import RackServicing from "./rack-servicing";
 import { usd, readCents } from "./credit-money";
 import { SourceConflicts, type Conflict } from "./source-conflicts";
@@ -32,6 +33,12 @@ type Decision = {
   approved_cents: number;
   held_cents: number;
   racks: Line[];
+  opening_releases?: {
+    rack: string;
+    reference: string;
+    issuer: string;
+    text: string;
+  }[];
   preview_hash: string;
   officer?: string;
   recorded_at?: string;
@@ -41,9 +48,11 @@ type Result = Decision | { status: "unconfigured" };
 export default function FacilityAuthorization({
   deal,
   review,
+  onReview,
 }: {
   deal: string;
   review: string;
+  onReview: (id: string, rack?: string) => Promise<void>;
 }) {
   const base = "/deals/" + deal,
     route = base + "/draws/" + review + "/authorization";
@@ -235,6 +244,16 @@ export default function FacilityAuthorization({
               ))}
             </tbody>
           </table>
+          {result.opening_releases?.map((r) => (
+            <details key={r.rack}>
+              <summary>
+                Opening release · {r.rack} · {r.reference}
+              </summary>
+              <p>
+                {r.issuer} · {r.text}
+              </p>
+            </details>
+          ))}
           {result.status === "recorded" ? (
             <>
               <h3>Recorded authorization</h3>
@@ -242,6 +261,24 @@ export default function FacilityAuthorization({
                 {result.officer} · {result.recorded_at}
               </p>
               <p>{result.instruction?.rationale}</p>
+              {!!result.held_cents && (
+                <HoldPlan
+                  route={base + "/draws/" + review}
+                  racks={result.racks
+                    .filter((r) => r.held_cents)
+                    .map((r) => r.rack)}
+                  encumbered={result.racks
+                    .filter(
+                      (r) =>
+                        r.held_cents &&
+                        result.opening.encumbered_racks.some(
+                          (k) => k.toLowerCase() === r.rack.toLowerCase(),
+                        ),
+                    )
+                    .map((r) => r.rack)}
+                  onReview={onReview}
+                />
+              )}
               <RackServicing route={base + "/draws/" + review + "/servicing"} />
             </>
           ) : (

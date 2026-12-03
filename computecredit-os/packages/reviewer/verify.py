@@ -52,6 +52,27 @@ def replay_ledger(record, reviews):
         + [(e["recorded_at"], 1, e["sequence"], e) for e in record["servicing"]],
         key=lambda row: row[:3],
     )
+    releases = record.get("opening_releases", [])
+    auths = {a["review_id"]: a for a in record["authorizations"]}
+    seen = set()
+    for release in releases:
+        key = release["rack"].casefold()
+        parent = auths.get(release["parent_review_id"], {})
+        require(
+            key in initial
+            and key not in seen
+            and parent.get("recorded_at", "~") <= release["recorded_at"]
+            and any(
+                l["rack"] == release["rack"] and l["held_cents"]
+                for l in parent.get("racks", [])
+            )
+            and release["opening_source"] == opening["source"]
+            and hashlib.sha256(release["text"].encode()).hexdigest()
+            == release["source_sha256"],
+            "Opening release evidence differs",
+        )
+        seen.add(key)
+    decided = set()
     for _, kind, _, item in timeline:
         before = totals()
         if kind == 0:
@@ -67,13 +88,38 @@ def replay_ledger(record, reviews):
                 "Authorization opening balance differs",
             )
             available = before["available_cents"]
-            used = initial | {
+            applicable = sorted(
+                (r for r in releases if r["recorded_at"] <= item["recorded_at"]),
+                key=lambda r: r["rack"].casefold(),
+            )
+            require(
+                item.get("opening_releases", []) == applicable,
+                "Opening release chronology differs",
+            )
+            effective = dict(
+                opening,
+                encumbered_racks=[
+                    k
+                    for k in opening["encumbered_racks"]
+                    if k.casefold() not in {r["rack"].casefold() for r in applicable}
+                ],
+            )
+            follow = draw.get("follow_up")
+            require(item.get("follow_up") == follow, "Authorization lineage differs")
+            if follow:
+                parent = follow["parent_review_id"]
+                require(
+                    parent not in decided and item["recorded_at"] <= follow["deadline"],
+                    "Duplicate or late redecision",
+                )
+                decided.add(parent)
+            used = {k.casefold() for k in effective["encumbered_racks"]} | {
                 key[1].casefold() for key, b in positions.items() if b[0] or b[1]
             }
             proposed_remaining = available
             origins = encumbrance_sources(
                 record["facility"]["id"],
-                opening,
+                effective,
                 {k: (b[0], b[1]) for k, b in positions.items()},
             )
             for call, line in zip(draw["racks"], item["racks"]):
@@ -141,6 +187,11 @@ def replay_ledger(record, reviews):
         if item["action"] in ("book", "release"):
             b[0] -= amount
         if item["action"] == "book":
+            follow = reviews[item["review_id"]].get("follow_up")
+            require(
+                not follow or item["recorded_at"] <= follow["deadline"],
+                "Booking missed the funding deadline",
+            )
             b[1] += amount
         if item["action"] == "repay":
             b[1] -= amount
@@ -168,6 +219,22 @@ def verify(file):
                 "Underwriting source changed",
             )
     reviews = {d["id"]: d for d in r["draws"]}
+    auths = {a["review_id"]: a for a in r["authorizations"]}
+    plans = {p["parent_review_id"]: p for p in r.get("hold_plans", [])}
+    for parent, plan in plans.items():
+        original = auths.get(parent)
+        require(
+            original
+            and (
+                not original.get("follow_up")
+                or plan["deadline"] <= original["follow_up"]["deadline"]
+            )
+            and original["recorded_at"] <= plan["recorded_at"] < plan["deadline"]
+            and [a["rack"] for a in plan["assignments"]]
+            == [l["rack"] for l in original["racks"] if l["held_cents"]]
+            and all(a["owner"] and a["condition"] for a in plan["assignments"]),
+            "Hold plan differs",
+        )
     for d in reviews.values():
         for e in d["evidence"]:
             start, end = e["span"]
@@ -187,6 +254,25 @@ def verify(file):
         )
         result = evaluate(req, d["evidence"], policy=d["policy"])
         core = {k: v for k, v in result.items() if k != "evidence"}
+        if follow := d.get("follow_up"):
+            parent = follow["parent_review_id"]
+            plan = plans.get(parent)
+            require(
+                plan
+                and hashlib.sha256(canonical(plan)).hexdigest() == follow["plan_sha256"]
+                and follow["deadline"] == plan["deadline"]
+                and [
+                    [l[k] for k in ("rack", "order", "requested_cents")]
+                    for l in d["racks"]
+                ]
+                == [
+                    [l[k] for k in ("rack", "order", "requested_cents")]
+                    for l in auths[parent]["racks"]
+                    if l["held_cents"]
+                ],
+                "Hold plan lineage differs",
+            )
+            core["follow_up"] = follow
         core.update(
             deal_id=r["facility"]["id"],
             prepared_by=d["prepared_by"],

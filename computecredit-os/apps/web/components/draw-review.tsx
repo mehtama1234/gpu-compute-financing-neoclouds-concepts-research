@@ -44,7 +44,11 @@ type Evidence = {
   source_sha256: string;
   recorded_by: string;
 };
-type Packet = Summary & { racks: Rack[]; evidence: Evidence[] };
+type Packet = Summary & {
+  follow_up?: { parent_review_id: string; deadline: string };
+  racks: Rack[];
+  evidence: Evidence[];
+};
 type DraftLine = { rack: string; order: string; amount: string };
 const kinds: Record<string, string> = {
   signed_order: "Executed order",
@@ -527,10 +531,33 @@ export function DrawReview({ deal }: { deal: Deal }) {
                 Re-evaluate these racks
               </button>
             </div>
+            {packet.follow_up && (
+              <p>
+                Funding deadline {packet.follow_up.deadline} ·{" "}
+                <button
+                  onClick={() =>
+                    void act(async () =>
+                      show(
+                        await api(
+                          base + "/draws/" + packet.follow_up!.parent_review_id,
+                        ),
+                      ),
+                    )
+                  }
+                >
+                  Open original hold
+                </button>
+              </p>
+            )}
             <FacilityAuthorization
               key={packet.id}
               deal={deal.id}
               review={packet.id}
+              onReview={async (id, rack) => {
+                show(await api(base + "/draws/" + id));
+                if (rack) setSelected(rack);
+                setHistory(await api(base + "/draws"));
+              }}
             />
           </>
         ))}
