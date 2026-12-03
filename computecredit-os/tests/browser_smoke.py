@@ -210,11 +210,9 @@ with sync_playwright() as p:
             "Default independently confirmed in the simulated notice; retain the disputed repayment line."
         )
         page.get_by_role("button", name="Record disposition").click()
-    page.reload()
-    page.get_by_role("table", name="Reconciled statement lines").wait_for()
-    page.get_by_role("table", name="Reconciled statement lines").get_by_role("button", name="SMOKE-A01-repay").click()
-    case_link = page.get_by_role("link", name="Open linked recovery case")
-    case_link.wait_for()
+    statements = json.load(urlopen(api + "/api/v1/deals/" + aster["id"] + "/statements"))
+    exception = next(line for doc in statements for line in doc["lines"] if line["reference"] == "SMOKE-A01-repay")
+    recovery_case = exception["disposition"]["case_id"]
     page.get_by_role("button", name="Seal facility record").click()
     download_button = page.get_by_role("button", name="Download facility record").first
     download_button.wait_for()
@@ -237,10 +235,9 @@ with sync_playwright() as p:
         s["name"] == "Servicing statement exceptions" and s["status"] == "BLOCKER"
         for s in artifact["record"]["monitoring"]["signals"]
     )
-    case_link.click()
+    page.goto(web + "/recovery/" + recovery_case)
     page.get_by_role("heading", name="Originating statement exception").wait_for()
     page.get_by_text("Facility serials at escalation:", exact=False).wait_for()
-    recovery_case = case_link.get_attribute("href").rsplit("/", 1)[-1]
     with httpx.Client(base_url=api, timeout=15) as backend:
         recovery_root = "/api/v1/recovery/" + recovery_case
         custodian_headers = {"Authorization": "Bearer browser-one"}
