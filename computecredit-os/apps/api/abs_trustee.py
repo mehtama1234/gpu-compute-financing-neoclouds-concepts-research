@@ -404,7 +404,12 @@ async def collect_and_post_remittance(
         )
         for rm in remarks:
             rvi = rm.data.get("rvi_claim")
-            if rvi and int(rvi.get("rvi_payout_cents", 0)) > 0:
+            if (
+                rvi
+                and rvi.get("payment_status") == "PAID_VERIFIED"
+                and rvi.get("receipt_reference")
+                and int(rvi.get("rvi_payout_cents", 0)) > 0
+            ):
                 k = (deal_id, "rvi_payout", rm.reference)
                 if k not in already_collected:
                     cash_sources.append(

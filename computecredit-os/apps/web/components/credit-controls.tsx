@@ -155,8 +155,8 @@ export function CreditControls({ d }: { d: Deal }) {
               </p>
               {rm.rvi_claim && (
                 <p className="muted">
-                  RVI payout {usd(rm.rvi_claim.rvi_payout_cents)} · EDP/Vendor
-                  payout $0 · Loss{" "}
+                  Calculated RVI claim {usd(rm.rvi_claim.rvi_payout_cents)}
+                  (not received) · EDP/Vendor payout $0 · Loss{" "}
                   {usd(rm.rvi_claim.unprotected_lender_loss_cents)} -&gt;{" "}
                   {usd(rm.rvi_claim.rvi_protected_lender_loss_cents)}
                 </p>

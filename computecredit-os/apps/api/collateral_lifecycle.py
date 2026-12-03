@@ -86,6 +86,7 @@ def evaluate_remark(
             sale_proceeds_cents=sale_proceeds_cents,
             rvi_floor_cents=rvi_floor_cents,
             rvi_premium_cents=rvi_premium_cents,
+            payment_status="CALCULATED_NOT_RECEIVED",
             oem_warranty_active=oem_warranty_active,
             has_index_lapse_exclusion=has_index_lapse_exclusion,
             eligible=eligible,

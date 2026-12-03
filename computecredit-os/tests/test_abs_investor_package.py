@@ -67,7 +67,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert r1["waterfall"]["super_senior_principal_paid_cents"] == 1000
     assert r1["waterfall"]["equity_distribution_paid_cents"] == 2500
 
-    # 4. Period 2: Record an oracle-pinned Collateral Re-Mark with LTV breach + 1500-cent RVI payout on Deal 1
+    # 4. Period 2: Record an oracle-pinned re-mark with an LTV breach and a modeled 1500-cent RVI claim.
     day = str(date.today() - timedelta(days=25))
     _seed_locked_oracle_print(client, "resale_ltv", "B300-ABS", day, 30.0)
     client.post(
@@ -87,8 +87,8 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         ),
     ).raise_for_status()
 
-    # Period 2 collects ONLY the newly arrived 1500-cent RVI payout (no double-counting of Period 1 repayments!)
-    # AND automatically engages Turbo Rapid-Amortization due to Deal 1's LTV breach!
+    # A modeled claim is not a verified insurer receipt, so it must not enter ABS cash.
+    # The LTV breach still engages Turbo Rapid-Amortization.
     p2 = client.post(
         remit_base + "/collect",
         json=dict(
@@ -102,25 +102,18 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert p2.status_code == 201, p2.text
     r2 = p2.json()
-    assert r2["collected_cash_cents"] == 1500
-    assert r2["cash_sources"] == [
-        dict(
-            deal_id=deal_1,
-            source_type="rvi_payout",
-            reference="abs-rvi-trigger-1",
-            amount_cents=1500,
-        )
-    ]
+    assert r2["collected_cash_cents"] == 0
+    assert r2["cash_sources"] == []
     assert r2["rapid_amortization"] is True
     assert r2["waterfall"]["equity_distribution_paid_cents"] == 0
-    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 1500
+    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 0
 
     # 5. Export sealed computecredit-abs-trustee/1 Investor Package & verify offline!
     pkg = client.get(remit_base + "/investor-package").json()
     summary = verify_abs_package(pkg)
     assert summary["verified"] is True
     assert summary["periods_verified"] == 2
-    assert summary["receipts_reconciled"] == 3
+    assert summary["receipts_reconciled"] == 2
 
     # Tampering with a single cent on an underlying cash receipt must fail offline replay
     tampered = deepcopy(pkg)
