@@ -9,14 +9,17 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 from sqlalchemy import delete, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from apps.api.security.access import (
-    SENSITIVE_READ_ROLE_POLICIES,
+    READ_ROLE_POLICIES,
+    WEBSOCKET_ROLE_POLICIES,
     WorkspaceAccess,
-    roles_for_sensitive_read,
+    roles_for_read,
     roles_for_write,
+    roles_for_websocket,
 )
 from apps.api.security.kms_escrow import verified_workspace_identity
 
@@ -101,6 +104,11 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
             }
         )
 
+    @app.websocket("/api/v1/radar/demo/stream")
+    async def radar_stream(websocket: WebSocket):
+        await websocket.accept()
+        await websocket.send_text("connected")
+
     @app.post("/api/v1/oracle/ticks")
     def ticks():
         return {"ok": True}
@@ -108,6 +116,18 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     @app.put("/api/v1/oracle/ticks")
     def replace_ticks():
         return {"ok": True}
+
+    @app.get("/api/v1/deals")
+    def workspace_deals():
+        return []
+
+    @app.get("/api/v1/unregistered/read")
+    def unregistered_read():
+        return []
+
+    @app.get("/api/v1/recovery/case")
+    def recovery_case():
+        return {"id": "case"}
 
     @app.get("/api/v1/oracle/indices/rental_dscr/H100/signed-bundle")
     @app.get("/api/v1/portfolio/abs-pools/test/remittances/investor-package")
@@ -155,6 +175,21 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
             "role": "officer",
             "workspace_id": "institution-001",
         }
+        for role, assertion in assertions.items():
+            expected = 200 if role in {"reader", "analyst", "officer", "settlement", "admin"} else 403
+            assert client.get(
+                "/api/v1/deals",
+                headers={"X-Workspace-Assertion": assertion},
+            ).status_code == expected
+            assert client.get(
+                "/api/v1/unregistered/read",
+                headers={"X-Workspace-Assertion": assertion},
+            ).status_code == 403
+            expected = 200 if role in {"officer", "admin"} else 403
+            assert client.get(
+                "/api/v1/recovery/case",
+                headers={"X-Workspace-Assertion": assertion},
+            ).status_code == expected
         assert client.post(
             "/api/v1/oracle/ticks",
             headers={"X-Workspace-Assertion": assertions["analyst"]},
@@ -186,6 +221,21 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "role": "analyst",
                 "workspace_id": "institution-001",
             }
+        for role, assertion in assertions.items():
+            protocols = ["computecredit", "credit." + assertion]
+            if role in {"analyst", "officer", "admin"}:
+                with client.websocket_connect(
+                    "/api/v1/radar/demo/stream",
+                    subprotocols=protocols,
+                ) as websocket:
+                    assert websocket.receive_text() == "connected"
+            else:
+                with pytest.raises(WebSocketDisconnect):
+                    with client.websocket_connect(
+                        "/api/v1/radar/demo/stream",
+                        subprotocols=protocols,
+                    ):
+                        pass
         assert client.get(
             "/deals", headers={"X-Workspace-Token": "legacy-static-token"}
         ).status_code == 401
@@ -224,17 +274,30 @@ def test_workspace_assertion_rejects_tampering_and_unknown_key(monkeypatch):
         verified_workspace_identity(unknown_key_assertion)
 
 
-def test_every_post_route_has_an_explicit_write_policy():
+def test_every_api_read_and_write_route_has_an_explicit_policy():
+    from apps.api import radar
     from apps.api.main import app
 
     for path, operations in app.openapi()["paths"].items():
         if "post" in operations:
             assert roles_for_write(path) is not None, path
+        if "get" in operations and path not in {"/health", "/api/v1/health"}:
+            assert roles_for_read(path) is not None, path
     assert roles_for_write("/api/v1/unregistered/write") is None
+    assert roles_for_read("/api/v1/unregistered/read") is None
     paths = app.openapi()["paths"]
-    for path in SENSITIVE_READ_ROLE_POLICIES:
+    for path in READ_ROLE_POLICIES:
         assert path in paths and "get" in paths[path], path
-        assert roles_for_sensitive_read(path) is not None
+        assert roles_for_read(path) is not None
+    websocket_paths = {
+        "/api/v1" + route.path
+        for route in radar.router.routes
+        if route.__class__.__name__ == "APIWebSocketRoute"
+    }
+    assert websocket_paths == set(WEBSOCKET_ROLE_POLICIES)
+    for path in WEBSOCKET_ROLE_POLICIES:
+        assert roles_for_websocket(path) is not None
+    assert roles_for_websocket("/api/v1/unregistered/stream") is None
 
 
 def test_database_binding_requires_an_empty_database_and_is_immutable():

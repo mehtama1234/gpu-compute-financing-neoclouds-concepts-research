@@ -8,6 +8,9 @@ from .kms_escrow import validate_custodian_auth_config, verified_workspace_ident
 _ANALYST = frozenset({"analyst", "admin"})
 _OFFICER = frozenset({"officer", "admin"})
 _SETTLEMENT = frozenset({"settlement", "admin"})
+_WORKSPACE_READ = frozenset({"reader", "analyst", "officer", "settlement", "admin"})
+_CREDIT_READ = _ANALYST | _OFFICER
+_OFFICER_OR_SETTLEMENT = _OFFICER | _SETTLEMENT
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 # Every POST route must be assigned deliberately. New writes are denied until
@@ -62,11 +65,44 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/portfolio/stress-test": _ANALYST,
 }
 
-# These GET routes mint a trustee-signed artifact, so they require explicit
-# authorization even though they do not mutate application records.
-SENSITIVE_READ_ROLE_POLICIES = {
+# Every API GET route is assigned deliberately. New reads fail closed until
+# their role policy is added and covered by the route-inventory test.
+READ_ROLE_POLICIES = {
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _OFFICER_OR_SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
+    "/api/v1/attestations/public-keys": _WORKSPACE_READ,
+    "/api/v1/deals": _WORKSPACE_READ,
+    "/api/v1/deals/{key}": _WORKSPACE_READ,
+    "/api/v1/deals/{key}/red-flags": _CREDIT_READ,
+    "/api/v1/deals/{deal_id}/collateral-remarks": _CREDIT_READ,
+    "/api/v1/deals/{deal_id}/covenants/breaches": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws": _WORKSPACE_READ,
+    "/api/v1/deals/{deal_id}/draws/{review_id}": _WORKSPACE_READ,
+    "/api/v1/radar/{deal_id}/draw-gates": _CREDIT_READ,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/hold-outcome": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
+    "/api/v1/deals/{deal_id}/facility-files": _CREDIT_READ,
+    "/api/v1/deals/{deal_id}/facility-files/{file_id}": _CREDIT_READ,
+    "/api/v1/portfolio/exposure-graph": _OFFICER,
+    "/api/v1/deals/{deal_id}/exposure": _CREDIT_READ,
+    "/api/v1/deals/{deal_id}/statements": _OFFICER,
+    "/api/v1/radar/{key}/critical-path": _CREDIT_READ,
+    "/api/v1/radar/{key}/alerts": _CREDIT_READ,
+    "/api/v1/recovery/{key}": _OFFICER,
+    "/api/v1/oracle/recovery-observations/{observation_id}": _OFFICER,
+    "/api/v1/oracle/indices/{family}/{sku}": _WORKSPACE_READ,
     "/api/v1/oracle/indices/{family}/{sku}/signed-bundle": _SETTLEMENT,
+    "/api/v1/oracle/indices/resale_ltv/{sku}/recovery-witness/{day}": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools": _OFFICER_OR_SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}": _OFFICER_OR_SETTLEMENT,
+    "/api/v1/deals/{deal_id}/step-in/readiness": _OFFICER,
+    "/api/v1/portfolio/stress-test/presets": _CREDIT_READ,
+}
+
+WEBSOCKET_ROLE_POLICIES = {
+    "/api/v1/radar/{key}/stream": _CREDIT_READ,
 }
 
 
@@ -88,10 +124,19 @@ def roles_for_write(path):
     return matches[0] if len(matches) == 1 else None
 
 
-def roles_for_sensitive_read(path):
+def roles_for_read(path):
     matches = [
         roles
-        for template, roles in SENSITIVE_READ_ROLE_POLICIES.items()
+        for template, roles in READ_ROLE_POLICIES.items()
+        if _matches_template(template, path)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def roles_for_websocket(path):
+    matches = [
+        roles
+        for template, roles in WEBSOCKET_ROLE_POLICIES.items()
         if _matches_template(template, path)
     ]
     return matches[0] if len(matches) == 1 else None
@@ -136,8 +181,14 @@ class WorkspaceAccess:
             if allowed is None or role not in allowed:
                 status = 403
         if role and method == "GET":
-            allowed = roles_for_sensitive_read(scope["path"])
-            if allowed is not None and role not in allowed:
+            allowed = roles_for_read(scope["path"])
+            if scope["path"].startswith("/api/v1/") and (
+                allowed is None or role not in allowed
+            ):
+                status = 403
+        if role and is_socket and scope["path"].startswith("/api/v1/"):
+            allowed = roles_for_websocket(scope["path"])
+            if allowed is None or role not in allowed:
                 status = 403
         if status != 200:
             if is_socket:
