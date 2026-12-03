@@ -21,7 +21,6 @@ _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # Every POST route must be assigned deliberately. New writes are denied until
 # their role is added here and covered by the route-inventory test.
 WRITE_ROLE_POLICIES = {
-    "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _OFFICER,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify": _OFFICER,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign": _OFFICER,

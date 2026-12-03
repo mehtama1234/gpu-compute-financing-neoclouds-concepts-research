@@ -26,16 +26,6 @@ router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
 
 
-class RemittanceRequest(RequestModel):
-    period_ref: str = Field(min_length=1, max_length=64)
-    collected_cash_cents: Cents
-    servicing_fee_bps: int = Field(ge=0, le=500, default=50)
-    super_senior_coupon_bps: int = Field(ge=0, le=2000, default=650)  # SOFR+225 equiv
-    mezzanine_coupon_bps: int = Field(ge=0, le=3000, default=1100)
-    scheduled_senior_principal_cents: Cents = 0
-    scheduled_mezz_principal_cents: Cents = 0
-
-
 def run_monthly_waterfall(
     opening_balances: dict[str, int],
     collected_cash_cents: int,
@@ -205,85 +195,6 @@ async def _collect_pool_triggers(s: AsyncSession, member_deal_ids: list[str]) ->
         if deal_set & (set(alert["source_deals"]) | set(alert["exposed_deals"])):
             reasons.append(f"Portfolio contagion ({alert['vector']}): {alert['entity']}.")
     return reasons
-
-
-@router.post("", status_code=201)
-async def post_remittance(
-    pool_id: str,
-    body: RemittanceRequest,
-    request: Request,
-    s: AsyncSession = Depends(db),
-):
-    pool_row = await s.get(AbsPool, pool_id)
-    if not pool_row:
-        raise HTTPException(404, "ABS pool not found")
-
-    prior_rows = list(
-        await s.scalars(
-            select(AbsRemittance)
-            .where(AbsRemittance.pool_id == pool_id)
-            .order_by(AbsRemittance.period_index)
-        )
-    )
-    existing = next((r for r in prior_rows if r.period_ref == body.period_ref), None)
-    if existing:
-        raise HTTPException(409, "Remittance period already recorded for this pool")
-
-    if prior_rows:
-        last = prior_rows[-1].data
-        opening_balances = last["closing_balances"]
-        prev_sha256 = last["remittance_sha256"]
-        period_index = prior_rows[-1].period_index + 1
-    else:
-        opening_balances = {
-            t["name"]: t["principal_cents"] for t in pool_row.data["tranches"]
-        }
-        prev_sha256 = pool_row.data["pool_sha256"]
-        period_index = 1
-
-    member_ids = [m["deal_id"] for m in pool_row.data["members"]]
-    triggers = await _collect_pool_triggers(s, member_ids)
-    wf = run_monthly_waterfall(
-        opening_balances=opening_balances,
-        collected_cash_cents=body.collected_cash_cents,
-        servicing_fee_bps=body.servicing_fee_bps,
-        super_senior_coupon_bps=body.super_senior_coupon_bps,
-        mezzanine_coupon_bps=body.mezzanine_coupon_bps,
-        scheduled_senior_principal_cents=body.scheduled_senior_principal_cents,
-        scheduled_mezz_principal_cents=body.scheduled_mezz_principal_cents,
-        trigger_reasons=triggers,
-    )
-    core = dict(
-        pool_id=pool_id,
-        period_index=period_index,
-        period_ref=body.period_ref,
-        prev_sha256=prev_sha256,
-        collected_cash_cents=body.collected_cash_cents,
-        servicing_fee_bps=body.servicing_fee_bps,
-        super_senior_coupon_bps=body.super_senior_coupon_bps,
-        mezzanine_coupon_bps=body.mezzanine_coupon_bps,
-        scheduled_senior_principal_cents=body.scheduled_senior_principal_cents,
-        scheduled_mezz_principal_cents=body.scheduled_mezz_principal_cents,
-        **wf,
-    )
-    digest = sha256(canonical(core)).hexdigest()
-    payload = dict(
-        **core,
-        remittance_sha256=digest,
-        recorded_by=identity(request),
-        recorded_at=utc().isoformat(),
-    )
-    key = str(uuid5(NAMESPACE_URL, f"abs_remit/{pool_id}/{body.period_ref}"))
-    row = AbsRemittance(
-        id=key,
-        pool_id=pool_id,
-        period_index=period_index,
-        period_ref=body.period_ref,
-        data=payload,
-    )
-    s.add(row)
-    await s.flush()
-    return {"id": row.id, **payload}
 
 
 @router.get("")
