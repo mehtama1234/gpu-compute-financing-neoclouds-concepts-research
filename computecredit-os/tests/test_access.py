@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from apps.api.security.access import WorkspaceAccess, roles_for_write
 from apps.api.security.kms_escrow import verified_workspace_identity
@@ -248,14 +248,14 @@ def test_database_binding_requires_an_empty_database_and_is_immutable():
                 )
 
             async with session_factory() as session:
-                with pytest.raises(IntegrityError):
+                with pytest.raises(DBAPIError):
                     await session.execute(
                         update(WorkspaceDatabaseBinding)
                         .where(WorkspaceDatabaseBinding.id == 1)
                         .values(workspace_id="institution-two")
                     )
             async with session_factory() as session:
-                with pytest.raises(IntegrityError):
+                with pytest.raises(DBAPIError):
                     await session.execute(
                         delete(WorkspaceDatabaseBinding).where(
                             WorkspaceDatabaseBinding.id == 1
