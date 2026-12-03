@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import os
 import secrets
 import time
 
@@ -246,10 +247,16 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
 def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     from sqlalchemy import delete, select, update
     from sqlalchemy.exc import DBAPIError
-    from apps.api.db import AccessAuditEvent, Session
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    from apps.api.db import AccessAuditEvent
+    from apps.api.security import access as access_module
 
     private_key = _configure_identity(monkeypatch)
     assertion = _workspace_assertion(private_key, _claims("analyst"))
+    test_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool)
+    test_session = async_sessionmaker(test_engine, expire_on_commit=False)
+    monkeypatch.setattr(access_module, "Session", test_session)
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
     app.add_middleware(
@@ -298,7 +305,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     assert unauthenticated.headers["x-request-id"]
 
     async def fetch_events():
-        async with Session() as session:
+        async with test_session() as session:
             events = (
                 await session.execute(
                     select(AccessAuditEvent).where(
@@ -340,7 +347,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     ) == (None, "/api/v1/deals", "DENY", 401)
 
     async def mutation_is_rejected():
-        async with Session() as session:
+        async with test_session() as session:
             with pytest.raises(DBAPIError):
                 await session.execute(
                     update(AccessAuditEvent)
@@ -351,7 +358,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     client.portal.call(mutation_is_rejected)
 
     async def deletion_is_rejected():
-        async with Session() as session:
+        async with test_session() as session:
             with pytest.raises(DBAPIError):
                 await session.execute(
                     delete(AccessAuditEvent).where(
@@ -360,6 +367,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                 )
 
     client.portal.call(deletion_is_rejected)
+    client.portal.call(test_engine.dispose)
 
 
 @pytest.mark.parametrize(
