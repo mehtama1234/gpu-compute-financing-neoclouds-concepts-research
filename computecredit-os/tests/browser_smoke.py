@@ -316,6 +316,7 @@ with sync_playwright() as p:
     )
     page.get_by_label("Evidence reference").fill("Browser settlement confirmation")
     page.get_by_role("button", name="Record recovery disposition").click()
+    page.reload()
     page.get_by_role("region", name="Recorded recovery disposition").wait_for()
     page.get_by_text("Facility availability", exact=False).wait_for()
     print(
