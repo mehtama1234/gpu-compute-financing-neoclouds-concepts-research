@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from apps.api.security.access import WorkspaceAccess
+from apps.api.security.access import WorkspaceAccess, roles_for_write
 
 
 def test_production_access(monkeypatch):
@@ -83,3 +83,12 @@ def test_production_access(monkeypatch):
             ).status_code
             == 200
         )
+
+
+def test_every_post_route_has_an_explicit_write_policy():
+    from apps.api.main import app
+
+    for path, operations in app.openapi()["paths"].items():
+        if "post" in operations:
+            assert roles_for_write(path) is not None, path
+    assert roles_for_write("/api/v1/unregistered/write") is None

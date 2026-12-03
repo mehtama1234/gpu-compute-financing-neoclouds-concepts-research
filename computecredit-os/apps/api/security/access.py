@@ -7,6 +7,80 @@ from hmac import compare_digest
 from starlette.responses import JSONResponse
 from .kms_escrow import validate_custodian_auth_config
 
+_ANALYST = frozenset({"analyst", "admin"})
+_OFFICER = frozenset({"officer", "admin"})
+_SETTLEMENT = frozenset({"settlement", "admin"})
+
+# Every POST route must be assigned deliberately. New writes are denied until
+# their role is added here and covered by the route-inventory test.
+WRITE_ROLE_POLICIES = {
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _OFFICER,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify": _OFFICER,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign": _OFFICER,
+    "/api/v1/deals": _ANALYST,
+    "/api/v1/deals/{key}/ingest-documents": _ANALYST,
+    "/api/v1/deals/{key}/simulate-structure": _ANALYST,
+    "/api/v1/collateral/residual-bands": _ANALYST,
+    "/api/v1/collateral/stress-test": _ANALYST,
+    "/api/v1/collateral/size-rvi": _ANALYST,
+    "/api/v1/deals/{deal_id}/collateral-remarks": _OFFICER,
+    "/api/v1/deals/{deal_id}/covenants/simulate-breach": _ANALYST,
+    "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/cure": _OFFICER,
+    "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/escalate-default": _OFFICER,
+    "/api/v1/deals/{deal_id}/draw-evidence": _ANALYST,
+    "/api/v1/deals/{deal_id}/draws": _ANALYST,
+    "/api/v1/radar/{deal_id}/evaluate-draw-gate": _ANALYST,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/opening-release": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/redecision": _OFFICER,
+    "/api/v1/deals/{deal_id}/facility-opening": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
+    "/api/v1/deals/{deal_id}/facility-files": _OFFICER,
+    "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign": _OFFICER,
+    "/api/v1/deals/{deal_id}/assets": _ANALYST,
+    "/api/v1/deals/{deal_id}/statements": _OFFICER,
+    "/api/v1/deals/{deal_id}/statements/{statement_id}/disposition": _OFFICER,
+    "/api/v1/radar/{key}/telemetry": _ANALYST,
+    "/api/v1/radar/{key}/critical-path": _ANALYST,
+    "/api/v1/radar/{key}/invoices": _ANALYST,
+    "/api/v1/recovery/{key}/trigger": _OFFICER,
+    "/api/v1/recovery/{key}/disposition": _OFFICER,
+    "/api/v1/recovery/{key}/approve-escrow": _OFFICER,
+    "/api/v1/recovery/{deal_id}/vault": _OFFICER,
+    "/api/v1/recovery/{key}/release/{vault_id}": _OFFICER,
+    "/api/v1/recovery/{key}/advance-step": _OFFICER,
+    "/api/v1/oracle/recovery-observations/{observation_id}/review": _OFFICER,
+    "/api/v1/oracle/recovery-observations": _ANALYST,
+    "/api/v1/oracle/recovery-ticks": _SETTLEMENT,
+    "/api/v1/oracle/ticks": _SETTLEMENT,
+    "/api/v1/oracle/risk-transfer/quote": _ANALYST,
+    "/api/v1/portfolio/abs-pools": _OFFICER,
+    "/api/v1/portfolio/abs-pools/{pool_id}/verify": _OFFICER,
+    "/api/v1/deals/{deal_id}/step-in/backup-operator": _OFFICER,
+    "/api/v1/deals/{deal_id}/step-in/bind-policy": _OFFICER,
+    "/api/v1/portfolio/stress-test": _ANALYST,
+}
+
+
+def _matches_template(template, path):
+    template_parts = template.strip("/").split("/")
+    path_parts = path.strip("/").split("/")
+    return len(template_parts) == len(path_parts) and all(
+        part.startswith("{") and part.endswith("}") or part == actual
+        for part, actual in zip(template_parts, path_parts)
+    )
+
+
+def roles_for_write(path):
+    matches = [
+        roles
+        for template, roles in WRITE_ROLE_POLICIES.items()
+        if _matches_template(template, path)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
 
 class WorkspaceAccess:
     def __init__(self, app):
@@ -48,14 +122,8 @@ class WorkspaceAccess:
         )
         status = 401 if role is None else 200
         if role and scope.get("method") == "POST":
-            allowed = (
-                {"settlement", "admin"}
-                if scope["path"].endswith("/oracle/ticks")
-                else {"analyst", "admin"}
-            )
-            if scope["path"].rstrip("/").endswith(("/facility-opening", "/authorization", "/servicing", "/statements", "/disposition", "/facility-files", "/hold-plan", "/opening-release", "/redecision")):
-                allowed = {"officer", "admin"}
-            if role not in allowed:
+            allowed = roles_for_write(scope["path"])
+            if allowed is None or role not in allowed:
                 status = 403
         if status != 200:
             if is_socket:
