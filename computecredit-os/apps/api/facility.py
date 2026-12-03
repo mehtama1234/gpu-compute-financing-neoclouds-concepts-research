@@ -296,7 +296,11 @@ async def post_servicing(
 ):
     await lock_deal(s, deal_id)
     state = await servicing_state(s, deal_id, review_id)
-    actor = identity(request)
+    return await append_posting(s, deal_id, review_id, body, identity(request), state)
+
+
+async def append_posting(s, deal_id, review_id, body, actor, state, correction=None):
+    """Append under the caller's deal lock using the locked servicing snapshot."""
     existing = await s.scalar(
         select(ServicingEvent).where(
             ServicingEvent.deal_id == deal_id,
@@ -307,6 +311,7 @@ async def post_servicing(
     if existing:
         if (
             existing.review_id == review_id
+            and existing.data.get("correction") == correction
             and existing.data["command"] == command
             and existing.data["officer"] == actor
         ):
@@ -342,6 +347,8 @@ async def post_servicing(
         facility_before=state["facility"],
         facility_after=balances,
     )
+    if correction:
+        event["correction"] = correction
     s.add(
         ServicingEvent(
             deal_id=deal_id, review_id=review_id, reference=body.reference, data=event

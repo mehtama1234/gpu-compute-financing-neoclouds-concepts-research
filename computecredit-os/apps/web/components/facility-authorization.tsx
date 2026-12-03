@@ -49,9 +49,11 @@ export default function FacilityAuthorization({
   deal,
   review,
   onReview,
+  ledgerRevision,
 }: {
   deal: string;
   review: string;
+  ledgerRevision: number;
   onReview: (id: string, rack?: string) => Promise<void>;
 }) {
   const base = "/deals/" + deal,
@@ -73,7 +75,7 @@ export default function FacilityAuthorization({
     return () => {
       active = false;
     };
-  }, [route]);
+  }, [route, ledgerRevision]);
   async function run(f: () => Promise<void>) {
     setError("");
     setBusy(true);
@@ -279,7 +281,10 @@ export default function FacilityAuthorization({
                   onReview={onReview}
                 />
               )}
-              <RackServicing route={base + "/draws/" + review + "/servicing"} />
+              <RackServicing
+                ledgerRevision={ledgerRevision}
+                route={base + "/draws/" + review + "/servicing"}
+              />
             </>
           ) : (
             <form

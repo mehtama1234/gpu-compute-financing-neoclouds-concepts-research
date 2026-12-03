@@ -11,6 +11,8 @@ type Side = {
   csv_line?: number;
   review_id?: string;
   sequence?: number;
+  redraw_policy?: string;
+  adjustments?: string[];
 };
 type Line = {
   reference: string;
@@ -24,6 +26,11 @@ type Line = {
     rationale: string;
     case_id: string | null;
     officer: string;
+    confirmation_text?: string;
+    receipt_reference?: string;
+    receipt_sequence?: number;
+    available_before_cents?: number;
+    available_after_cents?: number;
   } | null;
 };
 type Statement = {
@@ -46,7 +53,13 @@ const statusLabels: Record<string, string> = {
   classification_mismatch: "Rack or action differs",
   amount_mismatch: "Amount differs",
 };
-export default function FacilityRecord({ deal }: { deal: string }) {
+export default function FacilityRecord({
+  deal,
+  onCorrection,
+}: {
+  deal: string;
+  onCorrection: () => void;
+}) {
   const base = "/deals/" + deal;
   const [statements, setStatements] = useState<Statement[]>([]),
     [files, setFiles] = useState<FileInfo[]>([]),
@@ -105,8 +118,12 @@ export default function FacilityRecord({ deal }: { deal: string }) {
         outcome,
         evidence: f.get("evidence"),
         rationale: f.get("rationale"),
+        ...(outcome === "corrected"
+          ? { confirmation_text: f.get("confirmation") }
+          : {}),
         trigger: outcome === "escalated" ? f.get("trigger") : null,
       });
+      if (outcome === "corrected") onCorrection();
       await load();
     });
   }
@@ -263,12 +280,35 @@ export default function FacilityRecord({ deal }: { deal: string }) {
                 affected · CSV line {line.statement?.csv_line ?? "absent"} ·
                 ledger sequence {line.ledger?.sequence ?? "absent"}
               </p>
+              {!!line.ledger?.adjustments?.length && (
+                <p>
+                  Includes corrective receipts{" "}
+                  {line.ledger.adjustments.join(", ")}
+                </p>
+              )}
               {line.disposition ? (
                 <>
                   <p>
                     {line.disposition.officer} · {line.disposition.rationale} ·{" "}
                     {line.disposition.evidence}
                   </p>
+                  {line.disposition.outcome === "corrected" && (
+                    <div aria-label="Repayment correction receipt">
+                      <p>
+                        Corrective repayment {usd(line.affected_cents)} ·
+                        receipt {line.disposition.receipt_sequence} ·{" "}
+                        {line.disposition.receipt_reference}
+                      </p>
+                      <p>
+                        Available capacity{" "}
+                        {usd(line.disposition.available_before_cents!)} →{" "}
+                        {usd(line.disposition.available_after_cents!)}
+                      </p>
+                      <blockquote>
+                        {line.disposition.confirmation_text}
+                      </blockquote>
+                    </div>
+                  )}
                   {line.disposition.case_id && (
                     <Link href={"/recovery/" + line.disposition.case_id}>
                       Open linked recovery case
@@ -285,9 +325,36 @@ export default function FacilityRecord({ deal }: { deal: string }) {
                         onChange={(e) => setOutcome(e.target.value)}
                       >
                         <option value="explained">Document explanation</option>
+                        {line.status === "amount_mismatch" &&
+                          line.ledger?.action === "repay" &&
+                          line.statement!.amount_cents >
+                            line.ledger.amount_cents && (
+                            <option value="corrected">
+                              Post confirmed repayment difference
+                            </option>
+                          )}
                         <option value="escalated">Escalate to recovery</option>
                       </select>
                     </label>
+                    {outcome === "corrected" && (
+                      <>
+                        <p>
+                          Apply {usd(line.affected_cents)} to{" "}
+                          {line.ledger?.rack}.{" "}
+                          {line.ledger?.redraw_policy === "revolving"
+                            ? "Available capacity increases by this amount."
+                            : "Repaid principal retires capacity under this facility."}
+                        </p>
+                        <label>
+                          Cash confirmation text
+                          <textarea
+                            required
+                            name="confirmation"
+                            maxLength={4000}
+                          />
+                        </label>
+                      </>
+                    )}
                     {outcome === "escalated" && (
                       <label>
                         Confirmed recovery trigger
@@ -315,7 +382,11 @@ export default function FacilityRecord({ deal }: { deal: string }) {
                       Officer rationale
                       <textarea required maxLength={2000} name="rationale" />
                     </label>
-                    <button disabled={busy}>Record disposition</button>
+                    <button disabled={busy}>
+                      {outcome === "corrected"
+                        ? "Post corrective repayment"
+                        : "Record disposition"}
+                    </button>
                   </form>
                 )
               )}

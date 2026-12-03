@@ -3,9 +3,10 @@
 import hashlib
 import json
 import sys
+from uuid import uuid5, NAMESPACE_URL
 from pathlib import Path
 from apps.api.draws import canonical
-from apps.api.reconciliation import parse_statement, reconcile
+from apps.api.reconciliation import parse_statement, reconcile, statement_postings
 from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 
@@ -296,17 +297,16 @@ def verify(file):
             "Rack decision differs",
         )
     replay_ledger(r, reviews)
+    receipts = {e["reference"]: e for e in r["servicing"]}
+    linked = set()
     for s in r["statements"]:
         require(
             hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
             "Statement source changed",
         )
-        postings = {
-            e["reference"]: e
-            for e in r["servicing"]
-            if s["period_start"] <= e["recorded_at"][:10] <= s["period_end"]
-            and e["sequence"] <= s["through_sequence"]
-        }
+        postings = statement_postings(
+            r["servicing"], s["period_start"], s["period_end"], s["through_sequence"]
+        )
         lines = reconcile(parse_statement(s["csv_text"]), postings)
         require(
             lines
@@ -318,6 +318,62 @@ def verify(file):
         )
         for line in s["lines"]:
             disposition = line["disposition"]
+            if disposition and disposition["outcome"] == "corrected":
+                original, external = line["ledger"], line["statement"]
+                ref = line["reference"]
+                receipt_ref = "reconciliation-" + str(
+                    uuid5(NAMESPACE_URL, s["id"] + "/" + ref)
+                )
+                event = receipts.get(receipt_ref)
+                require(
+                    original
+                    and external
+                    and line["status"] == "amount_mismatch"
+                    and original["action"] == "repay"
+                    and external["amount_cents"] > original["amount_cents"]
+                    and event
+                    and receipt_ref not in linked,
+                    "Invalid repayment correction",
+                )
+                link = dict(
+                    statement_id=s["id"],
+                    source_sha256=s["source_sha256"],
+                    original_reference=ref,
+                    original_sequence=original["sequence"],
+                    csv_line=external["csv_line"],
+                    evidence=disposition["evidence"],
+                    confirmation_sha256=hashlib.sha256(
+                        disposition["confirmation_text"].encode()
+                    ).hexdigest(),
+                )
+                before = statement_postings(
+                    r["servicing"],
+                    s["period_start"],
+                    s["period_end"],
+                    event["sequence"] - 1,
+                )
+                require(
+                    event.get("correction") == link
+                    and before.get(ref) == original
+                    and event["sequence"] > s["through_sequence"]
+                    and event["recorded_at"] >= s["imported_at"]
+                    and event["action"] == "repay"
+                    and event["review_id"] == original["review_id"]
+                    and event["rack"] == original["rack"]
+                    and event["amount_cents"]
+                    == line["affected_cents"]
+                    == disposition["affected_cents"]
+                    and disposition["line_reference"] == ref
+                    and disposition["receipt_reference"] == receipt_ref
+                    and disposition["receipt_sequence"] == event["sequence"]
+                    and disposition["officer"] == event["officer"]
+                    and disposition["available_before_cents"]
+                    == event["facility_before"]["available_cents"]
+                    and disposition["available_after_cents"]
+                    == event["facility_after"]["available_cents"],
+                    "Repayment correction evidence or receipt differs",
+                )
+                linked.add(receipt_ref)
             if disposition and disposition["case_id"]:
                 require(
                     any(
@@ -327,6 +383,10 @@ def verify(file):
                     ),
                     "Recovery link differs",
                 )
+    require(
+        linked == {e["reference"] for e in r["servicing"] if e.get("correction")},
+        "Unlinked repayment correction",
+    )
     return dict(
         facility=r["facility"]["name"],
         draws=len(reviews),

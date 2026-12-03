@@ -117,7 +117,13 @@ function exportPacket(packet: Packet) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function DrawReview({ deal }: { deal: Deal }) {
+export function DrawReview({
+  deal,
+  ledgerRevision,
+}: {
+  deal: Deal;
+  ledgerRevision: number;
+}) {
   const base = "/deals/" + deal.id;
   const [history, setHistory] = useState<Summary[]>([]),
     [packet, setPacket] = useState<Packet | null>(null),
@@ -553,6 +559,7 @@ export function DrawReview({ deal }: { deal: Deal }) {
               key={packet.id}
               deal={deal.id}
               review={packet.id}
+              ledgerRevision={ledgerRevision}
               onReview={async (id, rack) => {
                 show(await api(base + "/draws/" + id));
                 if (rack) setSelected(rack);

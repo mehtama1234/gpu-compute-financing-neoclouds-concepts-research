@@ -24,6 +24,7 @@ export default function Terminal({
   mode?: string;
   id?: string;
 }) {
+  const [ledgerRevision, setLedgerRevision] = useState(0);
   const [deals, set] = useState<Deal[]>([]),
     [selected, pick] = useState(""),
     [loaded, ready] = useState(false);
@@ -287,7 +288,7 @@ export default function Terminal({
                 </details>
               </>
             ) : mode === "Draw review" ? (
-              <><DrawReview deal={d}/><FacilityRecord key={d.id} deal={d.id}/></>
+              <><DrawReview deal={d} ledgerRevision={ledgerRevision}/><FacilityRecord key={d.id} deal={d.id} onCorrection={()=>setLedgerRevision(n=>n+1)}/></>
             ) : mode === "Collateral" ? (
               <Collateral d={d} />
             ) : mode === "Radar" ? (

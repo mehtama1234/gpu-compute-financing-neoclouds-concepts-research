@@ -384,6 +384,57 @@ with sync_playwright() as p:
         "PASS assigned holds, signed cure, booked advance, later opening release and linked capacity-only hold",
         flush=True,
     )
+    plan.get_by_role("button", name="Inspect Q-17 decision").click()
+    page.get_by_label("Servicing action").select_option("repay")
+    page.get_by_label("Posting amount USD").fill("90000")
+    page.get_by_label("Posting reference").fill("WIRE-42")
+    page.get_by_role("button", name="Post servicing event").click()
+    page.get_by_role("listitem").filter(has_text="WIRE-42").wait_for()
+    page.get_by_text("Import lender statement", exact=True).click()
+    page.get_by_label("Statement reference", exact=True).fill(
+        "Meridian cash confirmation"
+    )
+    page.get_by_label("Statement CSV", exact=True).fill(
+        "reference,rack,action,amount_cents\nBANK-17,Q-17,book,75000000\nWIRE-42,Q-17,repay,10000000\n"
+    )
+    page.get_by_role("button", name="Compare statement").click()
+    cash = page.get_by_role("table", name="Reconciled statement lines").get_by_role(
+        "button", name="WIRE-42"
+    )
+    cash.click()
+    page.get_by_label("Exception disposition").select_option("corrected")
+    page.get_by_label("Cash confirmation text").fill(
+        "Bank confirms $100,000 settled against WIRE-42."
+    )
+    page.get_by_label("Supporting evidence reference").fill("Bank confirmation BC-42")
+    page.get_by_label("Officer rationale").fill(
+        "The posting missed $10,000 of settled cash."
+    )
+    page.get_by_role("button", name="Post corrective repayment").click()
+    page.get_by_text(
+        "Available capacity $340,000.00 → $350,000.00", exact=True
+    ).wait_for()
+    page.get_by_text("Correction to WIRE-42", exact=False).wait_for()
+    page.get_by_role("button", name="Seal facility record").click()
+    with page.expect_download() as cash_file:
+        page.get_by_role("button", name="Download facility record").first.click()
+    cash_result = subprocess.run(
+        [sys.executable, "-m", "packages.reviewer.verify", str(cash_file.value.path())],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert json.loads(cash_result.stdout)["available_cents"] == 35_000_000
+    page.get_by_label("Statement reference", exact=True).fill(
+        "Meridian after correction"
+    )
+    page.get_by_role("button", name="Compare statement").click()
+    page.get_by_text("2 matched · 0 exceptions", exact=False).wait_for()
+    print(
+        "PASS settle repayment variance, inspect capacity, replay receipt and match reimport",
+        flush=True,
+    )
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True

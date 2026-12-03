@@ -24,7 +24,8 @@ from .db import (
     utc,
 )
 from .deals import find
-from .facility import lock_deal, identity
+from .facility import lock_deal, identity, servicing_state, append_posting
+from .servicing import Posting
 from .recovery import Trigger, trigger
 from .schema import RequestModel
 
@@ -87,6 +88,30 @@ def parse_statement(raw):
     except (ValueError, csv.Error) as exc:
         raise HTTPException(422, str(exc)) from exc
     return result
+
+
+def statement_postings(events, start, end, through):
+    """Compare lender references at the import sequence, including subsequent adjustments to the original receipt."""
+    scoped = {}
+    for event in sorted(events, key=lambda e: e["sequence"]):
+        if event["sequence"] > through:
+            break
+        correction = event.get("correction")
+        if correction:
+            ref = correction["original_reference"]
+            if ref in scoped:
+                previous = scoped[ref]
+                scoped[ref] = {
+                    **previous,
+                    "amount_cents": previous["amount_cents"] + event["amount_cents"],
+                    "adjustments": [
+                        *previous.get("adjustments", []),
+                        event["reference"],
+                    ],
+                }
+        elif start <= event["recorded_at"][:10] <= end:
+            scoped[event["reference"]] = event
+    return scoped
 
 
 def reconcile(external, internal):
@@ -176,11 +201,13 @@ async def ingest(
         select(ServicingEvent).where(ServicingEvent.deal_id == deal_id)
     )
     postings = list(postings)
-    in_scope = {
-        p.reference: p.data
-        for p in postings
-        if values["period_start"] <= p.data["recorded_at"][:10] <= values["period_end"]
-    }
+    through = max((p.data["sequence"] for p in postings), default=0)
+    in_scope = statement_postings(
+        [p.data for p in postings],
+        values["period_start"],
+        values["period_end"],
+        through,
+    )
     rows = reconcile(ext, in_scope)
     doc = FacilityStatement(
         exception_count=sum(r["status"] != "matched" for r in rows),
@@ -191,7 +218,7 @@ async def ingest(
             source_sha256=hashlib.sha256(body.csv_text.encode()).hexdigest(),
             imported_at=utc().isoformat(),
             imported_by=identity(request),
-            through_sequence=max((p.data["sequence"] for p in postings), default=0),
+            through_sequence=through,
             lines=rows,
         ),
     )
@@ -202,8 +229,9 @@ async def ingest(
 
 class Disposition(RequestModel):
     line_reference: str = Field(min_length=1, max_length=160)
-    outcome: Literal["explained", "escalated"]
+    outcome: Literal["explained", "escalated", "corrected"]
     evidence: str = Field(min_length=1, max_length=1000)
+    confirmation_text: str | None = Field(default=None, min_length=1, max_length=4000)
     rationale: str = Field(min_length=1, max_length=2000)
     trigger: (
         Literal["hardware_damage", "borrower_default", "offtaker_default"] | None
@@ -211,6 +239,10 @@ class Disposition(RequestModel):
 
     @model_validator(mode="after")
     def confirm_trigger(self):
+        if (self.outcome == "corrected") != (self.confirmation_text is not None):
+            raise ValueError(
+                "Supply the cash confirmation text for a repayment correction"
+            )
         if (self.outcome == "escalated") != (self.trigger is not None):
             raise ValueError("Confirm the recovery trigger only when escalating")
         return self
@@ -237,7 +269,9 @@ async def dispose(
     key = str(uuid5(NAMESPACE_URL, statement_id + "/" + body.line_reference))
     existing = await s.get(StatementDisposition, key)
     actor = identity(request)
-    command = body.model_dump()
+    command = body.model_dump(
+        exclude={"confirmation_text"} if body.confirmation_text is None else set()
+    )
     if existing:
         if (
             all(existing.data[k] == v for k, v in command.items())
@@ -252,6 +286,56 @@ async def dispose(
         affected_cents=line["affected_cents"],
         case_id=None,
     )
+    if body.outcome == "corrected":
+        original = line["ledger"]
+        external = line["statement"]
+        if (
+            line["status"] != "amount_mismatch"
+            or original["action"] != "repay"
+            or external["amount_cents"] <= original["amount_cents"]
+        ):
+            raise HTTPException(
+                422,
+                "Select an understated repayment with a matching rack and cash reference",
+            )
+        state = await servicing_state(s, deal_id, original["review_id"])
+        adjusted = statement_postings(
+            state["history"],
+            statement.data["period_start"],
+            statement.data["period_end"],
+            state["last_sequence"],
+        )
+        if adjusted.get(body.line_reference) != original:
+            raise HTTPException(
+                409, "This repayment has changed. Import a fresh statement comparison."
+            )
+        link = dict(
+            statement_id=statement_id,
+            source_sha256=statement.data["source_sha256"],
+            original_reference=body.line_reference,
+            original_sequence=original["sequence"],
+            csv_line=external["csv_line"],
+            evidence=body.evidence,
+            confirmation_sha256=hashlib.sha256(
+                body.confirmation_text.encode()
+            ).hexdigest(),
+        )
+        posting = Posting(
+            action="repay",
+            rack=original["rack"],
+            amount_cents=line["affected_cents"],
+            reference="reconciliation-" + key,
+            version=state["version"],
+        )
+        receipt = await append_posting(
+            s, deal_id, original["review_id"], posting, actor, state, correction=link
+        )
+        data.update(
+            receipt_reference=receipt["reference"],
+            receipt_sequence=receipt["sequence"],
+            available_before_cents=receipt["facility_before"]["available_cents"],
+            available_after_cents=receipt["facility_after"]["available_cents"],
+        )
     if body.trigger:
         opened = await trigger(deal_id, Trigger(trigger=body.trigger), s)
         data["case_id"] = opened["case_id"]

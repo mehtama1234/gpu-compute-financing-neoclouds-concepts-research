@@ -23,6 +23,11 @@ type Balance = {
 };
 type Entry = {
   sequence: number;
+  correction?: {
+    original_reference: string;
+    csv_line: number;
+    evidence: string;
+  };
   rack: string;
   action: Action;
   amount_cents: number;
@@ -42,7 +47,13 @@ type Ledger = {
   version: string;
 };
 
-export default function RackServicing({ route }: { route: string }) {
+export default function RackServicing({
+  route,
+  ledgerRevision,
+}: {
+  route: string;
+  ledgerRevision: number;
+}) {
   const [ledger, setLedger] = useState<Ledger | null>(null),
     [rack, setRack] = useState(""),
     [action, setAction] = useState<Action>("book");
@@ -62,7 +73,7 @@ export default function RackServicing({ route }: { route: string }) {
     return () => {
       active = false;
     };
-  }, [route]);
+  }, [route, ledgerRevision]);
   async function refresh() {
     setLedger(await api(route));
   }
@@ -239,6 +250,13 @@ export default function RackServicing({ route }: { route: string }) {
                   <p>
                     {e.reference} · {e.officer} · {e.recorded_at}
                   </p>
+                  {e.correction && (
+                    <p>
+                      Correction to {e.correction.original_reference} ·
+                      Statement line {e.correction.csv_line} ·{" "}
+                      {e.correction.evidence}
+                    </p>
+                  )}
                   <p>
                     Available {usd(e.facility_before.available_cents)} →{" "}
                     {usd(e.facility_after.available_cents)} · Rack reserved{" "}

@@ -234,3 +234,78 @@ def test_original_v1_packet_digest_replays():
 
     fixture = Path(__file__).parent / "fixtures" / "legacy-rack-draw-v1.json"
     assert verify(json.loads(fixture.read_text()))["draws"] == 1
+
+
+@pytest.mark.parametrize("policy,increment", [("revolving", 100), ("non_revolving", 0)])
+def test_cash_confirmation_corrects_only_the_difference(client, policy, increment):
+    from concurrent.futures import ThreadPoolExecutor
+
+    base, _, ledger, _ = reserved_draw(client, policy)
+    for action, amount, ref in [("book", 4000, "advance"), ("repay", 500, "cash")]:
+        client.post(
+            ledger, json=post_command(client, ledger, action, amount, ref)
+        ).raise_for_status()
+    available = client.get(ledger).json()["facility"]["available_cents"]
+    statements = base + "/statements"
+    files = base + "/facility-files"
+
+    def seal():
+        return client.get(files + "/" + client.post(files, json={}).json()["id"]).json()
+
+    def compare(name, cash):
+        doc = statement(name, f"advance,R,book,4000\ncash,R,repay,{cash}\n")
+        return client.post(statements, json=doc).json()["id"]
+
+    def resolve(sid, **overrides):
+        body = dict(
+            line_reference="cash",
+            outcome="corrected",
+            evidence="Bank wire 971",
+            rationale="Settled cash exceeds posted principal.",
+            confirmation_text="Bank confirms 600 cents paid against cash on rack R.",
+        )
+        return client.post(
+            statements + "/" + sid + "/disposition", json={**body, **overrides}
+        )
+
+    first = compare("First", 600)
+    duplicate = compare("Second import", 600)
+    assert resolve(compare("Wrong direction", 499)).status_code == 422
+    assert resolve(compare("Exceeds outstanding", 5000)).status_code == 409
+    assert len(client.get(ledger).json()["history"]) == 2
+    frozen = seal()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(resolve, [first, duplicate]))
+    assert sorted(x.status_code for x in results) == [200, 409]
+    winner = [first, duplicate][
+        next(i for i, x in enumerate(results) if x.status_code == 200)
+    ]
+    receipt = resolve(winner).json()
+    assert receipt == next(x.json() for x in results if x.status_code == 200)
+    assert resolve(winner, evidence="Different wire").status_code == 409
+    assert (receipt["available_before_cents"], receipt["available_after_cents"]) == (
+        available,
+        available + increment,
+    )
+    events = client.get(ledger).json()["history"]
+    assert (
+        len(events) == 3
+        and events[-1]["amount_cents"] == 100
+        and events[-1]["rack_after"]["outstanding_cents"] == 3400
+    )
+    assert verify(frozen)["available_cents"] == available
+    assert client.get(files + "/" + frozen["id"]).json() == frozen
+    revised = compare("After posting", 600)
+    imported = next(s for s in client.get(statements).json() if s["id"] == revised)
+    assert len(imported["lines"]) == 2 and all(
+        l["status"] == "matched" for l in imported["lines"]
+    )
+    packet = seal()
+    assert verify(packet)["available_cents"] == available + increment
+    rec = next(s for s in packet["record"]["statements"] if s["id"] == winner)
+    cash = next(l for l in rec["lines"] if l["reference"] == "cash")
+    assert cash["ledger"]["amount_cents"] == 500 and cash["affected_cents"] == 100
+    cash["disposition"]["confirmation_text"] = "Another cash receipt"
+    packet["sha256"] = sha256(canonical(packet["record"])).hexdigest()
+    with pytest.raises(ValueError, match="correction"):
+        verify(packet)
