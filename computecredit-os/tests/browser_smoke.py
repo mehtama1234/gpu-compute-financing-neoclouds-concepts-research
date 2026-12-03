@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from urllib.request import urlopen
 import json
+import httpx
 from playwright.sync_api import sync_playwright
 
 web = os.getenv("CREDIT_WEB", "http://localhost:3000")
@@ -209,6 +210,9 @@ with sync_playwright() as p:
             "Default independently confirmed in the simulated notice; retain the disputed repayment line."
         )
         page.get_by_role("button", name="Record disposition").click()
+    page.reload()
+    page.get_by_role("table", name="Reconciled statement lines").wait_for()
+    page.get_by_role("table", name="Reconciled statement lines").get_by_role("button", name="SMOKE-A01-repay").click()
     case_link = page.get_by_role("link", name="Open linked recovery case")
     case_link.wait_for()
     page.get_by_role("button", name="Seal facility record").click()
@@ -236,6 +240,67 @@ with sync_playwright() as p:
     case_link.click()
     page.get_by_role("heading", name="Originating statement exception").wait_for()
     page.get_by_text("Facility serials at escalation:", exact=False).wait_for()
+    recovery_case = case_link.get_attribute("href").rsplit("/", 1)[-1]
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        recovery_root = "/api/v1/recovery/" + recovery_case
+        custodian_headers = {"Authorization": "Bearer browser-one"}
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={"expected_step": 0, "evidence": "Browser serial reconciliation"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/approve-escrow", headers=custodian_headers
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/approve-escrow",
+            headers={"Authorization": "Bearer browser-two"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={"expected_step": 1, "evidence": "Backup operator authorization"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={"expected_step": 2, "evidence": "Petition-date appraisal"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={
+                "expected_step": 3,
+                "evidence": "Buyer screening",
+                "screening": {
+                    "buyer": "Browser buyer",
+                    "destination": "US",
+                    "end_use": "Simulation",
+                    "evidence_reference": "Browser screening",
+                    "restricted_party_match": False,
+                    "unresolved_red_flags": False,
+                    "authorization_verified": True,
+                },
+                "floor": 1000000,
+                "proceeds": 900000,
+            },
+        ).raise_for_status()
+    page.reload()
+    page.get_by_role("heading", name="Record recovery disposition").wait_for()
+    page.get_by_label("Custodian token").fill("browser-one")
+    page.get_by_label("Disposition reference").fill("BROWSER-RECOVERY-1")
+    page.get_by_label("Proceeds USD").fill("1000")
+    page.get_by_label("Disposition rationale").fill(
+        "Verified recovery proceeds applied to the reconciled serial set."
+    )
+    page.get_by_label("Evidence reference").fill("Browser settlement confirmation")
+    page.get_by_role("button", name="Record recovery disposition").click()
+    page.get_by_role("region", name="Recorded recovery disposition").wait_for()
+    page.get_by_text("Facility availability", exact=False).wait_for()
+    print(
+        "PASS dual-custody recovery disposition, serial evidence and capacity impact",
+        flush=True,
+    )
     second = browser.new_context()
     reviewer = second.new_page()
     reviewer.goto(web + "/deals/" + aster["id"] + "/draws")

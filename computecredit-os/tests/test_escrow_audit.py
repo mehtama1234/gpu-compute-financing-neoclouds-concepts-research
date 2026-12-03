@@ -105,6 +105,62 @@ def test_dual_control_and_audit(client, monkeypatch, tmp_path):
         ]["shortfall"]
         == 1200000
     )
+    case_details = client.get(base).json()
+    serials = [asset["serial"] for asset in case_details["serials"]]
+    disposition = dict(
+        expected_step=4,
+        reference="RECOVERY-REALIZATION-1",
+        serials=serials,
+        proceeds_cents=100000,
+        evidence="Servicer settlement confirmation SC-1",
+        rationale="Verified collateral proceeds applied to the outstanding facility.",
+    )
+    recorded = client.post(
+        base + "/disposition", headers=header("one"), json=disposition
+    )
+    assert recorded.status_code == 201, recorded.text
+    result = recorded.json()
+    assert (
+        result["facility_after"]["available_cents"]
+        == result["facility_before"]["available_cents"] + 100000
+    )
+    assert (
+        client.post(
+            base + "/disposition", headers=header("one"), json=disposition
+        ).json()
+        == result
+    )
+    assert (
+        client.post(
+            base + "/disposition",
+            headers=header("one"),
+            json=dict(disposition, rationale="changed"),
+        ).status_code
+        == 409
+    )
+    from copy import deepcopy
+    from hashlib import sha256
+    from apps.api.draws import canonical
+    from packages.reviewer.verify import verify
+
+    facility_files = "/api/v1/deals/" + deal + "/facility-files"
+    file_response = client.post(facility_files, json={})
+    assert file_response.status_code == 201, file_response.text
+    sealed = client.get(
+        facility_files + "/"
+        + file_response.json()["id"]
+    ).json()
+    assert (
+        verify(sealed)["available_cents"]
+        == result["facility_before"]["available_cents"]
+    )
+    tampered = deepcopy(sealed)
+    tampered["record"]["recovery"][0]["disposition"]["command"]["evidence"] = (
+        "changed evidence"
+    )
+    tampered["sha256"] = sha256(canonical(tampered["record"])).hexdigest()
+    with pytest.raises(ValueError, match="Recovery disposition differs"):
+        verify(tampered)
     from apps.api.db import engine
     from sqlalchemy import text
     from sqlalchemy.exc import DBAPIError

@@ -146,8 +146,33 @@ type Case = {
   approvals: string[];
   serials: { serial: string; ucc_serial: string }[];
   packet?: unknown;
-  statement_exception?: {reference:string;source_sha256:string;affected_cents:number;officer:string;rationale:string;evidence:string};
-  collateral_at_escalation?: {serial:string}[];
+  statement_exception?: {
+    reference: string;
+    source_sha256: string;
+    affected_cents: number;
+    officer: string;
+    rationale: string;
+    evidence: string;
+  };
+  collateral_at_escalation?: { serial: string }[];
+  disposition?: {
+    reference: string;
+    command: {
+      proceeds_cents: number;
+      evidence: string;
+      rationale: string;
+      serials: string[];
+    };
+    facility_before: {
+      available_cents: number;
+      total_outstanding_cents: number;
+    };
+    facility_after: {
+      available_cents: number;
+      total_outstanding_cents: number;
+    };
+    recorded_at: string;
+  };
 };
 export function Recovery({ id }: { id: string }) {
   const [c, set] = useState<Case>(),
@@ -160,6 +185,8 @@ export function Recovery({ id }: { id: string }) {
     [clear, review] = useState(false),
     [floor, cover] = useState(0),
     [proceeds, net] = useState(0);
+  const [dispositionReference, setDispositionReference] = useState("");
+  const [dispositionRationale, setDispositionRationale] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const [vaultId, setVaultId] = useState("");
   const [revealed, setRevealed] = useState("");
@@ -209,7 +236,117 @@ export function Recovery({ id }: { id: string }) {
           </div>
           <div className="grid">
             <section className="panel">
-              {c.statement_exception && <div><h2>Originating statement exception</h2><p>{c.statement_exception.reference} · {(c.statement_exception.affected_cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"})} affected</p><p>{c.statement_exception.rationale} · {c.statement_exception.evidence}</p><small>Statement SHA-256 {c.statement_exception.source_sha256}</small><p>Facility serials at escalation: {c.collateral_at_escalation?.map(a=>a.serial).join(", ") || "None recorded"}</p></div>}
+              {c.statement_exception && (
+                <div>
+                  <h2>Originating statement exception</h2>
+                  <p>
+                    {c.statement_exception.reference} ·{" "}
+                    {(
+                      c.statement_exception.affected_cents / 100
+                    ).toLocaleString("en-US", {
+                      style: "currency",
+                      currency: "USD",
+                    })}{" "}
+                    affected
+                  </p>
+                  <p>
+                    {c.statement_exception.rationale} ·{" "}
+                    {c.statement_exception.evidence}
+                  </p>
+                  <small>
+                    Statement SHA-256 {c.statement_exception.source_sha256}
+                  </small>
+                  <p>
+                    Facility serials at escalation:{" "}
+                    {c.collateral_at_escalation
+                      ?.map((a) => a.serial)
+                      .join(", ") || "None recorded"}
+                  </p>
+                </div>
+              )}
+              {c.disposition ? (
+                <div aria-label="Recorded recovery disposition">
+                  <h2>Recorded recovery disposition</h2>
+                  <p>
+                    {c.disposition.reference} ·{" "}
+                    {money(c.disposition.command.proceeds_cents / 100)} proceeds
+                    · {c.disposition.recorded_at}
+                  </p>
+                  <p>{c.disposition.command.rationale}</p>
+                  <p>
+                    Facility availability{" "}
+                    {money(c.disposition.facility_before.available_cents / 100)}{" "}
+                    →{" "}
+                    {money(c.disposition.facility_after.available_cents / 100)}{" "}
+                    · outstanding{" "}
+                    {money(
+                      c.disposition.facility_before.total_outstanding_cents /
+                        100,
+                    )}{" "}
+                    →{" "}
+                    {money(
+                      c.disposition.facility_after.total_outstanding_cents /
+                        100,
+                    )}
+                  </p>
+                  <p>Serials: {c.disposition.command.serials.join(", ")}</p>
+                </div>
+              ) : (
+                c.step >= c.steps.length && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void action("disposition", {
+                        expected_step: c.step,
+                        reference: dispositionReference,
+                        serials: c.serials.map((a) => a.serial),
+                        proceeds_cents: Math.round(proceeds * 100),
+                        evidence,
+                        rationale: dispositionRationale,
+                      });
+                    }}
+                  >
+                    <h2>Record recovery disposition</h2>
+                    <p>
+                      Two custodian approvals are required. This records
+                      verified proceeds against every reconciled serial and
+                      shows the resulting facility capacity.
+                    </p>
+                    <label>
+                      Disposition reference{" "}
+                      <input
+                        required
+                        value={dispositionReference}
+                        onChange={(e) =>
+                          setDispositionReference(e.target.value)
+                        }
+                      />
+                    </label>
+                    <label>
+                      Proceeds USD{" "}
+                      <input
+                        required
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={proceeds}
+                        onChange={(e) => net(Number(e.target.value))}
+                      />
+                    </label>
+                    <label>
+                      Disposition rationale{" "}
+                      <textarea
+                        required
+                        value={dispositionRationale}
+                        onChange={(e) =>
+                          setDispositionRationale(e.target.value)
+                        }
+                      />
+                    </label>
+                    <Button>Record recovery disposition</Button>
+                  </form>
+                )
+              )}
               <h2>Recovery checklist</h2>
               {c.steps.map((s, i) => (
                 <div className="row between" key={s}>

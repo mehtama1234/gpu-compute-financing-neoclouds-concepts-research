@@ -383,6 +383,27 @@ def verify(file):
                     ),
                     "Recovery link differs",
                 )
+    for case in r["recovery"]:
+        disposition = case.get("disposition")
+        if not disposition:
+            continue
+        command = disposition["command"]
+        require(
+            disposition["case_id"] == case["case_id"]
+            and set(command["serials"]) == {a["serial"] for a in r["collateral"]}
+            and len(command["serials"]) == len(r["collateral"])
+            and disposition["source_sha256"]
+            == hashlib.sha256(command["evidence"].encode()).hexdigest()
+            and disposition["facility_before"]["available_cents"]
+            <= disposition["facility_after"]["available_cents"]
+            and disposition["facility_after"]["total_outstanding_cents"]
+            == max(
+                0,
+                disposition["facility_before"]["total_outstanding_cents"]
+                - command["proceeds_cents"],
+            ),
+            "Recovery disposition differs",
+        )
     require(
         linked == {e["reference"] for e in r["servicing"] if e.get("correction")},
         "Unlinked repayment correction",

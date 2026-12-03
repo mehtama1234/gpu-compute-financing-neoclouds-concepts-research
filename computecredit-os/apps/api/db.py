@@ -70,7 +70,7 @@ class FacilityStatement(Linked):
     __tablename__ = "facility_statements"
     reference = Column(String(160), nullable=False)
     exception_count = Column(Integer, nullable=False)
-    __table_args__ = (UniqueConstraint("deal_id","reference"),)
+    __table_args__ = (UniqueConstraint("deal_id", "reference"),)
 
 
 class StatementDisposition(Linked):
@@ -99,7 +99,9 @@ class ServicingEvent(Record):
     deal_id = Column(ForeignKey("deals.id"), nullable=False)
     review_id = Column(ForeignKey("draw_authorizations.id"), nullable=False)
     reference = Column(String(160), nullable=False)
-    __table_args__ = (UniqueConstraint("deal_id", "reference", name="uq_servicing_reference"),)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "reference", name="uq_servicing_reference"),
+    )
 
 
 class FacilityOpening(Record):
@@ -155,6 +157,12 @@ class Case(Linked):
     opened = Column(DateTime(timezone=True), nullable=False, default=utc)
     step = Column(Integer, nullable=False, default=0)
     released = Column(Boolean, nullable=False, default=False)
+
+
+class RecoveryDisposition(Linked):
+    __tablename__ = "recovery_dispositions"
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=False, unique=True)
+    reference = Column(String(160), nullable=False)
 
 
 class Vault(Linked):

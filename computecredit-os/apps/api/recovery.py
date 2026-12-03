@@ -8,7 +8,21 @@ from pydantic import Field, SecretStr
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
-from .db import Approval, Asset, Case, Deal, Event, Vault, db
+from .db import (
+    Approval,
+    Asset,
+    Case,
+    Deal,
+    Event,
+    FacilityOpening,
+    RecoveryDisposition,
+    Vault,
+    db,
+)
+from .servicing import ledger
+from .draws import canonical
+from hashlib import sha256
+from uuid import uuid5, NAMESPACE_URL
 from .deals import find
 from .security.kms_escrow import custodian, seal, unseal
 from .security.bis_screening import Screening, decision
@@ -44,6 +58,15 @@ class Trigger(RequestModel):
     trigger: Literal["hardware_damage", "borrower_default", "offtaker_default"]
 
 
+class Disposition(RequestModel):
+    expected_step: int = Field(ge=0)
+    reference: str = Field(min_length=1, max_length=160)
+    serials: list[str] = Field(min_length=1, max_length=10000)
+    proceeds_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    evidence: str = Field(min_length=1, max_length=4000)
+    rationale: str = Field(min_length=1, max_length=4000)
+
+
 @router.post("/{key}/trigger", status_code=201)
 async def trigger(key: str, b: Trigger, s: AsyncSession = Depends(db)):
     deal = await find(s, Deal, key)
@@ -66,6 +89,9 @@ async def details(key: str, s: AsyncSession = Depends(db)):
         await s.scalars(select(Approval.actor).where(Approval.case_id == key))
     )
     assets = list(await s.scalars(select(Asset).where(Asset.deal_id == c.deal_id)))
+    disposition = await s.scalar(
+        select(RecoveryDisposition).where(RecoveryDisposition.case_id == key)
+    )
     return dict(
         case_id=key,
         deal_id=c.deal_id,
@@ -75,8 +101,91 @@ async def details(key: str, s: AsyncSession = Depends(db)):
         steps=BRANCHES[c.trigger],
         approvals=approvals,
         serials=[{"serial": a.serial, **a.data} for a in assets],
+        disposition=disposition.data if disposition else None,
         **c.data,
     )
+
+
+@router.post("/{key}/disposition", status_code=201)
+async def record_disposition(
+    key: str,
+    body: Disposition,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    c = await find(s, Case, key)
+    if c.step != body.expected_step or c.step < len(BRANCHES[c.trigger]):
+        raise HTTPException(409, "Complete the recovery checklist before disposition")
+    approvals = set(
+        await s.scalars(select(Approval.actor).where(Approval.case_id == key))
+    )
+    if len(approvals) < 2:
+        raise HTTPException(409, "Two distinct custodian approvals are required")
+    assets = list(await s.scalars(select(Asset).where(Asset.deal_id == c.deal_id)))
+    actual = {a.serial for a in assets}
+    if set(body.serials) != actual or len(body.serials) != len(actual):
+        raise HTTPException(
+            422, "Disposition must name every reconciled collateral serial exactly once"
+        )
+    existing = await s.scalar(
+        select(RecoveryDisposition).where(RecoveryDisposition.case_id == key)
+    )
+    command = body.model_dump()
+    if existing:
+        if existing.data.get("command") == command:
+            return existing.data
+        raise HTTPException(409, "This recovery disposition is already fixed")
+    opening = await s.get(FacilityOpening, c.deal_id)
+    if opening is None:
+        raise HTTPException(
+            409, "Facility opening is required before recording proceeds"
+        )
+    _, _, balance, _ = await ledger(s, c.deal_id, opening.data)
+    after = dict(balance)
+    after["total_outstanding_cents"] = max(
+        0, after["total_outstanding_cents"] - body.proceeds_cents
+    )
+    after["ledger_outstanding_cents"] = max(
+        0, after["ledger_outstanding_cents"] - body.proceeds_cents
+    )
+    if opening.data.get("redraw_policy", "non_revolving") == "revolving":
+        after["available_cents"] += body.proceeds_cents
+    else:
+        after["retired_cents"] += body.proceeds_cents
+    data = dict(
+        command=command,
+        case_id=key,
+        deal_id=c.deal_id,
+        officer=actor,
+        approvals=sorted(approvals),
+        recorded_at=utc().isoformat(),
+        source_sha256=sha256(body.evidence.encode()).hexdigest(),
+        facility_before=balance,
+        facility_after=after,
+    )
+    row = RecoveryDisposition(
+        id=str(uuid5(NAMESPACE_URL, "recovery-disposition/" + key)),
+        deal_id=c.deal_id,
+        case_id=key,
+        reference=body.reference,
+        data=data,
+    )
+    s.add(row)
+    s.add(
+        Event(
+            case_id=key,
+            data={
+                "action": "recovery disposition",
+                "reference": body.reference,
+                "proceeds_cents": body.proceeds_cents,
+                "serials": body.serials,
+                "facility_before": balance,
+                "facility_after": after,
+                "officer": actor,
+            },
+        )
+    )
+    return data
 
 
 @router.post("/{key}/approve-escrow")
