@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     Float,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     LargeBinary,
@@ -204,6 +205,25 @@ class WorkspaceDatabaseBinding(Base):
     workspace_id = Column(String(128), nullable=False, unique=True)
     bound_at = Column(DateTime(timezone=True), nullable=False, default=utc)
     __table_args__ = (CheckConstraint("id = 1", name="ck_workspace_binding_singleton"),)
+
+
+class AccessAuditEvent(Base):
+    __tablename__ = "workspace_access_audit"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    request_id = Column(String(36), nullable=False, unique=True)
+    principal = Column(String(128), nullable=True)
+    workspace_id = Column(String(128), nullable=True)
+    method = Column(String(16), nullable=False)
+    resource = Column(String(256), nullable=False)
+    decision = Column(String(16), nullable=False)
+    response_status = Column(Integer, nullable=True)
+    socket_close_code = Column(Integer, nullable=True)
+    policy_version = Column(String(32), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        Index("ix_workspace_access_audit_workspace_time", "workspace_id", "occurred_at"),
+        Index("ix_workspace_access_audit_principal_time", "principal", "occurred_at"),
+    )
 
 
 class Vault(Linked):

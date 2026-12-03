@@ -1,9 +1,14 @@
 """Single-tenant workspace authentication for internet-facing deployments."""
 
+import logging
 import os
+from uuid import uuid4
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
+from ..db import AccessAuditEvent, Session
 from .kms_escrow import validate_custodian_auth_config, verified_workspace_identity
+
+_logger = logging.getLogger(__name__)
 
 _ANALYST = frozenset({"analyst", "admin"})
 _OFFICER = frozenset({"officer", "admin"})
@@ -142,6 +147,23 @@ def roles_for_websocket(path):
     return matches[0] if len(matches) == 1 else None
 
 
+def _resource_template(path, scope):
+    route = scope.get("route")
+    if route is not None and isinstance(getattr(route, "path", None), str):
+        return route.path[:256]
+    templates = {
+        template
+        for policies in (
+            WRITE_ROLE_POLICIES,
+            READ_ROLE_POLICIES,
+            WEBSOCKET_ROLE_POLICIES,
+        )
+        for template in policies
+        if _matches_template(template, path)
+    }
+    return next(iter(templates))[:256] if len(templates) == 1 else "UNMATCHED"
+
+
 class WorkspaceAccess:
     def __init__(self, app):
         self.app = app
@@ -190,19 +212,65 @@ class WorkspaceAccess:
             allowed = roles_for_websocket(scope["path"])
             if allowed is None or role not in allowed:
                 status = 403
-        if status != 200:
-            if is_socket:
-                return await send({"type": "websocket.close", "code": 1008})
-            return await JSONResponse(
-                {
-                    "detail": "Workspace access required"
-                    if status == 401
-                    else "Role cannot perform this operation"
-                },
-                status_code=status,
-            )(scope, receive, send)
         state = scope.setdefault("state", {})
-        state["actor"] = actor
-        state["role"] = role
-        state["workspace_id"] = os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
-        return await self.app(scope, receive, send)
+        request_id = str(uuid4())
+        state["request_id"] = request_id
+        workspace_id = os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
+        if status == 200:
+            state["actor"] = actor
+            state["role"] = role
+            state["workspace_id"] = workspace_id
+
+        response_status = None
+        socket_close_code = None
+
+        async def audited_send(message):
+            nonlocal response_status, socket_close_code
+            if message["type"] == "http.response.start":
+                response_status = message["status"]
+                message = dict(message)
+                message["headers"] = [
+                    *message.get("headers", []),
+                    (b"x-request-id", request_id.encode("ascii")),
+                ]
+            elif message["type"] == "websocket.close":
+                socket_close_code = message.get("code", 1000)
+            await send(message)
+
+        decision = "ALLOW" if status == 200 else "DENY"
+        try:
+            if status != 200:
+                if is_socket:
+                    await audited_send({"type": "websocket.close", "code": 1008})
+                else:
+                    await JSONResponse(
+                        {
+                            "detail": "Workspace access required"
+                            if status == 401
+                            else "Role cannot perform this operation"
+                        },
+                        status_code=status,
+                    )(scope, receive, audited_send)
+            else:
+                await self.app(scope, receive, audited_send)
+        finally:
+            try:
+                async with Session.begin() as session:
+                    session.add(
+                        AccessAuditEvent(
+                            request_id=request_id,
+                            principal=actor,
+                            workspace_id=workspace_id or None,
+                            method=(scope.get("method") or "WEBSOCKET")[:16],
+                            resource=_resource_template(scope["path"], scope),
+                            decision=decision,
+                            response_status=response_status,
+                            socket_close_code=socket_close_code,
+                            policy_version="workspace-access/1",
+                        )
+                    )
+            except Exception:
+                _logger.exception(
+                    "workspace access audit persistence failed request_id=%s",
+                    request_id,
+                )

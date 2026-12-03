@@ -241,6 +241,92 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
         ).status_code == 401
 
 
+def test_production_access_emits_append_only_audit_events(monkeypatch, client):
+    from sqlalchemy import delete, select, update
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import AccessAuditEvent, Session
+
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(private_key, _claims("analyst"))
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.get("/api/v1/deals")
+    def deals():
+        return []
+
+    @app.get("/api/v1/unregistered/read")
+    def unregistered():
+        return []
+
+    with TestClient(app) as http_client:
+        allowed = http_client.get(
+            "/api/v1/deals", headers={"X-Workspace-Assertion": assertion}
+        )
+        denied = http_client.get(
+            "/api/v1/unregistered/read",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+
+    assert allowed.status_code == 200
+    assert denied.status_code == 403
+    assert allowed.headers["x-request-id"]
+    assert denied.headers["x-request-id"]
+
+    async def fetch_events():
+        async with Session() as session:
+            events = (
+                await session.execute(
+                    select(AccessAuditEvent).where(
+                        AccessAuditEvent.request_id.in_(
+                            [allowed.headers["x-request-id"], denied.headers["x-request-id"]]
+                        )
+                    )
+                )
+            ).scalars().all()
+            return {event.request_id: event for event in events}
+
+    events = client.portal.call(fetch_events)
+    allow_event = events[allowed.headers["x-request-id"]]
+    deny_event = events[denied.headers["x-request-id"]]
+    assert (allow_event.principal, allow_event.workspace_id) == (
+        "institution-member-analyst",
+        "institution-001",
+    )
+    assert (allow_event.resource, allow_event.decision, allow_event.response_status) == (
+        "/api/v1/deals",
+        "ALLOW",
+        200,
+    )
+    assert (deny_event.resource, deny_event.decision, deny_event.response_status) == (
+        "UNMATCHED",
+        "DENY",
+        403,
+    )
+
+    async def mutation_is_rejected():
+        async with Session() as session:
+            with pytest.raises(DBAPIError):
+                await session.execute(
+                    update(AccessAuditEvent)
+                    .where(AccessAuditEvent.request_id == allow_event.request_id)
+                    .values(decision="DENY")
+                )
+
+    client.portal.call(mutation_is_rejected)
+
+    async def deletion_is_rejected():
+        async with Session() as session:
+            with pytest.raises(DBAPIError):
+                await session.execute(
+                    delete(AccessAuditEvent).where(
+                        AccessAuditEvent.request_id == allow_event.request_id
+                    )
+                )
+
+    client.portal.call(deletion_is_rejected)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
