@@ -32,7 +32,12 @@ app.add_middleware(
         "WEB_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
     ).split(","),
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization", "X-Workspace-Token"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-Workspace-Token",
+        "X-Custodian-Assertion",
+    ],
 )
 for module in (
     abs_trustee,

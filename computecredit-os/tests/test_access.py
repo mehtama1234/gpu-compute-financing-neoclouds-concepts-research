@@ -16,6 +16,12 @@ def test_production_access(monkeypatch):
         for s in ["reader", "analyst", "settlement", "officer", "admin"]
     }
     monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(hashes))
+    monkeypatch.delenv("CUSTODIANS", raising=False)
+    monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv(
+        "CUSTODIAN_ASSERTION_PUBLIC_KEYS",
+        json.dumps({"gateway-2026": bytes(range(32)).hex()}),
+    )
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
 

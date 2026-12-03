@@ -1,11 +1,133 @@
+import base64
 import json
 import os
 import secrets
+import time
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import Header, HTTPException
 
+CUSTODIAN_AUDIENCE = "computecredit-custodian"
 
-def custodian(authorization: str = Header(default="")):
+
+def _production_assertion_keys():
+    try:
+        static_credentials = json.loads(os.environ.get("CUSTODIANS") or "{}")
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("CUSTODIANS must not be configured in production") from exc
+    if not isinstance(static_credentials, dict) or static_credentials:
+        raise RuntimeError("Static CUSTODIANS credentials are disabled in production")
+    issuer = os.environ.get("CUSTODIAN_ASSERTION_ISSUER", "").strip()
+    if not issuer:
+        raise RuntimeError("CUSTODIAN_ASSERTION_ISSUER is required in production")
+    try:
+        keys = json.loads(os.environ.get("CUSTODIAN_ASSERTION_PUBLIC_KEYS") or "{}")
+        if not isinstance(keys, dict) or not keys:
+            raise ValueError("No public keys configured")
+        decoded = {}
+        for key_id, encoded in keys.items():
+            raw = bytes.fromhex(encoded)
+            if not key_id or len(raw) != 32:
+                raise ValueError("Invalid key id or Ed25519 public key length")
+            Ed25519PublicKey.from_public_bytes(raw)
+            decoded[key_id] = raw
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(
+            "CUSTODIAN_ASSERTION_PUBLIC_KEYS must map key IDs to 32-byte Ed25519 public keys"
+        ) from exc
+    return issuer, decoded
+
+
+def validate_custodian_auth_config():
+    """Fail production startup unless a public-key identity bridge is configured."""
+    if os.getenv("COMPUTECREDIT_MODE") == "production":
+        _production_assertion_keys()
+
+
+def _decode_segment(segment: str) -> bytes:
+    return base64.b64decode(
+        segment + "=" * (-len(segment) % 4), altchars=b"-_", validate=True
+    )
+
+
+def _verified_custodian_subject(assertion: str) -> str:
+    try:
+        if len(assertion) > 8192:
+            raise ValueError("Assertion is too large")
+        header_segment, claims_segment, signature_segment = assertion.split(".")
+        header = json.loads(_decode_segment(header_segment))
+        claims = json.loads(_decode_segment(claims_segment))
+        issuer, keys = _production_assertion_keys()
+        if not isinstance(header, dict) or header.get("alg") != "EdDSA" or header.get("typ") != "JWT":
+            raise ValueError("Unsupported assertion header")
+        public_key = keys[header["kid"]]
+        Ed25519PublicKey.from_public_bytes(public_key).verify(
+            _decode_segment(signature_segment),
+            f"{header_segment}.{claims_segment}".encode("ascii"),
+        )
+        if not isinstance(claims, dict):
+            raise ValueError("Invalid assertion claims")
+        now = int(time.time())
+        issued_at, expires_at, not_before = (
+            claims.get("iat"),
+            claims.get("exp"),
+            claims.get("nbf"),
+        )
+        audience = claims.get("aud")
+        audiences = [audience] if isinstance(audience, str) else audience
+        if (
+            claims.get("iss") != issuer
+            or not isinstance(audiences, list)
+            or CUSTODIAN_AUDIENCE not in audiences
+            or not isinstance(claims.get("sub"), str)
+            or not claims["sub"].strip()
+            or len(claims["sub"]) > 128
+            or not isinstance(claims.get("jti"), str)
+            or len(claims["jti"]) < 16
+            or not isinstance(issued_at, int)
+            or isinstance(issued_at, bool)
+            or not isinstance(expires_at, int)
+            or isinstance(expires_at, bool)
+            or issued_at > now + 30
+            or (
+                not_before is not None
+                and (
+                    not isinstance(not_before, int)
+                    or isinstance(not_before, bool)
+                    or not_before > now + 30
+                )
+            )
+            or expires_at <= now
+            or expires_at <= issued_at
+            or expires_at - issued_at > 300
+        ):
+            raise ValueError("Invalid assertion claims")
+        roles = claims.get("roles")
+        amr = claims.get("amr")
+        if not isinstance(roles, list) or "custodian" not in roles:
+            raise PermissionError("Custodian role is required")
+        if not isinstance(amr, list) or "mfa" not in amr:
+            raise PermissionError("MFA is required")
+        return claims["sub"].strip()
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except (InvalidSignature, KeyError, TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(401, "A valid custodian assertion is required") from None
+
+
+def custodian(
+    authorization: str = Header(default=""),
+    x_custodian_assertion: str = Header(default=""),
+):
+    if os.getenv("COMPUTECREDIT_MODE") == "production":
+        try:
+            _production_assertion_keys()
+        except RuntimeError as exc:
+            raise HTTPException(503, "Production custodian identity is not configured") from exc
+        if not x_custodian_assertion:
+            raise HTTPException(401, "A custodian assertion is required")
+        return _verified_custodian_subject(x_custodian_assertion)
     prefix, _, token = authorization.partition(" ")
     if prefix == "Bearer" and token:
         for actor, secret in json.loads(os.environ.get("CUSTODIANS") or "{}").items():

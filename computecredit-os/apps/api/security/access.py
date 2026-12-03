@@ -5,6 +5,7 @@ import json
 import os
 from hmac import compare_digest
 from starlette.responses import JSONResponse
+from .kms_escrow import validate_custodian_auth_config
 
 
 class WorkspaceAccess:
@@ -22,6 +23,7 @@ class WorkspaceAccess:
             raise RuntimeError(
                 "Configure WORKSPACE_TOKEN_HASHES with SHA-256 token hashes and valid roles"
             )
+        validate_custodian_auth_config()
 
     async def __call__(self, scope, receive, send):
         if (
