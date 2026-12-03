@@ -56,6 +56,16 @@ def public_key_info(role: str = "credit_officer") -> dict:
     )
 
 
+def validate_signing_key_config() -> None:
+    """Fail production startup if any signer role is missing or shares a key."""
+    if os.getenv("COMPUTECREDIT_MODE") != "production":
+        return
+    keys = [public_key_info(role) for role in ROLES]
+    key_ids = [key["key_id"] for key in keys]
+    if len(set(key_ids)) != len(ROLES):
+        raise RuntimeError("Production attestation roles must use distinct signing keys")
+
+
 def sign_digest(digest_hex: str, role: str) -> dict:
     key = _signing_key(role)
     info = public_key_info(role)

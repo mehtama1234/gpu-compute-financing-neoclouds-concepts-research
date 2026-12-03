@@ -80,7 +80,10 @@ def test_ed25519_attestation_blocks_recomputed_sha256_forgery_and_rogue_keys(cli
 
 
 def test_production_signing_requires_configured_role_keys(monkeypatch):
-    from apps.api.security.attestation import _signing_key
+    from apps.api.security.attestation import (
+        _signing_key,
+        validate_signing_key_config,
+    )
 
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     for role in ("credit_officer", "collateral_agent", "trustee"):
@@ -88,9 +91,37 @@ def test_production_signing_requires_configured_role_keys(monkeypatch):
     monkeypatch.delenv("ATTESTATION_PRIVATE_KEY_HEX", raising=False)
     _signing_key.cache_clear()
     try:
+        with pytest.raises(RuntimeError, match="required in production"):
+            validate_signing_key_config()
         for role in ("credit_officer", "collateral_agent", "trustee"):
             with pytest.raises(RuntimeError, match="required in production"):
                 _signing_key(role)
+    finally:
+        _signing_key.cache_clear()
+
+
+def test_production_signing_roles_require_distinct_keys(monkeypatch):
+    from apps.api.security.attestation import (
+        _signing_key,
+        validate_signing_key_config,
+    )
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    same_key = bytes(range(32)).hex()
+    for role in ("credit_officer", "collateral_agent", "trustee"):
+        monkeypatch.setenv(f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX", same_key)
+    monkeypatch.delenv("ATTESTATION_PRIVATE_KEY_HEX", raising=False)
+    _signing_key.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="distinct signing keys"):
+            validate_signing_key_config()
+        for index, role in enumerate(("credit_officer", "collateral_agent", "trustee")):
+            monkeypatch.setenv(
+                f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX",
+                bytes(range(index, index + 32)).hex(),
+            )
+        _signing_key.cache_clear()
+        validate_signing_key_config()
     finally:
         _signing_key.cache_clear()
 

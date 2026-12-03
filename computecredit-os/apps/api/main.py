@@ -30,6 +30,7 @@ from .security.workspace import bind_database_to_workspace
 @asynccontextmanager
 async def lifespan(_app):
     if os.getenv("COMPUTECREDIT_MODE") == "production":
+        attestation.validate_signing_key_config()
         await bind_database_to_workspace(os.getenv("COMPUTECREDIT_WORKSPACE_ID", ""))
     yield
 
