@@ -11,11 +11,14 @@ from .kms_escrow import validate_custodian_auth_config, verified_workspace_ident
 _logger = logging.getLogger(__name__)
 
 _ANALYST = frozenset({"analyst", "admin"})
-_OFFICER = frozenset({"officer", "admin"})
+_OFFICER = frozenset({"officer", "credit_officer", "admin"})
+_COSIGNER = frozenset({"credit_officer", "collateral_agent", "trustee"})
 _SETTLEMENT = frozenset({"settlement", "admin"})
 _WORKSPACE_READ = frozenset({"reader", "analyst", "officer", "settlement", "admin"})
 _CREDIT_READ = _ANALYST | _OFFICER
 _OFFICER_OR_SETTLEMENT = _OFFICER | _SETTLEMENT
+_ABS_READ = _OFFICER_OR_SETTLEMENT | _COSIGNER
+_FACILITY_FILE_READ = _CREDIT_READ | _COSIGNER
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 # Every POST route must be assigned deliberately. New writes are denied until
@@ -23,7 +26,7 @@ _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 WRITE_ROLE_POLICIES = {
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify": _OFFICER,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect": _SETTLEMENT,
-    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign": _OFFICER,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign": _COSIGNER,
     "/api/v1/deals": _ANALYST,
     "/api/v1/deals/{key}/ingest-documents": _ANALYST,
     "/api/v1/deals/{key}/simulate-structure": _ANALYST,
@@ -44,7 +47,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
     "/api/v1/deals/{deal_id}/facility-files": _OFFICER,
-    "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign": _OFFICER,
+    "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign": _COSIGNER,
     "/api/v1/deals/{deal_id}/assets": _ANALYST,
     "/api/v1/deals/{deal_id}/statements": _OFFICER,
     "/api/v1/deals/{deal_id}/statements/{statement_id}/disposition": _OFFICER,
@@ -72,8 +75,8 @@ WRITE_ROLE_POLICIES = {
 # Every API GET route is assigned deliberately. New reads fail closed until
 # their role policy is added and covered by the route-inventory test.
 READ_ROLE_POLICIES = {
-    "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _OFFICER_OR_SETTLEMENT,
-    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _ABS_READ,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _ABS_READ,
     "/api/v1/attestations/public-keys": _WORKSPACE_READ,
     "/api/v1/deals": _WORKSPACE_READ,
     "/api/v1/deals/{key}": _WORKSPACE_READ,
@@ -87,8 +90,8 @@ READ_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/draws/{review_id}/hold-outcome": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
-    "/api/v1/deals/{deal_id}/facility-files": _CREDIT_READ,
-    "/api/v1/deals/{deal_id}/facility-files/{file_id}": _CREDIT_READ,
+    "/api/v1/deals/{deal_id}/facility-files": _FACILITY_FILE_READ,
+    "/api/v1/deals/{deal_id}/facility-files/{file_id}": _FACILITY_FILE_READ,
     "/api/v1/portfolio/exposure-graph": _OFFICER,
     "/api/v1/deals/{deal_id}/exposure": _CREDIT_READ,
     "/api/v1/deals/{deal_id}/statements": _OFFICER,
@@ -99,8 +102,8 @@ READ_ROLE_POLICIES = {
     "/api/v1/oracle/indices/{family}/{sku}": _WORKSPACE_READ,
     "/api/v1/oracle/indices/{family}/{sku}/signed-bundle": _SETTLEMENT,
     "/api/v1/oracle/indices/resale_ltv/{sku}/recovery-witness/{day}": _SETTLEMENT,
-    "/api/v1/portfolio/abs-pools": _OFFICER_OR_SETTLEMENT,
-    "/api/v1/portfolio/abs-pools/{pool_id}": _OFFICER_OR_SETTLEMENT,
+    "/api/v1/portfolio/abs-pools": _ABS_READ,
+    "/api/v1/portfolio/abs-pools/{pool_id}": _ABS_READ,
     "/api/v1/deals/{deal_id}/step-in/readiness": _OFFICER,
     "/api/v1/portfolio/stress-test/presets": _CREDIT_READ,
 }

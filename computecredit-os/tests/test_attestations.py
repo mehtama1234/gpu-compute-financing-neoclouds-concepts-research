@@ -5,11 +5,64 @@ from hashlib import sha256
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from types import SimpleNamespace
+from fastapi import HTTPException
 
 from apps.api.draws import canonical
 from packages.reviewer.verify import verify
 from packages.reviewer.verify_abs import verify_abs_package
 from test_facility import facility, reserved_draw
+
+
+def test_cosigner_identity_is_signed_and_must_be_distinct(monkeypatch):
+    from apps.api.security.attestation import (
+        production_cosigner_subject_hash,
+        sign_digest,
+        verify_attestation,
+        verify_quorum,
+    )
+
+    digest = "a" * 64
+    subject_hash = sha256(b"reviewer-17").hexdigest()
+    original = sign_digest(
+        digest, role="credit_officer", signer_subject_hash=subject_hash
+    )
+    assert verify_attestation(digest, original)["signer_subject_hash"] == subject_hash
+
+    altered = deepcopy(original)
+    altered["signer_subject_hash"] = sha256(b"reviewer-18").hexdigest()
+    with pytest.raises(ValueError, match="Invalid Ed25519 attestation signature"):
+        verify_attestation(digest, altered)
+
+    duplicate_identity = sign_digest(
+        digest, role="collateral_agent", signer_subject_hash=subject_hash
+    )
+    with pytest.raises(ValueError, match="Duplicate signer identity"):
+        verify_quorum(digest, [original, duplicate_identity], min_signers=2)
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    prior_subject = sha256(b"credit-officer-1").hexdigest()
+    request = SimpleNamespace(
+        state=SimpleNamespace(actor="collateral-agent-2", role="collateral_agent")
+    )
+    assert production_cosigner_subject_hash(
+        request,
+        "collateral_agent",
+        [{"signer_role": "credit_officer", "signer_subject_hash": prior_subject}],
+        original_actor="credit-officer-1",
+    ) == sha256(b"collateral-agent-2").hexdigest()
+    with pytest.raises(HTTPException) as denied:
+        production_cosigner_subject_hash(
+            SimpleNamespace(
+                state=SimpleNamespace(
+                    actor="credit-officer-1", role="collateral_agent"
+                )
+            ),
+            "collateral_agent",
+            [],
+            original_actor="credit-officer-1",
+        )
+    assert denied.value.status_code == 409
 
 
 def test_ed25519_attestation_blocks_recomputed_sha256_forgery_and_rogue_keys(client):

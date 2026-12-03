@@ -1,6 +1,7 @@
 """Seal a transaction-consistent, portable facility record for a second reviewer."""
 
 from hashlib import sha256
+import os
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
@@ -140,7 +141,16 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
     from .security.attestation import sign_digest
 
     digest = sha256(canonical(record)).hexdigest()
-    attestation = sign_digest(digest, role="credit_officer")
+    signer_subject_hash = (
+        sha256(record["sealed_by"].encode("utf-8")).hexdigest()
+        if os.getenv("COMPUTECREDIT_MODE") == "production"
+        else None
+    )
+    attestation = sign_digest(
+        digest,
+        role="credit_officer",
+        signer_subject_hash=signer_subject_hash,
+    )
     attestations = [attestation]
     quorum_status = "PENDING_COSIGN"
     row = FacilityFile(
@@ -236,9 +246,15 @@ async def cosign(
     deal_id: str,
     file_id: str,
     body: CosignFacilityFileRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
-    from .security.attestation import load_cosignatures, save_cosignature, sign_digest
+    from .security.attestation import (
+        load_cosignatures,
+        production_cosigner_subject_hash,
+        save_cosignature,
+        sign_digest,
+    )
 
     row = await s.get(FacilityFile, file_id)
     if not row or row.deal_id != deal_id:
@@ -256,7 +272,15 @@ async def cosign(
             409, f"Role '{body.role}' has already co-signed this facility file"
         )
 
-    cosig = sign_digest(digest, role=body.role)
+    subject_hash = production_cosigner_subject_hash(
+        request,
+        body.role,
+        existing,
+        original_actor=row.data["record"].get("sealed_by"),
+    )
+    cosig = sign_digest(
+        digest, role=body.role, signer_subject_hash=subject_hash
+    )
     cosig["signed_at"] = utc().isoformat()
     if body.note is not None:
         cosig["note"] = body.note

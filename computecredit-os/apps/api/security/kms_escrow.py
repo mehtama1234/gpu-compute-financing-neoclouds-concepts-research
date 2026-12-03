@@ -14,7 +14,16 @@ from ..db import CustodianAssertionUse, Session
 
 CUSTODIAN_AUDIENCE = "computecredit-custodian"
 WORKSPACE_AUDIENCE = "computecredit-workspace"
-WORKSPACE_ROLES = {"reader", "analyst", "officer", "settlement", "admin"}
+WORKSPACE_ROLES = {
+    "reader",
+    "analyst",
+    "officer",
+    "settlement",
+    "credit_officer",
+    "collateral_agent",
+    "trustee",
+    "admin",
+}
 
 
 def _production_assertion_keys():

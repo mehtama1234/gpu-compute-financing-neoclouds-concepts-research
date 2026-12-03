@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.serialization import (
     Encoding,
     PublicFormat,
 )
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import text
 
 router = APIRouter(prefix="/attestations")
@@ -66,12 +66,21 @@ def validate_signing_key_config() -> None:
         raise RuntimeError("Production attestation roles must use distinct signing keys")
 
 
-def sign_digest(digest_hex: str, role: str) -> dict:
+def sign_digest(
+    digest_hex: str, role: str, signer_subject_hash: str | None = None
+) -> dict:
     key = _signing_key(role)
     info = public_key_info(role)
-    message = f"{role}:{digest_hex}".encode("utf-8")
+    message_value = f"{role}:{digest_hex}"
+    if signer_subject_hash is not None:
+        if len(signer_subject_hash) != 64 or any(
+            c not in "0123456789abcdef" for c in signer_subject_hash
+        ):
+            raise ValueError("signer_subject_hash must be a SHA-256 hex digest")
+        message_value += f":{signer_subject_hash}"
+    message = message_value.encode("utf-8")
     sig = key.sign(message)
-    return dict(
+    result = dict(
         algorithm=info["algorithm"],
         key_id=info["key_id"],
         public_key_hex=info["public_key_hex"],
@@ -79,6 +88,38 @@ def sign_digest(digest_hex: str, role: str) -> dict:
         signed_digest=digest_hex,
         signature_hex=sig.hex(),
     )
+    if signer_subject_hash is not None:
+        result["signer_subject_hash"] = signer_subject_hash
+    return result
+
+
+def production_cosigner_subject_hash(
+    request,
+    signer_role: str,
+    existing_attestations: list[dict],
+    original_actor: str | None = None,
+) -> str | None:
+    """Bind production cosignatures to a matching, distinct authenticated subject."""
+    if os.getenv("COMPUTECREDIT_MODE") != "production":
+        return None
+    actor = getattr(request.state, "actor", None)
+    workspace_role = getattr(request.state, "role", None)
+    if not actor or workspace_role != signer_role:
+        raise HTTPException(403, "Workspace role must match the requested signer role")
+    if any(
+        a.get("signer_role") != "trustee" and not a.get("signer_subject_hash")
+        for a in existing_attestations
+    ):
+        raise HTTPException(
+            409,
+            "Existing signer identity is unbound; create a new package before cosigning",
+        )
+    subject_hash = sha256(actor.encode("utf-8")).hexdigest()
+    if original_actor and subject_hash == sha256(original_actor.encode("utf-8")).hexdigest():
+        raise HTTPException(409, "Cosigner must be distinct from the original signer")
+    if any(a.get("signer_subject_hash") == subject_hash for a in existing_attestations):
+        raise HTTPException(409, "Cosigner must be distinct from prior signers")
+    return subject_hash
 
 
 def verify_attestation(
@@ -97,7 +138,15 @@ def verify_attestation(
     if sha256(pub_bytes).hexdigest()[:16] != attestation.get("key_id"):
         raise ValueError("Attestation key_id does not match public key")
     role = attestation.get("signer_role", "")
-    message = f"{role}:{digest_hex}".encode("utf-8")
+    subject_hash = attestation.get("signer_subject_hash")
+    message_value = f"{role}:{digest_hex}"
+    if subject_hash is not None:
+        if not isinstance(subject_hash, str) or len(subject_hash) != 64 or any(
+            c not in "0123456789abcdef" for c in subject_hash
+        ):
+            raise ValueError("Invalid signer subject hash")
+        message_value += f":{subject_hash}"
+    message = message_value.encode("utf-8")
     try:
         Ed25519PublicKey.from_public_bytes(pub_bytes).verify(
             bytes.fromhex(attestation["signature_hex"]), message
@@ -109,6 +158,7 @@ def verify_attestation(
         key_id=attestation["key_id"],
         signer_role=role,
         public_key_hex=pub_hex,
+        signer_subject_hash=subject_hash,
     )
 
 
@@ -123,6 +173,7 @@ def verify_quorum(
         raise ValueError("Attestations must be a list")
     seen_roles: set[str] = set()
     seen_key_ids: set[str] = set()
+    seen_subject_hashes: set[str] = set()
     verified_signers: list[dict] = []
     for att in attestations:
         res = verify_attestation(digest_hex, att, trusted_pubkeys=trusted_pubkeys)
@@ -133,6 +184,11 @@ def verify_quorum(
             raise ValueError(f"Duplicate signer role in quorum: {role}")
         if res["key_id"] in seen_key_ids:
             raise ValueError(f"Duplicate signing key_id in quorum: {res['key_id']}")
+        subject_hash = res.get("signer_subject_hash")
+        if subject_hash is not None:
+            if subject_hash in seen_subject_hashes:
+                raise ValueError("Duplicate signer identity in quorum")
+            seen_subject_hashes.add(subject_hash)
         seen_roles.add(role)
         seen_key_ids.add(res["key_id"])
         verified_signers.append(res)

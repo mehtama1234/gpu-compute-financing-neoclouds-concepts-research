@@ -435,6 +435,15 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
             assert roles_for_read(path) is not None, path
     assert roles_for_write("/api/v1/unregistered/write") is None
     assert roles_for_read("/api/v1/unregistered/read") is None
+    assert roles_for_write(
+        "/api/v1/deals/deal-1/facility-files/file-1/cosign"
+    ) == frozenset({"credit_officer", "collateral_agent", "trustee"})
+    assert "collateral_agent" in roles_for_read(
+        "/api/v1/deals/deal-1/facility-files/file-1"
+    )
+    assert "officer" not in roles_for_write(
+        "/api/v1/deals/deal-1/facility-files/file-1/cosign"
+    )
     paths = app.openapi()["paths"]
     for path in READ_ROLE_POLICIES:
         assert path in paths and "get" in paths[path], path

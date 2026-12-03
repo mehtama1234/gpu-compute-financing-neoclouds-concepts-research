@@ -600,10 +600,16 @@ async def export_investor_package(
 async def cosign_investor_package(
     pool_id: str,
     body: CosignInvestorPackageRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     """Co-sign the current ABS investor package digest to achieve 2-party quorum."""
-    from .security.attestation import load_cosignatures, save_cosignature, sign_digest
+    from .security.attestation import (
+        load_cosignatures,
+        production_cosigner_subject_hash,
+        save_cosignature,
+        sign_digest,
+    )
 
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
@@ -631,7 +637,15 @@ async def cosign_investor_package(
             409, f"Role '{body.role}' has already co-signed this investor package"
         )
 
-    cosig = sign_digest(digest, role=body.role)
+    subject_hash = production_cosigner_subject_hash(
+        request,
+        body.role,
+        stored_cosigns,
+        original_actor=record.get("sealed_by"),
+    )
+    cosig = sign_digest(
+        digest, role=body.role, signer_subject_hash=subject_hash
+    )
     cosig["signed_at"] = utc().isoformat()
     if body.note is not None:
         cosig["note"] = body.note
