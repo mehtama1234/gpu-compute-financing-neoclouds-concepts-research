@@ -87,16 +87,26 @@ class WorkspaceAccess:
         self.app = app
         self.production = os.getenv("COMPUTECREDIT_MODE") == "production"
         self.members = json.loads(os.getenv("WORKSPACE_TOKEN_HASHES") or "{}")
-        if self.production and (
-            not self.members
-            or not all(
-                len(k) == 64 and v in {"reader", "analyst", "officer", "settlement", "admin"}
-                for k, v in self.members.items()
+        if self.production:
+            valid_roles = {"reader", "analyst", "officer", "settlement", "admin"}
+            valid_members = isinstance(self.members, dict) and self.members and all(
+                isinstance(digest, str)
+                and len(digest) == 64
+                and all(char in "0123456789abcdef" for char in digest)
+                and isinstance(member, dict)
+                and set(member) == {"role", "subject"}
+                and member.get("role") in valid_roles
+                and isinstance(member.get("subject"), str)
+                and 0 < len(member["subject"]) <= 200
+                and member["subject"] == member["subject"].strip()
+                and all(char.isprintable() for char in member["subject"])
+                for digest, member in self.members.items()
             )
-        ):
-            raise RuntimeError(
-                "Configure WORKSPACE_TOKEN_HASHES with SHA-256 token hashes and valid roles"
-            )
+            if not valid_members:
+                raise RuntimeError(
+                    "Configure WORKSPACE_TOKEN_HASHES as SHA-256 digests mapped to "
+                    "{role, subject} records with valid roles and stable subjects"
+                )
         validate_custodian_auth_config()
 
     async def __call__(self, scope, receive, send):
@@ -116,11 +126,12 @@ class WorkspaceAccess:
                 (p[7:].encode() for p in tokens if p.startswith("credit.")), b""
             )
         digest = hashlib.sha256(token).hexdigest()
-        role = next(
+        member = next(
             (v for k, v in self.members.items() if token and compare_digest(k, digest)),
             None,
         )
-        status = 401 if role is None else 200
+        role = member["role"] if member else None
+        status = 401 if member is None else 200
         if role and scope.get("method") == "POST":
             allowed = roles_for_write(scope["path"])
             if allowed is None or role not in allowed:
@@ -136,5 +147,8 @@ class WorkspaceAccess:
                 },
                 status_code=status,
             )(scope, receive, send)
-        scope.setdefault("state", {})["actor"] = "workspace-" + hashlib.sha256(("actor:"+digest).encode()).hexdigest()[:16]
+        state = scope.setdefault("state", {})
+        state["actor"] = member["subject"]
+        state["role"] = role
+        state["workspace_id"] = os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
         return await self.app(scope, receive, send)

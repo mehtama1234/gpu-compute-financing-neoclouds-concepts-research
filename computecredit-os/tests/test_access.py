@@ -1,7 +1,7 @@
 import hashlib
 import json
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from apps.api.security.access import WorkspaceAccess, roles_for_write
 
@@ -12,7 +12,10 @@ def test_production_access(monkeypatch):
     with pytest.raises(RuntimeError):
         WorkspaceAccess(None)
     hashes = {
-        hashlib.sha256(s.encode()).hexdigest(): s
+        hashlib.sha256(s.encode()).hexdigest(): {
+            "role": s,
+            "subject": f"institution-member-{s}",
+        }
         for s in ["reader", "analyst", "settlement", "officer", "admin"]
     }
     monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(hashes))
@@ -29,6 +32,14 @@ def test_production_access(monkeypatch):
     @app.get("/deals")
     def deals():
         return []
+
+    @app.get("/identity")
+    def identity(request: Request):
+        return {
+            "actor": request.state.actor,
+            "role": request.state.role,
+            "workspace_id": request.state.workspace_id,
+        }
 
     @app.post("/api/v1/oracle/ticks")
     def ticks():
@@ -58,7 +69,7 @@ def test_production_access(monkeypatch):
             "statements/id/disposition",
             "facility-files",
         ):
-            for role in hashes.values():
+            for role in [member["role"] for member in hashes.values()]:
                 expected = 200 if role in {"officer", "admin"} else 403
                 assert (
                     c.post(
@@ -71,6 +82,11 @@ def test_production_access(monkeypatch):
         assert (
             c.get("/deals", headers={"X-Workspace-Token": "reader"}).status_code == 200
         )
+        assert c.get("/identity", headers={"X-Workspace-Token": "officer"}).json() == {
+            "actor": "institution-member-officer",
+            "role": "officer",
+            "workspace_id": "institution-001",
+        }
         assert (
             c.post(
                 "/api/v1/oracle/ticks", headers={"X-Workspace-Token": "analyst"}
@@ -83,6 +99,29 @@ def test_production_access(monkeypatch):
             ).status_code
             == 200
         )
+
+
+@pytest.mark.parametrize(
+    "members",
+    [
+        {"a" * 64: "officer"},
+        {"a" * 64: {"role": "officer"}},
+        {"a" * 64: {"role": "root", "subject": "member-1"}},
+        {"g" * 64: {"role": "officer", "subject": "member-1"}},
+        {"a" * 64: {"role": "officer", "subject": " "}},
+    ],
+)
+def test_production_rejects_tokens_without_stable_subjects(monkeypatch, members):
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(members))
+    monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
+    monkeypatch.setenv(
+        "CUSTODIAN_ASSERTION_PUBLIC_KEYS",
+        json.dumps({"gateway-2026": bytes(range(32)).hex()}),
+    )
+    with pytest.raises(RuntimeError, match="stable subjects"):
+        WorkspaceAccess(None)
 
 
 def test_every_post_route_has_an_explicit_write_policy():
