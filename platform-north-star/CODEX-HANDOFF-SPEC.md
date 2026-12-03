@@ -18,6 +18,7 @@ Before changing any subsystem, inspect its implementation, migrations, tests, an
 
 - Preserve dated evidence snapshots and decision versions so a second reviewer can replay a past decision.
 - Keep money in integer minor units where the domain requires exact conservation; test reconciliations and cash conservation.
+- Distinguish a servicing repayment posting from cash settlement. A text claim, ledger event, or uploaded statement alone does not prove receipt; ABS cash requires a unique receipt reference matched to the posting, settled amount and date, source identity and authority, retained source digest, and independently reviewed verification. Keep unmatched, stale, self-reported, and legacy events unverified.
 - Keep rental cash flows separate from resale collateral values.
 - Keep hardware purchase age separate from technology age.
 - Preserve serial-level provenance privately and apply explicit permission and privacy rules to derived data.
