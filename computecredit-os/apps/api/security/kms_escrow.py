@@ -13,6 +13,8 @@ from sqlalchemy.exc import IntegrityError
 from ..db import CustodianAssertionUse, Session
 
 CUSTODIAN_AUDIENCE = "computecredit-custodian"
+WORKSPACE_AUDIENCE = "computecredit-workspace"
+WORKSPACE_ROLES = {"reader", "analyst", "officer", "settlement", "admin"}
 
 
 def _production_assertion_keys():
@@ -22,14 +24,14 @@ def _production_assertion_keys():
         raise RuntimeError("CUSTODIANS must not be configured in production") from exc
     if not isinstance(static_credentials, dict) or static_credentials:
         raise RuntimeError("Static CUSTODIANS credentials are disabled in production")
-    issuer = os.environ.get("CUSTODIAN_ASSERTION_ISSUER", "").strip()
+    issuer = os.environ.get("IDENTITY_ASSERTION_ISSUER", "").strip()
     if not issuer:
-        raise RuntimeError("CUSTODIAN_ASSERTION_ISSUER is required in production")
+        raise RuntimeError("IDENTITY_ASSERTION_ISSUER is required in production")
     workspace_id = os.environ.get("COMPUTECREDIT_WORKSPACE_ID", "").strip()
     if not workspace_id or len(workspace_id) > 128:
         raise RuntimeError("COMPUTECREDIT_WORKSPACE_ID is required in production")
     try:
-        keys = json.loads(os.environ.get("CUSTODIAN_ASSERTION_PUBLIC_KEYS") or "{}")
+        keys = json.loads(os.environ.get("IDENTITY_ASSERTION_PUBLIC_KEYS") or "{}")
         if not isinstance(keys, dict) or not keys:
             raise ValueError("No public keys configured")
         decoded = {}
@@ -41,7 +43,7 @@ def _production_assertion_keys():
             decoded[key_id] = raw
     except (TypeError, ValueError) as exc:
         raise RuntimeError(
-            "CUSTODIAN_ASSERTION_PUBLIC_KEYS must map key IDs to 32-byte Ed25519 public keys"
+            "IDENTITY_ASSERTION_PUBLIC_KEYS must map key IDs to 32-byte Ed25519 public keys"
         ) from exc
     return issuer, workspace_id, decoded
 
@@ -123,6 +125,78 @@ def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
         raise HTTPException(403, str(exc)) from exc
     except (InvalidSignature, KeyError, TypeError, ValueError, json.JSONDecodeError):
         raise HTTPException(401, "A valid custodian assertion is required") from None
+
+
+def verified_workspace_identity(assertion: str) -> tuple[str, str]:
+    """Verify an MFA-backed, short-lived identity-gateway workspace assertion."""
+    try:
+        if len(assertion) > 8192:
+            raise ValueError("Assertion is too large")
+        header_segment, claims_segment, signature_segment = assertion.split(".")
+        header = json.loads(_decode_segment(header_segment))
+        claims = json.loads(_decode_segment(claims_segment))
+        issuer, workspace_id, keys = _production_assertion_keys()
+        if (
+            not isinstance(header, dict)
+            or header.get("alg") != "EdDSA"
+            or header.get("typ") != "JWT"
+            or not isinstance(header.get("kid"), str)
+        ):
+            raise ValueError("Unsupported assertion header")
+        public_key = keys[header["kid"]]
+        Ed25519PublicKey.from_public_bytes(public_key).verify(
+            _decode_segment(signature_segment),
+            f"{header_segment}.{claims_segment}".encode("ascii"),
+        )
+        if not isinstance(claims, dict):
+            raise ValueError("Invalid assertion claims")
+        now = int(time.time())
+        issued_at, expires_at, not_before = (
+            claims.get("iat"),
+            claims.get("exp"),
+            claims.get("nbf"),
+        )
+        audience = claims.get("aud")
+        audiences = [audience] if isinstance(audience, str) else audience
+        subject = claims.get("sub")
+        role = claims.get("role")
+        amr = claims.get("amr")
+        if (
+            claims.get("iss") != issuer
+            or claims.get("workspace_id") != workspace_id
+            or not isinstance(audiences, list)
+            or WORKSPACE_AUDIENCE not in audiences
+            or not isinstance(subject, str)
+            or not subject.strip()
+            or len(subject) > 128
+            or not isinstance(role, str)
+            or role not in WORKSPACE_ROLES
+            or not isinstance(claims.get("jti"), str)
+            or len(claims["jti"]) < 16
+            or len(claims["jti"]) > 128
+            or not isinstance(issued_at, int)
+            or isinstance(issued_at, bool)
+            or not isinstance(expires_at, int)
+            or isinstance(expires_at, bool)
+            or issued_at > now + 30
+            or (
+                not_before is not None
+                and (
+                    not isinstance(not_before, int)
+                    or isinstance(not_before, bool)
+                    or not_before > now + 30
+                )
+            )
+            or expires_at <= now
+            or expires_at <= issued_at
+            or expires_at - issued_at > 300
+            or not isinstance(amr, list)
+            or "mfa" not in amr
+        ):
+            raise ValueError("Invalid workspace assertion claims")
+        return subject.strip(), role
+    except (InvalidSignature, KeyError, TypeError, ValueError, json.JSONDecodeError):
+        raise HTTPException(401, "A valid workspace assertion is required") from None
 
 
 async def custodian(

@@ -1,11 +1,9 @@
 """Single-tenant workspace authentication for internet-facing deployments."""
 
-import hashlib
-import json
 import os
-from hmac import compare_digest
+from fastapi import HTTPException
 from starlette.responses import JSONResponse
-from .kms_escrow import validate_custodian_auth_config
+from .kms_escrow import validate_custodian_auth_config, verified_workspace_identity
 
 _ANALYST = frozenset({"analyst", "admin"})
 _OFFICER = frozenset({"officer", "admin"})
@@ -86,27 +84,6 @@ class WorkspaceAccess:
     def __init__(self, app):
         self.app = app
         self.production = os.getenv("COMPUTECREDIT_MODE") == "production"
-        self.members = json.loads(os.getenv("WORKSPACE_TOKEN_HASHES") or "{}")
-        if self.production:
-            valid_roles = {"reader", "analyst", "officer", "settlement", "admin"}
-            valid_members = isinstance(self.members, dict) and self.members and all(
-                isinstance(digest, str)
-                and len(digest) == 64
-                and all(char in "0123456789abcdef" for char in digest)
-                and isinstance(member, dict)
-                and set(member) == {"role", "subject"}
-                and member.get("role") in valid_roles
-                and isinstance(member.get("subject"), str)
-                and 0 < len(member["subject"]) <= 200
-                and member["subject"] == member["subject"].strip()
-                and all(char.isprintable() for char in member["subject"])
-                for digest, member in self.members.items()
-            )
-            if not valid_members:
-                raise RuntimeError(
-                    "Configure WORKSPACE_TOKEN_HASHES as SHA-256 digests mapped to "
-                    "{role, subject} records with valid roles and stable subjects"
-                )
         validate_custodian_auth_config()
 
     async def __call__(self, scope, receive, send):
@@ -118,20 +95,21 @@ class WorkspaceAccess:
         ):
             return await self.app(scope, receive, send)
         headers = dict(scope["headers"])
-        token = headers.get(b"x-workspace-token", b"")
+        assertion = headers.get(b"x-workspace-assertion", b"").decode(
+            "ascii", errors="ignore"
+        )
         is_socket = scope["type"] == "websocket"
         if is_socket:
             tokens = scope.get("subprotocols", [])
-            token = next(
-                (p[7:].encode() for p in tokens if p.startswith("credit.")), b""
+            assertion = next(
+                (p[7:] for p in tokens if p.startswith("credit.")), ""
             )
-        digest = hashlib.sha256(token).hexdigest()
-        member = next(
-            (v for k, v in self.members.items() if token and compare_digest(k, digest)),
-            None,
-        )
-        role = member["role"] if member else None
-        status = 401 if member is None else 200
+        try:
+            actor, role = verified_workspace_identity(assertion)
+            status = 200
+        except HTTPException as exc:
+            actor, role = None, None
+            status = exc.status_code
         if role and scope.get("method") == "POST":
             allowed = roles_for_write(scope["path"])
             if allowed is None or role not in allowed:
@@ -148,7 +126,7 @@ class WorkspaceAccess:
                 status_code=status,
             )(scope, receive, send)
         state = scope.setdefault("state", {})
-        state["actor"] = member["subject"]
+        state["actor"] = actor
         state["role"] = role
         state["workspace_id"] = os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
         return await self.app(scope, receive, send)

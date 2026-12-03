@@ -48,10 +48,10 @@ def _configure(monkeypatch):
     public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     monkeypatch.delenv("CUSTODIANS", raising=False)
-    monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv("IDENTITY_ASSERTION_ISSUER", "https://identity.example.test")
     monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
     monkeypatch.setenv(
-        "CUSTODIAN_ASSERTION_PUBLIC_KEYS",
+        "IDENTITY_ASSERTION_PUBLIC_KEYS",
         json.dumps({"gateway-2026": public_key.hex()}),
     )
     validate_custodian_auth_config()
@@ -110,9 +110,9 @@ def test_production_custodian_rejects_invalid_assertions(monkeypatch, client, cl
 def test_production_custodian_rejects_static_credentials(monkeypatch):
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     monkeypatch.setenv("CUSTODIANS", '{"reviewer":"long-lived-token"}')
-    monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv("IDENTITY_ASSERTION_ISSUER", "https://identity.example.test")
     monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
-    monkeypatch.setenv("CUSTODIAN_ASSERTION_PUBLIC_KEYS", '{"gateway-2026":"' + "00" * 32 + '"}')
+    monkeypatch.setenv("IDENTITY_ASSERTION_PUBLIC_KEYS", '{"gateway-2026":"' + "00" * 32 + '"}')
     with pytest.raises(RuntimeError, match="Static CUSTODIANS credentials are disabled"):
         validate_custodian_auth_config()
 
@@ -120,9 +120,9 @@ def test_production_custodian_rejects_static_credentials(monkeypatch):
 def test_production_custodian_requires_gateway_configuration(monkeypatch):
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     monkeypatch.delenv("CUSTODIANS", raising=False)
-    monkeypatch.delenv("CUSTODIAN_ASSERTION_ISSUER", raising=False)
-    monkeypatch.delenv("CUSTODIAN_ASSERTION_PUBLIC_KEYS", raising=False)
-    with pytest.raises(RuntimeError, match="CUSTODIAN_ASSERTION_ISSUER is required"):
+    monkeypatch.delenv("IDENTITY_ASSERTION_ISSUER", raising=False)
+    monkeypatch.delenv("IDENTITY_ASSERTION_PUBLIC_KEYS", raising=False)
+    with pytest.raises(RuntimeError, match="IDENTITY_ASSERTION_ISSUER is required"):
         validate_custodian_auth_config()
 
 

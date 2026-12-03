@@ -35,7 +35,7 @@ app.add_middleware(
     allow_headers=[
         "Content-Type",
         "Authorization",
-        "X-Workspace-Token",
+        "X-Workspace-Assertion",
         "X-Custodian-Assertion",
     ],
 )

@@ -6,7 +6,9 @@ export async function apiResponse(path: string, body?: unknown, token?: string) 
     method: body === undefined ? "GET" : "POST",
     headers: {
       ...(sessionStorage.getItem("credit.workspace")
-        ? { "X-Workspace-Token": sessionStorage.getItem("credit.workspace")! }
+        ? {
+            "X-Workspace-Assertion": sessionStorage.getItem("credit.workspace")!,
+          }
         : {}),
       ...(!form && body !== undefined
         ? { "Content-Type": "application/json" }

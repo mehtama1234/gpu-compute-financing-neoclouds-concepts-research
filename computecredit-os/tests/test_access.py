@@ -1,31 +1,71 @@
-import hashlib
+import base64
 import json
+import secrets
+import time
+
 import pytest
-from fastapi import FastAPI, Request
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.testclient import TestClient
 from apps.api.security.access import WorkspaceAccess, roles_for_write
+from apps.api.security.kms_escrow import verified_workspace_identity
 
 
-def test_production_access(monkeypatch):
-    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
-    monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", "{}")
-    with pytest.raises(RuntimeError):
-        WorkspaceAccess(None)
-    hashes = {
-        hashlib.sha256(s.encode()).hexdigest(): {
-            "role": s,
-            "subject": f"institution-member-{s}",
-        }
-        for s in ["reader", "analyst", "settlement", "officer", "admin"]
+def _b64url(value):
+    return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
+
+def _workspace_assertion(private_key, claims, key_id="gateway-2026"):
+    header = {"alg": "EdDSA", "typ": "JWT", "kid": key_id}
+    signing_input = ".".join(
+        _b64url(json.dumps(value, separators=(",", ":")).encode())
+        for value in (header, claims)
+    )
+    signature = private_key.sign(signing_input.encode("ascii"))
+    return signing_input + "." + _b64url(signature)
+
+
+def _claims(role="officer", **overrides):
+    now = int(time.time())
+    claims = {
+        "iss": "https://identity.example.test",
+        "aud": "computecredit-workspace",
+        "sub": f"institution-member-{role}",
+        "workspace_id": "institution-001",
+        "role": role,
+        "amr": ["pwd", "mfa"],
+        "iat": now,
+        "exp": now + 300,
+        "jti": secrets.token_urlsafe(20),
     }
-    monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(hashes))
+    claims.update(overrides)
+    return claims
+
+
+def _configure_identity(monkeypatch):
+    private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    public_key = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     monkeypatch.delenv("CUSTODIANS", raising=False)
-    monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv("IDENTITY_ASSERTION_ISSUER", "https://identity.example.test")
     monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
     monkeypatch.setenv(
-        "CUSTODIAN_ASSERTION_PUBLIC_KEYS",
-        json.dumps({"gateway-2026": bytes(range(32)).hex()}),
+        "IDENTITY_ASSERTION_PUBLIC_KEYS",
+        json.dumps({"gateway-2026": public_key.hex()}),
     )
+    return private_key
+
+
+def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
+    private_key = _configure_identity(monkeypatch)
+    assertions = {
+        role: _workspace_assertion(private_key, _claims(role))
+        for role in ("reader", "analyst", "settlement", "officer", "admin")
+    }
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
 
@@ -40,6 +80,17 @@ def test_production_access(monkeypatch):
             "role": request.state.role,
             "workspace_id": request.state.workspace_id,
         }
+
+    @app.websocket("/stream")
+    async def stream(websocket: WebSocket):
+        await websocket.accept(subprotocol="computecredit")
+        await websocket.send_json(
+            {
+                "actor": websocket.state.actor,
+                "role": websocket.state.role,
+                "workspace_id": websocket.state.workspace_id,
+            }
+        )
 
     @app.post("/api/v1/oracle/ticks")
     def ticks():
@@ -57,7 +108,7 @@ def test_production_access(monkeypatch):
     def record():
         return {"ok": True}
 
-    with TestClient(app) as c:
+    with TestClient(app) as client:
         for endpoint in (
             "facility-opening",
             "draws/review/authorization",
@@ -69,59 +120,76 @@ def test_production_access(monkeypatch):
             "statements/id/disposition",
             "facility-files",
         ):
-            for role in [member["role"] for member in hashes.values()]:
+            for role, assertion in assertions.items():
                 expected = 200 if role in {"officer", "admin"} else 403
-                assert (
-                    c.post(
-                        "/api/v1/deals/test/" + endpoint,
-                        headers={"X-Workspace-Token": role},
-                    ).status_code
-                    == expected
-                )
-        assert c.get("/deals").status_code == 401
-        assert (
-            c.get("/deals", headers={"X-Workspace-Token": "reader"}).status_code == 200
-        )
-        assert c.get("/identity", headers={"X-Workspace-Token": "officer"}).json() == {
+                assert client.post(
+                    "/api/v1/deals/test/" + endpoint,
+                    headers={"X-Workspace-Assertion": assertion},
+                ).status_code == expected
+        assert client.get("/deals").status_code == 401
+        assert client.get(
+            "/deals", headers={"X-Workspace-Assertion": assertions["reader"]}
+        ).status_code == 200
+        assert client.get(
+            "/identity", headers={"X-Workspace-Assertion": assertions["officer"]}
+        ).json() == {
             "actor": "institution-member-officer",
             "role": "officer",
             "workspace_id": "institution-001",
         }
-        assert (
-            c.post(
-                "/api/v1/oracle/ticks", headers={"X-Workspace-Token": "analyst"}
-            ).status_code
-            == 403
-        )
-        assert (
-            c.post(
-                "/api/v1/oracle/ticks", headers={"X-Workspace-Token": "settlement"}
-            ).status_code
-            == 200
-        )
+        assert client.post(
+            "/api/v1/oracle/ticks",
+            headers={"X-Workspace-Assertion": assertions["analyst"]},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/oracle/ticks",
+            headers={"X-Workspace-Assertion": assertions["settlement"]},
+        ).status_code == 200
+        with client.websocket_connect(
+            "/stream",
+            subprotocols=["computecredit", "credit." + assertions["analyst"]],
+        ) as websocket:
+            assert websocket.receive_json() == {
+                "actor": "institution-member-analyst",
+                "role": "analyst",
+                "workspace_id": "institution-001",
+            }
+        assert client.get(
+            "/deals", headers={"X-Workspace-Token": "legacy-static-token"}
+        ).status_code == 401
 
 
 @pytest.mark.parametrize(
-    "members",
+    "overrides",
     [
-        {"a" * 64: "officer"},
-        {"a" * 64: {"role": "officer"}},
-        {"a" * 64: {"role": "root", "subject": "member-1"}},
-        {"g" * 64: {"role": "officer", "subject": "member-1"}},
-        {"a" * 64: {"role": "officer", "subject": " "}},
+        {"role": "root"},
+        {"workspace_id": "another-workspace"},
+        {"aud": "computecredit-custodian"},
+        {"amr": ["pwd"]},
+        {"exp": int(time.time()) - 1},
+        {"exp": int(time.time()) + 3601},
+        {"iat": int(time.time()) + 60},
+        {"sub": " "},
     ],
 )
-def test_production_rejects_tokens_without_stable_subjects(monkeypatch, members):
-    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
-    monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(members))
-    monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
-    monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
-    monkeypatch.setenv(
-        "CUSTODIAN_ASSERTION_PUBLIC_KEYS",
-        json.dumps({"gateway-2026": bytes(range(32)).hex()}),
-    )
-    with pytest.raises(RuntimeError, match="stable subjects"):
-        WorkspaceAccess(None)
+def test_workspace_assertion_rejects_invalid_claims(monkeypatch, overrides):
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(private_key, _claims(**overrides))
+    with pytest.raises(HTTPException) as exc:
+        verified_workspace_identity(assertion)
+    assert exc.value.status_code == 401
+
+
+def test_workspace_assertion_rejects_tampering_and_unknown_key(monkeypatch):
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(private_key, _claims())
+    header, claims, signature = assertion.split(".")
+    tampered_claims = ("A" if claims[0] != "A" else "B") + claims[1:]
+    with pytest.raises(HTTPException):
+        verified_workspace_identity(".".join((header, tampered_claims, signature)))
+    unknown_key_assertion = _workspace_assertion(private_key, _claims(), key_id="not-trusted")
+    with pytest.raises(HTTPException):
+        verified_workspace_identity(unknown_key_assertion)
 
 
 def test_every_post_route_has_an_explicit_write_policy():

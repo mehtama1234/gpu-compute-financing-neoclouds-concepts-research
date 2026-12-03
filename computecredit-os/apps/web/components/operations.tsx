@@ -436,7 +436,8 @@ export function Recovery({ id }: { id: string }) {
                       };
                       const workspace =
                         sessionStorage.getItem("credit.workspace");
-                      if (workspace) headers["X-Workspace-Token"] = workspace;
+                      if (workspace)
+                        headers["X-Workspace-Assertion"] = workspace;
                       const response = await fetch(
                         origin +
                           "/api/v1" +

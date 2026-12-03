@@ -138,13 +138,14 @@ export default function Terminal({
               const data = new FormData(e.currentTarget);
               sessionStorage.setItem(
                 "credit.workspace",
-                String(data.get("token")),
+                String(data.get("assertion")),
               );
               location.reload();
             }}
           >
             <label>
-              Workspace token <input type="password" name="token" required />
+              Identity gateway assertion{" "}
+              <input type="password" name="assertion" required />
             </label>{" "}
             <button className="button primary">Sign in</button>
           </form>
