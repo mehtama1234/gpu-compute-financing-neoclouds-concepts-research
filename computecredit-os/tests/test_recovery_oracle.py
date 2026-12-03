@@ -96,6 +96,7 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
             assert packet.json()["review_status"] == "PENDING_REVIEW"
             assert packet.json()["evidence_sha256"]
             assert packet.json()["serials"]
+            observation_hash = packet.json()["observation_sha256"]
             for reviewer, token in (
                 ("reviewer-one", "review-token-one"),
                 ("reviewer-two", "review-token-two"),
@@ -106,6 +107,8 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
                     json={"decision": "accept", "evidence_reference": f"review-{reviewer}-{observation_id}"},
                 )
                 assert reviewed.status_code == 201, reviewed.text
+                assert reviewed.json()["observation_sha256"] == observation_hash
+                assert reviewed.json()["review_id"]
                 if reviewer == "reviewer-one":
                     duplicate = client.post(
                         f"/api/v1/oracle/recovery-observations/{observation_id}/review",
@@ -133,3 +136,14 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
     recovery_print = next(tick for tick in index if tick["day"] == str(settlement_day))
     assert recovery_print["synthetic"] is synthetic
     assert len(recovery_print["source_observation_ids"]) == 10
+    if synthetic:
+        assert recovery_print["source_reviews"] == []
+    else:
+        assert len(recovery_print["source_reviews"]) == 20
+        assert len({item["observation_sha256"] for item in recovery_print["source_reviews"]}) == 10
+        assert all(item["review_id"] and item["evidence_reference"] for item in recovery_print["source_reviews"])
+        assert not any(
+            serial in str(recovery_print)
+            for disposition_id, sku_serials in dispositions
+            for serial in sku_serials["H100"]
+        )

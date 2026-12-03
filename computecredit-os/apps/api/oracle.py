@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
+import json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from .schema import RequestModel
@@ -25,6 +26,23 @@ from .security.kms_escrow import custodian
 
 Family = Literal["rental_dscr", "resale_ltv"]
 router = APIRouter(prefix="/oracle")
+
+
+def observation_packet_sha256(observation):
+    packet = {
+        "id": observation.id,
+        "disposition_id": observation.disposition_id,
+        "sku": observation.sku,
+        "sale_day": observation.sale_day.isoformat(),
+        "serials": observation.data["serials"],
+        "quantity": observation.quantity,
+        "proceeds_cents": observation.proceeds_cents,
+        "participant": observation.participant,
+        "data": observation.data,
+        "synthetic": observation.synthetic,
+    }
+    canonical = json.dumps(packet, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    return sha256(canonical).hexdigest()
 
 
 class Trade(RequestModel):
@@ -111,8 +129,16 @@ async def recovery_observation_review_packet(
         "evidence_sha256": observation.data["evidence_sha256"],
         "synthetic": observation.synthetic,
         "review_status": status,
+        "observation_sha256": observation_packet_sha256(observation),
         "reviews": [
-            {"reviewer": row.reviewer, "decision": row.decision, "ts": row.ts}
+            {
+                "id": row.id,
+                "reviewer": row.reviewer,
+                "decision": row.decision,
+                "observation_sha256": row.data["observation_sha256"],
+                "evidence_reference": row.data["evidence_reference"],
+                "ts": row.ts,
+            }
             for row in reviews
         ],
     }
@@ -149,6 +175,7 @@ async def review_recovery_observation(
             "evidence_reference": body.evidence_reference,
             "reviewer": reviewer,
             "decision": body.decision,
+            "observation_sha256": observation_packet_sha256(observation),
         },
     )
     s.add(row)
@@ -164,7 +191,13 @@ async def review_recovery_observation(
         if len(reviews) == 2
         else "PENDING_SECOND_REVIEW"
     )
-    return {"observation_id": observation_id, "status": status, "reviews": len(reviews)}
+    return {
+        "observation_id": observation_id,
+        "status": status,
+        "reviews": len(reviews),
+        "observation_sha256": row.data["observation_sha256"],
+        "review_id": row.id,
+    }
 
 
 @router.post("/recovery-observations", status_code=201)
@@ -339,6 +372,24 @@ async def settle_recovery_observations(
     result = settle(window)
     result["synthetic"] = observations[0].synthetic
     result["source_observation_ids"] = sorted(body.observation_ids)
+    result["source_reviews"] = (
+        []
+        if observations[0].synthetic
+        else sorted(
+            [
+                {
+                    "observation_id": review.observation_id,
+                    "review_id": review.id,
+                    "reviewer": review.reviewer,
+                    "decision": review.decision,
+                    "observation_sha256": review.data["observation_sha256"],
+                    "evidence_reference": review.data["evidence_reference"],
+                }
+                for review in reviews
+            ],
+            key=lambda item: (item["observation_id"], item["reviewer"]),
+        )
+    )
     s.add(Print(family="resale_ltv", sku=body.sku, day=body.day.isoformat(), data=result))
     try:
         await s.flush()
