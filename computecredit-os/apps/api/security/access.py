@@ -5,7 +5,7 @@ import os
 from uuid import uuid4
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
-from ..db import AccessAuditEvent, Session
+from ..db import AccessAuditAttempt, AccessAuditEvent, Session
 from .kms_escrow import validate_custodian_auth_config, verified_workspace_identity
 
 _logger = logging.getLogger(__name__)
@@ -251,10 +251,38 @@ class WorkspaceAccess:
             await send(message)
 
         decision = "ALLOW" if status == 200 else "DENY"
+        audit_failed = False
+        try:
+            async with Session.begin() as session:
+                session.add(
+                    AccessAuditAttempt(
+                        request_id=request_id,
+                        principal=actor,
+                        workspace_id=workspace_id or None,
+                        method=(scope.get("method") or "WEBSOCKET")[:16],
+                        resource=_resource_template(scope["path"], scope),
+                        decision=decision,
+                        policy_version="workspace-access/1",
+                    )
+                )
+        except Exception:
+            audit_failed = True
+            _logger.exception(
+                "workspace access attempt persistence failed request_id=%s",
+                request_id,
+            )
+            # Do not dispatch a production API request when its durable access
+            # decision could not be recorded. Health checks bypass this middleware.
+            status = 503
         try:
             if status != 200:
                 if is_socket:
-                    await audited_send({"type": "websocket.close", "code": 1008})
+                    await audited_send(
+                        {
+                            "type": "websocket.close",
+                            "code": 1013 if audit_failed else 1008,
+                        }
+                    )
                 else:
                     await JSONResponse(
                         {

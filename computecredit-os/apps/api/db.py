@@ -226,6 +226,24 @@ class AccessAuditEvent(Base):
     )
 
 
+class AccessAuditAttempt(Base):
+    """Durable request decision written before production API dispatch."""
+
+    __tablename__ = "workspace_access_attempts"
+    request_id = Column(String(36), primary_key=True)
+    principal = Column(String(128), nullable=True)
+    workspace_id = Column(String(128), nullable=True)
+    method = Column(String(16), nullable=False)
+    resource = Column(String(256), nullable=False)
+    decision = Column(String(16), nullable=False)
+    policy_version = Column(String(32), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        Index("ix_workspace_access_attempts_workspace_time", "workspace_id", "occurred_at"),
+        Index("ix_workspace_access_attempts_principal_time", "principal", "occurred_at"),
+    )
+
+
 class Vault(Linked):
     __tablename__ = "escrow_vault"
     ciphertext = Column(LargeBinary, nullable=False)

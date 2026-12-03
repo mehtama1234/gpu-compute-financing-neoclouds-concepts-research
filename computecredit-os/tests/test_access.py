@@ -269,7 +269,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     from sqlalchemy.exc import DBAPIError
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from sqlalchemy.pool import NullPool
-    from apps.api.db import AccessAuditEvent
+    from apps.api.db import AccessAuditAttempt, AccessAuditEvent
     from apps.api.security import access as access_module
 
     private_key = _configure_identity(monkeypatch)
@@ -339,9 +339,21 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                     )
                 )
             ).scalars().all()
-            return {event.request_id: event for event in events}
+            attempts = (
+                await session.execute(
+                    select(AccessAuditAttempt).where(
+                        AccessAuditAttempt.request_id.in_(
+                            [event.request_id for event in events]
+                        )
+                    )
+                )
+            ).scalars().all()
+            return (
+                {event.request_id: event for event in events},
+                {attempt.request_id: attempt for attempt in attempts},
+            )
 
-    events = client.portal.call(fetch_events)
+    events, attempts = client.portal.call(fetch_events)
     allow_event = events[allowed.headers["x-request-id"]]
     deny_event = events[denied.headers["x-request-id"]]
     unauthenticated_event = events[unauthenticated.headers["x-request-id"]]
@@ -365,6 +377,14 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         unauthenticated_event.decision,
         unauthenticated_event.response_status,
     ) == (None, "/api/v1/deals", "DENY", 401)
+    assert (
+        attempts[allowed.headers["x-request-id"]].decision,
+        attempts[allowed.headers["x-request-id"]].resource,
+    ) == ("ALLOW", "/api/v1/deals")
+    assert (
+        attempts[denied.headers["x-request-id"]].decision,
+        attempts[denied.headers["x-request-id"]].resource,
+    ) == ("DENY", "UNMATCHED")
 
     async def mutation_is_rejected():
         async with test_session() as session:
@@ -387,7 +407,75 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                 )
 
     client.portal.call(deletion_is_rejected)
+
+    async def attempt_mutation_is_rejected():
+        async with test_session() as session:
+            with pytest.raises(DBAPIError):
+                await session.execute(
+                    update(AccessAuditAttempt)
+                    .where(
+                        AccessAuditAttempt.request_id
+                        == allowed.headers["x-request-id"]
+                    )
+                    .values(decision="DENY")
+                )
+
+    client.portal.call(attempt_mutation_is_rejected)
+
+    async def attempt_deletion_is_rejected():
+        async with test_session() as session:
+            with pytest.raises(DBAPIError):
+                await session.execute(
+                    delete(AccessAuditAttempt).where(
+                        AccessAuditAttempt.request_id
+                        == allowed.headers["x-request-id"]
+                    )
+                )
+
+    client.portal.call(attempt_deletion_is_rejected)
     client.portal.call(test_engine.dispose)
+
+
+def test_production_api_fails_closed_when_access_attempt_cannot_be_recorded(
+    monkeypatch,
+):
+    from apps.api.security import access as access_module
+
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(private_key, _claims("analyst"))
+    dispatched = False
+
+    class FailedAuditTransaction:
+        async def __aenter__(self):
+            raise RuntimeError("audit database unavailable")
+
+        async def __aexit__(self, *_args):
+            return False
+
+    class FailedAuditSession:
+        @classmethod
+        def begin(cls):
+            return FailedAuditTransaction()
+
+    monkeypatch.setattr(access_module, "Session", FailedAuditSession)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.get("/api/v1/deals")
+    def deals():
+        nonlocal dispatched
+        dispatched = True
+        return []
+
+    with TestClient(app) as test_client:
+        response = test_client.get(
+            "/api/v1/deals",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+
+    assert response.status_code == 503
+    assert response.headers["x-request-id"]
+    assert dispatched is False
 
 
 @pytest.mark.parametrize(
