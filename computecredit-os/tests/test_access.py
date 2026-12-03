@@ -223,15 +223,18 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "/api/v1/oracle/ticks",
                 headers={"X-Workspace-Assertion": assertion},
             ).status_code == 403
-            expected = 200 if role in {"settlement", "admin"} else 403
-            for path in (
+            oracle_expected = 200 if role in {"settlement", "admin"} else 403
+            assert client.get(
                 "/api/v1/oracle/indices/rental_dscr/H100/signed-bundle",
+                headers={"X-Workspace-Assertion": assertion},
+            ).status_code == oracle_expected
+            abs_package_expected = (
+                200 if role in {"officer", "settlement", "admin"} else 403
+            )
+            assert client.get(
                 "/api/v1/portfolio/abs-pools/test/remittances/investor-package",
-            ):
-                assert client.get(
-                    path,
-                    headers={"X-Workspace-Assertion": assertion},
-                ).status_code == expected
+                headers={"X-Workspace-Assertion": assertion},
+            ).status_code == abs_package_expected
         with client.websocket_connect(
             "/stream",
             subprotocols=["computecredit", "credit." + assertions["analyst"]],
