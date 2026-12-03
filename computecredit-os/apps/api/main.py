@@ -49,6 +49,7 @@ app.add_middleware(
         "X-Workspace-Assertion",
         "X-Custodian-Assertion",
     ],
+    expose_headers=["X-Request-ID"],
 )
 for module in (
     abs_trustee,

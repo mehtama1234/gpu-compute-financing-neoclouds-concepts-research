@@ -8,6 +8,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from sqlalchemy import delete, update
@@ -250,6 +251,13 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     assertion = _workspace_assertion(private_key, _claims("analyst"))
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://portal.example.test"],
+        allow_methods=["GET"],
+        allow_headers=["X-Workspace-Assertion"],
+        expose_headers=["X-Request-ID"],
+    )
 
     @app.get("/api/v1/deals")
     def deals():
@@ -261,7 +269,11 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
 
     with TestClient(app) as http_client:
         allowed = http_client.get(
-            "/api/v1/deals", headers={"X-Workspace-Assertion": assertion}
+            "/api/v1/deals",
+            headers={
+                "X-Workspace-Assertion": assertion,
+                "Origin": "https://portal.example.test",
+            },
         )
         denied = http_client.get(
             "/api/v1/unregistered/read",
@@ -273,6 +285,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     assert denied.status_code == 403
     assert unauthenticated.status_code == 401
     assert allowed.headers["x-request-id"]
+    assert "x-request-id" in allowed.headers["access-control-expose-headers"].lower()
     assert denied.headers["x-request-id"]
     assert unauthenticated.headers["x-request-id"]
 
