@@ -5,6 +5,7 @@ import secrets
 import time
 
 import pytest
+import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException, Request, WebSocket
@@ -267,19 +268,26 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     def unregistered():
         return []
 
-    with TestClient(app) as http_client:
-        allowed = http_client.get(
-            "/api/v1/deals",
-            headers={
-                "X-Workspace-Assertion": assertion,
-                "Origin": "https://portal.example.test",
-            },
-        )
-        denied = http_client.get(
-            "/api/v1/unregistered/read",
-            headers={"X-Workspace-Assertion": assertion},
-        )
-        unauthenticated = http_client.get("/api/v1/deals")
+    async def make_requests():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as http_client:
+            allowed = await http_client.get(
+                "/api/v1/deals",
+                headers={
+                    "X-Workspace-Assertion": assertion,
+                    "Origin": "https://portal.example.test",
+                },
+            )
+            denied = await http_client.get(
+                "/api/v1/unregistered/read",
+                headers={"X-Workspace-Assertion": assertion},
+            )
+            unauthenticated = await http_client.get("/api/v1/deals")
+            return allowed, denied, unauthenticated
+
+    allowed, denied, unauthenticated = client.portal.call(make_requests)
 
     assert allowed.status_code == 200
     assert denied.status_code == 403
