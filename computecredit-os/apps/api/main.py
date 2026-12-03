@@ -1,4 +1,10 @@
+import os
 from contextlib import asynccontextmanager
+from functools import lru_cache
+from pathlib import Path
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -24,11 +30,18 @@ from . import (
     step_in_readiness,
     stress_engine,
 )
-import os
 from .security import attestation
 from .security.access import WorkspaceAccess
 from .security.workspace import bind_database_to_workspace
 from .db import Session
+
+
+@lru_cache(maxsize=1)
+def schema_head():
+    app_root = Path(__file__).resolve().parents[2]
+    config = Config(str(app_root / "alembic.ini"))
+    config.set_main_option("script_location", str(app_root / "migrations"))
+    return ScriptDirectory.from_config(config).get_current_head()
 
 
 @asynccontextmanager
@@ -87,10 +100,14 @@ def health():
 
 @app.get("/health/ready")
 async def readiness():
-    """Report readiness only when the configured application database responds."""
+    """Report readiness only when the DB is reachable and at the app schema head."""
     try:
         async with Session() as session:
-            await session.execute(text("SELECT 1"))
+            revision = await session.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
     except SQLAlchemyError:
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
+    if revision != schema_head():
         return JSONResponse(status_code=503, content={"status": "not_ready"})
     return {"status": "ok"}

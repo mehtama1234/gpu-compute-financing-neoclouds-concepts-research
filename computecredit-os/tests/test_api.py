@@ -28,6 +28,25 @@ def test_database_readiness_fails_closed_without_exposing_connection_errors(
     assert "sensitive" not in ready.text
 
 
+def test_database_readiness_rejects_outdated_schema(client, monkeypatch):
+    from apps.api import main
+
+    class OutdatedSchemaSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def scalar(self, _statement):
+            return "0016"
+
+    monkeypatch.setattr(main, "Session", OutdatedSchemaSession)
+    ready = client.get("/health/ready")
+    assert ready.status_code == 503
+    assert ready.json() == {"status": "not_ready"}
+
+
 def test_deal_flow(client):
     pre = "/api/v1"
     r = client.post(
