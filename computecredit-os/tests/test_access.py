@@ -76,6 +76,23 @@ def _configure_identity(monkeypatch):
 
 
 def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
+    from apps.api.security import access as access_module
+
+    class DiscardAuditSession:
+        @classmethod
+        def begin(cls):
+            return cls()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        def add(self, _event):
+            pass
+
+    monkeypatch.setattr(access_module, "Session", DiscardAuditSession)
     private_key = _configure_identity(monkeypatch)
     assertions = {
         role: _workspace_assertion(private_key, _claims(role))
