@@ -49,6 +49,7 @@ def _configure(monkeypatch):
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     monkeypatch.delenv("CUSTODIANS", raising=False)
     monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
     monkeypatch.setenv(
         "CUSTODIAN_ASSERTION_PUBLIC_KEYS",
         json.dumps({"gateway-2026": public_key.hex()}),
@@ -57,6 +58,7 @@ def _configure(monkeypatch):
     now = int(time.time())
     claims = {
         "iss": "https://identity.example.test",
+        "workspace_id": "institution-001",
         "aud": CUSTODIAN_AUDIENCE,
         "sub": "person-123",
         "jti": "one-time-assertion-12345",
@@ -94,6 +96,7 @@ def test_production_custodian_uses_mfa_signed_subject(monkeypatch, client):
         ("exp", int(time.time()) - 1, 401),
         ("nbf", int(time.time()) + 120, 401),
         ("aud", "other-service", 401),
+        ("workspace_id", "institution-002", 401),
     ],
 )
 def test_production_custodian_rejects_invalid_assertions(monkeypatch, client, claim, value, status):
@@ -108,6 +111,7 @@ def test_production_custodian_rejects_static_credentials(monkeypatch):
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     monkeypatch.setenv("CUSTODIANS", '{"reviewer":"long-lived-token"}')
     monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
     monkeypatch.setenv("CUSTODIAN_ASSERTION_PUBLIC_KEYS", '{"gateway-2026":"' + "00" * 32 + '"}')
     with pytest.raises(RuntimeError, match="Static CUSTODIANS credentials are disabled"):
         validate_custodian_auth_config()
@@ -119,4 +123,11 @@ def test_production_custodian_requires_gateway_configuration(monkeypatch):
     monkeypatch.delenv("CUSTODIAN_ASSERTION_ISSUER", raising=False)
     monkeypatch.delenv("CUSTODIAN_ASSERTION_PUBLIC_KEYS", raising=False)
     with pytest.raises(RuntimeError, match="CUSTODIAN_ASSERTION_ISSUER is required"):
+        validate_custodian_auth_config()
+
+
+def test_production_custodian_requires_workspace_id(monkeypatch):
+    _configure(monkeypatch)
+    monkeypatch.delenv("COMPUTECREDIT_WORKSPACE_ID", raising=False)
+    with pytest.raises(RuntimeError, match="COMPUTECREDIT_WORKSPACE_ID is required"):
         validate_custodian_auth_config()

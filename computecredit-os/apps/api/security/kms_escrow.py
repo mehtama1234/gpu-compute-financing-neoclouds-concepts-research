@@ -25,6 +25,9 @@ def _production_assertion_keys():
     issuer = os.environ.get("CUSTODIAN_ASSERTION_ISSUER", "").strip()
     if not issuer:
         raise RuntimeError("CUSTODIAN_ASSERTION_ISSUER is required in production")
+    workspace_id = os.environ.get("COMPUTECREDIT_WORKSPACE_ID", "").strip()
+    if not workspace_id or len(workspace_id) > 128:
+        raise RuntimeError("COMPUTECREDIT_WORKSPACE_ID is required in production")
     try:
         keys = json.loads(os.environ.get("CUSTODIAN_ASSERTION_PUBLIC_KEYS") or "{}")
         if not isinstance(keys, dict) or not keys:
@@ -40,7 +43,7 @@ def _production_assertion_keys():
         raise RuntimeError(
             "CUSTODIAN_ASSERTION_PUBLIC_KEYS must map key IDs to 32-byte Ed25519 public keys"
         ) from exc
-    return issuer, decoded
+    return issuer, workspace_id, decoded
 
 
 def validate_custodian_auth_config():
@@ -62,7 +65,7 @@ def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
         header_segment, claims_segment, signature_segment = assertion.split(".")
         header = json.loads(_decode_segment(header_segment))
         claims = json.loads(_decode_segment(claims_segment))
-        issuer, keys = _production_assertion_keys()
+        issuer, workspace_id, keys = _production_assertion_keys()
         if not isinstance(header, dict) or header.get("alg") != "EdDSA" or header.get("typ") != "JWT":
             raise ValueError("Unsupported assertion header")
         public_key = keys[header["kid"]]
@@ -82,6 +85,7 @@ def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
         audiences = [audience] if isinstance(audience, str) else audience
         if (
             claims.get("iss") != issuer
+            or claims.get("workspace_id") != workspace_id
             or not isinstance(audiences, list)
             or CUSTODIAN_AUDIENCE not in audiences
             or not isinstance(claims.get("sub"), str)

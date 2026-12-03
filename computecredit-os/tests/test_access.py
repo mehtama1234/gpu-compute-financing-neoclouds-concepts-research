@@ -18,6 +18,7 @@ def test_production_access(monkeypatch):
     monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(hashes))
     monkeypatch.delenv("CUSTODIANS", raising=False)
     monkeypatch.setenv("CUSTODIAN_ASSERTION_ISSUER", "https://identity.example.test")
+    monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
     monkeypatch.setenv(
         "CUSTODIAN_ASSERTION_PUBLIC_KEYS",
         json.dumps({"gateway-2026": bytes(range(32)).hex()}),
