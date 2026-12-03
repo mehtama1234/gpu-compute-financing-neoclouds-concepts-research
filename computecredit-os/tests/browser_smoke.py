@@ -320,7 +320,7 @@ with sync_playwright() as p:
     page.get_by_label("Disposition reference").fill("BROWSER-RECOVERY-1")
     page.get_by_label("Proceeds USD").fill("1000")
     page.get_by_label("Disposition rationale").fill(
-        "Verified recovery proceeds applied to the reconciled serial set."
+        "Synthetic scenario proceeds applied to the reconciled serial set."
     )
     page.get_by_label("Evidence reference").fill("Browser settlement confirmation")
     page.get_by_role("button", name="Record recovery disposition").click()
@@ -328,7 +328,7 @@ with sync_playwright() as p:
     page.get_by_text("Recorded recovery disposition", exact=True).wait_for()
     page.get_by_text("Facility availability", exact=False).wait_for()
     print(
-        "PASS recovery disposition, serial evidence and capacity impact",
+        "PASS synthetic recovery disposition, serial association and capacity impact",
         flush=True,
     )
     second = browser.new_context()

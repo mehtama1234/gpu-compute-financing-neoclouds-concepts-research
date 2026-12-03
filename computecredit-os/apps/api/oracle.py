@@ -64,7 +64,7 @@ class RecoveryObservationInput(RequestModel):
     share_permission: bool
     evidence_reference: str = Field(min_length=1, max_length=500)
     evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    synthetic: bool = False
+    synthetic: StrictBool = True
 
 
 class RecoveryWindowInput(RequestModel):
@@ -197,7 +197,13 @@ async def record_recovery_observation(
     disposition = await s.get(RecoveryDisposition, body.disposition_id)
     if disposition is None:
         raise HTTPException(404, "Recovery disposition not found")
-    if body.synthetic is not bool(disposition.data.get("synthetic", False)):
+    disposition_synthetic = disposition.data.get("synthetic")
+    if not isinstance(disposition_synthetic, bool):
+        raise HTTPException(
+            409,
+            "Recovery disposition has no evidence classification; it cannot enter the oracle",
+        )
+    if body.synthetic is not disposition_synthetic:
         raise HTTPException(422, "Observation classification must match its recovery disposition")
     if not body.buyer_independent or not body.share_permission:
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")

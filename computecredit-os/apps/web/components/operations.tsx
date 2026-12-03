@@ -159,6 +159,7 @@ type Case = {
   collateral_at_escalation?: { serial: string }[];
   disposition?: {
     reference: string;
+    synthetic?: boolean;
     command: {
       proceeds_cents: number;
       evidence: string;
@@ -274,6 +275,11 @@ export function Recovery({ id }: { id: string }) {
                 <div aria-label="Recorded recovery disposition">
                   <h2>Recorded recovery disposition</h2>
                   <p>
+                    {c.disposition.synthetic === true
+                      ? "SYNTHETIC SCENARIO · "
+                      : c.disposition.synthetic === false
+                        ? "REPORTED · SOURCE NOT VERIFIED · "
+                        : "CLASSIFICATION UNKNOWN · "}
                     {c.disposition.reference} ·{" "}
                     {money(c.disposition.command.proceeds_cents / 100)} proceeds
                     · {c.disposition.recorded_at}
@@ -309,14 +315,16 @@ export function Recovery({ id }: { id: string }) {
                         proceeds_cents: Math.round(proceeds * 100),
                         evidence,
                         rationale: dispositionRationale,
+                        synthetic: true,
                       });
                     }}
                   >
                     <h2>Record recovery disposition</h2>
                     <p>
                       Two custodian approvals are required. This records
-                      verified proceeds against every reconciled serial and
-                      shows the resulting facility capacity.
+                      reported proceeds against every reconciled serial.
+                      Dispositions are synthetic by default; the application
+                      does not verify source records or sale proceeds.
                     </p>
                     <label>
                       Disposition reference{" "}

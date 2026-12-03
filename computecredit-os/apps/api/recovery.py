@@ -4,7 +4,7 @@ from typing import Literal
 import boto3
 from fastapi import APIRouter, Depends, HTTPException, Response
 from .schema import RequestModel
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, StrictBool
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -65,6 +65,7 @@ class Disposition(RequestModel):
     proceeds_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
     evidence: str = Field(min_length=1, max_length=4000)
     rationale: str = Field(min_length=1, max_length=4000)
+    synthetic: StrictBool = True
 
 
 @router.post("/{key}/trigger", status_code=201)
@@ -132,7 +133,10 @@ async def record_disposition(
     )
     command = body.model_dump()
     if existing:
-        if existing.data.get("command") == command:
+        legacy_command = {
+            key: value for key, value in command.items() if key != "synthetic"
+        }
+        if existing.data.get("command") in (command, legacy_command):
             return existing.data
         raise HTTPException(409, "This recovery disposition is already fixed")
     opening = await s.get(FacilityOpening, c.deal_id)
@@ -156,6 +160,7 @@ async def record_disposition(
         command=command,
         case_id=key,
         deal_id=c.deal_id,
+        synthetic=body.synthetic,
         officer=actor,
         approvals=sorted(approvals),
         recorded_at=utc().isoformat(),
@@ -178,6 +183,7 @@ async def record_disposition(
                 "action": "recovery disposition",
                 "reference": body.reference,
                 "proceeds_cents": body.proceeds_cents,
+                "synthetic": body.synthetic,
                 "serials": body.serials,
                 "facility_before": balance,
                 "facility_after": after,
