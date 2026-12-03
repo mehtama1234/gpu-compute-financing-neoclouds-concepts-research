@@ -6,6 +6,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import HTTPException
+from starlette.requests import Request
 
 from apps.api.security.kms_escrow import (
     CUSTODIAN_AUDIENCE,
@@ -36,8 +37,18 @@ def _tamper_signature(token):
     return f"{header}.{payload}.{changed}"
 
 
-async def _call_custodian(assertion="", authorization=""):
+async def _call_custodian(assertion="", authorization="", workspace_actor="person-123"):
+    request = Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/recovery/case/advance-step",
+            "headers": [],
+            "state": {"actor": workspace_actor},
+        }
+    )
     return await custodian(
+        request=request,
         authorization=authorization,
         x_custodian_assertion=assertion,
     )
@@ -77,6 +88,16 @@ def test_production_custodian_uses_mfa_signed_subject(monkeypatch, client):
         _call_custodian, assertion, "Bearer static-token"
     )
     assert authorize(token) == "person-123"
+    mismatched = _assertion(
+        private_key,
+        {**claims, "sub": "different-person", "jti": "another-assertion-123456"},
+    )
+    with pytest.raises(HTTPException) as identity_mismatch:
+        client.portal.call(_call_custodian, mismatched, "", "person-123")
+    assert identity_mismatch.value.status_code == 403
+    assert identity_mismatch.value.detail == (
+        "Workspace and custodian assertions must identify the same principal"
+    )
     with pytest.raises(HTTPException) as replay:
         authorize(token)
     assert replay.value.detail == "Custodian assertion has already been used"

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { api, Deal, money, origin } from "./api";
+import { api, custodianHeaders, Deal, money, origin } from "./api";
 import { Chart, Metric, Pill, useError } from "./shared";
 import { CreditControls } from "./credit-controls";
 import { Button } from "./ui/button";
@@ -206,9 +206,13 @@ export function Recovery({ id }: { id: string }) {
   );
   const action = (name: string, body: unknown) =>
     run(async () => {
-      await api(base + "/" + name, body, token);
-      await refresh();
-      modal.current?.close();
+      try {
+        await api(base + "/" + name, body, token);
+        await refresh();
+        modal.current?.close();
+      } finally {
+        if (token.split(".").length === 3) auth("");
+      }
     });
   return (
     <>
@@ -361,7 +365,7 @@ export function Recovery({ id }: { id: string }) {
                 </div>
               ))}
               <label>
-                Custodian token{" "}
+                Custodian credential or gateway assertion{" "}
                 <input
                   autoComplete="off"
                   type="password"
@@ -369,6 +373,10 @@ export function Recovery({ id }: { id: string }) {
                   onChange={(e) => auth(e.target.value)}
                 />
               </label>
+              <p>
+                Production assertions are single-use. Paste a fresh assertion
+                for each privileged action.
+              </p>
               <div className="row">
                 <label>
                   Evidence reference{" "}
@@ -418,7 +426,10 @@ export function Recovery({ id }: { id: string }) {
                 }}
               >
                 <h2>Dual-custody escrow</h2>
-                <p>Each custodian approves with their own credential.</p>
+                <p>
+                  Each custodian must use their own identity. Production uses a
+                  single-use gateway assertion.
+                </p>
                 <label>
                   Operator vault ID{" "}
                   <input
@@ -432,7 +443,7 @@ export function Recovery({ id }: { id: string }) {
                   onClick={() =>
                     void run(async () => {
                       const headers: Record<string, string> = {
-                        Authorization: "Bearer " + token,
+                        ...custodianHeaders(token),
                       };
                       const workspace =
                         sessionStorage.getItem("credit.workspace");
@@ -449,6 +460,7 @@ export function Recovery({ id }: { id: string }) {
                       if (!response.ok)
                         throw Error((await response.json()).detail);
                       setRevealed(await response.text());
+                      if (token.split(".").length === 3) auth("");
                     })
                   }
                 >

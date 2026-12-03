@@ -316,7 +316,7 @@ with sync_playwright() as p:
         ).raise_for_status()
     page.reload()
     page.get_by_role("heading", name="Record recovery disposition").wait_for()
-    page.get_by_label("Custodian token").fill("browser-one")
+    page.get_by_label("Custodian credential or gateway assertion").fill("browser-one")
     page.get_by_label("Disposition reference").fill("BROWSER-RECOVERY-1")
     page.get_by_label("Proceeds USD").fill("1000")
     page.get_by_label("Disposition rationale").fill(

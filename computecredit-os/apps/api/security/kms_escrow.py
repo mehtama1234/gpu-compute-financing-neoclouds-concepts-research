@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Request
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from ..db import CustodianAssertionUse, Session
@@ -200,6 +200,7 @@ def verified_workspace_identity(assertion: str) -> tuple[str, str]:
 
 
 async def custodian(
+    request: Request,
     authorization: str = Header(default=""),
     x_custodian_assertion: str = Header(default=""),
 ):
@@ -211,6 +212,11 @@ async def custodian(
         if not x_custodian_assertion:
             raise HTTPException(401, "A custodian assertion is required")
         subject, jti, expires_at = _verified_custodian_claims(x_custodian_assertion)
+        if getattr(request.state, "actor", None) != subject:
+            raise HTTPException(
+                403,
+                "Workspace and custodian assertions must identify the same principal",
+            )
         now = datetime.now(timezone.utc)
         try:
             async with Session() as session:

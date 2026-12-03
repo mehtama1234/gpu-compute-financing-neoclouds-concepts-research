@@ -1,5 +1,11 @@
 export const origin =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export function custodianHeaders(credential?: string): Record<string, string> {
+  if (!credential) return {};
+  return credential.split(".").length === 3
+    ? { "X-Custodian-Assertion": credential }
+    : { Authorization: "Bearer " + credential };
+}
 export async function apiResponse(path: string, body?: unknown, token?: string) {
   const form = body instanceof FormData;
   const res = await fetch(origin + "/api/v1" + path, {
@@ -13,7 +19,7 @@ export async function apiResponse(path: string, body?: unknown, token?: string) 
       ...(!form && body !== undefined
         ? { "Content-Type": "application/json" }
         : {}),
-      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...custodianHeaders(token),
     },
     body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     cache: "no-store",
