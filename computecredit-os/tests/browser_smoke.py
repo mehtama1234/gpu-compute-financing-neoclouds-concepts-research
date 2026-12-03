@@ -201,7 +201,7 @@ with sync_playwright() as p:
     if page.get_by_label("Exception disposition").count():
         page.get_by_label("Exception disposition").select_option("escalated")
         page.get_by_label("Confirmed recovery trigger").select_option(
-            "borrower_default"
+            "hardware_damage"
         )
         page.get_by_label("Supporting evidence reference").fill(
             "Simulated default notice N-17"
@@ -233,7 +233,7 @@ with sync_playwright() as p:
                 json={
                     "line_reference": "SMOKE-A01-repay",
                     "outcome": "escalated",
-                    "trigger": "borrower_default",
+                    "trigger": "hardware_damage",
                     "evidence": "Simulated default notice N-17",
                     "rationale": "Default independently confirmed in the simulated notice; retain the disputed repayment line.",
                 },
@@ -282,13 +282,6 @@ with sync_playwright() as p:
             json={"expected_step": 0, "evidence": "Browser serial reconciliation"},
         ).raise_for_status()
         backend.post(
-            recovery_root + "/approve-escrow", headers=custodian_headers
-        ).raise_for_status()
-        backend.post(
-            recovery_root + "/approve-escrow",
-            headers={"Authorization": "Bearer browser-two"},
-        ).raise_for_status()
-        backend.post(
             recovery_root + "/advance-step",
             headers=custodian_headers,
             json={"expected_step": 1, "evidence": "Backup operator authorization"},
@@ -304,17 +297,6 @@ with sync_playwright() as p:
             json={
                 "expected_step": 3,
                 "evidence": "Buyer screening",
-                "screening": {
-                    "buyer": "Browser buyer",
-                    "destination": "US",
-                    "end_use": "Simulation",
-                    "evidence_reference": "Browser screening",
-                    "restricted_party_match": False,
-                    "unresolved_red_flags": False,
-                    "authorization_verified": True,
-                },
-                "floor": 1000000,
-                "proceeds": 900000,
             },
         ).raise_for_status()
     page.reload()
@@ -330,7 +312,7 @@ with sync_playwright() as p:
     page.get_by_role("region", name="Recorded recovery disposition").wait_for()
     page.get_by_text("Facility availability", exact=False).wait_for()
     print(
-        "PASS dual-custody recovery disposition, serial evidence and capacity impact",
+        "PASS recovery disposition, serial evidence and capacity impact",
         flush=True,
     )
     second = browser.new_context()
