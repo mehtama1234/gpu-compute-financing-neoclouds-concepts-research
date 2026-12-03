@@ -1,0 +1,227 @@
+import os
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Date,
+    Float,
+    ForeignKey,
+    Integer,
+    JSON,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
+
+engine = create_async_engine(
+    os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db"),
+    pool_pre_ping=True,
+)
+Session = async_sessionmaker(engine, expire_on_commit=False)
+
+
+def utc():
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Record(Base):
+    __abstract__ = True
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    data = Column(JSON, nullable=False, default=dict)
+
+
+class Deal(Record):
+    __tablename__ = "deals"
+    name = Column(String(160), nullable=False)
+
+
+class Linked(Record):
+    __abstract__ = True
+    deal_id = Column(ForeignKey("deals.id"), index=True, nullable=False)
+
+
+class Offtake(Linked):
+    __tablename__ = "offtake_contracts"
+
+
+class DrawEvidence(Linked):
+    __tablename__ = "draw_evidence"
+    rack = Column(String(100), nullable=False)
+    order_ref = Column(String(100), nullable=False)
+    available_on = Column(Date, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+
+
+class DrawReview(Linked):
+    __tablename__ = "draw_reviews"
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+
+
+class FacilityStatement(Linked):
+    __tablename__ = "facility_statements"
+    reference = Column(String(160), nullable=False)
+    exception_count = Column(Integer, nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "reference"),)
+
+
+class StatementDisposition(Linked):
+    __tablename__ = "statement_dispositions"
+    statement_id = Column(ForeignKey("facility_statements.id"), nullable=False)
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=True)
+
+
+class HoldPlan(Linked):
+    __tablename__ = "hold_plans"
+    id = Column(ForeignKey("draw_authorizations.id"), primary_key=True)
+
+
+class OpeningRelease(Linked):
+    __tablename__ = "opening_releases"
+    rack_key = Column(String, nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "rack_key"),)
+
+
+class FacilityFile(Linked):
+    __tablename__ = "facility_files"
+
+
+class ServicingEvent(Record):
+    __tablename__ = "servicing_events"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False)
+    review_id = Column(ForeignKey("draw_authorizations.id"), nullable=False)
+    reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "reference", name="uq_servicing_reference"),
+    )
+
+
+class FacilityOpening(Record):
+    __tablename__ = "facility_openings"
+    id = Column(ForeignKey("deals.id"), primary_key=True)
+
+
+class DrawAuthorization(Record):
+    __tablename__ = "draw_authorizations"
+    id = Column(ForeignKey("draw_reviews.id"), primary_key=True)
+    deal_id = Column(ForeignKey("deals.id"), index=True, nullable=False)
+
+
+class Colo(Linked):
+    __tablename__ = "colocation_licenses"
+
+
+class Bom(Linked):
+    __tablename__ = "bom_items"
+
+
+class Asset(Linked):
+    __tablename__ = "gpu_assets"
+    serial = Column(String, unique=True, nullable=False)
+
+
+class Policy(Linked):
+    __tablename__ = "insurance_policies"
+
+
+class Document(Linked):
+    __tablename__ = "documents"
+    digest = Column(String(64), nullable=False)
+    kind = Column(String, nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "kind", "digest"),)
+
+
+class Telemetry(Linked):
+    __tablename__ = "cluster_telemetry"
+    ts = Column(DateTime(timezone=True), nullable=False, index=True, default=utc)
+    utilization = Column(Float, nullable=False)
+
+
+class Invoice(Linked):
+    __tablename__ = "ar_invoice_ledger"
+    ts = Column(DateTime(timezone=True), nullable=False, index=True, default=utc)
+    days_to_pay = Column(Integer, nullable=False)
+
+
+class Case(Linked):
+    __tablename__ = "recovery_cases"
+    trigger = Column(String, nullable=False)
+    opened = Column(DateTime(timezone=True), nullable=False, default=utc)
+    step = Column(Integer, nullable=False, default=0)
+    released = Column(Boolean, nullable=False, default=False)
+
+
+class RecoveryDisposition(Linked):
+    __tablename__ = "recovery_dispositions"
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=False, unique=True)
+    reference = Column(String(160), nullable=False)
+
+
+class Vault(Linked):
+    __tablename__ = "escrow_vault"
+    ciphertext = Column(LargeBinary, nullable=False)
+    wrapped_key = Column(LargeBinary, nullable=False)
+
+
+class Approval(Record):
+    __tablename__ = "escrow_approvals"
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=False)
+    actor = Column(String, nullable=False)
+    ts = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("case_id", "actor"),)
+
+
+class Event(Record):
+    __tablename__ = "recovery_audit"
+    case_id = Column(ForeignKey("recovery_cases.id"), nullable=False)
+    ts = Column(DateTime(timezone=True), nullable=False, default=utc)
+
+
+class Print(Record):
+    __tablename__ = "compute_index_ticks"
+    family = Column(String, nullable=False)
+    sku = Column(String, nullable=False)
+    day = Column(String, nullable=False)
+    __table_args__ = (UniqueConstraint("family", "sku", "day"),)
+
+
+class CollateralRemark(Linked):
+    __tablename__ = "collateral_remarks"
+    reference = Column(String(160), nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "reference"),)
+
+
+class DrawGateSnapshot(Linked):
+    __tablename__ = "draw_gate_snapshots"
+    reference = Column(String(160), nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "reference"),)
+
+
+class AbsPool(Record):
+    __tablename__ = "abs_pools"
+    reference = Column(String(160), nullable=False, unique=True)
+
+
+class AbsRemittance(Record):
+    __tablename__ = "abs_remittances"
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    period_index = Column(Integer, nullable=False)
+    period_ref = Column(String(64), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("pool_id", "period_index"),
+        UniqueConstraint("pool_id", "period_ref"),
+    )
+
+
+async def db():
+    async with Session() as session:
+        async with session.begin():
+            yield session

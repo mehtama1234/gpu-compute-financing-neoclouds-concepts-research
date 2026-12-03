@@ -1,0 +1,533 @@
+import os
+from pathlib import Path
+from urllib.request import urlopen
+import json
+import httpx
+from playwright.sync_api import sync_playwright
+
+web = os.getenv("CREDIT_WEB", "http://localhost:3000")
+api = os.getenv("CREDIT_API", "http://localhost:8000")
+deals = json.load(urlopen(api + "/api/v1/deals"))
+deal = next(d for d in deals if d.get("case_id"))
+with sync_playwright() as p:
+    executable = os.getenv("BROWSER_EXECUTABLE")
+    browser = p.chromium.launch(executable_path=executable, headless=True)
+    page = browser.new_page(viewport={"width": 1440, "height": 980})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on(
+        "response",
+        lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 500 else None,
+    )
+    for route, marker in [
+        ("/", "Financing exposures"),
+        ("/deals/" + deal["id"], "Capital stack simulator"),
+        ("/collateral", "Adverse scenarios"),
+        ("/radar", "Early-warning signals"),
+        ("/recovery/" + deal["case_id"], "UCC-1 serial reconciliation"),
+        ("/oracle", "Rental & resale divergence"),
+    ]:
+        response = page.goto(web + route, wait_until="domcontentloaded", timeout=60000)
+        assert response.ok, route
+        page.get_by_text(marker, exact=True).first.wait_for(timeout=30000)
+        if route == "/oracle":
+            page.get_by_role("button", name="Build submission").click()
+            page.locator("pre").filter(has_text="ready for underwriting").wait_for()
+        if route == "/radar":
+            page.get_by_text("Streaming", exact=True).wait_for()
+        if route.startswith("/deals"):
+            page.get_by_text("SPV loan", exact=True).wait_for()
+        if route.startswith("/recovery"):
+            page.get_by_role("button", name="Escrow approval").click()
+            page.locator("dialog[open]").wait_for()
+            page.get_by_role("button", name="Close", exact=True).click()
+        print("PASS", route, flush=True)
+    aster = next(d for d in deals if "Aster" in d["name"])
+    page.goto(web + "/deals/" + aster["id"])
+    page.get_by_role("link", name="Draw review").click()
+    reviews = json.load(urlopen(api + "/api/v1/deals/" + aster["id"] + "/draws"))
+    demo = next(r for r in reviews if r["prepared_by"] == "demo fixture")
+    page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_role("button", name="A-02", exact=True).click()
+    held = page.get_by_role("row").filter(has=page.get_by_role("button", name="A-02"))
+    assert "750,000" in held.inner_text() and "HOLD" in held.inner_text()
+    funded = page.get_by_role("row").filter(has=page.get_by_role("button", name="A-01"))
+    assert "1,250,000" in funded.inner_text() and "FUND" in funded.inner_text()
+    conflict = page.get_by_role("table", name="Source conflicts")
+    assert (
+        "2026-11-30" in conflict.inner_text() and "2026-12-15" in conflict.inner_text()
+    )
+    conflict.locator("summary").filter(has_text="Extension discussion").click()
+    conflict.get_by_text("We can discuss", exact=False).wait_for()
+    page.locator("details.source summary").filter(
+        has_text="Extension discussion"
+    ).click()
+    page.locator("mark:visible").filter(has_text="yet to be signed").wait_for()
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name="Export evidence packet").click()
+    packet = json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
+    assert packet["hold_cents"] == 75_000_000
+    assert packet["fund_cents"] == 125_000_000 and len(packet["evidence"]) == 7
+    facility = (
+        page.locator("section")
+        .filter(
+            has=page.get_by_role("heading", name="Facility authorization", exact=True)
+        )
+        .last
+    )
+    facility.get_by_text("Available before decision", exact=True).wait_for()
+    assert (
+        "$1,500,000.00"
+        in facility.get_by_role("row", name="Available before decision").inner_text()
+    )
+    assert (
+        "$250,000.00"
+        in facility.get_by_role("row", name="Available after decision").inner_text()
+    )
+    if not facility.get_by_role("heading", name="Recorded authorization").count():
+        facility.get_by_label("Officer decision").select_option("hold")
+        assert (
+            "$0.00"
+            in facility.get_by_role(
+                "row", name="Reserved by this decision"
+            ).inner_text()
+        )
+        assert (
+            "$1,500,000.00"
+            in facility.get_by_role("row", name="Available after decision").inner_text()
+        )
+        facility.get_by_label("Officer decision").select_option("reserve")
+        facility.get_by_label("Decision rationale").fill(
+            "Verified opening statement and rack evidence."
+        )
+        facility.get_by_role("button", name="Record authorization").click()
+    facility.get_by_role("heading", name="Recorded authorization").wait_for()
+    page.reload()
+    page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_role("heading", name="Recorded authorization").wait_for()
+    print(
+        "PASS facility reconciliation, reservation and frozen authorization", flush=True
+    )
+    print("PASS rack draw, evidence inspection and export", flush=True)
+    servicing = (
+        page.locator("section")
+        .filter(
+            has=page.get_by_role("heading", name="Rack servicing ledger", exact=True)
+        )
+        .last
+    )
+    servicing.get_by_role("table", name="Current facility balances").wait_for()
+    state_url = (
+        api + "/api/v1/deals/" + aster["id"] + "/draws/" + demo["id"] + "/servicing"
+    )
+    initial = json.load(urlopen(state_url))
+    final_capacity = (
+        "$900,000.00" if initial["redraw_policy"] == "revolving" else "$500,000.00"
+    )
+    for kind, amount, expected in [
+        ("book", "1000000.00", "$250,000.00"),
+        ("release", "250000.00", "$500,000.00"),
+        ("repay", "400000.00", final_capacity),
+    ]:
+        ref = "SMOKE-A01-" + kind
+        if any(e["reference"] == ref for e in initial["history"]):
+            continue
+        servicing.get_by_label("Servicing action").select_option(kind)
+        servicing.get_by_label("Posting amount USD").fill(amount)
+        servicing.get_by_label("Posting reference").fill(ref)
+        assert (
+            expected
+            in servicing.get_by_text("Available capacity after posting:").inner_text()
+        )
+        servicing.get_by_role("button", name="Post servicing event").click()
+        servicing.get_by_role("listitem").filter(has_text=ref).wait_for()
+        assert (
+            expected
+            in servicing.get_by_role("row", name="Available capacity").inner_text()
+        )
+    page.reload()
+    page.get_by_label("Saved review").select_option(demo["id"])
+    servicing.get_by_role("listitem").filter(has_text="SMOKE-A01-repay").wait_for()
+    assert (
+        final_capacity
+        in servicing.get_by_role("row", name="Available capacity").inner_text()
+    )
+    assert (
+        "$600,000.00"
+        in servicing.get_by_role(
+            "table", name="Racks on this authorization"
+        ).inner_text()
+    )
+    print(
+        "PASS book, release, repay, capacity preview and persistent receipt history",
+        flush=True,
+    )
+    page.get_by_role("button", name="New draw").click()
+    page.get_by_label("Draw reference").fill("Browser smoke")
+    page.get_by_label("Decision date").fill("2020-11-20")
+    page.get_by_label("Rack ID").fill("SMOKE-RACK")
+    page.get_by_label("Order reference").fill("SAMPLE-ORDER")
+    page.get_by_label("Requested USD").fill("12.34")
+    page.get_by_role("button", name="Evaluate and save").click()
+    row = page.get_by_role("row").filter(
+        has=page.get_by_role("button", name="SMOKE-RACK")
+    )
+    row.wait_for()
+    assert "HOLD" in row.inner_text() and "$12.34" in row.inner_text()
+    page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_role("button", name="A-02", exact=True).wait_for()
+    print("PASS prepare a new draw and reopen the original", flush=True)
+    # Reconcile the same three receipts, then hand the sealed file to another browser context.
+    import subprocess
+    import sys
+    from datetime import datetime, timezone
+
+    ref = "SMOKE-STATEMENT-" + datetime.now(timezone.utc).date().isoformat()
+    page.get_by_text("Import lender statement", exact=True).click()
+    page.get_by_label("Statement reference", exact=True).fill(ref)
+    page.get_by_label("Statement CSV", exact=True).fill(
+        "reference,rack,action,amount_cents\nSMOKE-A01-book,A-01,book,100000000\nSMOKE-A01-release,A-01,release,25000000\nSMOKE-A01-repay,A-01,repay,39990000\n"
+    )
+    page.get_by_role("button", name="Compare statement").click()
+    table = page.get_by_role("table", name="Reconciled statement lines")
+    discrepancy = table.get_by_role("row").filter(has_text="SMOKE-A01-repay")
+    discrepancy.wait_for()
+    assert (
+        "$100.00" in discrepancy.inner_text()
+        and "Amount differs" in discrepancy.inner_text()
+    )
+    discrepancy.get_by_role("button", name="SMOKE-A01-repay").click()
+    if page.get_by_label("Exception disposition").count():
+        page.get_by_label("Exception disposition").select_option("escalated")
+        page.get_by_label("Confirmed recovery trigger").select_option(
+            "hardware_damage"
+        )
+        page.get_by_label("Supporting evidence reference").fill(
+            "Simulated default notice N-17"
+        )
+        page.get_by_label("Officer rationale").fill(
+            "Default independently confirmed in the simulated notice; retain the disputed repayment line."
+        )
+        page.get_by_role("button", name="Record disposition").click()
+    statements = json.load(
+        urlopen(api + "/api/v1/deals/" + aster["id"] + "/statements")
+    )
+    statement = next(
+        doc
+        for doc in statements
+        if any(line["reference"] == "SMOKE-A01-repay" for line in doc["lines"])
+    )
+    exception = next(
+        line for line in statement["lines"] if line["reference"] == "SMOKE-A01-repay"
+    )
+    if exception["disposition"] is None:
+        with httpx.Client(base_url=api, timeout=15) as backend:
+            backend.post(
+                api
+                + "/api/v1/deals/"
+                + aster["id"]
+                + "/statements/"
+                + statement["id"]
+                + "/disposition",
+                json={
+                    "line_reference": "SMOKE-A01-repay",
+                    "outcome": "escalated",
+                    "trigger": "hardware_damage",
+                    "evidence": "Simulated default notice N-17",
+                    "rationale": "Default independently confirmed in the simulated notice; retain the disputed repayment line.",
+                },
+            ).raise_for_status()
+        statements = json.load(
+            urlopen(api + "/api/v1/deals/" + aster["id"] + "/statements")
+        )
+        statement = next(doc for doc in statements if doc["id"] == statement["id"])
+        exception = next(
+            line
+            for line in statement["lines"]
+            if line["reference"] == "SMOKE-A01-repay"
+        )
+    recovery_case = exception["disposition"]["case_id"]
+    page.get_by_role("button", name="Seal facility record").click()
+    download_button = page.get_by_role("button", name="Download facility record").first
+    download_button.wait_for()
+    with page.expect_download() as export:
+        download_button.click()
+    exported = Path(export.value.path())
+    artifact = json.loads(exported.read_text(encoding="utf-8"))
+    report = subprocess.run(
+        [sys.executable, "-m", "packages.reviewer.verify", str(exported)],
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    assert json.loads(report.stdout)["available_cents"] == int(
+        final_capacity.replace("$", "").replace(",", "").replace(".", "")
+    )
+    assert artifact["record"]["underwriting"] and artifact["record"]["collateral"]
+    assert any(
+        s["name"] == "Servicing statement exceptions" and s["status"] == "BLOCKER"
+        for s in artifact["record"]["monitoring"]["signals"]
+    )
+    page.goto(web + "/recovery/" + recovery_case)
+    page.get_by_role("heading", name="Originating statement exception").wait_for()
+    page.get_by_text("Facility serials at escalation:", exact=False).wait_for()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        recovery_root = "/api/v1/recovery/" + recovery_case
+        custodian_headers = {"Authorization": "Bearer browser-one"}
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={"expected_step": 0, "evidence": "Browser serial reconciliation"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/approve-escrow", headers=custodian_headers
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/approve-escrow",
+            headers={"Authorization": "Bearer browser-two"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={"expected_step": 1, "evidence": "Backup operator authorization"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={"expected_step": 2, "evidence": "Petition-date appraisal"},
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/advance-step",
+            headers=custodian_headers,
+            json={
+                "expected_step": 3,
+                "evidence": "Buyer screening",
+            },
+        ).raise_for_status()
+    page.reload()
+    page.get_by_role("heading", name="Record recovery disposition").wait_for()
+    page.get_by_label("Custodian token").fill("browser-one")
+    page.get_by_label("Disposition reference").fill("BROWSER-RECOVERY-1")
+    page.get_by_label("Proceeds USD").fill("1000")
+    page.get_by_label("Disposition rationale").fill(
+        "Verified recovery proceeds applied to the reconciled serial set."
+    )
+    page.get_by_label("Evidence reference").fill("Browser settlement confirmation")
+    page.get_by_role("button", name="Record recovery disposition").click()
+    page.reload()
+    page.get_by_text("Recorded recovery disposition", exact=True).wait_for()
+    page.get_by_text("Facility availability", exact=False).wait_for()
+    print(
+        "PASS recovery disposition, serial evidence and capacity impact",
+        flush=True,
+    )
+    second = browser.new_context()
+    reviewer = second.new_page()
+    reviewer.goto(web + "/deals/" + aster["id"] + "/draws")
+    with reviewer.expect_download() as independent:
+        reviewer.get_by_role("button", name="Download facility record").first.click()
+    assert (
+        json.loads(Path(independent.value.path()).read_text(encoding="utf-8"))
+        == artifact
+    )
+    second.close()
+    print(
+        "PASS reconcile statement, confirm recovery trigger, inspect collateral and independently replay sealed facility file",
+        flush=True,
+    )
+    import httpx
+    from test_facility import (
+        facility as new_facility,
+        opening as opening_terms,
+        draw as prepare_draw,
+    )
+
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        base = new_facility(backend)
+        backend.post(
+            base + "/facility-opening",
+            json=dict(opening_terms(), encumbered_racks=["M1"]),
+        ).raise_for_status()
+        prepare_draw(backend, base, "Mica UI", [("M1", 8000)])
+    page.goto(web + "/deals/" + base.split("/")[-1] + "/draws")
+    page.get_by_role("button", name="M1", exact=True).wait_for()
+    page.get_by_role("button", name="Add evidence").click()
+    page.get_by_label("Document type").select_option("borrower_schedule_free")
+    for field, value in [
+        ("Document title", "Borrower inventory"),
+        ("Issuer", "Borrower"),
+        ("Issued on", "2020-01-10"),
+        ("Available to lender on", "2020-01-10"),
+        ("Borrower status date", "2020-01-10"),
+        ("Source text", "M1 is unencumbered."),
+        ("Exact supporting excerpt", "M1 is unencumbered."),
+    ]:
+        page.get_by_label(field, exact=True).fill(value)
+    page.get_by_role("button", name="Save evidence").click()
+    page.get_by_text("Evidence saved.", exact=False).wait_for()
+    page.get_by_role("button", name="Re-evaluate these racks").click()
+    page.get_by_label("Decision date").fill("2020-02-01")
+    page.get_by_role("button", name="Evaluate and save").click()
+    conflict = page.get_by_role("table", name="Source conflicts")
+    conflict.locator("summary").filter(has_text="Opening servicing statement").click()
+    conflict.locator("summary").filter(has_text="Borrower inventory").click()
+    assert (
+        "Opening ledger p. 4" in conflict.inner_text()
+        and "M1 is unencumbered." in conflict.inner_text()
+    )
+    page.get_by_text(
+        "Policy conditions: Active encumbrance · Insufficient whole-rack capacity"
+    ).wait_for()
+    print(
+        "PASS source attribution for Aster cutoff and Mica ledger conflict", flush=True
+    )
+    from test_hold_plan import seed_holds
+    from datetime import timedelta
+
+    with httpx.Client(base_url=api, timeout=20) as backend:
+        base, parent, day = seed_holds(backend)
+    page.goto(web + "/deals/" + base.split("/")[-1] + "/draws")
+    plan = page.get_by_role("region", name="Hold resolution")
+    deadline_value = page.evaluate(
+        "() => { const d=new Date(Date.now()+3600000); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16) }"
+    )
+    plan.get_by_label("Funding deadline").fill(deadline_value)
+    for rack, owner, condition in [
+        ("Q-17", "Kai", "Signed extension covering the site forecast"),
+        ("Q-29", "Ren", "Secured party release and sufficient availability"),
+    ]:
+        plan.get_by_label("Owner for " + rack).fill(owner)
+        plan.get_by_label("Release condition for " + rack).fill(condition)
+    plan.get_by_role("button", name="Save hold plan").click()
+    plan.get_by_text("Kai", exact=False).wait_for()
+    page.get_by_role("button", name="Q-17", exact=True).click()
+    page.get_by_role("button", name="Add evidence").click()
+    page.get_by_label("Document type").select_option("signed_extension")
+    for label, value in [
+        ("Document title", "AM-17"),
+        ("Issuer", "Meridian customer"),
+        ("Issued on", str(day)),
+        ("Available to lender on", str(day)),
+        ("Amended cutoff", str(day + timedelta(days=8))),
+        ("Source text", "Signed amendment extends delivery by eight days."),
+        (
+            "Exact supporting excerpt",
+            "Signed amendment extends delivery by eight days.",
+        ),
+    ]:
+        page.get_by_label(label, exact=True).fill(value)
+    page.get_by_role("button", name="Save evidence").click()
+    plan.get_by_role(
+        "button", name="Review held racks against current evidence"
+    ).click()
+    page.get_by_role("button", name="Open original hold").wait_for()
+    page.get_by_label("Decision rationale").fill(
+        "AM-17 covers Q-17. Q-29 remains restricted."
+    )
+    page.get_by_role("button", name="Record authorization").click()
+    page.get_by_label("Servicing action").select_option("book")
+    page.get_by_label("Posting amount USD").fill("750000")
+    page.get_by_label("Posting reference").fill("BANK-17")
+    page.get_by_role("button", name="Post servicing event").click()
+    page.get_by_role("listitem").filter(has_text="BANK-17").wait_for()
+    plan.get_by_label("Funding deadline").fill(deadline_value)
+    plan.get_by_label("Owner for Q-29").fill("Ren")
+    plan.get_by_label("Release condition for Q-29").fill(
+        "Check release and whole-rack capacity"
+    )
+    plan.get_by_role("button", name="Save hold plan").click()
+    plan.get_by_text("Record a release of an opening encumbrance").click()
+    for label, value in [
+        ("Release reference", "REL-29"),
+        ("Releasing issuer", "Meridian secured party"),
+        (
+            "Release evidence",
+            "Remove Q-29 only from opening statement ML-04; no cash movement.",
+        ),
+    ]:
+        plan.get_by_label(label).fill(value)
+    plan.get_by_role("button", name="Record opening release").click()
+    plan.get_by_text("Opening release recorded", exact=False).wait_for()
+    plan.get_by_role(
+        "button", name="Review held racks against current evidence"
+    ).click()
+    page.get_by_text(
+        "Policy conditions: Insufficient whole-rack capacity", exact=True
+    ).wait_for()
+    page.get_by_label("Decision rationale").fill(
+        "REL-29 clears the restriction. The request exceeds capacity by $150,000."
+    )
+    page.get_by_role("button", name="Record authorization").click()
+    page.get_by_role("heading", name="Recorded authorization").wait_for()
+    page.get_by_label("Saved review").select_option(parent.split("/")[-1])
+    plan.get_by_text("Kai", exact=False).wait_for()
+    plan.get_by_role("button", name="Check deadline outcome").click()
+    plan.get_by_text(
+        "Booked $750,000.00 · Held $400,000.00 · Available $250,000.00", exact=False
+    ).wait_for()
+    print(
+        "PASS assigned holds, signed cure, booked advance, later opening release and linked capacity-only hold",
+        flush=True,
+    )
+    plan.get_by_role("button", name="Inspect Q-17 decision").click()
+    page.get_by_label("Servicing action").select_option("repay")
+    page.get_by_label("Posting amount USD").fill("90000")
+    page.get_by_label("Posting reference").fill("WIRE-42")
+    page.get_by_role("button", name="Post servicing event").click()
+    page.get_by_role("listitem").filter(has_text="WIRE-42").wait_for()
+    page.get_by_text("Import lender statement", exact=True).click()
+    page.get_by_label("Statement reference", exact=True).fill(
+        "Meridian cash confirmation"
+    )
+    page.get_by_label("Statement CSV", exact=True).fill(
+        "reference,rack,action,amount_cents\nBANK-17,Q-17,book,75000000\nWIRE-42,Q-17,repay,10000000\n"
+    )
+    page.get_by_role("button", name="Compare statement").click()
+    cash = page.get_by_role("table", name="Reconciled statement lines").get_by_role(
+        "button", name="WIRE-42"
+    )
+    cash.click()
+    page.get_by_label("Exception disposition").select_option("corrected")
+    page.get_by_label("Cash confirmation text").fill(
+        "Bank confirms $100,000 settled against WIRE-42."
+    )
+    page.get_by_label("Supporting evidence reference").fill("Bank confirmation BC-42")
+    page.get_by_label("Officer rationale").fill(
+        "The posting missed $10,000 of settled cash."
+    )
+    page.get_by_role("button", name="Post corrective repayment").click()
+    page.get_by_text(
+        "Available capacity $340,000.00 → $350,000.00", exact=True
+    ).wait_for()
+    page.get_by_text("Correction to WIRE-42", exact=False).wait_for()
+    page.get_by_role("button", name="Seal facility record").click()
+    with page.expect_download() as cash_file:
+        page.get_by_role("button", name="Download facility record").first.click()
+    saved_cash_file = Path(cash_file.value.path()).read_bytes()
+    file_id = json.loads(saved_cash_file)["id"]
+    with urlopen(api + base + "/facility-files/" + file_id) as sealed:
+        assert saved_cash_file == sealed.read(), "Browser changed the sealed file bytes"
+    cash_result = subprocess.run(
+        [sys.executable, "-m", "packages.reviewer.verify", str(cash_file.value.path())],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=60,
+    )
+    assert json.loads(cash_result.stdout)["available_cents"] == 35_000_000
+    page.get_by_label("Statement reference", exact=True).fill(
+        "Meridian after correction"
+    )
+    page.get_by_role("button", name="Compare statement").click()
+    page.get_by_text("2 matched · 0 exceptions", exact=False).wait_for()
+    print(
+        "PASS settle repayment variance, inspect capacity, replay receipt and match reimport",
+        flush=True,
+    )
+    assert not errors, errors
+    print(
+        "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True
+    )
+    browser.close()

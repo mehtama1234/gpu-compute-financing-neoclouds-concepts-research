@@ -1,0 +1,106 @@
+"""Offline independent verifier for sealed computecredit-abs-trustee/1 investor packages.
+
+Usage: python -m packages.reviewer.verify_abs PACKAGE.json
+"""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+from apps.api.abs_trustee import verify_remittance_chain
+from apps.api.draws import canonical
+from apps.api.securitization import verify_abs_pool
+
+
+def verify_abs_package(
+    pkg: dict,
+    trusted_pubkeys: set[str] | None = None,
+    require_quorum: bool = False,
+    required_roles: set[str] | None = None,
+) -> dict:
+    record = pkg["record"]
+    if pkg["sha256"] != hashlib.sha256(canonical(record)).hexdigest():
+        raise ValueError("ABS investor package digest differs")
+    if record.get("format") != "computecredit-abs-trustee/1":
+        raise ValueError("Unknown ABS investor package format")
+
+    pool_check = verify_abs_pool(record["pool"])
+    seen_receipt_keys = set()
+    for remit in record["remittances"]:
+        sources = remit.get("cash_sources")
+        if sources is not None:
+            source_sum = 0
+            for src in sources:
+                key = (src["deal_id"], src["source_type"], src["reference"])
+                if key in seen_receipt_keys:
+                    raise ValueError(f"Duplicate cash receipt across periods: {key}")
+                seen_receipt_keys.add(key)
+                source_sum += src["amount_cents"]
+            if source_sum != remit["collected_cash_cents"]:
+                raise ValueError(
+                    f"Remittance period {remit['period_index']} collected cash differs from underlying facility receipts"
+                )
+
+    chain_check = verify_remittance_chain(record["pool"], record["remittances"])
+    attestation_info = None
+    verified_attestations = []
+    quorum_info = None
+    raw_attestations = pkg.get("attestations")
+    if pkg.get("attestation") is not None or raw_attestations is not None:
+        from apps.api.security.attestation import verify_attestation
+
+        if pkg.get("attestation") is not None:
+            attestation_info = verify_attestation(
+                pkg["sha256"], pkg["attestation"], trusted_pubkeys=trusted_pubkeys
+            )
+        if raw_attestations is not None:
+            verified_attestations = [
+                verify_attestation(
+                    pkg["sha256"], att, trusted_pubkeys=trusted_pubkeys
+                )
+                for att in raw_attestations
+            ]
+        elif attestation_info is not None:
+            verified_attestations = [attestation_info]
+    elif trusted_pubkeys is not None:
+        raise ValueError("Missing Ed25519 attestation")
+
+    if require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL":
+        from apps.api.security.attestation import verify_quorum
+
+        att_list = (
+            raw_attestations
+            if raw_attestations is not None
+            else ([pkg["attestation"]] if pkg.get("attestation") is not None else [])
+        )
+        quorum_info = verify_quorum(
+            pkg["sha256"],
+            att_list,
+            required_roles=required_roles,
+            min_signers=2,
+            trusted_pubkeys=trusted_pubkeys,
+        )
+
+    return dict(
+        verified=True,
+        format=record["format"],
+        pool=pool_check["reference"],
+        periods_verified=chain_check["periods_verified"],
+        receipts_reconciled=len(seen_receipt_keys),
+        final_balances=chain_check["final_balances"],
+        chain_head_sha256=chain_check["chain_head_sha256"],
+        attestation=attestation_info,
+        attestations=verified_attestations,
+        quorum_status=pkg.get("quorum_status"),
+        quorum=quorum_info,
+    )
+
+
+if __name__ == "__main__":
+    print(
+        json.dumps(
+            verify_abs_package(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))),
+            indent=2,
+        )
+    )

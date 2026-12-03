@@ -1,0 +1,294 @@
+"use client";
+import { FormEvent, useState, useEffect } from "react";
+import { api } from "./api";
+import { usd, parseCents } from "./credit-money";
+
+type Action = "book" | "release" | "repay";
+const labels: Record<Action, string> = {
+  book: "Book advance",
+  release: "Release reservation",
+  repay: "Record repayment",
+};
+type Rack = {
+  rack: string;
+  reserved_cents: number;
+  outstanding_cents: number;
+  repaid_cents: number;
+};
+type Balance = {
+  available_cents: number;
+  total_reserved_cents: number;
+  total_outstanding_cents: number;
+  retired_cents: number;
+};
+type Entry = {
+  sequence: number;
+  correction?: {
+    original_reference: string;
+    csv_line: number;
+    evidence: string;
+  };
+  rack: string;
+  action: Action;
+  amount_cents: number;
+  reference: string;
+  officer: string;
+  recorded_at: string;
+  rack_before: Rack;
+  rack_after: Rack;
+  facility_before: Balance;
+  facility_after: Balance;
+};
+type Ledger = {
+  racks: Rack[];
+  history: Entry[];
+  facility: Balance;
+  redraw_policy: "revolving" | "non_revolving";
+  version: string;
+};
+
+export default function RackServicing({
+  route,
+  ledgerRevision,
+}: {
+  route: string;
+  ledgerRevision: number;
+}) {
+  const [ledger, setLedger] = useState<Ledger | null>(null),
+    [rack, setRack] = useState(""),
+    [action, setAction] = useState<Action>("book");
+  const [amount, setAmount] = useState(""),
+    [reference, setReference] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api(route)
+      .then((v: Ledger) => {
+        if (active) setLedger(v);
+      })
+      .catch((e) => {
+        if (active) setError(String(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [route, ledgerRevision]);
+  async function refresh() {
+    setLedger(await api(route));
+  }
+  const line = ledger?.racks.find((r) => r.rack === rack) ?? ledger?.racks[0];
+  const limit = line
+    ? action === "repay"
+      ? line.outstanding_cents
+      : line.reserved_cents
+    : 0;
+  let cents = 0;
+  try {
+    cents = parseCents(amount);
+  } catch {
+    cents = 0;
+  }
+  const valid = cents > 0 && cents <= limit;
+  async function post(e: FormEvent) {
+    e.preventDefault();
+    if (!ledger || !line || !valid || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      await api(route, {
+        version: ledger.version,
+        rack: line.rack,
+        action,
+        amount_cents: cents,
+        reference: reference.trim(),
+      });
+      await refresh();
+      setAmount("");
+      setReference("");
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const restores =
+    action === "release" ||
+    (action === "repay" && ledger?.redraw_policy === "revolving");
+  return (
+    <section className="panel">
+      <h3>Rack servicing ledger</h3>
+      {error && <p role="alert">{error}</p>}
+      {ledger && (
+        <>
+          <p>
+            {ledger.redraw_policy === "revolving"
+              ? "Revolving facility · principal repayments restore availability."
+              : "Non-revolving facility · principal repayments retire capacity."}
+          </p>
+          <table>
+            <caption>Current facility balances</caption>
+            <tbody>
+              {[
+                ["Available capacity", ledger.facility.available_cents],
+                [
+                  "Outstanding principal",
+                  ledger.facility.total_outstanding_cents,
+                ],
+                ["Reserved", ledger.facility.total_reserved_cents],
+                ["Retired capacity", ledger.facility.retired_cents],
+              ].map(([name, value]) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  <td>{usd(Number(value))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {line ? (
+            <>
+              <table>
+                <caption>Racks on this authorization</caption>
+                <thead>
+                  <tr>
+                    <th>Rack</th>
+                    <th>Reserved</th>
+                    <th>Booked principal outstanding</th>
+                    <th>Principal repaid</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledger.racks.map((r) => (
+                    <tr key={r.rack}>
+                      <th scope="row">{r.rack}</th>
+                      <td>{usd(r.reserved_cents)}</td>
+                      <td>{usd(r.outstanding_cents)}</td>
+                      <td>{usd(r.repaid_cents)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <form onSubmit={post}>
+                <div className="row">
+                  <label>
+                    Servicing rack
+                    <select
+                      value={line.rack}
+                      onChange={(e) => setRack(e.target.value)}
+                    >
+                      {ledger.racks.map((r) => (
+                        <option key={r.rack}>{r.rack}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Servicing action
+                    <select
+                      value={action}
+                      onChange={(e) => setAction(e.target.value as Action)}
+                    >
+                      {(Object.keys(labels) as Action[]).map((k) => (
+                        <option key={k} value={k}>
+                          {labels[k]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Posting amount USD
+                    <input
+                      required
+                      inputMode="decimal"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Posting reference
+                  <input
+                    required
+                    maxLength={160}
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                  />
+                </label>
+                <p>
+                  Use a unique servicing statement or transaction line
+                  reference. Maximum for this action: {usd(limit)}.
+                </p>
+                {valid && (
+                  <p>
+                    Available capacity after posting:{" "}
+                    <strong>
+                      {usd(
+                        ledger.facility.available_cents +
+                          (restores ? cents : 0),
+                      )}
+                    </strong>
+                  </p>
+                )}
+                <button
+                  className="button primary"
+                  disabled={busy || !valid || !reference.trim()}
+                >
+                  Post servicing event
+                </button>
+              </form>
+            </>
+          ) : (
+            <p>This authorization contains no rack reservation.</p>
+          )}
+          <h4>Posting history</h4>
+          {ledger.history.length ? (
+            <ol>
+              {[...ledger.history].reverse().map((e) => (
+                <li key={e.sequence}>
+                  <strong>
+                    {labels[e.action]} · {e.rack} · {usd(e.amount_cents)}
+                  </strong>
+                  <p>
+                    {e.reference} · {e.officer} · {e.recorded_at}
+                  </p>
+                  {e.correction && (
+                    <p>
+                      Correction to {e.correction.original_reference} ·
+                      Statement line {e.correction.csv_line} ·{" "}
+                      {e.correction.evidence}
+                    </p>
+                  )}
+                  <p>
+                    Available {usd(e.facility_before.available_cents)} →{" "}
+                    {usd(e.facility_after.available_cents)} · Rack reserved{" "}
+                    {usd(e.rack_before.reserved_cents)} →{" "}
+                    {usd(e.rack_after.reserved_cents)} · Rack principal{" "}
+                    {usd(e.rack_before.outstanding_cents)} →{" "}
+                    {usd(e.rack_after.outstanding_cents)}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>No servicing events recorded.</p>
+          )}
+        </>
+      )}
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          try {
+            await refresh();
+          } catch (e) {
+            setError(String(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Refresh servicing balances
+      </button>
+    </section>
+  );
+}

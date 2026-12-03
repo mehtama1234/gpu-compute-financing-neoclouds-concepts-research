@@ -1,0 +1,258 @@
+"""Seal a transaction-consistent, portable facility record for a second reviewer."""
+
+from hashlib import sha256
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import Field
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from .db import (
+    Deal,
+    Document,
+    Asset,
+    Bom,
+    Policy,
+    DrawReview,
+    DrawAuthorization,
+    Case,
+    FacilityFile,
+    HoldPlan,
+    OpeningRelease,
+    RecoveryDisposition,
+    FacilityOpening,
+    Event,
+    db,
+    utc,
+)
+from .deals import find
+from .draws import canonical, detail
+from .facility import identity
+from .servicing import ledger
+from .reconciliation import statements
+from .radar import snapshot
+from .recovery import details
+from .schema import RequestModel
+
+router = APIRouter(prefix="/deals/{deal_id}/facility-files")
+
+
+class CosignFacilityFileRequest(RequestModel):
+    role: Literal["collateral_agent", "trustee"]
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("", status_code=201)
+async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
+    await s.execute(
+        text(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"
+            if s.get_bind().dialect.name == "postgresql"
+            else "BEGIN"
+        )
+    )
+    deal = await find(s, Deal, deal_id)
+
+    async def records(model):
+        return list(
+            await s.scalars(
+                select(model).where(model.deal_id == deal_id).order_by(model.id)
+            )
+        )
+
+    opening = await s.get(FacilityOpening, deal_id)
+    postings = []
+    balances = None
+    if opening:
+        _, postings, balances, _ = await ledger(s, deal_id, opening.data)
+    cases = []
+    dispositions = {
+        d.case_id: d.data for d in await records(RecoveryDisposition)
+    }
+    for case in await records(Case):
+        c = await details(case.id, s)
+        c["disposition"] = dispositions.get(case.id)
+        c["deadline"] = c["deadline"].isoformat()
+        events = await s.scalars(
+            select(Event).where(Event.case_id == case.id).order_by(Event.ts, Event.id)
+        )
+        c["history"] = [dict(recorded_at=e.ts.isoformat(), **e.data) for e in events]
+        cases.append(c)
+    draws = []
+    for review in await records(DrawReview):
+        d = await detail(deal_id, review.id, s)
+        d["recorded_at"] = d["recorded_at"].isoformat()
+        draws.append(d)
+    record = dict(
+        format="computecredit-facility/1",
+        sealed_at=utc().isoformat(),
+        sealed_by=identity(request),
+        facility={**deal.data, "id": deal.id, "name": deal.name},
+        underwriting=[
+            {
+                **d.data,
+                "id": d.id,
+                "digest": d.digest,
+                "text_sha256": sha256(d.data["text"].encode()).hexdigest()
+                if "text" in d.data
+                else None,
+            }
+            for d in await records(Document)
+        ],
+        collateral=[{**a.data, "serial": a.serial} for a in await records(Asset)],
+        bill_of_materials=[b.data for b in await records(Bom)],
+        insurance=[p.data for p in await records(Policy)],
+        draws=draws,
+        opening=opening.data if opening else None,
+        authorizations=[a.data for a in await records(DrawAuthorization)],
+        hold_plans=[p.data for p in await records(HoldPlan)],
+        opening_releases=[r.data for r in await records(OpeningRelease)],
+        servicing=postings,
+        balances=balances,
+        statements=await statements(s, deal_id),
+        monitoring=await snapshot(deal_id, s),
+        recovery=cases,
+    )
+    from .db import CollateralRemark, DrawGateSnapshot
+    from .portfolio import build_exposure_graph
+
+    remarks = [{"id": r.id, **r.data} for r in await records(CollateralRemark)]
+    gates = [{"id": g.id, **g.data} for g in await records(DrawGateSnapshot)]
+    if remarks:
+        record["collateral_remarks"] = remarks
+    if gates:
+        record["draw_gates"] = gates
+    graph = await build_exposure_graph(s)
+    deal_contagion = [
+        a
+        for a in graph["contagion_alerts"]
+        if deal_id in a["exposed_deals"] or deal_id in a["source_deals"]
+    ]
+    if deal_contagion:
+        record["portfolio_exposure"] = {
+            "shared_colocation_hosts": [
+                x for x in graph["shared_colocation_hosts"] if deal_id in x["deal_ids"]
+            ],
+            "shared_offtakers": [
+                x for x in graph["shared_offtakers"] if deal_id in x["deal_ids"]
+            ],
+            "contagion_alerts": deal_contagion,
+        }
+    from .security.attestation import sign_digest
+
+    digest = sha256(canonical(record)).hexdigest()
+    attestation = sign_digest(digest, role="credit_officer")
+    attestations = [attestation]
+    quorum_status = "PENDING_COSIGN"
+    row = FacilityFile(
+        deal_id=deal_id,
+        data={
+            "record": record,
+            "sha256": digest,
+            "attestation": attestation,
+            "attestations": attestations,
+            "quorum_status": quorum_status,
+        },
+    )
+    s.add(row)
+    await s.flush()
+    return {
+        "id": row.id,
+        "sha256": digest,
+        "attestation": attestation,
+        "attestations": attestations,
+        "quorum_status": quorum_status,
+    }
+
+
+@router.get("")
+async def index(deal_id: str, s: AsyncSession = Depends(db)):
+    await find(s, Deal, deal_id)
+    # Read metadata without transferring complete facility files.
+    rows = await s.execute(
+        select(
+            FacilityFile.id,
+            FacilityFile.data["sha256"].as_string(),
+            FacilityFile.data["record"]["sealed_at"].as_string(),
+        )
+        .where(FacilityFile.deal_id == deal_id)
+        .order_by(FacilityFile.data["record"]["sealed_at"].as_string().desc())
+    )
+    return [dict(id=i, sha256=h, sealed_at=t) for i, h, t in rows]
+
+
+@router.get("/{file_id}")
+async def download(deal_id: str, file_id: str, s: AsyncSession = Depends(db)):
+    from .security.attestation import load_cosignatures
+
+    row = await s.get(FacilityFile, file_id)
+    if not row or row.deal_id != deal_id:
+        raise HTTPException(404, "Facility file not found")
+    base_atts = list(
+        row.data.get("attestations")
+        or ([row.data["attestation"]] if row.data.get("attestation") else [])
+    )
+    stored_cosigns = await load_cosignatures(
+        s, "facility_file", row.id, row.data["sha256"]
+    )
+    seen = {a.get("signer_role") for a in base_atts if a.get("signer_role")}
+    attestations = [*base_atts, *[c for c in stored_cosigns if c.get("signer_role") not in seen]]
+    distinct_roles = {
+        a.get("signer_role") for a in attestations if a.get("signer_role")
+    }
+    quorum_status = (
+        "ATTESTED_FINAL"
+        if len(distinct_roles) >= 2
+        else row.data.get("quorum_status", "PENDING_COSIGN")
+    )
+    return {
+        "id": row.id,
+        **row.data,
+        "attestations": attestations,
+        "quorum_status": quorum_status,
+    }
+
+
+@router.post("/{file_id}/cosign")
+async def cosign(
+    deal_id: str,
+    file_id: str,
+    body: CosignFacilityFileRequest,
+    s: AsyncSession = Depends(db),
+):
+    from .security.attestation import load_cosignatures, save_cosignature, sign_digest
+
+    row = await s.get(FacilityFile, file_id)
+    if not row or row.deal_id != deal_id:
+        raise HTTPException(404, "Facility file not found")
+
+    digest = row.data["sha256"]
+    base_atts = list(
+        row.data.get("attestations")
+        or ([row.data["attestation"]] if row.data.get("attestation") else [])
+    )
+    stored_cosigns = await load_cosignatures(s, "facility_file", row.id, digest)
+    existing = [*base_atts, *stored_cosigns]
+    if any(a.get("signer_role") == body.role for a in existing):
+        raise HTTPException(
+            409, f"Role '{body.role}' has already co-signed this facility file"
+        )
+
+    cosig = sign_digest(digest, role=body.role)
+    cosig["signed_at"] = utc().isoformat()
+    if body.note is not None:
+        cosig["note"] = body.note
+
+    await save_cosignature(
+        s, "facility_file", row.id, digest, body.role, len(stored_cosigns) + 1, cosig
+    )
+    attestations = [*existing, cosig]
+    distinct_roles = {
+        a.get("signer_role") for a in attestations if a.get("signer_role")
+    }
+    quorum_status = "ATTESTED_FINAL" if len(distinct_roles) >= 2 else "PENDING_COSIGN"
+    return {
+        "id": row.id,
+        "sha256": digest,
+        "quorum_status": quorum_status,
+        "attestations": attestations,
+    }

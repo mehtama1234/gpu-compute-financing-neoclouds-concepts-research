@@ -1,0 +1,374 @@
+from datetime import timedelta, timezone
+import os
+from typing import Literal
+import boto3
+from fastapi import APIRouter, Depends, HTTPException, Response
+from .schema import RequestModel
+from pydantic import Field, SecretStr
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
+from .db import (
+    Approval,
+    Asset,
+    Case,
+    Deal,
+    Event,
+    FacilityOpening,
+    RecoveryDisposition,
+    Vault,
+    db,
+)
+from .servicing import ledger
+from .draws import canonical
+from hashlib import sha256
+from uuid import uuid5, NAMESPACE_URL
+from .deals import find
+from .security.kms_escrow import custodian, seal, unseal
+from .security.bis_screening import Screening, decision
+from .security.screening_list import check_name
+from .notices import disposition_notice
+from .db import utc
+from starlette.concurrency import run_in_threadpool
+
+router = APIRouter(prefix="/recovery")
+BRANCHES = {
+    "hardware_damage": [
+        "Reconcile damaged serials",
+        "Open OEM RMA",
+        "Prepare EDP claim",
+        "Record disposition",
+    ],
+    "borrower_default": [
+        "Reconcile collateral and cure colo",
+        "Authorize backup operator",
+        "Request petition-date appraisal",
+        "Prepare liquidation packet",
+    ],
+    "offtaker_default": [
+        "Reconcile unpaid invoices",
+        "Issue offtaker cure notice",
+        "Prepare default protection claim",
+        "Record spot re-marketing",
+    ],
+}
+
+
+class Trigger(RequestModel):
+    trigger: Literal["hardware_damage", "borrower_default", "offtaker_default"]
+
+
+class Disposition(RequestModel):
+    expected_step: int = Field(ge=0)
+    reference: str = Field(min_length=1, max_length=160)
+    serials: list[str] = Field(min_length=1, max_length=10000)
+    proceeds_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    evidence: str = Field(min_length=1, max_length=4000)
+    rationale: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/{key}/trigger", status_code=201)
+async def trigger(key: str, b: Trigger, s: AsyncSession = Depends(db)):
+    deal = await find(s, Deal, key)
+    case = Case(deal_id=key, trigger=b.trigger, data={})
+    s.add(case)
+    await s.flush()
+    deal.data = {**deal.data, "case_id": case.id}
+    s.add(Event(case_id=case.id, data={"action": "opened", "trigger": b.trigger}))
+    return {"case_id": case.id}
+
+
+def deadline(case):
+    return case.opened.replace(tzinfo=timezone.utc) + timedelta(hours=72)
+
+
+@router.get("/{key}")
+async def details(key: str, s: AsyncSession = Depends(db)):
+    c = await find(s, Case, key)
+    approvals = list(
+        await s.scalars(select(Approval.actor).where(Approval.case_id == key))
+    )
+    assets = list(await s.scalars(select(Asset).where(Asset.deal_id == c.deal_id)))
+    disposition = await s.scalar(
+        select(RecoveryDisposition).where(RecoveryDisposition.case_id == key)
+    )
+    return dict(
+        case_id=key,
+        deal_id=c.deal_id,
+        trigger=c.trigger,
+        deadline=deadline(c),
+        step=c.step,
+        steps=BRANCHES[c.trigger],
+        approvals=approvals,
+        serials=[{"serial": a.serial, **a.data} for a in assets],
+        disposition=disposition.data if disposition else None,
+        **c.data,
+    )
+
+
+@router.post("/{key}/disposition", status_code=201)
+async def record_disposition(
+    key: str,
+    body: Disposition,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    c = await find(s, Case, key)
+    if c.step != body.expected_step or c.step < len(BRANCHES[c.trigger]):
+        raise HTTPException(409, "Complete the recovery checklist before disposition")
+    approvals = set(
+        await s.scalars(select(Approval.actor).where(Approval.case_id == key))
+    )
+    if len(approvals) < 2:
+        raise HTTPException(409, "Two distinct custodian approvals are required")
+    assets = list(await s.scalars(select(Asset).where(Asset.deal_id == c.deal_id)))
+    actual = {a.serial for a in assets}
+    if set(body.serials) != actual or len(body.serials) != len(actual):
+        raise HTTPException(
+            422, "Disposition must name every reconciled collateral serial exactly once"
+        )
+    existing = await s.scalar(
+        select(RecoveryDisposition).where(RecoveryDisposition.case_id == key)
+    )
+    command = body.model_dump()
+    if existing:
+        if existing.data.get("command") == command:
+            return existing.data
+        raise HTTPException(409, "This recovery disposition is already fixed")
+    opening = await s.get(FacilityOpening, c.deal_id)
+    if opening is None:
+        raise HTTPException(
+            409, "Facility opening is required before recording proceeds"
+        )
+    _, _, balance, _ = await ledger(s, c.deal_id, opening.data)
+    after = dict(balance)
+    after["total_outstanding_cents"] = max(
+        0, after["total_outstanding_cents"] - body.proceeds_cents
+    )
+    after["ledger_outstanding_cents"] = max(
+        0, after["ledger_outstanding_cents"] - body.proceeds_cents
+    )
+    if opening.data.get("redraw_policy", "non_revolving") == "revolving":
+        after["available_cents"] += body.proceeds_cents
+    else:
+        after["retired_cents"] += body.proceeds_cents
+    data = dict(
+        command=command,
+        case_id=key,
+        deal_id=c.deal_id,
+        officer=actor,
+        approvals=sorted(approvals),
+        recorded_at=utc().isoformat(),
+        source_sha256=sha256(body.evidence.encode()).hexdigest(),
+        facility_before=balance,
+        facility_after=after,
+    )
+    row = RecoveryDisposition(
+        id=str(uuid5(NAMESPACE_URL, "recovery-disposition/" + key)),
+        deal_id=c.deal_id,
+        case_id=key,
+        reference=body.reference,
+        data=data,
+    )
+    s.add(row)
+    s.add(
+        Event(
+            case_id=key,
+            data={
+                "action": "recovery disposition",
+                "reference": body.reference,
+                "proceeds_cents": body.proceeds_cents,
+                "serials": body.serials,
+                "facility_before": balance,
+                "facility_after": after,
+                "officer": actor,
+            },
+        )
+    )
+    return data
+
+
+@router.post("/{key}/approve-escrow")
+async def approve(
+    key: str, actor: str = Depends(custodian), s: AsyncSession = Depends(db)
+):
+    c = await find(s, Case, key)
+    if c.step != 1:
+        raise HTTPException(409, "Custodian approval requires the authorization step")
+    s.add(Approval(case_id=key, actor=actor, data={}))
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "Custodian already approved") from exc
+    return {"approved_by": actor}
+
+
+class Credentials(RequestModel):
+    credentials: SecretStr
+    operator: str = Field(min_length=1)
+
+
+def kms():
+    if not os.environ.get("KMS_KEY_ID"):
+        raise HTTPException(503, "Configure a KMS key for credential operations")
+    return boto3.client("kms")
+
+
+@router.post("/{deal_id}/vault")
+async def provision(
+    deal_id: str,
+    b: Credentials,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    await find(s, Deal, deal_id)
+    ciphertext, wrapped = seal(
+        b.credentials.get_secret_value().encode(),
+        deal_id,
+        kms(),
+        os.environ["KMS_KEY_ID"],
+    )
+    v = Vault(
+        deal_id=deal_id,
+        ciphertext=ciphertext,
+        wrapped_key=wrapped,
+        data={"operator": b.operator, "provisioned_by": actor},
+    )
+    s.add(v)
+    await s.flush()
+    return {"vault_id": v.id}
+
+
+@router.post("/{key}/release/{vault_id}")
+async def release(
+    key: str,
+    vault_id: str,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    c = await find(s, Case, key)
+    v = await find(s, Vault, vault_id)
+    approvals = set(
+        await s.scalars(select(Approval.actor).where(Approval.case_id == key))
+    )
+    if (
+        c.trigger != "borrower_default"
+        or c.step != 1
+        or v.deal_id != c.deal_id
+        or actor != v.data["operator"]
+        or actor in approvals
+        or len(approvals) < 2
+    ):
+        raise HTTPException(403, "Release conditions are unmet")
+    if c.released:
+        raise HTTPException(409, "Release already recorded")
+    updated = await s.execute(
+        update(Case)
+        .where(Case.id == key, Case.step == 1, Case.released.is_(False))
+        .values(released=True)
+    )
+    if not updated.rowcount:
+        raise HTTPException(409, "Concurrent release")
+    secret = unseal(v.ciphertext, v.wrapped_key, c.deal_id, kms())
+    s.add(
+        Event(
+            case_id=key,
+            data={"action": "credential release", "actor": actor, "vault_id": v.id},
+        )
+    )
+    return Response(
+        secret,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+class Step(RequestModel):
+    expected_step: int = Field(ge=0)
+    evidence: str = Field(min_length=1)
+    screening: Screening | None = None
+    floor: float = Field(default=0, ge=0)
+    proceeds: float = Field(default=0, ge=0)
+
+
+@router.post("/{key}/advance-step")
+async def advance(
+    key: str, b: Step, actor: str = Depends(custodian), s: AsyncSession = Depends(db)
+):
+    c = await find(s, Case, key)
+    if c.step != b.expected_step or c.step >= len(BRANCHES[c.trigger]):
+        raise HTTPException(409, "Stale or completed step")
+    if c.trigger == "borrower_default" and c.step == 1 and not c.released:
+        raise HTTPException(409, "Backup operator must receive escrow")
+    data = dict(c.data)
+    if c.step == 2 and c.trigger in {"hardware_damage", "offtaker_default"}:
+        assets = list(
+            await s.scalars(select(Asset.serial).where(Asset.deal_id == c.deal_id))
+        )
+        data["packet"] = {
+            "status": "draft for review",
+            "case_id": key,
+            "deal_id": c.deal_id,
+            "evidence": b.evidence,
+            "serial_schedule": assets,
+            "claim_type": "EDP equipment damage"
+            if c.trigger == "hardware_damage"
+            else "Compute Default Protection",
+            "attachments_required": [
+                "OEM RMA",
+                "damage report",
+                "loss payee certificate",
+            ]
+            if c.trigger == "hardware_damage"
+            else [
+                "signed offtake",
+                "unpaid invoices",
+                "cure notice and proof of delivery",
+                "spot remarketing record",
+            ],
+        }
+    if c.step == 3 and c.trigger == "borrower_default":
+        if not b.screening or decision(b.screening) != "REVIEWED":
+            raise HTTPException(409, "Buyer screening requires documented clearance")
+        screen = await run_in_threadpool(check_name, b.screening.buyer)
+        if screen["status"] != "NO_NAME_MATCH":
+            raise HTTPException(409, screen)
+        serials = list(
+            await s.scalars(select(Asset.serial).where(Asset.deal_id == c.deal_id))
+        )
+        deal = await find(s, Deal, c.deal_id)
+        data["packet"] = {
+            "status": "draft for review",
+            "case_id": key,
+            "buyer_review": b.screening.model_dump(),
+            "list_screen": screen,
+            "notice": disposition_notice(key, deal.name, serials, utc().date()),
+            "sanitization": [
+                "Identify media",
+                "Select authorized NIST SP 800-88 method",
+                "Verify execution, validate results and attach signed certificate",
+            ],
+            "diagnostics": [
+                "Run 2.25-hour DCGM diagnostic",
+                "Attach serial-linked results",
+            ],
+            "rvi": {
+                "floor": b.floor,
+                "net_proceeds": b.proceeds,
+                "shortfall": max(0, b.floor - b.proceeds),
+            },
+        }
+    result = await s.execute(
+        update(Case)
+        .where(Case.id == key, Case.step == b.expected_step)
+        .values(step=b.expected_step + 1, data=data)
+    )
+    if not result.rowcount:
+        raise HTTPException(409, "Concurrent advancement")
+    s.add(
+        Event(
+            case_id=key,
+            data={"step": b.expected_step, "actor": actor, "evidence": b.evidence},
+        )
+    )
+    return dict(step=b.expected_step + 1, **data)

@@ -1,0 +1,519 @@
+"""Verify a downloaded facility record with python -m packages.reviewer.verify FILE."""
+
+import hashlib
+import json
+import sys
+from uuid import uuid5, NAMESPACE_URL
+from pathlib import Path
+from apps.api.draws import canonical
+from apps.api.reconciliation import parse_statement, reconcile, statement_postings
+from packages.draw_policy.review import DrawRequest, evaluate, POLICY
+from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def replay_ledger(record, reviews):
+    opening = record["opening"]
+    if not opening:
+        require(
+            not record["servicing"]
+            and not record["authorizations"]
+            and record["balances"] is None,
+            "Ledger has no opening",
+        )
+        return
+    positions = {}
+    initial = set(k.casefold() for k in opening["encumbered_racks"])
+    revolving = opening.get("redraw_policy") == "revolving"
+
+    def totals():
+        reserved = sum(b[0] for b in positions.values())
+        booked = sum(b[1] for b in positions.values())
+        retired = 0 if revolving else sum(b[2] for b in positions.values())
+        all_reserved = opening["external_reserved_cents"] + reserved
+        all_booked = opening["outstanding_cents"] + booked
+        return dict(
+            ledger_reserved_cents=reserved,
+            ledger_outstanding_cents=booked,
+            total_reserved_cents=all_reserved,
+            total_outstanding_cents=all_booked,
+            retired_cents=retired,
+            available_cents=opening["commitment_cents"]
+            - all_reserved
+            - all_booked
+            - retired,
+        )
+
+    timeline = sorted(
+        [(a["recorded_at"], 0, i, a) for i, a in enumerate(record["authorizations"])]
+        + [(e["recorded_at"], 1, e["sequence"], e) for e in record["servicing"]],
+        key=lambda row: row[:3],
+    )
+    releases = record.get("opening_releases", [])
+    auths = {a["review_id"]: a for a in record["authorizations"]}
+    seen = set()
+    for release in releases:
+        key = release["rack"].casefold()
+        parent = auths.get(release["parent_review_id"], {})
+        require(
+            key in initial
+            and key not in seen
+            and parent.get("recorded_at", "~") <= release["recorded_at"]
+            and any(
+                l["rack"] == release["rack"] and l["held_cents"]
+                for l in parent.get("racks", [])
+            )
+            and release["opening_source"] == opening["source"]
+            and hashlib.sha256(release["text"].encode()).hexdigest()
+            == release["source_sha256"],
+            "Opening release evidence differs",
+        )
+        seen.add(key)
+    decided = set()
+    for _, kind, _, item in timeline:
+        before = totals()
+        if kind == 0:
+            draw = reviews[item["review_id"]]
+            require(
+                item["packet_sha256"] == draw["packet_sha256"]
+                and item["opening"] == opening,
+                "Authorization packet differs",
+            )
+            require(
+                item["available_before_cents"] == before["available_cents"]
+                and len(item["racks"]) == len(draw["racks"]),
+                "Authorization opening balance differs",
+            )
+            available = before["available_cents"]
+            applicable = sorted(
+                (r for r in releases if r["recorded_at"] <= item["recorded_at"]),
+                key=lambda r: r["rack"].casefold(),
+            )
+            require(
+                item.get("opening_releases", []) == applicable,
+                "Opening release chronology differs",
+            )
+            effective = dict(
+                opening,
+                encumbered_racks=[
+                    k
+                    for k in opening["encumbered_racks"]
+                    if k.casefold() not in {r["rack"].casefold() for r in applicable}
+                ],
+            )
+            follow = draw.get("follow_up")
+            require(item.get("follow_up") == follow, "Authorization lineage differs")
+            if follow:
+                parent = follow["parent_review_id"]
+                require(
+                    parent not in decided and item["recorded_at"] <= follow["deadline"],
+                    "Duplicate or late redecision",
+                )
+                decided.add(parent)
+            used = {k.casefold() for k in effective["encumbered_racks"]} | {
+                key[1].casefold() for key, b in positions.items() if b[0] or b[1]
+            }
+            proposed_remaining = available
+            origins = encumbrance_sources(
+                record["facility"]["id"],
+                effective,
+                {k: (b[0], b[1]) for k, b in positions.items()},
+            )
+            for call, line in zip(draw["racks"], item["racks"]):
+                amount = call["requested_cents"]
+                if draw["policy"] == POLICY:
+                    # Officer hold-all changes final allocations, but the saved policy preview used its proposed allocation order.
+                    attribution = facility_attribution(
+                        call,
+                        origins.get(call["rack"].casefold(), []),
+                        proposed_remaining,
+                    )
+                    require(
+                        all(line.get(k) == v for k, v in attribution.items()),
+                        "Authorization source attribution differs",
+                    )
+                    if not attribution["blockers"]:
+                        proposed_remaining -= amount
+                qualifies = (
+                    call["call"] == "FUND"
+                    and call["rack"].casefold() not in used
+                    and amount <= available
+                    and not item["instruction"]["hold_all"]
+                )
+                approved = amount if qualifies else 0
+                require(
+                    (
+                        line["rack"],
+                        line["order"],
+                        line["requested_cents"],
+                        line["approved_cents"],
+                        line["held_cents"],
+                    )
+                    == (
+                        call["rack"],
+                        call["order"],
+                        amount,
+                        approved,
+                        amount - approved,
+                    ),
+                    "Rack allocation differs",
+                )
+                available -= approved
+                if approved:
+                    positions[(draw["id"], call["rack"])] = [approved, 0, 0]
+            require(
+                item["available_after_cents"] == available
+                and item["approved_cents"] == before["available_cents"] - available
+                and item["held_cents"]
+                == draw["requested_cents"] - item["approved_cents"],
+                "Authorization closing balance differs",
+            )
+            continue
+        require(item["facility_before"] == before, "Receipt opening balance differs")
+        b = positions[(item["review_id"], item["rack"])]
+        fields = ("reserved_cents", "outstanding_cents", "repaid_cents")
+        require(
+            b == [item["rack_before"][k] for k in fields],
+            "Receipt opening rack differs",
+        )
+        amount = item["amount_cents"]
+        require(
+            amount > 0 and item["action"] in {"book", "release", "repay"},
+            "Unknown posting",
+        )
+        if item["action"] in ("book", "release"):
+            b[0] -= amount
+        if item["action"] == "book":
+            follow = reviews[item["review_id"]].get("follow_up")
+            require(
+                not follow or item["recorded_at"] <= follow["deadline"],
+                "Booking missed the funding deadline",
+            )
+            b[1] += amount
+        if item["action"] == "repay":
+            b[1] -= amount
+            b[2] += amount
+        require(
+            min(b) >= 0
+            and b == [item["rack_after"][k] for k in fields]
+            and item["facility_after"] == totals(),
+            "Receipt closing balance differs",
+        )
+    require(record["balances"] == totals(), "Facility balance differs")
+
+
+def verify(
+    file,
+    trusted_pubkeys=None,
+    require_quorum=False,
+    required_roles=None,
+):
+    r = file["record"]
+    require(
+        file["sha256"] == hashlib.sha256(canonical(r)).hexdigest(),
+        "Facility file digest differs",
+    )
+    require(r["format"] == "computecredit-facility/1", "Unknown file format")
+    for d in r["underwriting"]:
+        if "text" in d and "digest" in d:
+            require(
+                hashlib.sha256(d["text"].encode()).hexdigest() == d["text_sha256"],
+                "Underwriting source changed",
+            )
+    reviews = {d["id"]: d for d in r["draws"]}
+    auths = {a["review_id"]: a for a in r["authorizations"]}
+    plans = {p["parent_review_id"]: p for p in r.get("hold_plans", [])}
+    for parent, plan in plans.items():
+        original = auths.get(parent)
+        require(
+            original
+            and (
+                not original.get("follow_up")
+                or plan["deadline"] <= original["follow_up"]["deadline"]
+            )
+            and original["recorded_at"] <= plan["recorded_at"] < plan["deadline"]
+            and [a["rack"] for a in plan["assignments"]]
+            == [l["rack"] for l in original["racks"] if l["held_cents"]]
+            and all(a["owner"] and a["condition"] for a in plan["assignments"]),
+            "Hold plan differs",
+        )
+    for d in reviews.values():
+        for e in d["evidence"]:
+            start, end = e["span"]
+            require(
+                e["text"][start:end] == e["excerpt"]
+                and hashlib.sha256(e["text"].encode()).hexdigest()
+                == e["source_sha256"],
+                "Draw evidence changed",
+            )
+        req = DrawRequest(
+            reference=d["reference"],
+            as_of=d["as_of"],
+            racks=[
+                {k: line[k] for k in ("rack", "order", "requested_cents")}
+                for line in d["racks"]
+            ],
+        )
+        result = evaluate(req, d["evidence"], policy=d["policy"])
+        core = {k: v for k, v in result.items() if k != "evidence"}
+        if follow := d.get("follow_up"):
+            parent = follow["parent_review_id"]
+            plan = plans.get(parent)
+            require(
+                plan
+                and hashlib.sha256(canonical(plan)).hexdigest() == follow["plan_sha256"]
+                and follow["deadline"] == plan["deadline"]
+                and [
+                    [l[k] for k in ("rack", "order", "requested_cents")]
+                    for l in d["racks"]
+                ]
+                == [
+                    [l[k] for k in ("rack", "order", "requested_cents")]
+                    for l in auths[parent]["racks"]
+                    if l["held_cents"]
+                ],
+                "Hold plan lineage differs",
+            )
+            core["follow_up"] = follow
+        core.update(
+            deal_id=r["facility"]["id"],
+            prepared_by=d["prepared_by"],
+            evidence_ids=[e["id"] for e in result["evidence"]],
+        )
+        require(
+            hashlib.sha256(canonical(core)).hexdigest() == d["packet_sha256"],
+            "Original draw digest differs",
+        )
+        require(
+            all(
+                result[k] == d[k]
+                for k in (
+                    "policy",
+                    "racks",
+                    "fund_cents",
+                    "hold_cents",
+                    "requested_cents",
+                )
+            ),
+            "Rack decision differs",
+        )
+    replay_ledger(r, reviews)
+    receipts = {e["reference"]: e for e in r["servicing"]}
+    linked = set()
+    for s in r["statements"]:
+        require(
+            hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
+            "Statement source changed",
+        )
+        postings = statement_postings(
+            r["servicing"], s["period_start"], s["period_end"], s["through_sequence"]
+        )
+        lines = reconcile(parse_statement(s["csv_text"]), postings)
+        require(
+            lines
+            == [
+                {k: v for k, v in line.items() if k != "disposition"}
+                for line in s["lines"]
+            ],
+            "Statement reconciliation differs",
+        )
+        for line in s["lines"]:
+            disposition = line["disposition"]
+            if disposition and disposition["outcome"] == "corrected":
+                original, external = line["ledger"], line["statement"]
+                ref = line["reference"]
+                receipt_ref = "reconciliation-" + str(
+                    uuid5(NAMESPACE_URL, s["id"] + "/" + ref)
+                )
+                event = receipts.get(receipt_ref)
+                require(
+                    original
+                    and external
+                    and line["status"] == "amount_mismatch"
+                    and original["action"] == "repay"
+                    and external["amount_cents"] > original["amount_cents"]
+                    and event
+                    and receipt_ref not in linked,
+                    "Invalid repayment correction",
+                )
+                link = dict(
+                    statement_id=s["id"],
+                    source_sha256=s["source_sha256"],
+                    original_reference=ref,
+                    original_sequence=original["sequence"],
+                    csv_line=external["csv_line"],
+                    evidence=disposition["evidence"],
+                    confirmation_sha256=hashlib.sha256(
+                        disposition["confirmation_text"].encode()
+                    ).hexdigest(),
+                )
+                before = statement_postings(
+                    r["servicing"],
+                    s["period_start"],
+                    s["period_end"],
+                    event["sequence"] - 1,
+                )
+                require(
+                    event.get("correction") == link
+                    and before.get(ref) == original
+                    and event["sequence"] > s["through_sequence"]
+                    and event["recorded_at"] >= s["imported_at"]
+                    and event["action"] == "repay"
+                    and event["review_id"] == original["review_id"]
+                    and event["rack"] == original["rack"]
+                    and event["amount_cents"]
+                    == line["affected_cents"]
+                    == disposition["affected_cents"]
+                    and disposition["line_reference"] == ref
+                    and disposition["receipt_reference"] == receipt_ref
+                    and disposition["receipt_sequence"] == event["sequence"]
+                    and disposition["officer"] == event["officer"]
+                    and disposition["available_before_cents"]
+                    == event["facility_before"]["available_cents"]
+                    and disposition["available_after_cents"]
+                    == event["facility_after"]["available_cents"],
+                    "Repayment correction evidence or receipt differs",
+                )
+                linked.add(receipt_ref)
+            if disposition and disposition["case_id"]:
+                require(
+                    any(
+                        c["case_id"] == disposition["case_id"]
+                        and c["statement_exception"]["statement_id"] == s["id"]
+                        for c in r["recovery"]
+                    ),
+                    "Recovery link differs",
+                )
+    for case in r["recovery"]:
+        disposition = case.get("disposition")
+        if not disposition:
+            continue
+        command = disposition["command"]
+        require(
+            disposition["case_id"] == case["case_id"]
+            and set(command["serials"]) == {a["serial"] for a in r["collateral"]}
+            and len(command["serials"]) == len(r["collateral"])
+            and disposition["source_sha256"]
+            == hashlib.sha256(command["evidence"].encode()).hexdigest()
+            and disposition["facility_before"]["available_cents"]
+            <= disposition["facility_after"]["available_cents"]
+            and disposition["facility_after"]["total_outstanding_cents"]
+            == max(
+                0,
+                disposition["facility_before"]["total_outstanding_cents"]
+                - command["proceeds_cents"],
+            ),
+            "Recovery disposition differs",
+        )
+    require(
+        linked == {e["reference"] for e in r["servicing"] if e.get("correction")},
+        "Unlinked repayment correction",
+    )
+    from apps.api.collateral_lifecycle import evaluate_remark
+    from apps.api.draw_gate import evaluate_draw_gate
+
+    for rm in r.get("collateral_remarks", []):
+        rvi = rm.get("rvi_claim") or {}
+        replayed = evaluate_remark(
+            oracle_value_usd=rm["oracle_value_usd"],
+            oracle_manifest=rm["oracle_manifest"],
+            unit_count=rm["unit_count"],
+            outstanding_cents=rm["outstanding_cents"],
+            ltv_limit_pct=rm["ltv_limit_pct"],
+            sale_proceeds_cents=rvi.get("sale_proceeds_cents") if rm.get("rvi_claim") else None,
+            rvi_floor_cents=rvi.get("rvi_floor_cents", 0),
+            rvi_premium_cents=rvi.get("rvi_premium_cents", 0),
+            oem_warranty_active=rvi.get("oem_warranty_active", True),
+            has_index_lapse_exclusion=rvi.get("has_index_lapse_exclusion", False),
+        )
+        core = dict(
+            deal_id=rm["deal_id"],
+            reference=rm["reference"],
+            oracle_family=rm["oracle_family"],
+            sku=rm["sku"],
+            oracle_day=rm["oracle_day"],
+            **replayed,
+        )
+        require(
+            rm["oracle_family"] == "resale_ltv"
+            and hashlib.sha256(canonical(core)).hexdigest() == rm["remark_sha256"]
+            and all(rm[k] == replayed[k] for k in replayed),
+            "Collateral re-mark differs",
+        )
+    for gate in r.get("draw_gates", []):
+        replayed = evaluate_draw_gate(gate.get("critical_path"), gate["monitoring"])
+        core = dict(
+            deal_id=gate["deal_id"],
+            reference=gate["reference"],
+            critical_path=gate.get("critical_path"),
+            monitoring=gate["monitoring"],
+            **replayed,
+        )
+        require(
+            hashlib.sha256(canonical(core)).hexdigest() == gate["gate_sha256"]
+            and all(gate[k] == replayed[k] for k in replayed),
+            "Draw gate snapshot differs",
+        )
+    attestation_info = None
+    verified_attestations = []
+    quorum_info = None
+    raw_attestations = file.get("attestations")
+    if file.get("attestation") is not None or raw_attestations is not None:
+        from apps.api.security.attestation import verify_attestation
+
+        if file.get("attestation") is not None:
+            attestation_info = verify_attestation(
+                file["sha256"], file["attestation"], trusted_pubkeys=trusted_pubkeys
+            )
+        if raw_attestations is not None:
+            verified_attestations = [
+                verify_attestation(
+                    file["sha256"], att, trusted_pubkeys=trusted_pubkeys
+                )
+                for att in raw_attestations
+            ]
+        elif attestation_info is not None:
+            verified_attestations = [attestation_info]
+    elif trusted_pubkeys is not None:
+        raise ValueError("Missing Ed25519 attestation")
+
+    if require_quorum or file.get("quorum_status") == "ATTESTED_FINAL":
+        from apps.api.security.attestation import verify_quorum
+
+        att_list = (
+            raw_attestations
+            if raw_attestations is not None
+            else ([file["attestation"]] if file.get("attestation") is not None else [])
+        )
+        quorum_info = verify_quorum(
+            file["sha256"],
+            att_list,
+            required_roles=required_roles,
+            min_signers=2,
+            trusted_pubkeys=trusted_pubkeys,
+        )
+
+    return dict(
+        facility=r["facility"]["name"],
+        draws=len(reviews),
+        statements=len(r["statements"]),
+        collateral_remarks=len(r.get("collateral_remarks", [])),
+        draw_gates=len(r.get("draw_gates", [])),
+        attestation=attestation_info,
+        attestations=verified_attestations,
+        quorum_status=file.get("quorum_status"),
+        quorum=quorum_info,
+        available_cents=r["balances"]["available_cents"] if r["balances"] else None,
+    )
+
+
+if __name__ == "__main__":
+    print(
+        json.dumps(
+            verify(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))), indent=2
+        )
+    )

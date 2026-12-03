@@ -1,41 +1,68 @@
-# Platform North Star Vision: ComputeCredit OS
+# ComputeCredit OS north star
 
-> **Thesis:** Turn AI infrastructure from an opaque, bespoke, high-friction lending niche into a transparent, liquid, investment-grade asset class—just as **ISTAT + Cape Town Convention + EETCs + RVI** unlocked $100B+ in commercial aviation finance.
+A credit officer should be able to take a proposed draw, show which physical racks qualify, put a dollar amount on each exception, and hand a second officer the same evidence. The second officer should be able to reproduce the recommendation before the funding deadline.
 
----
+## The end-to-end vision
 
-## 1. The Structural Market Opportunity ("Why Now?")
-As of late 2026, AI compute financing sits at an inflection point verified across our primary research:
-- **Massive Scale, Fragmented Access:** Over **$20B+ in GPU-backed debt** and **536 non-hyperscaler GPU operators** exist across 45 countries, yet **10 operators hold 87% of disclosed equity** (`17-state-of-the-neoclouds-2026.txt`).
-- **The Missing Middle:** **174 mid-sized GPU-native operators** (11–200 staff, $10M–$99M equity raised) cannot access rated A3/Baa1 term loans (`SOFR+225`–`250 bps`), while **Moody's warns of a 2027–2029 private-credit refinancing wave** and corporate-level neocloud bonds still trade at **14.04% yields** (`newmarketpitch-ai-infrastructure-debt-boom-2026.md`).
-- **Four Broken Legacy Practices:**
-  1. *Spreadsheet Curve-Fitting:* Underwriting 5–6 year straight-line depreciation against 18–24 month silicon obsolescence.
-  2. *Blind Legal Proxies:* Mistaking colocation licenses for real-property leases, or NVIDIA capacity backstops for used-GPU resale floors.
-  3. *Manual, Siloed Diligence:* Reading 32-clause colocation MSAs, 2-layer offtake Order Forms, and line-item OEM BOMs by hand—while missing UCC-1 serial mismatches.
-  4. *Immature Settlement Benchmarks:* Relying on posted rate cards or thin 1-hour indices that revise 83% of daily prints (`arXiv:2611.20242`).
+Give a lender one credit file that follows the same facility, order, rack and dollars from the first underwriting question to final collection or disposition. At any decision date a second officer should be able to say what was known, which evidence governed, what the lender did, how much capital was exposed, and what happened afterward.
 
----
+| Decision | What the officer needs to establish | What the next officer inherits |
+| --- | --- | --- |
+| Underwrite | Which contract pays, when the customer can walk away, which assets secure the loan and who controls site access | Governing extracts, clauses, asset serials, insurance assumptions and open conditions |
+| Fund | Which racks meet the signed milestone and fit inside available capacity | Dated evidence, exact amounts approved or held, officer rationale and remaining availability |
+| Service | Which reservations became advances, which were released and which principal was repaid | Receipts linking each change to the rack and the before-and-after ledger |
+| Reconcile | Whether the lender statement agrees on reference, rack, action and cents, including entries absent from either side | The original statement, the compared postings, the exception amount and an evidenced disposition |
+| Intervene and recover | Whether a discrepancy has a documented explanation or an independently confirmed event warrants recovery | A monitoring signal, a linked case, collateral as recorded at escalation, and evidence of the recovery steps actually taken |
+| Review and learn | Whether the decision can be reproduced and how collections or realized proceeds compare to the original assumptions | A sealed file, a replayable calculation and, with permission, observed outcomes for future underwriting |
 
-## 2. The North Star: A Two-Sided AI Compute Credit & Collateral OS
-**ComputeCredit OS** is a two-sided institutional operating system connecting:
-- **Capital & Risk Side:** Private credit funds, equipment lessors, ABS structurers, RVI/CDP insurers & reinsurers, and special servicers.
-- **Operator & Infrastructure Side:** Emerging and mid-market neoclouds, enterprise AI cluster buyers, Tier-1 OEMs/VARs, colocation facilities, and pre-qualified **Backup Operators**.
+The immediate product is a credit officer's decision record. The long-term advantage would come from permissioned outcomes across facilities: how often forecast acceptance became actual acceptance, how long capacity stayed tied up, what cash was collected, and what collateral realized after costs. A simulated recovery or an indicative index supplies no realized outcome. Distribution starts with lenders that already have a draw committee and a servicing process.
 
-### Core Design Principle: 1-to-1 Mapping to the 5 Fundamental Limits
-Instead of building generic "AI dashboards," every product in **ComputeCredit OS** directly neutralizes one of the **5 Fundamental Limits** proved in our research:
+## The first financing decision
 
-| Fundamental Limit | What Breaks Without It | ComputeCredit OS Product Module |
-|---|---|---|
-| `incentive_or_proxy_gap` | Asymmetric contract clauses, hidden BOM markups, wrong-way vendor backstops | **Module 1: Deal & Clause Underwriter ("Credit Copilot")** |
-| `boundary_constraint` | Mid-life LTV inversion, thermal/liquid-cooling buyer-pool walls, non-transferable warranties | **Module 2: Actuarial Residual Band & Collateral Engine** |
-| `waiting_or_movement` | Pre-RFS substation slips breaching buyer cutoffs; post-RFS utilization falling below ~70% | **Module 3: Live Credit Radar & Schedule Telemetry** |
-| `feedback_or_delay` | 6–18 month Chapter 11 stays destroying 35–63% of principal on hardware handbacks | **Module 4: 72-Hour Default & Step-In Orchestrator ("Recovery OS")** |
-| `information` | Thin-market index manipulation (`$480` trade -> `5.7%` move), `-10.8%` restatements, missing resale comps | **Module 5: Settlement-Grade Compute Oracle & Risk-Transfer Hub** |
+Start with the portfolio team at an equipment lender or private-credit manager that already finances GPU deployments. Its analyst owns a recurring decision with a named borrower, a deadline and money at stake. The operator gets a rack-specific list of documents that would release a held amount. The committee gets a dated recommendation it can challenge and retain.
 
----
+A signed commitment can have conditions. A shipped rack can still lack power. Power can be available before the customer has accepted the cluster. The relevant question for the next draw is which of those events the signed order requires for **this rack**. This is why the first unit of review is a rack and its governing order. The longer-term unit of learning is the same rack's history through collections, re-leasing or sale.
 
-## 3. Target Outcomes (North Star Metrics)
-1. **Compress Underwriting Cycle Time:** Cut mid-market `$5M–$100M` GPU deal diligence from 8–12 weeks of bespoke legal/technical review to **<72 hours** of standardized, audit-pinned scoring.
-2. **Unlock the Missing Middle:** Enable 9-month-offtake + 18-month-RVI loans and standardized ABS pooling for the 174 mid-market operators currently priced out of institutional credit.
-3. **Shift Default Recovery from Handbacks (37–65%) to Energized Continuity (80–100%):** Pre-wire colocation step-in rights and 30-day Backup Operators at closing on 100% of covered facilities.
-4. **Eliminate Wrong-Way Vendor Risk:** Replace correlated chipmaker capacity promises with independent, settlement-grade indices and A-rated third-party RVI / Compute Default Protection.
+**Illustrative decision.** Aster requests $2 million across two racks. The executed order permits a shipment-stage draw subject to a November 30 delivery cutoff. The OEM confirms both shipments. The site forecasts November 22 for A-01 and December 9 for A-02. The customer offers to discuss an extension. Recommend funding A-01's $1.25 million and holding A-02's $750,000. An officer should be able to open the exact source behind each date, see why the email leaves the cutoff intact, and rerun the review when an executed amendment arrives. These amounts and documents are fictional.
+
+## What a decision must preserve
+
+- The facility, physical rack, governing order, requested cents, decision date and applicable funding milestone.
+- The issuer, issue date, date available, quoted passage and fingerprint of each source extract. An analyst owns the classification of a signed document and the facts transcribed from it.
+- The policy version, each check and its result, the dollars attributed to each rack, and the evidence needed to clear a hold. Missing and conflicting records stay visible.
+- The record as it was reviewed. Later information can produce a new packet. A historical packet must remain reproducible.
+- The boundary of the recommendation. Rack eligibility is one input to committee approval. An officer reconciles an opening facility statement, outstanding advances and reservations, then records the whole racks to reserve or hold against remaining capacity. Preserve the before and after balances, rationale and eligibility packet. Trace the reservation into booked principal, released capacity and repayments, with the repayment terms determining whether capacity can be drawn again. The lender verifies each posting against its servicing statement and retains responsibility for waivers, enforceability and cash movement.
+
+## How the five modules earn their place
+
+| Module | Decision it supports |
+| --- | --- |
+| Underwriting | Which signed version and milestone govern the rack, and how much of this request depends on them? |
+| Credit radar | Did shipping, site readiness, customer acceptance or payment change the original credit decision? |
+| Collateral | What could an independently supported sale recover after costs and time to disposition? Keep that estimate separate from contracted collections and replacement-customer earnings. |
+| Recovery | Before a default, can the parties demonstrate who can enter the site, keep power on, operate the rack and secure a paying customer? Record the first dependency the tabletop cannot clear. |
+| Oracle and risk transfer | Which independent observations and permissions support an appraisal, policy submission or future benchmark? Build a settlement product when counterparties will reference it and the observations support it. |
+
+Preserve the broader ambition of institutional GPU financing. Partner for appraisals, insurance and backup operation. Export the decision record into the lender's servicing system. A lender's willingness to pay for cross-party reconciliation, and each party's right to share the evidence, remain commercial hypotheses.
+
+## Measure the decision before measuring the market
+
+The initial north-star metric is **the fraction of material draw and waiver reviews for which a second officer independently reproduces the rack calls, dollar exposure and required action before the deadline**. Use all material reviews in the pilot as the denominator, including reviews with missing documents. A well-supported HOLD counts. Record elapsed time, analyst hours, false holds, missed exceptions, changes to funding conditions and borrower time spent supplying records.
+
+In days 1–30, recruit two lenders and replay a clean draw, a delay and a waiver using only records available on each historical decision date. In days 31–60, shadow a live draw, compare against the ordinary process and have a second officer review the file. In days 61–90, ask for a paid second facility, run a recovery tabletop and secure explicit rights to retain outcomes. If a servicing platform already produces the same record at comparable effort, pursue an integration. If the customer values only a one-off memo, evaluate the business as a diligence service.
+
+Over time, compare predictions with actual acceptance, collections, continuity costs and realized proceeds, with permission. Market spreads and historical recovery ranges describe context. Evidence of product impact must come from observed decisions and subsequent outcomes.
+
+## From a hold to a booked advance
+
+In the internal pilot, each held rack has an accountable owner, a release condition and a funding deadline. The officer follows the original draw to its next decision, identifies the document that cured or sustained the hold, and traces the reserved dollars into a booked advance. A secured party can release a specific rack from the opening restriction while the facility still lacks enough capacity to fund it. The deadline record must preserve both facts after subsequent evidence or repayments arrive.
+
+Measure whether a blinded reviewer can reconstruct each rack call, the governing source, the booked and held amounts, and remaining availability by a preset deadline. Score a missed citation separately from a dollar or timing error.
+
+The lender pilot must follow a confirmed exception through recovery. A statement variance should identify its source posting, trigger a case with exact collateral serials, require dual custody for a disposition, and show how verified proceeds change facility capacity. A reviewer should replay that chain from the sealed facility record without trusting the officer's narrative alone.
+
+## Evidence behind the strategy
+
+The delay and acceptance mechanism is described in [IREN's September 2026 quarterly filing](https://www.sec.gov/Archives/edgar/data/1878848/000187884826000066/iren-20260930.htm). Contract cancellability is discussed in [CoreWeave's September 2026 quarterly filing](https://www.sec.gov/Archives/edgar/data/1769628/000176962826000465/crwv-20260930.htm). The existing market includes [American Compute's GPU loan-sale services](https://www.amcompute.com/sell-gpu-loans) and [Solifi's asset-based lending software](https://www.solifi.com/asset-based-lending-software/). These sources motivate the pilot. They establish neither willingness to pay nor loss reduction.
+
+The [research ledger](../research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md) and [eight verified lab outputs](../data/exports/lab-verification-results.json) remain the reference for the broader suite. The lab scenarios are deterministic illustrations. They are not underwriting terms for an actual draw.

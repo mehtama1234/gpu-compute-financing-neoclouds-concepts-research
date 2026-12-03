@@ -1,0 +1,679 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { api, Deal, money, origin } from "./api";
+import { Chart, Metric, Pill, useError } from "./shared";
+import { CreditControls } from "./credit-controls";
+import { Button } from "./ui/button";
+type Signals = {
+  utilization: number | null;
+  breakeven: number;
+  ts: string;
+  signals: { name: string; status: string }[];
+};
+type Path = {
+  stages: { name: string; start: string; days: number }[];
+  rfs: string;
+  cutoff: string;
+  daily_carry: number;
+  late: boolean;
+};
+export function Radar({ d }: { d: Deal }) {
+  const [path, setPath] = useState<Path>(),
+    [live, setLive] = useState<Signals>(),
+    [connected, connect] = useState(false);
+  const { run, error } = useError();
+  useEffect(() => {
+    void run(async () => {
+      setPath(await api("/radar/" + d.id + "/critical-path"));
+      setLive(await api("/radar/" + d.id + "/alerts"));
+    });
+    const ws = new WebSocket(
+      origin.replace(/^http/, "ws") + "/api/v1/radar/" + d.id + "/stream",
+      sessionStorage.getItem("credit.workspace")
+        ? [
+            "computecredit",
+            "credit." + sessionStorage.getItem("credit.workspace"),
+          ]
+        : [],
+    );
+    ws.onopen = () => connect(true);
+    ws.onmessage = (e) => setLive(JSON.parse(e.data));
+    ws.onclose = () => connect(false);
+    return () => ws.close();
+  }, [d.id]);
+  const duration = path?.stages.reduce((t, s) => t + s.days, 0) || 1;
+  const start = path?.stages[0]?.start || "";
+  const cutoff =
+    (Date.parse(path?.cutoff || "") - Date.parse(start)) / 86400000;
+  const extent = Math.max(duration, cutoff || 0);
+  return (
+    <>
+      {error && <p className="error">{error}</p>}
+      <div className="metrics">
+        <Metric
+          name="Live utilization"
+          value={live?.utilization == null ? "—" : live.utilization + "%"}
+        />
+        <Metric name="Breakeven" value="69.79%" />
+        <div className="metric">
+          <span>Utilization vs. breakeven</span>
+          <div
+            className="strip"
+            style={{ position: "relative", marginTop: 14 }}
+          >
+            <i
+              style={{
+                width: (live?.utilization || 0) + "%",
+                background:
+                  (live?.utilization || 0) < 69.79 ? "#e18192" : "#73e4bd",
+              }}
+            />
+            <b
+              style={{
+                position: "absolute",
+                left: "69.79%",
+                top: 0,
+                height: 8,
+                borderLeft: "2px solid white",
+              }}
+            />
+          </div>
+          <small className="muted">55% stress · 85% high utilization</small>
+        </div>
+        <Metric
+          name="Daily negative carry"
+          value={path?.daily_carry ? money(path.daily_carry) : "—"}
+        />
+      </div>
+      <div className="grid">
+        <div className="panel">
+          <h2>Pre-RFS critical path</h2>
+          {path?.stages.map((s) => {
+            const offset = (Date.parse(s.start) - Date.parse(start)) / 86400000;
+            return (
+              <div key={s.name}>
+                <div className="row between">
+                  {s.name}
+                  <output>{s.days} days</output>
+                </div>
+                <div className="strip" style={{ position: "relative" }}>
+                  <i
+                    style={{
+                      marginLeft: (100 * offset) / extent + "%",
+                      width: (100 * s.days) / extent + "%",
+                    }}
+                  />
+                  <b
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      height: 8,
+                      left: Math.min(99.5, (100 * cutoff) / extent) + "%",
+                      borderLeft: "2px solid #edbb7f",
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+          <p>
+            Delivery cutoff {path?.cutoff} · RFS {path?.rfs}
+          </p>
+          {path?.rfs && <Pill value={path.late ? "BLOCKER" : "PASS"} />}
+        </div>
+        <div className="panel">
+          <div className="row between">
+            <h2>Early-warning signals</h2>
+            <span>{connected ? "Streaming" : "Connecting"}</span>
+          </div>
+          {live?.signals.map((s) => (
+            <div className="row between" key={s.name}>
+              {s.name}
+              <Pill value={s.status} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <CreditControls d={d} />
+    </>
+  );
+}
+type Case = {
+  case_id: string;
+  deal_id: string;
+  deadline: string;
+  trigger: string;
+  step: number;
+  steps: string[];
+  approvals: string[];
+  serials: { serial: string; ucc_serial: string }[];
+  packet?: unknown;
+  statement_exception?: {
+    reference: string;
+    source_sha256: string;
+    affected_cents: number;
+    officer: string;
+    rationale: string;
+    evidence: string;
+  };
+  collateral_at_escalation?: { serial: string }[];
+  disposition?: {
+    reference: string;
+    command: {
+      proceeds_cents: number;
+      evidence: string;
+      rationale: string;
+      serials: string[];
+    };
+    facility_before: {
+      available_cents: number;
+      total_outstanding_cents: number;
+    };
+    facility_after: {
+      available_cents: number;
+      total_outstanding_cents: number;
+    };
+    recorded_at: string;
+  };
+};
+export function Recovery({ id }: { id: string }) {
+  const [c, set] = useState<Case>(),
+    [now, tick] = useState(Date.now()),
+    [token, auth] = useState(""),
+    [evidence, proof] = useState(""),
+    [buyer, buy] = useState(""),
+    [destination, dest] = useState(""),
+    [endUse, use] = useState(""),
+    [clear, review] = useState(false),
+    [floor, cover] = useState(0),
+    [proceeds, net] = useState(0);
+  const [dispositionReference, setDispositionReference] = useState("");
+  const [dispositionRationale, setDispositionRationale] = useState("");
+  const modal = useRef<HTMLDialogElement>(null);
+  const [vaultId, setVaultId] = useState("");
+  const [revealed, setRevealed] = useState("");
+  const { run, error } = useError();
+  const base = "/recovery/" + id;
+  const refresh = async () => set(await api(base));
+  useEffect(() => {
+    void run(refresh);
+    const t = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [id]);
+  const seconds = Math.max(
+    0,
+    Math.floor((Date.parse(c?.deadline || "") - now) / 1000),
+  );
+  const action = (name: string, body: unknown) =>
+    run(async () => {
+      await api(base + "/" + name, body, token);
+      await refresh();
+      modal.current?.close();
+    });
+  return (
+    <>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {c && (
+        <>
+          <div className="metrics">
+            <Metric
+              name="72-hour SLA remaining"
+              value={[
+                Math.floor(seconds / 3600),
+                Math.floor((seconds % 3600) / 60),
+                seconds % 60,
+              ]
+                .map((x) => String(x).padStart(2, "0"))
+                .join(":")}
+            />
+            <Metric name="Workflow" value={c.trigger.replaceAll("_", " ")} />
+            <Metric
+              name="Custody approvals"
+              value={String(c.approvals.length) + " / 2"}
+            />
+          </div>
+          <div className="grid">
+            <section className="panel">
+              {c.statement_exception && (
+                <div>
+                  <h2>Originating statement exception</h2>
+                  <p>
+                    {c.statement_exception.reference} ·{" "}
+                    {(
+                      c.statement_exception.affected_cents / 100
+                    ).toLocaleString("en-US", {
+                      style: "currency",
+                      currency: "USD",
+                    })}{" "}
+                    affected
+                  </p>
+                  <p>
+                    {c.statement_exception.rationale} ·{" "}
+                    {c.statement_exception.evidence}
+                  </p>
+                  <small>
+                    Statement SHA-256 {c.statement_exception.source_sha256}
+                  </small>
+                  <p>
+                    Facility serials at escalation:{" "}
+                    {c.collateral_at_escalation
+                      ?.map((a) => a.serial)
+                      .join(", ") || "None recorded"}
+                  </p>
+                </div>
+              )}
+              {c.disposition ? (
+                <div aria-label="Recorded recovery disposition">
+                  <h2>Recorded recovery disposition</h2>
+                  <p>
+                    {c.disposition.reference} ·{" "}
+                    {money(c.disposition.command.proceeds_cents / 100)} proceeds
+                    · {c.disposition.recorded_at}
+                  </p>
+                  <p>{c.disposition.command.rationale}</p>
+                  <p>
+                    Facility availability{" "}
+                    {money(c.disposition.facility_before.available_cents / 100)}{" "}
+                    →{" "}
+                    {money(c.disposition.facility_after.available_cents / 100)}{" "}
+                    · outstanding{" "}
+                    {money(
+                      c.disposition.facility_before.total_outstanding_cents /
+                        100,
+                    )}{" "}
+                    →{" "}
+                    {money(
+                      c.disposition.facility_after.total_outstanding_cents /
+                        100,
+                    )}
+                  </p>
+                  <p>Serials: {c.disposition.command.serials.join(", ")}</p>
+                </div>
+              ) : (
+                c.step >= c.steps.length && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void action("disposition", {
+                        expected_step: c.step,
+                        reference: dispositionReference,
+                        serials: c.serials.map((a) => a.serial),
+                        proceeds_cents: Math.round(proceeds * 100),
+                        evidence,
+                        rationale: dispositionRationale,
+                      });
+                    }}
+                  >
+                    <h2>Record recovery disposition</h2>
+                    <p>
+                      Two custodian approvals are required. This records
+                      verified proceeds against every reconciled serial and
+                      shows the resulting facility capacity.
+                    </p>
+                    <label>
+                      Disposition reference{" "}
+                      <input
+                        required
+                        value={dispositionReference}
+                        onChange={(e) =>
+                          setDispositionReference(e.target.value)
+                        }
+                      />
+                    </label>
+                    <label>
+                      Proceeds USD{" "}
+                      <input
+                        required
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={proceeds}
+                        onChange={(e) => net(Number(e.target.value))}
+                      />
+                    </label>
+                    <label>
+                      Disposition rationale{" "}
+                      <textarea
+                        required
+                        value={dispositionRationale}
+                        onChange={(e) =>
+                          setDispositionRationale(e.target.value)
+                        }
+                      />
+                    </label>
+                    <Button>Record recovery disposition</Button>
+                  </form>
+                )
+              )}
+              <h2>Recovery checklist</h2>
+              {c.steps.map((s, i) => (
+                <div className="row between" key={s}>
+                  {s}
+                  <Pill
+                    value={
+                      i < c.step ? "PASS" : i === c.step ? "CURRENT" : "PENDING"
+                    }
+                  />
+                </div>
+              ))}
+              <label>
+                Custodian token{" "}
+                <input
+                  autoComplete="off"
+                  type="password"
+                  value={token}
+                  onChange={(e) => auth(e.target.value)}
+                />
+              </label>
+              <div className="row">
+                <label>
+                  Evidence reference{" "}
+                  <input
+                    value={evidence}
+                    onChange={(e) => proof(e.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="actions">
+                <Button
+                  disabled={c.step >= 4}
+                  onClick={() =>
+                    void action("advance-step", {
+                      expected_step: c.step,
+                      evidence,
+                      floor,
+                      proceeds,
+                      screening: buyer
+                        ? {
+                            buyer,
+                            destination,
+                            end_use: endUse,
+                            evidence_reference: evidence,
+                            restricted_party_match: false,
+                            unresolved_red_flags: !clear,
+                            authorization_verified: clear,
+                          }
+                        : null,
+                    })
+                  }
+                >
+                  Advance step
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => modal.current?.showModal()}
+                >
+                  Escrow approval
+                </Button>
+              </div>
+              <dialog
+                ref={modal}
+                onClose={() => {
+                  setRevealed("");
+                  auth("");
+                }}
+              >
+                <h2>Dual-custody escrow</h2>
+                <p>Each custodian approves with their own credential.</p>
+                <label>
+                  Operator vault ID{" "}
+                  <input
+                    value={vaultId}
+                    onChange={(e) => setVaultId(e.target.value)}
+                  />
+                </label>
+                <Button
+                  variant="secondary"
+                  disabled={c.approvals.length < 2 || !vaultId || !token}
+                  onClick={() =>
+                    void run(async () => {
+                      const headers: Record<string, string> = {
+                        Authorization: "Bearer " + token,
+                      };
+                      const workspace =
+                        sessionStorage.getItem("credit.workspace");
+                      if (workspace) headers["X-Workspace-Token"] = workspace;
+                      const response = await fetch(
+                        origin +
+                          "/api/v1" +
+                          base +
+                          "/release/" +
+                          encodeURIComponent(vaultId),
+                        { method: "POST", headers, cache: "no-store" },
+                      );
+                      if (!response.ok)
+                        throw Error((await response.json()).detail);
+                      setRevealed(await response.text());
+                    })
+                  }
+                >
+                  Release to designated operator
+                </Button>
+                {revealed && (
+                  <div>
+                    <label>
+                      Released credential{" "}
+                      <input
+                        type="password"
+                        value={revealed}
+                        readOnly
+                        autoComplete="off"
+                      />
+                    </label>
+                    <p>Closing this dialog clears the credential.</p>
+                  </div>
+                )}
+                <div className="row">
+                  <Button onClick={() => void action("approve-escrow", {})}>
+                    Record approval
+                  </Button>
+                  <button onClick={() => modal.current?.close()}>Close</button>
+                </div>
+              </dialog>
+            </section>
+            <section className="panel">
+              <h2>UCC-1 serial reconciliation</h2>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Asset serial</th>
+                    <th>Filed serial</th>
+                    <th>Match</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.serials.map((a) => (
+                    <tr key={a.serial}>
+                      <td>{a.serial}</td>
+                      <td>{a.ucc_serial}</td>
+                      <td>
+                        <Pill
+                          value={a.serial === a.ucc_serial ? "PASS" : "BLOCKER"}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <h3>Buyer screening & RVI claim</h3>
+              <div className="row">
+                {[
+                  ["Buyer", buyer, buy],
+                  ["Destination", destination, dest],
+                  ["End use", endUse, use],
+                ].map(([name, v, fn]) => (
+                  <label key={String(name)}>
+                    {String(name)}{" "}
+                    <input
+                      value={String(v)}
+                      onChange={(e) =>
+                        (fn as (s: string) => void)(e.target.value)
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={clear}
+                  onChange={(e) => review(e.target.checked)}
+                />{" "}
+                Reviewed authorization, party screening and end use
+              </label>
+              <div className="row">
+                <label>
+                  RVI floor{" "}
+                  <input
+                    type="number"
+                    min="0"
+                    value={floor}
+                    onChange={(e) => cover(+e.target.value)}
+                  />
+                </label>
+                <label>
+                  Net proceeds{" "}
+                  <input
+                    type="number"
+                    min="0"
+                    value={proceeds}
+                    onChange={(e) => net(+e.target.value)}
+                  />
+                </label>
+              </div>
+              <p>Claim shortfall · {money(Math.max(0, floor - proceeds))}</p>
+              {!!c.packet && <pre>{JSON.stringify(c.packet, null, 2)}</pre>}
+            </section>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+type Tick = {
+  day: string;
+  value: number;
+  max_share_pct: number;
+  participants: number;
+};
+export function Oracle({ d }: { d: Deal }) {
+  const [rental, rent] = useState<Tick[]>([]),
+    [resale, sell] = useState<Tick[]>([]),
+    [product, select] = useState("RVI"),
+    [limit, setLimit] = useState(d.principal),
+    [tria, setTria] = useState(false),
+    [quote, setQuote] = useState("");
+  const { run, error } = useError();
+  useEffect(() => {
+    void run(async () => {
+      const [a, b] = await Promise.all(
+        ["rental_dscr", "resale_ltv"].map((f) =>
+          api("/oracle/indices/" + f + "/H100"),
+        ),
+      );
+      rent(a);
+      sell(b);
+    });
+  }, []);
+  const days = Array.from(
+    new Set([...rental, ...resale].map((t) => t.day)),
+  ).sort();
+  function normalized(ticks: Tick[], day: string) {
+    const tick = ticks.find((t) => t.day === day);
+    return tick && ticks[0] ? (100 * tick.value) / ticks[0].value : null;
+  }
+  const rows = days.map((day) => ({
+    day,
+    rental: normalized(rental, day),
+    resale: normalized(resale, day),
+  }));
+  return (
+    <>
+      {error && <p className="error">{error}</p>}
+      <div className="metrics">
+        <Metric
+          name="Rental · USD/GPU-hour"
+          value={rental.at(-1)?.value.toFixed(2) || "—"}
+        />
+        <Metric
+          name="Resale · USD/unit"
+          value={resale.length ? money(resale.at(-1)!.value) : "—"}
+        />
+        <Metric
+          name="Max participant share"
+          value={(rental.at(-1)?.max_share_pct || 0) + "%"}
+        />
+      </div>
+      <div className="grid">
+        <section className="panel">
+          <h2>Rental & resale divergence</h2>
+          <p>H100 · first observation = 100 · simulated prints</p>
+          <Chart rows={rows} keys={["rental", "resale"]} x="day" />
+          <p>
+            {rental.at(-1)?.participants || 0} rental participants · 3-day VWAP
+            · first print locked
+          </p>
+        </section>
+        <section className="panel">
+          <h2>Risk-transfer submission</h2>
+          <div className="row">
+            <label>
+              Product{" "}
+              <select value={product} onChange={(e) => select(e.target.value)}>
+                {["RVI", "Compute Default Protection", "All-Risk EDP"].map(
+                  (x) => (
+                    <option key={x}>{x}</option>
+                  ),
+                )}
+              </select>
+            </label>
+          </div>
+          <label>
+            Coverage limit ($){" "}
+            <input
+              type="number"
+              value={limit}
+              onChange={(e) => setLimit(+e.target.value)}
+            />
+          </label>
+          <div className="row">
+            <label>
+              <input
+                type="checkbox"
+                checked={tria}
+                onChange={(e) => setTria(e.target.checked)}
+              />{" "}
+              TRIA included
+            </label>
+          </div>
+          <Button
+            onClick={() =>
+              void run(async () =>
+                setQuote(
+                  JSON.stringify(
+                    await api("/oracle/risk-transfer/quote", {
+                      deal_id: d.id,
+                      product,
+                      limit,
+                      insured_value: d.principal,
+                      tria,
+                    }),
+                    null,
+                    2,
+                  ),
+                ),
+              )
+            }
+          >
+            Build submission
+          </Button>
+          {quote && <pre className="scroll">{quote}</pre>}
+        </section>
+      </div>
+    </>
+  );
+}

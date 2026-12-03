@@ -1,0 +1,376 @@
+"""Facility opening balances and transactionally serialized whole-rack reservations."""
+
+from datetime import date, datetime
+from hashlib import sha256
+from typing import Annotated, Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import Field, model_validator
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from .db import db, Deal, FacilityOpening, DrawAuthorization, DrawReview, utc
+from .draws import canonical
+from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
+from packages.draw_policy.review import POLICY
+from .schema import RequestModel
+from .db import ServicingEvent, OpeningRelease
+from .servicing import Posting, ledger, redraw_policy, movement
+
+router = APIRouter(prefix="/deals/{deal_id}")
+Money = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
+Rack = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class Opening(RequestModel):
+    redraw_policy: Literal["revolving", "non_revolving"] = "non_revolving"
+    as_of: date
+    commitment_cents: Money
+    outstanding_cents: Money
+    external_reserved_cents: Money
+    encumbered_racks: list[Rack] = Field(max_length=10000)
+    source: str = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_position(self):
+        if (
+            self.outstanding_cents + self.external_reserved_cents
+            > self.commitment_cents
+        ):
+            raise ValueError("Opening obligations exceed this facility commitment")
+        if self.as_of > utc().date():
+            raise ValueError("Opening date must be today or earlier")
+        return self
+
+
+class Instruction(RequestModel):
+    preview_hash: str = Field(pattern="^[0-9a-f]{64}$")
+    hold_all: bool = False
+    rationale: str = Field(min_length=1, max_length=2000)
+
+
+def identity(request):
+    return getattr(request.state, "actor", "local officer")
+
+
+async def lock_deal(s, deal_id):
+    # First statement takes the SQLite writer lock / PostgreSQL deal-row lock.
+    result = await s.execute(
+        update(Deal).where(Deal.id == deal_id).values(name=Deal.name)
+    )
+    if not result.rowcount:
+        raise HTTPException(404, "Facility not found")
+
+
+async def seed_opening(s, deal_id):
+    if not await s.get(FacilityOpening, deal_id):
+        s.add(
+            FacilityOpening(
+                id=deal_id,
+                data=dict(
+                    as_of="2026-11-20",
+                    redraw_policy="revolving",
+                    commitment_cents=500000000,
+                    outstanding_cents=300000000,
+                    external_reserved_cents=50000000,
+                    encumbered_racks=["A-00"],
+                    source="Simulated Aster draw sublimit and servicing statement, November 20",
+                    recorded_by="demo fixture",
+                ),
+            )
+        )
+
+
+@router.post("/facility-opening", status_code=201)
+async def open_facility(
+    deal_id: str, body: Opening, request: Request, s: AsyncSession = Depends(db)
+):
+    await lock_deal(s, deal_id)
+    data = body.model_dump(mode="json")
+    existing = await s.get(FacilityOpening, deal_id)
+    if existing:
+        previous = {"redraw_policy": "non_revolving", **existing.data}
+        if all(previous[k] == v for k, v in data.items()):
+            return existing.data
+        raise HTTPException(409, "The facility already has an opening position")
+    data["recorded_by"] = identity(request)
+    s.add(FacilityOpening(id=deal_id, data=data))
+    return data
+
+
+async def review_context(s, deal_id, review_id):
+    review = await s.get(DrawReview, review_id)
+    if not review or review.deal_id != deal_id:
+        raise HTTPException(404, "Draw review not found for this deal")
+    return review
+
+
+async def preview(s, deal_id, review):
+    opening = await s.get(FacilityOpening, deal_id)
+    if opening is None:
+        return {"status": "unconfigured"}
+    base = opening.data
+    positions, _, balance, _ = await ledger(s, deal_id, base)
+    release_rows = list(
+        await s.scalars(
+            select(OpeningRelease)
+            .where(OpeningRelease.deal_id == deal_id)
+            .order_by(OpeningRelease.rack_key)
+        )
+    )
+    released = {r.rack_key for r in release_rows}
+    effective = dict(
+        base,
+        encumbered_racks=[
+            r for r in base["encumbered_racks"] if r.casefold() not in released
+        ],
+    )
+    used = encumbrance_sources(
+        deal_id,
+        effective,
+        {
+            key: (p["reserved_cents"], p["outstanding_cents"])
+            for key, p in positions.items()
+        },
+    )
+    before = balance["available_cents"]
+    remaining = before
+    from .db import DrawGateSnapshot
+
+    gate_rows = list(
+        await s.scalars(
+            select(DrawGateSnapshot).where(DrawGateSnapshot.deal_id == deal_id)
+        )
+    )
+    latest_gate = (
+        max(gate_rows, key=lambda g: (g.data["recorded_at"], g.id)).data
+        if gate_rows
+        else None
+    )
+    gate_hold_reason = (
+        "Telemetry draw gate hold: " + " ".join(latest_gate["reasons"])
+        if latest_gate and latest_gate.get("gate_call") == "HOLD"
+        else ""
+    )
+    lines = []
+    for line in review.data["racks"]:
+        amount = line["requested_cents"]
+        if line["call"] != "FUND":
+            reason = "Eligibility hold: " + next(
+                c["reason"] for c in line["checks"] if not c["passed"]
+            )
+        elif gate_hold_reason:
+            reason = gate_hold_reason
+        elif line["rack"].casefold() in used:
+            reason = "Rack already encumbered by the opening ledger or a recorded reservation."
+        elif amount > remaining:
+            reason = "Insufficient availability for this whole rack."
+        else:
+            reason = ""
+        attribution = (
+            facility_attribution(line, used.get(line["rack"].casefold(), []), remaining)
+            if review.data["policy"] == POLICY
+            else {}
+        )
+        approved = 0 if reason else amount
+        remaining -= approved
+        lines.append(
+            dict(
+                rack=line["rack"],
+                **attribution,
+                order=line["order"],
+                requested_cents=amount,
+                approved_cents=approved,
+                held_cents=amount - approved,
+                reason=reason or "Eligible and within facility availability.",
+            )
+        )
+    p = dict(
+        status="preview",
+        deal_id=deal_id,
+        review_id=review.id,
+        packet_sha256=review.data["packet_sha256"],
+        eligibility_as_of=review.data["as_of"],
+        opening=base,
+        prior_reserved_cents=balance["ledger_reserved_cents"],
+        booked_ledger_cents=balance["ledger_outstanding_cents"],
+        retired_cents=balance["retired_cents"],
+        available_before_cents=before,
+        available_after_cents=remaining,
+        approved_cents=before - remaining,
+        held_cents=review.data["requested_cents"] - (before - remaining),
+        racks=lines,
+    )
+    if review.data.get("follow_up"):
+        p["follow_up"] = review.data["follow_up"]
+    if release_rows:
+        p["opening_releases"] = [r.data for r in release_rows]
+    p["preview_hash"] = sha256(canonical(p)).hexdigest()
+    return p
+
+
+@router.get("/draws/{review_id}/authorization")
+async def get_decision(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
+    review = await review_context(s, deal_id, review_id)
+    saved = await s.get(DrawAuthorization, review_id)
+    return saved.data if saved else await preview(s, deal_id, review)
+
+
+@router.post("/draws/{review_id}/authorization")
+async def authorize(
+    deal_id: str,
+    review_id: str,
+    body: Instruction,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    await lock_deal(s, deal_id)
+    review = await review_context(s, deal_id, review_id)
+    saved = await s.get(DrawAuthorization, review_id)
+    command = body.model_dump()
+    actor = identity(request)
+    if saved:
+        if saved.data["instruction"] == command and saved.data["officer"] == actor:
+            return saved.data
+        raise HTTPException(
+            409, "This review already has a recorded decision. Reload to inspect it."
+        )
+    follow = review.data.get("follow_up")
+    if follow:
+        prior = await s.scalars(
+            select(DrawAuthorization).where(DrawAuthorization.deal_id == deal_id)
+        )
+        for auth in prior:
+            if (
+                auth.data.get("follow_up", {}).get("parent_review_id")
+                == follow["parent_review_id"]
+            ):
+                raise HTTPException(
+                    409, "This hold plan already has a recorded redecision"
+                )
+    p = await preview(s, deal_id, review)
+    if p.get("preview_hash") != body.preview_hash:
+        raise HTTPException(
+            409, "Facility availability changed. Reload the preview before deciding."
+        )
+    if body.hold_all:
+        for line in p["racks"]:
+            if line["approved_cents"]:
+                line.update(
+                    approved_cents=0,
+                    held_cents=line["requested_cents"],
+                    reason="Officer hold: " + body.rationale,
+                )
+        p.update(
+            approved_cents=0,
+            held_cents=review.data["requested_cents"],
+            available_after_cents=p["available_before_cents"],
+        )
+    recorded_at = utc()
+    if follow and recorded_at > datetime.fromisoformat(follow["deadline"]):
+        raise HTTPException(
+            409, "Funding deadline passed. Open a new funding decision."
+        )
+    p.update(
+        status="recorded",
+        instruction=command,
+        officer=actor,
+        recorded_at=recorded_at.isoformat(),
+    )
+    s.add(DrawAuthorization(id=review_id, deal_id=deal_id, data=p))
+    return p
+
+
+async def servicing_state(s, deal_id, review_id):
+    saved = await s.get(DrawAuthorization, review_id)
+    if not saved or saved.deal_id != deal_id:
+        raise HTTPException(404, "Recorded authorization not found for this facility")
+    opening = await s.get(FacilityOpening, deal_id)
+    positions, events, balance, version = await ledger(s, deal_id, opening.data)
+    return dict(
+        review_id=review_id,
+        redraw_policy=redraw_policy(opening.data),
+        version=version,
+        facility=balance,
+        racks=[
+            positions[(review_id, line["rack"])]
+            for line in saved.data["racks"]
+            if line["approved_cents"]
+        ],
+        history=[e for e in events if e["review_id"] == review_id],
+        last_sequence=len(events),
+    )
+
+
+@router.get("/draws/{review_id}/servicing")
+async def servicing(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
+    return await servicing_state(s, deal_id, review_id)
+
+
+@router.post("/draws/{review_id}/servicing")
+async def post_servicing(
+    deal_id: str,
+    review_id: str,
+    body: Posting,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    await lock_deal(s, deal_id)
+    state = await servicing_state(s, deal_id, review_id)
+    return await append_posting(s, deal_id, review_id, body, identity(request), state)
+
+
+async def append_posting(s, deal_id, review_id, body, actor, state, correction=None):
+    """Append under the caller's deal lock using the locked servicing snapshot."""
+    existing = await s.scalar(
+        select(ServicingEvent).where(
+            ServicingEvent.deal_id == deal_id,
+            ServicingEvent.reference == body.reference,
+        )
+    )
+    command = body.model_dump(exclude={"version"})
+    if existing:
+        if (
+            existing.review_id == review_id
+            and existing.data.get("correction") == correction
+            and existing.data["command"] == command
+            and existing.data["officer"] == actor
+        ):
+            return existing.data
+        raise HTTPException(
+            409, "Posting reference already used for another instruction."
+        )
+    if body.version != state["version"]:
+        raise HTTPException(409, "Ledger changed. Refresh the balances before posting.")
+    rack = next((r for r in state["racks"] if r["rack"] == body.rack), None)
+    if not rack:
+        raise HTTPException(422, "Select a rack reserved under this authorization.")
+    after, balances = movement(body, rack, state["facility"], state["redraw_policy"])
+    saved = await s.get(DrawAuthorization, review_id)
+    follow = saved.data.get("follow_up")
+    recorded_at = utc()
+    if (
+        body.action == "book"
+        and follow
+        and recorded_at > datetime.fromisoformat(follow["deadline"])
+    ):
+        raise HTTPException(409, "The booking deadline has passed")
+    event = dict(
+        **command,
+        command=command,
+        review_id=review_id,
+        officer=actor,
+        recorded_at=recorded_at.isoformat(),
+        sequence=state["last_sequence"] + 1,
+        redraw_policy=state["redraw_policy"],
+        rack_before=rack,
+        rack_after=after,
+        facility_before=state["facility"],
+        facility_after=balances,
+    )
+    if correction:
+        event["correction"] = correction
+    s.add(
+        ServicingEvent(
+            deal_id=deal_id, review_id=review_id, reference=body.reference, data=event
+        )
+    )
+    return event

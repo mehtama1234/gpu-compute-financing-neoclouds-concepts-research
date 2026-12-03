@@ -1,0 +1,154 @@
+# ComputeCredit OS
+
+An institutional credit terminal for GPU-backed financing. The five workspaces share deal identifiers, source-document hashes, collateral records and recovery cases. The quantitative kernel reproduces all eight research labs at commit `b4e970f815b1caf790cf1b6ed68ea7aa0f297c44`.
+
+## Start with Docker
+
+Run these commands from `computecredit-os/` in the research checkout. The Compose profile uses PostgreSQL 16, Redis, an async FastAPI service and Next.js 15. Generate a URL-safe database password once and keep it in the checkout-local, ignored `.env`.
+
+```sh
+# First launch in a fresh checkout
+python -c "from pathlib import Path; import secrets; p=Path('.env'); p.open('x').write('POSTGRES_PASSWORD='+secrets.token_hex(32)+'\n')"
+docker compose up -d --build
+docker compose exec api python -m apps.api.seed
+```
+
+Open **http://localhost:3000** for the terminal and **http://localhost:8000/docs** for OpenAPI. If the API container is still migrating when the seed command runs, wait for `http://localhost:8000/health` to return 200 and repeat the seed. The seed reuses stable deal IDs. `make dev` and `make seed` wrap the Compose commands.
+
+## Local startup
+
+Use Python 3.12, Node 22 and npm. From this directory, create and activate a virtual environment, then run the following commands. On Windows activate with `.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`.
+
+```sh
+python -m venv .venv
+# Activate the environment before the next command
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m apps.api.seed
+python -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal at the same project root:
+
+```sh
+npm --prefix apps/web ci
+npm --prefix apps/web run build
+npm --prefix apps/web start
+```
+
+The local default is a SQLite file. To run PostgreSQL locally, set `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST:5432/DATABASE` before migration, seeding and API startup. `WEB_ORIGINS` is a comma-separated list of permitted web origins. Set `NEXT_PUBLIC_API_URL` before building the browser bundle if the API origin changes. The optional TimescaleDB conversion script is in `migrations/optional_timescale.sql`.
+
+## Workspaces
+
+| Workspace | How to exercise it |
+| --- | --- |
+| Deal room | Select a deal, upload an offtake or colocation text file or text PDF, then click a finding to highlight its evidence. The absence of a required clause produces an empty span. Upload a BOM as a JSON array or delimited table with item, invoice, fair and warranty_transferable fields. Recalculate five capital structures under a cancellation scenario. |
+| Collateral | Choose SKU, OEM tier, rack kW and first shipment date. Change technology age to move along the curve. Import a JSON array with sku, oem_tier, rack_kw, technology_months, cleared_usd and source for each comparable. The three bands use the inclusive quartiles of matched sales. Fewer than three comparable observations leaves a gap. |
+| Radar | Select Cinder to see a 45-day substation slip and days-to-pay drift. The WebSocket sends the latest committed reading. An authenticated collector can POST fresh readings to the deal's telemetry endpoint. |
+| Recovery | Select a seeded case or trigger one through the API. Advance using the expected current step and an evidence reference. Two distinct custodians approve the borrower-default release. A separate designated operator receives the one-time release. The branches produce draft equipment-damage, default-protection or liquidation claim packets. |
+| Oracle | Compare hourly rental and hardware resale series, normalized to their own first observation. Submit a three-day trade window for one family and SKU. Ten independent participants, at least 100 volume units and trades on at least two dates are application policy defaults. Each final VWAP weight is capped at 10%. PostgreSQL and SQLite reject updates and deletes of locked prints. |
+
+## Data and operating assumptions
+
+The ledger at `../research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md` supplies the benchmark references shown for each deal. The three borrowers are fictional scenarios. Seeded invoices, serials, telemetry and cleared trades are simulations. Use a separate database for live operations. The initial collateral chart uses the lab02 decay scenario with explicitly simulated dispersion. Import arm's-length observations to value a real portfolio. The application does not include the underlying 76,775-transaction commercial dataset.
+
+The clause catalog implements 32 colocation and 12 offtake deterministic review checks grounded in the repository's contract materials. PDF spans are offsets into extracted Unicode text. Scanned image-only PDFs require OCR upstream. Credit structures and RVI floors are scenario calculations. Quotes are underwriting submissions with supporting records. The recovery state machine uses database transactions, expected-step checks and an append-only event log. The live radar reads committed database observations on a two-second interval.
+
+## Authenticated deployment
+
+Set `COMPUTECREDIT_MODE=production` and `WORKSPACE_TOKEN_HASHES` to a JSON object mapping SHA-256 hex token digests to `reader`, `analyst`, `officer`, `settlement` or `admin`. Supply the individual URL-safe token to the workspace sign-in form, or use the `X-Workspace-Token` header. A settlement identity can submit oracle prints. Analysts run underwriting and recovery workflows. Keep production traffic behind TLS and use separate database roles for migrations and application traffic.
+
+Escrow requires a configured AWS KMS symmetric key in `KMS_KEY_ID` and a workload identity with `kms:GenerateDataKey` and `kms:Decrypt` permissions scoped to that key. Set `CUSTODIANS` in a secret manager as a JSON object mapping distinct custodian and operator identities to their bearer tokens. Production privileged requests carry both workspace and custodian credentials. Provision each vault item via `POST /api/v1/recovery/{deal_id}/vault` with a designated operator. The application stores a wrapped data key and AES-GCM ciphertext bound to the deal. The one-time release is recorded transactionally and delivered with `Cache-Control: no-store`.
+
+For buyer screening, set `CSL_SNAPSHOT` to a protected file path and run `python -m apps.api.security.screening_list` to fetch the official ITA feed. Refresh within 24 hours. Missing, invalid or stale snapshots and name or alias matches put the case on hold. Document review of the buyer, destination, authorization and end use. The generated commercial disposition notice contains a proposed date and fields for secured-party review before service. Sanitization and DCGM artifacts are checklists that require operator evidence. [ITA Consolidated Screening List](https://www.trade.gov/consolidated-screening-list) · [NIST SP 800-88 Rev. 2](https://csrc.nist.gov/pubs/sp/800/88/r2/final)
+
+## Verification
+
+```sh
+python -m pytest tests/test_quant_golden.py tests/test_index_manipulation.py tests/test_escrow_audit.py
+python -m pytest
+npm --prefix apps/web run typecheck
+npm --prefix apps/web run build
+```
+
+The default Python suite creates a disposable SQLite database. Set `TEST_DATABASE_URL` to an **empty, dedicated test database** to exercise migrations, uniqueness, foreign keys, audit immutability, and the same API operations on PostgreSQL. The escrow tests use an isolated key-service double and real AES-GCM. Browser acceptance checks use a running seeded stack:
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser_smoke.py
+```
+
+Use `BROWSER_EXECUTABLE` for an existing Chromium-family browser. `CREDIT_WEB` and `CREDIT_API` override the smoke-test origins.
+
+### Recorded verification on December 2, 2026
+
+| Check | Result |
+| --- | --- |
+| Golden lab outputs | All 8 complete result objects matched the pinned JSON export exactly. |
+| Requested golden, index and escrow test files | 12 passed. |
+| Full API and model suite | 21 passed on SQLite and 21 passed on PostgreSQL 16.16. Each run reported one upstream Starlette test-client deprecation warning. |
+| Browser smoke | The portfolio and all five module pages rendered. The smoke exercised a live WebSocket, clause-room simulation, the escrow dialog and a risk-transfer submission. |
+| Official screening feed | Downloaded all 26,337 records reported by the ITA snapshot and exercised the buyer-name check. |
+| Compose | Configuration validated. Docker Desktop failed to start on the verification host. The live test used native PostgreSQL, Uvicorn and Next.js. |
+
+The checked-in GitHub Actions workflow repeats the Python suites, TypeScript check, optimized build and browser smoke on Linux.
+## Rack draw review
+
+Open **Aster → Draw review** in the seeded workspace. Draw 04 requests $2 million. Rack A-01 qualifies for $1.25 million under its shipment milestone. Rack A-02 accounts for the $750,000 hold because its site forecast misses the executed cutoff. Select a rack and expand a source to inspect the issuer, dates and highlighted passage. **Export evidence packet** downloads the decision and its supporting extracts as JSON.
+
+Use **New draw** to enter a draw reference, decision date and requested USD per rack and order. **Add evidence** records an analyst-attested extract, its issuer, document type, issue and availability dates, and the relevant milestone or cutoff date. The source hash covers the submitted UTF-8 text. The system relies on the analyst to verify authenticity and the recorded facts against the original document.
+
+Choose **Re-evaluate these racks** after new evidence arrives. The decision uses only evidence recorded for the same deal, rack and order with an availability date on or before the selected date. Availability is analyst-supplied for historical replay. Each saved packet pins the policy version, reviewer identity and evidence used. Prior packets remain accessible through **Saved review**. FUND and HOLD are whole-rack policy recommendations. A credit officer retains approval authority and disbursement takes place outside this workflow.
+
+The API exposes `POST /api/v1/deals/{id}/draw-evidence`, `GET|POST /api/v1/deals/{id}/draws` and `GET /api/v1/deals/{id}/draws/{review_id}`. API amounts are integer USD cents.
+### Facility authorization
+
+In **Draw review → Facility authorization**, Aster opens with a $5 million draw sublimit, $3 million outstanding and $500,000 in existing reservations. That leaves $1.5 million available. Recording the proposed $1.25 million A-01 reservation leaves $250,000. The $750,000 A-02 eligibility hold consumes no capacity.
+
+For a new facility, enter its opening servicing statement, commitment, outstanding advances, external reservations and previously encumbered rack IDs. Select a saved eligibility packet, verify its date and sources, inspect the facility calculation and enter a rationale. Choose the displayed allocation or hold the entire draw. Only officer and admin identities can save an opening position or authorization in production.
+
+The preview considers racks in the order submitted. Each eligible rack receives its full requested amount when it fits the remaining balance and has no prior encumbrance. A rack that cannot fit stays on hold and later smaller racks can qualify. Each recorded decision preserves the opening statement reference, previous reservations, before and after balances, rack allocations, officer identity, rationale and eligibility packet fingerprint. Concurrent requests serialize per deal. Refresh a stale preview before authorizing. An identical retry by the same officer returns the saved decision.
+
+Use `POST /api/v1/deals/{id}/facility-opening` to initialize the ledger. Read `GET /api/v1/deals/{id}/draws/{review_id}/authorization` for the preview or saved authorization. POST to the same authorization URL with its `preview_hash`, `hold_all` and `rationale` to record it. API amounts are integer USD cents.
+
+### Service a rack reservation
+
+Open **Rack servicing ledger** beneath a recorded authorization. Select the rack and action, enter an amount and a unique statement-line reference, inspect the projected available capacity, then post. The receipt freezes the officer, timestamp, reference, and rack and facility balances before and after. The original authorization remains available above the live ledger.
+
+| Aster A-01 transaction | Rack reserved | Rack principal outstanding | Facility available |
+| --- | ---: | ---: | ---: |
+| Original reservation | $1,250,000 | $0 | $250,000 |
+| Book a $1,000,000 advance | $250,000 | $1,000,000 | $250,000 |
+| Release the remaining $250,000 | $0 | $1,000,000 | $500,000 |
+| Record $400,000 in principal repayments | $0 | $600,000 | $900,000 |
+
+A newly seeded Aster facility is revolving. Repayment restores availability on revolving facilities. On non-revolving facilities it retires capacity, so the same last transaction leaves $500,000 available. Facilities opened before repayment terms were recorded use the conservative non-revolving treatment. Use the effective opening commitment net of previously retired capacity. The opening statement, prior external encumbrances and terms remain officer-attested.
+
+GET the draw's **/servicing** endpoint for the current version, facility balances, racks and receipt history. POST to the same endpoint with the version, rack, action (book, release or repay), amount_cents and reference. Posting references are unique per facility. An identical retry by the same officer returns the original receipt. Refresh after a stale version conflict. A rack can qualify for a new reservation once its prior reservation and booked principal both reach zero.
+
+The ledger services reservations recorded here. External opening balances, amendments, accrued interest and cash transfers stay in the lender's servicing system. Reconcile each posted line with that system.
+
+### Reconcile and independently review a facility
+
+In **Draw review → Statement reconciliation**, import the lender's UTF-8 CSV or paste its text. Required columns are reference, rack, action and amount_cents, in that order. The date range covers every ledger posting recorded during the inclusive UTC days. Each reference must be unique on the statement. A header-only statement is valid. Use a distinct reference for a revised statement. Each import preserves its own comparison as of import time.
+
+For a repayment that the ledger understated, select the cash reference and choose **Post confirmed repayment difference**. Enter the cash confirmation and its reference. The officer posts only the difference to the original rack and authorization. Revolving facilities restore that much availability. Non-revolving facilities retire the repaid principal. The original statement retains its variance, and the corrective receipt shows the before-and-after balances. A fresh comparison attributes corrective receipts to the original lender reference and statement period. The sealed facility file retains both entries and their evidence.
+
+Recovery disposition closes the loop after an exception. Two custodian approvals and an exact serial set are required before verified proceeds are recorded. The disposition preserves the originating exception, evidence hash, serials and before-and-after facility capacity. Its idempotent reference prevents the proceeds from being credited twice, and the sealed-file verifier replays the capacity calculation.
+
+A matched line agrees on reference, rack, action and cents. An amount difference shows its absolute variance. A missing entry shows the full amount. A rack or action mismatch shows the larger of the two amounts for investigation. These figures measure the scope of an exception, not a realized loss. Statements covering overlapping periods can include the same underlying transaction.
+
+Inspect the source, ledger sequence and dollar impact. Document an explanation or enter an independently confirmed recovery trigger, rationale and supporting evidence. Escalation opens a linked recovery case in the same transaction and preserves the facility collateral list. Dispositions do not change principal or available capacity. Monitor open exceptions and active escalations in Credit radar.
+
+In **Independent facility review**, seal and download a JSON file. A second officer with workspace read access can download the same saved file. From the application directory, run **python -m packages.reviewer.verify PATH_TO_FILE** in the project environment. For uploaded PDFs and text files, the file retains the original upload digest plus a separate extract digest. Verify the upload digest against the original in the lender’s document store. The verifier checks the included text hashes, rack eligibility, ledger balances, statement comparisons and recovery links. Compare the SHA-256 to the value published by the trusted workspace. A file digest alone does not establish document authenticity.
+
+**Worked journey.** After booking $1 million, releasing $250,000 and repaying $400,000 on simulated Aster A-01, import the three matching references with the lender repayment shown as $399,900. Review the $100 difference and attach the servicer's explanation. Escalate only when the officer has separately confirmed a supported default or damage event. The browser regression uses fictional default evidence to exercise the case handoff and verifies the sealed file after download.
+
+The pilot still needs real lender statements, consent to retain outcomes, a second officer's timed replay and a comparison with the lender's normal process. CI demonstrates reproducibility on synthetic inputs.
+
+### Conflicting source claims
+
+New rack-draw/2 packets pair the governing evidence with competing dated claims, the precedence rule and both extracts. Equal-date contradictions that the policy cannot resolve show no governing source. The rack amount and decision are shown once; several conflicts or holds can apply to the same dollars.
+
+In **Add evidence**, choose **Borrower schedule reporting rack free** only for an affirmative borrower claim that the identified rack is unencumbered. A new draw pins the claim. During facility authorization, an opening encumbrance or an active reservation/advance takes precedence; inspect the named statement or reservation, the borrower extract and all policy blockers. Releasing a reservation or repaying principal flows through the servicing ledger. The independent verifier reconstructs active encumbrances for each authorization and checks the saved source attribution. Older rack-draw/1 packets retain their original replay and digest. Re-evaluate to produce a new version.

@@ -1,0 +1,78 @@
+import hashlib
+import json
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from apps.api.security.access import WorkspaceAccess
+
+
+def test_production_access(monkeypatch):
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", "{}")
+    with pytest.raises(RuntimeError):
+        WorkspaceAccess(None)
+    hashes = {
+        hashlib.sha256(s.encode()).hexdigest(): s
+        for s in ["reader", "analyst", "settlement", "officer", "admin"]
+    }
+    monkeypatch.setenv("WORKSPACE_TOKEN_HASHES", json.dumps(hashes))
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.get("/deals")
+    def deals():
+        return []
+
+    @app.post("/api/v1/oracle/ticks")
+    def ticks():
+        return {"ok": True}
+
+    @app.post("/api/v1/deals/test/statements")
+    @app.post("/api/v1/deals/test/statements/id/disposition")
+    @app.post("/api/v1/deals/test/draws/review/hold-plan")
+    @app.post("/api/v1/deals/test/draws/review/opening-release")
+    @app.post("/api/v1/deals/test/draws/review/redecision")
+    @app.post("/api/v1/deals/test/facility-files")
+    @app.post("/api/v1/deals/test/draws/review/servicing")
+    @app.post("/api/v1/deals/test/draws/review/authorization")
+    @app.post("/api/v1/deals/test/facility-opening")
+    def record():
+        return {"ok": True}
+
+    with TestClient(app) as c:
+        for endpoint in (
+            "facility-opening",
+            "draws/review/authorization",
+            "draws/review/servicing",
+            "draws/review/hold-plan",
+            "draws/review/opening-release",
+            "draws/review/redecision",
+            "statements",
+            "statements/id/disposition",
+            "facility-files",
+        ):
+            for role in hashes.values():
+                expected = 200 if role in {"officer", "admin"} else 403
+                assert (
+                    c.post(
+                        "/api/v1/deals/test/" + endpoint,
+                        headers={"X-Workspace-Token": role},
+                    ).status_code
+                    == expected
+                )
+        assert c.get("/deals").status_code == 401
+        assert (
+            c.get("/deals", headers={"X-Workspace-Token": "reader"}).status_code == 200
+        )
+        assert (
+            c.post(
+                "/api/v1/oracle/ticks", headers={"X-Workspace-Token": "analyst"}
+            ).status_code
+            == 403
+        )
+        assert (
+            c.post(
+                "/api/v1/oracle/ticks", headers={"X-Workspace-Token": "settlement"}
+            ).status_code
+            == 200
+        )
