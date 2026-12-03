@@ -1,4 +1,9 @@
 from datetime import date, timedelta
+from hashlib import sha256
+
+import pytest
+from apps.api.draws import canonical
+from packages.reviewer.verify_oracle import verify_oracle_bundle
 
 import pytest
 
@@ -147,3 +152,31 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
             for disposition_id, sku_serials in dispositions
             for serial in sku_serials["H100"]
         )
+    trusted = {
+        item["public_key_hex"]
+        for item in client.get("/api/v1/attestations/public-keys").json()["keys"]
+    }
+    bundle = client.get(
+        "/api/v1/oracle/indices/resale_ltv/H100/signed-bundle"
+    ).json()
+    assert verify_oracle_bundle(bundle, trusted_pubkeys=trusted)["attestation"]["verified"]
+    if not synthetic:
+        forged = {
+            **bundle,
+            "record": {
+                **bundle["record"],
+                "ticks": [
+                    {
+                        **tick,
+                        "source_reviews": tick["source_reviews"][:-1],
+                    }
+                    if tick.get("source_observation_ids")
+                    == recovery_print["source_observation_ids"]
+                    else tick
+                    for tick in bundle["record"]["ticks"]
+                ],
+            },
+        }
+        forged["sha256"] = sha256(canonical(forged["record"])).hexdigest()
+        with pytest.raises(ValueError, match="lacks two matching independent reviews"):
+            verify_oracle_bundle(forged, trusted_pubkeys=trusted)
