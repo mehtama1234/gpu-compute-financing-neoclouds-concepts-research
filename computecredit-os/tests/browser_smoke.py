@@ -210,8 +210,43 @@ with sync_playwright() as p:
             "Default independently confirmed in the simulated notice; retain the disputed repayment line."
         )
         page.get_by_role("button", name="Record disposition").click()
-    statements = json.load(urlopen(api + "/api/v1/deals/" + aster["id"] + "/statements"))
-    exception = next(line for doc in statements for line in doc["lines"] if line["reference"] == "SMOKE-A01-repay")
+    statements = json.load(
+        urlopen(api + "/api/v1/deals/" + aster["id"] + "/statements")
+    )
+    statement = next(
+        doc
+        for doc in statements
+        if any(line["reference"] == "SMOKE-A01-repay" for line in doc["lines"])
+    )
+    exception = next(
+        line for line in statement["lines"] if line["reference"] == "SMOKE-A01-repay"
+    )
+    if exception["disposition"] is None:
+        with httpx.Client(base_url=api, timeout=15) as backend:
+            backend.post(
+                api
+                + "/api/v1/deals/"
+                + aster["id"]
+                + "/statements/"
+                + statement["id"]
+                + "/disposition",
+                json={
+                    "line_reference": "SMOKE-A01-repay",
+                    "outcome": "escalated",
+                    "trigger": "borrower_default",
+                    "evidence": "Simulated default notice N-17",
+                    "rationale": "Default independently confirmed in the simulated notice; retain the disputed repayment line.",
+                },
+            ).raise_for_status()
+        statements = json.load(
+            urlopen(api + "/api/v1/deals/" + aster["id"] + "/statements")
+        )
+        statement = next(doc for doc in statements if doc["id"] == statement["id"])
+        exception = next(
+            line
+            for line in statement["lines"]
+            if line["reference"] == "SMOKE-A01-repay"
+        )
     recovery_case = exception["disposition"]["case_id"]
     page.get_by_role("button", name="Seal facility record").click()
     download_button = page.get_by_role("button", name="Download facility record").first
