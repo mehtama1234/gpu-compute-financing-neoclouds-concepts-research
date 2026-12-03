@@ -9,10 +9,10 @@ from pydantic import Field, PositiveFloat
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from .db import Deal, Print, db
+from .db import Deal, Print, RecoveryDisposition, RecoverySaleObservation, Asset, db
 from .deals import find
 from .radar import snapshot
-from .db import Document, Asset, Policy
+from .db import Document, Policy
 
 Family = Literal["rental_dscr", "resale_ltv"]
 router = APIRouter(prefix="/oracle")
@@ -34,6 +34,146 @@ class Window(RequestModel):
     sku: str = Field(min_length=1, max_length=50)
     day: date
     trades: list[Trade] = Field(min_length=1, max_length=50000)
+
+
+class RecoveryObservationInput(RequestModel):
+    disposition_id: str
+    sku: str = Field(min_length=1, max_length=50)
+    sale_day: date
+    serials: list[str] = Field(min_length=1, max_length=10000)
+    participant: str = Field(min_length=16, max_length=128)
+    unit_proceeds_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    buyer_independent: bool
+    share_permission: bool
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    synthetic: bool = False
+
+
+class RecoveryWindowInput(RequestModel):
+    sku: str = Field(min_length=1, max_length=50)
+    day: date
+    observation_ids: list[str] = Field(min_length=10, max_length=50000)
+
+
+@router.post("/recovery-observations", status_code=201)
+async def record_recovery_observation(
+    body: RecoveryObservationInput, s: AsyncSession = Depends(db)
+):
+    disposition = await s.get(RecoveryDisposition, body.disposition_id)
+    if disposition is None:
+        raise HTTPException(404, "Recovery disposition not found")
+    if body.synthetic is not bool(disposition.data.get("synthetic", False)):
+        raise HTTPException(422, "Observation classification must match its recovery disposition")
+    if not body.buyer_independent or not body.share_permission:
+        raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
+    if body.sale_day > datetime.now(timezone.utc).date():
+        raise HTTPException(422, "Sale date cannot be in the future")
+    if len(set(body.serials)) != len(body.serials):
+        raise HTTPException(422, "Sale serials must be unique")
+    sold_serials = set(disposition.data["command"]["serials"])
+    if set(body.serials) != sold_serials:
+        raise HTTPException(422, "Observation must reconcile every serial in this disposition")
+    assets = list(await s.scalars(select(Asset).where(Asset.deal_id == disposition.deal_id)))
+    assets_by_serial = {asset.serial: asset for asset in assets}
+    if any(
+        serial not in assets_by_serial
+        or assets_by_serial[serial].data.get("sku") != body.sku
+        for serial in body.serials
+    ):
+        raise HTTPException(422, "Every sold serial must match the observation SKU")
+    proceeds = body.unit_proceeds_cents * len(body.serials)
+    if proceeds > 9_000_000_000_000_000:
+        raise HTTPException(422, "Observation proceeds exceed supported precision")
+    if proceeds != disposition.data["command"]["proceeds_cents"]:
+        raise HTTPException(422, "Sale proceeds must reconcile to the recovery disposition")
+    existing = await s.scalar(
+        select(RecoverySaleObservation).where(
+            RecoverySaleObservation.disposition_id == body.disposition_id,
+            RecoverySaleObservation.sku == body.sku,
+        )
+    )
+    if existing:
+        if existing.data.get("input") == body.model_dump(mode="json"):
+            return {"id": existing.id, "status": "recorded", "synthetic": existing.synthetic}
+        raise HTTPException(409, "A sale observation for this disposition and SKU is already fixed")
+    observation = RecoverySaleObservation(
+        deal_id=disposition.deal_id,
+        disposition_id=body.disposition_id,
+        sku=body.sku,
+        participant=body.participant,
+        sale_day=body.sale_day,
+        quantity=len(body.serials),
+        proceeds_cents=proceeds,
+        synthetic=body.synthetic,
+        data={
+            "input": body.model_dump(mode="json"),
+            "serials": sorted(body.serials),
+            "evidence_sha256": body.evidence_sha256,
+            "buyer_independent": body.buyer_independent,
+            "share_permission": body.share_permission,
+            "validation_status": "SYNTHETIC_SCENARIO" if body.synthetic else "PENDING_INDEPENDENT_REVIEW",
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    s.add(observation)
+    await s.flush()
+    return {"id": observation.id, "status": "recorded", "synthetic": observation.synthetic}
+
+
+@router.post("/recovery-ticks", status_code=201)
+async def settle_recovery_observations(
+    body: RecoveryWindowInput, s: AsyncSession = Depends(db)
+):
+    if body.day >= datetime.now(timezone.utc).date():
+        raise HTTPException(422, "Settlement window must have closed")
+    if len(set(body.observation_ids)) != len(body.observation_ids):
+        raise HTTPException(422, "Observation IDs must be unique")
+    observations = list(
+        await s.scalars(
+            select(RecoverySaleObservation).where(
+                RecoverySaleObservation.id.in_(body.observation_ids)
+            )
+        )
+    )
+    if len(observations) != len(body.observation_ids):
+        raise HTTPException(404, "One or more recovery observations were not found")
+    synthetic_values = {o.synthetic for o in observations}
+    if len(synthetic_values) != 1:
+        raise HTTPException(422, "Synthetic and real observations cannot share a print")
+    if not observations[0].synthetic:
+        raise HTTPException(409, "Real observations require independent evidence review before settlement")
+    trades = []
+    seen_participants = set()
+    for observation in observations:
+        if observation.sku != body.sku or not body.day - timedelta(days=2) <= observation.sale_day <= body.day:
+            raise HTTPException(422, "Observation SKU or sale date is outside this settlement window")
+        if not observation.data.get("buyer_independent") or not observation.data.get("share_permission"):
+            raise HTTPException(422, "Observation is missing required eligibility evidence")
+        if observation.participant in seen_participants:
+            raise HTTPException(422, "Only one observation per participant is allowed in a window")
+        seen_participants.add(observation.participant)
+        trades.append(
+            Trade(
+                reference=observation.id,
+                participant=observation.participant,
+                day=observation.sale_day,
+                price=Decimal(observation.proceeds_cents) / Decimal(observation.quantity * 100),
+                volume=Decimal(observation.quantity),
+                arm_length=True,
+                family="resale_ltv",
+                sku=observation.sku,
+            )
+        )
+    window = Window(family="resale_ltv", sku=body.sku, day=body.day, trades=trades)
+    result = settle(window)
+    result["synthetic"] = observations[0].synthetic
+    result["source_observation_ids"] = sorted(body.observation_ids)
+    s.add(Print(family="resale_ltv", sku=body.sku, day=body.day.isoformat(), data=result))
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "First recovery print already locked") from exc
+    return result
 
 
 def settle(b):

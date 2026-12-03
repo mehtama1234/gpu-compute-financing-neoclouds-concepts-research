@@ -165,6 +165,20 @@ class RecoveryDisposition(Linked):
     reference = Column(String(160), nullable=False)
 
 
+class RecoverySaleObservation(Linked):
+    __tablename__ = "recovery_sale_observations"
+    disposition_id = Column(
+        ForeignKey("recovery_dispositions.id"), nullable=False
+    )
+    sku = Column(String(50), nullable=False)
+    participant = Column(String(128), nullable=False)
+    sale_day = Column(Date, nullable=False)
+    quantity = Column(Integer, nullable=False)
+    proceeds_cents = Column(Integer, nullable=False)
+    synthetic = Column(Boolean, nullable=False)
+    __table_args__ = (UniqueConstraint("disposition_id", "sku"),)
+
+
 class Vault(Linked):
     __tablename__ = "escrow_vault"
     ciphertext = Column(LargeBinary, nullable=False)
