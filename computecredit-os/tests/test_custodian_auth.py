@@ -36,6 +36,13 @@ def _tamper_signature(token):
     return f"{header}.{payload}.{changed}"
 
 
+async def _call_custodian(assertion="", authorization=""):
+    return await custodian(
+        authorization=authorization,
+        x_custodian_assertion=assertion,
+    )
+
+
 def _configure(monkeypatch):
     private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
     public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
@@ -61,15 +68,21 @@ def _configure(monkeypatch):
     return private_key, claims
 
 
-def test_production_custodian_uses_mfa_signed_subject(monkeypatch):
+def test_production_custodian_uses_mfa_signed_subject(monkeypatch, client):
     private_key, claims = _configure(monkeypatch)
     token = _assertion(private_key, claims)
-    assert custodian(authorization="Bearer static-token", x_custodian_assertion=token) == "person-123"
+    authorize = lambda assertion: client.portal.call(
+        _call_custodian, assertion, "Bearer static-token"
+    )
+    assert authorize(token) == "person-123"
+    with pytest.raises(HTTPException) as replay:
+        authorize(token)
+    assert replay.value.detail == "Custodian assertion has already been used"
     with pytest.raises(HTTPException) as exc:
-        custodian()
+        client.portal.call(_call_custodian)
     assert exc.value.status_code == 401
     with pytest.raises(HTTPException) as exc:
-        custodian(x_custodian_assertion=_tamper_signature(token))
+        client.portal.call(_call_custodian, _tamper_signature(token))
     assert exc.value.status_code == 401
 
 
@@ -83,11 +96,11 @@ def test_production_custodian_uses_mfa_signed_subject(monkeypatch):
         ("aud", "other-service", 401),
     ],
 )
-def test_production_custodian_rejects_invalid_assertions(monkeypatch, claim, value, status):
+def test_production_custodian_rejects_invalid_assertions(monkeypatch, client, claim, value, status):
     private_key, claims = _configure(monkeypatch)
     claims[claim] = value
     with pytest.raises(HTTPException) as exc:
-        custodian(x_custodian_assertion=_assertion(private_key, claims))
+        client.portal.call(_call_custodian, _assertion(private_key, claims))
     assert exc.value.status_code == status
 
 

@@ -190,6 +190,13 @@ class RecoveryObservationReview(Record):
     __table_args__ = (UniqueConstraint("observation_id", "reviewer"),)
 
 
+class CustodianAssertionUse(Base):
+    __tablename__ = "custodian_assertion_uses"
+    jti = Column(String(128), primary_key=True)
+    subject = Column(String(128), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class Vault(Linked):
     __tablename__ = "escrow_vault"
     ciphertext = Column(LargeBinary, nullable=False)

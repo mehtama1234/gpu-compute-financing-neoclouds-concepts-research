@@ -3,10 +3,14 @@ import json
 import os
 import secrets
 import time
+from datetime import datetime, timezone
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import Header, HTTPException
+from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
+from ..db import CustodianAssertionUse, Session
 
 CUSTODIAN_AUDIENCE = "computecredit-custodian"
 
@@ -51,7 +55,7 @@ def _decode_segment(segment: str) -> bytes:
     )
 
 
-def _verified_custodian_subject(assertion: str) -> str:
+def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
     try:
         if len(assertion) > 8192:
             raise ValueError("Assertion is too large")
@@ -85,6 +89,7 @@ def _verified_custodian_subject(assertion: str) -> str:
             or len(claims["sub"]) > 128
             or not isinstance(claims.get("jti"), str)
             or len(claims["jti"]) < 16
+            or len(claims["jti"]) > 128
             or not isinstance(issued_at, int)
             or isinstance(issued_at, bool)
             or not isinstance(expires_at, int)
@@ -109,14 +114,14 @@ def _verified_custodian_subject(assertion: str) -> str:
             raise PermissionError("Custodian role is required")
         if not isinstance(amr, list) or "mfa" not in amr:
             raise PermissionError("MFA is required")
-        return claims["sub"].strip()
+        return claims["sub"].strip(), claims["jti"], expires_at
     except PermissionError as exc:
         raise HTTPException(403, str(exc)) from exc
     except (InvalidSignature, KeyError, TypeError, ValueError, json.JSONDecodeError):
         raise HTTPException(401, "A valid custodian assertion is required") from None
 
 
-def custodian(
+async def custodian(
     authorization: str = Header(default=""),
     x_custodian_assertion: str = Header(default=""),
 ):
@@ -127,7 +132,27 @@ def custodian(
             raise HTTPException(503, "Production custodian identity is not configured") from exc
         if not x_custodian_assertion:
             raise HTTPException(401, "A custodian assertion is required")
-        return _verified_custodian_subject(x_custodian_assertion)
+        subject, jti, expires_at = _verified_custodian_claims(x_custodian_assertion)
+        now = datetime.now(timezone.utc)
+        try:
+            async with Session() as session:
+                async with session.begin():
+                    await session.execute(
+                        delete(CustodianAssertionUse).where(
+                            CustodianAssertionUse.expires_at <= now
+                        )
+                    )
+                    session.add(
+                        CustodianAssertionUse(
+                            jti=jti,
+                            subject=subject,
+                            expires_at=datetime.fromtimestamp(expires_at, timezone.utc),
+                        )
+                    )
+                    await session.flush()
+        except IntegrityError as exc:
+            raise HTTPException(401, "Custodian assertion has already been used") from exc
+        return subject
     prefix, _, token = authorization.partition(" ")
     if prefix == "Bearer" and token:
         for actor, secret in json.loads(os.environ.get("CUSTODIANS") or "{}").items():
