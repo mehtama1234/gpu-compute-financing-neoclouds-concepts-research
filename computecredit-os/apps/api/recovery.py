@@ -193,8 +193,8 @@ async def approve(
     key: str, actor: str = Depends(custodian), s: AsyncSession = Depends(db)
 ):
     c = await find(s, Case, key)
-    if c.trigger != "borrower_default" or c.step != 1:
-        raise HTTPException(409, "Escrow approval requires the backup-operator step")
+    if c.step != 1:
+        raise HTTPException(409, "Custodian approval requires the authorization step")
     s.add(Approval(case_id=key, actor=actor, data={}))
     try:
         await s.flush()

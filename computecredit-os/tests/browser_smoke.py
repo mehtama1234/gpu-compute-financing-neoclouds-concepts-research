@@ -282,6 +282,13 @@ with sync_playwright() as p:
             json={"expected_step": 0, "evidence": "Browser serial reconciliation"},
         ).raise_for_status()
         backend.post(
+            recovery_root + "/approve-escrow", headers=custodian_headers
+        ).raise_for_status()
+        backend.post(
+            recovery_root + "/approve-escrow",
+            headers={"Authorization": "Bearer browser-two"},
+        ).raise_for_status()
+        backend.post(
             recovery_root + "/advance-step",
             headers=custodian_headers,
             json={"expected_step": 1, "evidence": "Backup operator authorization"},
