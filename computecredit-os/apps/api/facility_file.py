@@ -104,6 +104,31 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         monitoring=await snapshot(deal_id, s),
         recovery=cases,
     )
+    from .db import CollateralRemark, DrawGateSnapshot
+    from .portfolio import build_exposure_graph
+
+    remarks = [{"id": r.id, **r.data} for r in await records(CollateralRemark)]
+    gates = [{"id": g.id, **g.data} for g in await records(DrawGateSnapshot)]
+    if remarks:
+        record["collateral_remarks"] = remarks
+    if gates:
+        record["draw_gates"] = gates
+    graph = await build_exposure_graph(s)
+    deal_contagion = [
+        a
+        for a in graph["contagion_alerts"]
+        if deal_id in a["exposed_deals"] or deal_id in a["source_deals"]
+    ]
+    if deal_contagion:
+        record["portfolio_exposure"] = {
+            "shared_colocation_hosts": [
+                x for x in graph["shared_colocation_hosts"] if deal_id in x["deal_ids"]
+            ],
+            "shared_offtakers": [
+                x for x in graph["shared_offtakers"] if deal_id in x["deal_ids"]
+            ],
+            "contagion_alerts": deal_contagion,
+        }
     row = FacilityFile(
         deal_id=deal_id,
         data={"record": record, "sha256": sha256(canonical(record)).hexdigest()},

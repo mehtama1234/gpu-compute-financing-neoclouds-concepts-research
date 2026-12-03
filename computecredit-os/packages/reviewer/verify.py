@@ -408,10 +408,57 @@ def verify(file):
         linked == {e["reference"] for e in r["servicing"] if e.get("correction")},
         "Unlinked repayment correction",
     )
+    from apps.api.collateral_lifecycle import evaluate_remark
+    from apps.api.draw_gate import evaluate_draw_gate
+
+    for rm in r.get("collateral_remarks", []):
+        rvi = rm.get("rvi_claim") or {}
+        replayed = evaluate_remark(
+            oracle_value_usd=rm["oracle_value_usd"],
+            oracle_manifest=rm["oracle_manifest"],
+            unit_count=rm["unit_count"],
+            outstanding_cents=rm["outstanding_cents"],
+            ltv_limit_pct=rm["ltv_limit_pct"],
+            sale_proceeds_cents=rvi.get("sale_proceeds_cents") if rm.get("rvi_claim") else None,
+            rvi_floor_cents=rvi.get("rvi_floor_cents", 0),
+            rvi_premium_cents=rvi.get("rvi_premium_cents", 0),
+            oem_warranty_active=rvi.get("oem_warranty_active", True),
+            has_index_lapse_exclusion=rvi.get("has_index_lapse_exclusion", False),
+        )
+        core = dict(
+            deal_id=rm["deal_id"],
+            reference=rm["reference"],
+            oracle_family=rm["oracle_family"],
+            sku=rm["sku"],
+            oracle_day=rm["oracle_day"],
+            **replayed,
+        )
+        require(
+            rm["oracle_family"] == "resale_ltv"
+            and hashlib.sha256(canonical(core)).hexdigest() == rm["remark_sha256"]
+            and all(rm[k] == replayed[k] for k in replayed),
+            "Collateral re-mark differs",
+        )
+    for gate in r.get("draw_gates", []):
+        replayed = evaluate_draw_gate(gate.get("critical_path"), gate["monitoring"])
+        core = dict(
+            deal_id=gate["deal_id"],
+            reference=gate["reference"],
+            critical_path=gate.get("critical_path"),
+            monitoring=gate["monitoring"],
+            **replayed,
+        )
+        require(
+            hashlib.sha256(canonical(core)).hexdigest() == gate["gate_sha256"]
+            and all(gate[k] == replayed[k] for k in replayed),
+            "Draw gate snapshot differs",
+        )
     return dict(
         facility=r["facility"]["name"],
         draws=len(reviews),
         statements=len(r["statements"]),
+        collateral_remarks=len(r.get("collateral_remarks", [])),
+        draw_gates=len(r.get("draw_gates", [])),
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
     )
 

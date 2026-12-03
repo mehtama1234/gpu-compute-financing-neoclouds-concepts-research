@@ -133,6 +133,23 @@ async def preview(s, deal_id, review):
     )
     before = balance["available_cents"]
     remaining = before
+    from .db import DrawGateSnapshot
+
+    gate_rows = list(
+        await s.scalars(
+            select(DrawGateSnapshot).where(DrawGateSnapshot.deal_id == deal_id)
+        )
+    )
+    latest_gate = (
+        max(gate_rows, key=lambda g: (g.data["recorded_at"], g.id)).data
+        if gate_rows
+        else None
+    )
+    gate_hold_reason = (
+        "Telemetry draw gate hold: " + " ".join(latest_gate["reasons"])
+        if latest_gate and latest_gate.get("gate_call") == "HOLD"
+        else ""
+    )
     lines = []
     for line in review.data["racks"]:
         amount = line["requested_cents"]
@@ -140,6 +157,8 @@ async def preview(s, deal_id, review):
             reason = "Eligibility hold: " + next(
                 c["reason"] for c in line["checks"] if not c["passed"]
             )
+        elif gate_hold_reason:
+            reason = gate_hold_reason
         elif line["rack"].casefold() in used:
             reason = "Rack already encumbered by the opening ledger or a recorded reservation."
         elif amount > remaining:

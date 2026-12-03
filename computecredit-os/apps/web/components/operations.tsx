@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, Deal, money, origin } from "./api";
 import { Chart, Metric, Pill, useError } from "./shared";
+import { CreditControls } from "./credit-controls";
 import { Button } from "./ui/button";
 type Signals = {
   utilization: number | null;
@@ -133,6 +134,7 @@ export function Radar({ d }: { d: Deal }) {
           ))}
         </div>
       </div>
+      <CreditControls d={d} />
     </>
   );
 }

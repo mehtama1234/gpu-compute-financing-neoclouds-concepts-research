@@ -193,6 +193,18 @@ class Print(Record):
     __table_args__ = (UniqueConstraint("family", "sku", "day"),)
 
 
+class CollateralRemark(Linked):
+    __tablename__ = "collateral_remarks"
+    reference = Column(String(160), nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "reference"),)
+
+
+class DrawGateSnapshot(Linked):
+    __tablename__ = "draw_gate_snapshots"
+    reference = Column(String(160), nullable=False)
+    __table_args__ = (UniqueConstraint("deal_id", "reference"),)
+
+
 async def db():
     async with Session() as session:
         async with session.begin():
