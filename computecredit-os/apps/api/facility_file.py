@@ -129,13 +129,17 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
             ],
             "contagion_alerts": deal_contagion,
         }
+    from .security.attestation import sign_digest
+
+    digest = sha256(canonical(record)).hexdigest()
+    attestation = sign_digest(digest, role="credit_officer")
     row = FacilityFile(
         deal_id=deal_id,
-        data={"record": record, "sha256": sha256(canonical(record)).hexdigest()},
+        data={"record": record, "sha256": digest, "attestation": attestation},
     )
     s.add(row)
     await s.flush()
-    return {"id": row.id, "sha256": row.data["sha256"]}
+    return {"id": row.id, "sha256": digest, "attestation": attestation}
 
 
 @router.get("")

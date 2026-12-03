@@ -13,7 +13,7 @@ from apps.api.draws import canonical
 from apps.api.securitization import verify_abs_pool
 
 
-def verify_abs_package(pkg: dict) -> dict:
+def verify_abs_package(pkg: dict, trusted_pubkeys: set[str] | None = None) -> dict:
     record = pkg["record"]
     if pkg["sha256"] != hashlib.sha256(canonical(record)).hexdigest():
         raise ValueError("ABS investor package digest differs")
@@ -38,6 +38,15 @@ def verify_abs_package(pkg: dict) -> dict:
                 )
 
     chain_check = verify_remittance_chain(record["pool"], record["remittances"])
+    attestation_info = None
+    if pkg.get("attestation") is not None:
+        from apps.api.security.attestation import verify_attestation
+
+        attestation_info = verify_attestation(
+            pkg["sha256"], pkg["attestation"], trusted_pubkeys=trusted_pubkeys
+        )
+    elif trusted_pubkeys is not None:
+        raise ValueError("Missing Ed25519 attestation")
     return dict(
         verified=True,
         format=record["format"],
@@ -46,6 +55,7 @@ def verify_abs_package(pkg: dict) -> dict:
         receipts_reconciled=len(seen_receipt_keys),
         final_balances=chain_check["final_balances"],
         chain_head_sha256=chain_check["chain_head_sha256"],
+        attestation=attestation_info,
     )
 
 

@@ -206,7 +206,7 @@ def replay_ledger(record, reviews):
     require(record["balances"] == totals(), "Facility balance differs")
 
 
-def verify(file):
+def verify(file, trusted_pubkeys=None):
     r = file["record"]
     require(
         file["sha256"] == hashlib.sha256(canonical(r)).hexdigest(),
@@ -453,12 +453,22 @@ def verify(file):
             and all(gate[k] == replayed[k] for k in replayed),
             "Draw gate snapshot differs",
         )
+    attestation_info = None
+    if file.get("attestation") is not None:
+        from apps.api.security.attestation import verify_attestation
+
+        attestation_info = verify_attestation(
+            file["sha256"], file["attestation"], trusted_pubkeys=trusted_pubkeys
+        )
+    elif trusted_pubkeys is not None:
+        raise ValueError("Missing Ed25519 attestation")
     return dict(
         facility=r["facility"]["name"],
         draws=len(reviews),
         statements=len(r["statements"]),
         collateral_remarks=len(r.get("collateral_remarks", [])),
         draw_gates=len(r.get("draw_gates", [])),
+        attestation=attestation_info,
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
     )
 

@@ -18,6 +18,7 @@ from . import (
     securitization,
 )
 import os
+from .security import attestation
 from .security.access import WorkspaceAccess
 
 app = FastAPI(title="ComputeCredit OS", version="1.0")
@@ -32,6 +33,7 @@ app.add_middleware(
 )
 for module in (
     abs_trustee,
+    attestation,
     deals,
     collateral,
     collateral_lifecycle,

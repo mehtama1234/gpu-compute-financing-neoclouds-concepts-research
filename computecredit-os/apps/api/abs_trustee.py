@@ -487,4 +487,11 @@ async def export_investor_package(
         pool=pool_row.data,
         remittances=[r.data for r in rows],
     )
-    return dict(record=record, sha256=sha256(canonical(record)).hexdigest())
+    from .security.attestation import sign_digest
+
+    digest = sha256(canonical(record)).hexdigest()
+    return dict(
+        record=record,
+        sha256=digest,
+        attestation=sign_digest(digest, role="trustee"),
+    )
