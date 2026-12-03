@@ -198,7 +198,7 @@ with sync_playwright() as p:
         and "Amount differs" in discrepancy.inner_text()
     )
     discrepancy.get_by_role("button", name="SMOKE-A01-repay").click()
-    if not page.get_by_role("link", name="Open linked recovery case").count():
+    if page.get_by_label("Exception disposition").count():
         page.get_by_label("Exception disposition").select_option("escalated")
         page.get_by_label("Confirmed recovery trigger").select_option(
             "borrower_default"
