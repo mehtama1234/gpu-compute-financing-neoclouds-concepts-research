@@ -69,6 +69,7 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
                     "unit_proceeds_cents": 1_000_000,
                     "buyer_independent": True,
                     "share_permission": True,
+                    "evidence_reference": f"sale-evidence-{participant_index}-{sku}",
                     "evidence_sha256": f"{participant_index:064x}",
                     "synthetic": synthetic,
                 },
@@ -87,6 +88,14 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
         )
         assert pending.status_code == 409
         for observation_id in observation_ids["H100"] + observation_ids["H200"]:
+            packet = client.get(
+                f"/api/v1/oracle/recovery-observations/{observation_id}",
+                headers={"Authorization": "Bearer review-token-one"},
+            )
+            assert packet.status_code == 200
+            assert packet.json()["review_status"] == "PENDING_REVIEW"
+            assert packet.json()["evidence_sha256"]
+            assert packet.json()["serials"]
             for reviewer, token in (
                 ("reviewer-one", "review-token-one"),
                 ("reviewer-two", "review-token-two"),
@@ -97,6 +106,13 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
                     json={"decision": "accept", "evidence_reference": f"review-{reviewer}-{observation_id}"},
                 )
                 assert reviewed.status_code == 201, reviewed.text
+                if reviewer == "reviewer-one":
+                    duplicate = client.post(
+                        f"/api/v1/oracle/recovery-observations/{observation_id}/review",
+                        headers={"Authorization": f"Bearer {token}"},
+                        json={"decision": "accept", "evidence_reference": "duplicate review"},
+                    )
+                    assert duplicate.status_code == 409
 
     settled = client.post(
         "/api/v1/oracle/recovery-ticks",

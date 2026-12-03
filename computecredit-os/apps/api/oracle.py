@@ -54,6 +54,7 @@ class RecoveryObservationInput(RequestModel):
     unit_proceeds_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
     buyer_independent: bool
     share_permission: bool
+    evidence_reference: str = Field(min_length=1, max_length=500)
     evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     synthetic: bool = False
 
@@ -67,6 +68,54 @@ class RecoveryWindowInput(RequestModel):
 class RecoveryObservationReviewInput(RequestModel):
     decision: Literal["accept", "reject"]
     evidence_reference: str = Field(min_length=1, max_length=500)
+
+
+@router.get("/recovery-observations/{observation_id}")
+async def recovery_observation_review_packet(
+    observation_id: str,
+    reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    observation = await s.get(RecoverySaleObservation, observation_id)
+    if observation is None:
+        raise HTTPException(404, "Recovery observation not found")
+    disposition = await s.get(RecoveryDisposition, observation.disposition_id)
+    reviews = list(
+        await s.scalars(
+            select(RecoveryObservationReview).where(
+                RecoveryObservationReview.observation_id == observation_id
+            )
+        )
+    )
+    status = (
+        "SYNTHETIC_SCENARIO"
+        if observation.synthetic
+        else "REJECTED"
+        if any(review.decision == "reject" for review in reviews)
+        else "ACCEPTED"
+        if len(reviews) == 2 and all(review.decision == "accept" for review in reviews)
+        else "PENDING_REVIEW"
+    )
+    return {
+        "id": observation.id,
+        "disposition_reference": disposition.reference,
+        "sku": observation.sku,
+        "sale_day": observation.sale_day,
+        "serials": observation.data["serials"],
+        "quantity": observation.quantity,
+        "proceeds_cents": observation.proceeds_cents,
+        "participant": observation.participant,
+        "buyer_independent": observation.data["buyer_independent"],
+        "share_permission": observation.data["share_permission"],
+        "evidence_reference": observation.data["input"]["evidence_reference"],
+        "evidence_sha256": observation.data["evidence_sha256"],
+        "synthetic": observation.synthetic,
+        "review_status": status,
+        "reviews": [
+            {"reviewer": row.reviewer, "decision": row.decision, "ts": row.ts}
+            for row in reviews
+        ],
+    }
 
 
 @router.post("/recovery-observations/{observation_id}/review", status_code=201)
@@ -186,6 +235,7 @@ async def record_recovery_observation(
             "evidence_sha256": body.evidence_sha256,
             "buyer_independent": body.buyer_independent,
             "share_permission": body.share_permission,
+            "evidence_reference": body.evidence_reference,
             "validation_status": "SYNTHETIC_SCENARIO" if body.synthetic else "PENDING_INDEPENDENT_REVIEW",
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         },
