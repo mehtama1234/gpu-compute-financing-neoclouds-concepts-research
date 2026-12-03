@@ -179,6 +179,17 @@ class RecoverySaleObservation(Linked):
     __table_args__ = (UniqueConstraint("disposition_id", "sku"),)
 
 
+class RecoveryObservationReview(Record):
+    __tablename__ = "recovery_observation_reviews"
+    observation_id = Column(
+        ForeignKey("recovery_sale_observations.id"), nullable=False
+    )
+    reviewer = Column(String(128), nullable=False)
+    decision = Column(String(16), nullable=False)
+    ts = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("observation_id", "reviewer"),)
+
+
 class Vault(Linked):
     __tablename__ = "escrow_vault"
     ciphertext = Column(LargeBinary, nullable=False)

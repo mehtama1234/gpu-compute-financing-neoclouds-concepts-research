@@ -3,10 +3,11 @@ from datetime import date, timedelta
 import pytest
 
 
-def test_recovery_sale_observations_build_synthetic_resale_print(client):
+@pytest.mark.parametrize("synthetic", [True, False])
+def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synthetic):
     from apps.api.db import Asset, Case, Deal, RecoveryDisposition, Session
 
-    settlement_day = date(2025, 1, 3)
+    settlement_day = date(2025, 1, 3) if synthetic else date(2025, 1, 4)
 
     async def prepare_dispositions():
         async with Session() as session:
@@ -18,7 +19,7 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
                 )
                 session.add(deal)
                 await session.flush()
-                case_id = f"synthetic-case-{participant_index}"
+                case_id = f"sale-case-{synthetic}-{participant_index}"
                 session.add(
                     Case(
                         id=case_id,
@@ -29,7 +30,7 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
                 )
                 await session.flush()
                 serials = {
-                    sku: [f"SYN-{participant_index}-{sku}-{unit}" for unit in range(10)]
+                    sku: [f"SYN-{synthetic}-{participant_index}-{sku}-{unit}" for unit in range(10)]
                     for sku in ("H100", "H200")
                 }
                 for sku, sku_serials in serials.items():
@@ -44,7 +45,7 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
                             "serials": serials["H100"] + serials["H200"],
                             "proceeds_cents": 20_000_000,
                         },
-                        "synthetic": True,
+                        "synthetic": synthetic,
                     },
                 )
                 session.add(disposition)
@@ -69,11 +70,33 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
                     "buyer_independent": True,
                     "share_permission": True,
                     "evidence_sha256": f"{participant_index:064x}",
-                    "synthetic": True,
+                    "synthetic": synthetic,
                 },
             )
             assert response.status_code == 201, response.text
             observation_ids[sku].append(response.json()["id"])
+
+    if not synthetic:
+        monkeypatch.setenv(
+            "CUSTODIANS",
+            '{"reviewer-one":"review-token-one","reviewer-two":"review-token-two"}',
+        )
+        pending = client.post(
+            "/api/v1/oracle/recovery-ticks",
+            json={"sku": "H100", "day": str(settlement_day), "observation_ids": observation_ids["H100"]},
+        )
+        assert pending.status_code == 409
+        for observation_id in observation_ids["H100"] + observation_ids["H200"]:
+            for reviewer, token in (
+                ("reviewer-one", "review-token-one"),
+                ("reviewer-two", "review-token-two"),
+            ):
+                reviewed = client.post(
+                    f"/api/v1/oracle/recovery-observations/{observation_id}/review",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={"decision": "accept", "evidence_reference": f"review-{reviewer}-{observation_id}"},
+                )
+                assert reviewed.status_code == 201, reviewed.text
 
     settled = client.post(
         "/api/v1/oracle/recovery-ticks",
@@ -83,7 +106,7 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
     assert settled.json()["value"] == 10_000
     assert settled.json()["volume"] == 100
     assert settled.json()["max_share_pct"] == 10
-    assert settled.json()["synthetic"] is True
+    assert settled.json()["synthetic"] is synthetic
 
     mixed = client.post(
         "/api/v1/oracle/recovery-ticks",
@@ -92,5 +115,5 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
     assert mixed.status_code == 422
     index = client.get("/api/v1/oracle/indices/resale_ltv/H100").json()
     recovery_print = next(tick for tick in index if tick["day"] == str(settlement_day))
-    assert recovery_print["synthetic"] is True
+    assert recovery_print["synthetic"] is synthetic
     assert len(recovery_print["source_observation_ids"]) == 10

@@ -9,10 +9,19 @@ from pydantic import Field, PositiveFloat
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from .db import Deal, Print, RecoveryDisposition, RecoverySaleObservation, Asset, db
+from .db import (
+    Asset,
+    Deal,
+    Print,
+    RecoveryDisposition,
+    RecoveryObservationReview,
+    RecoverySaleObservation,
+    db,
+)
 from .deals import find
 from .radar import snapshot
 from .db import Document, Policy
+from .security.kms_escrow import custodian
 
 Family = Literal["rental_dscr", "resale_ltv"]
 router = APIRouter(prefix="/oracle")
@@ -53,6 +62,60 @@ class RecoveryWindowInput(RequestModel):
     sku: str = Field(min_length=1, max_length=50)
     day: date
     observation_ids: list[str] = Field(min_length=10, max_length=50000)
+
+
+class RecoveryObservationReviewInput(RequestModel):
+    decision: Literal["accept", "reject"]
+    evidence_reference: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/recovery-observations/{observation_id}/review", status_code=201)
+async def review_recovery_observation(
+    observation_id: str,
+    body: RecoveryObservationReviewInput,
+    reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    observation = await s.get(RecoverySaleObservation, observation_id)
+    if observation is None:
+        raise HTTPException(404, "Recovery observation not found")
+    if observation.synthetic:
+        raise HTTPException(409, "Synthetic observations do not enter evidence review")
+    reviews = list(
+        await s.scalars(
+            select(RecoveryObservationReview).where(
+                RecoveryObservationReview.observation_id == observation_id
+            )
+        )
+    )
+    if any(review.decision == "reject" for review in reviews):
+        raise HTTPException(409, "Observation review is closed after a rejection")
+    if len(reviews) >= 2:
+        raise HTTPException(409, "Observation already has two independent reviews")
+    row = RecoveryObservationReview(
+        observation_id=observation_id,
+        reviewer=reviewer,
+        decision=body.decision,
+        data={
+            "evidence_reference": body.evidence_reference,
+            "reviewer": reviewer,
+            "decision": body.decision,
+        },
+    )
+    s.add(row)
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "Reviewer has already reviewed this observation") from exc
+    reviews.append(row)
+    status = (
+        "REJECTED"
+        if any(review.decision == "reject" for review in reviews)
+        else "ACCEPTED"
+        if len(reviews) == 2
+        else "PENDING_SECOND_REVIEW"
+    )
+    return {"observation_id": observation_id, "status": status, "reviews": len(reviews)}
 
 
 @router.post("/recovery-observations", status_code=201)
@@ -153,7 +216,24 @@ async def settle_recovery_observations(
     if len(synthetic_values) != 1:
         raise HTTPException(422, "Synthetic and real observations cannot share a print")
     if not observations[0].synthetic:
-        raise HTTPException(409, "Real observations require independent evidence review before settlement")
+        reviews = list(
+            await s.scalars(
+                select(RecoveryObservationReview).where(
+                    RecoveryObservationReview.observation_id.in_(body.observation_ids)
+                )
+            )
+        )
+        reviews_by_observation = defaultdict(list)
+        for review in reviews:
+            reviews_by_observation[review.observation_id].append(review)
+        for observation in observations:
+            observation_reviews = reviews_by_observation[observation.id]
+            if (
+                len(observation_reviews) != 2
+                or len({review.reviewer for review in observation_reviews}) != 2
+                or any(review.decision != "accept" for review in observation_reviews)
+            ):
+                raise HTTPException(409, "Each real observation requires two distinct accepted reviews")
     dispositions = {
         row.id: row
         for row in await s.scalars(
