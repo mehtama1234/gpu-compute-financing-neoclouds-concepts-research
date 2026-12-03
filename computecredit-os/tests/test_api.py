@@ -1,4 +1,31 @@
 from hashlib import sha256
+from sqlalchemy.exc import SQLAlchemyError
+
+
+def test_health_liveness_and_database_readiness(client):
+    assert client.get("/health").json() == {"status": "ok"}
+    ready = client.get("/health/ready")
+    assert ready.status_code == 200
+    assert ready.json() == {"status": "ok"}
+
+
+def test_database_readiness_fails_closed_without_exposing_connection_errors(
+    client, monkeypatch
+):
+    from apps.api import main
+
+    class UnavailableSession:
+        async def __aenter__(self):
+            raise SQLAlchemyError("sensitive connection detail")
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(main, "Session", UnavailableSession)
+    ready = client.get("/health/ready")
+    assert ready.status_code == 503
+    assert ready.json() == {"status": "not_ready"}
+    assert "sensitive" not in ready.text
 
 
 def test_deal_flow(client):

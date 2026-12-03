@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from . import (
     abs_trustee,
     collateral,
@@ -25,6 +28,7 @@ import os
 from .security import attestation
 from .security.access import WorkspaceAccess
 from .security.workspace import bind_database_to_workspace
+from .db import Session
 
 
 @asynccontextmanager
@@ -78,4 +82,15 @@ for module in (
 @app.get("/health")
 @app.get("/api/v1/health")
 def health():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+async def readiness():
+    """Report readiness only when the configured application database responds."""
+    try:
+        async with Session() as session:
+            await session.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
     return {"status": "ok"}

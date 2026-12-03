@@ -175,7 +175,7 @@ class WorkspaceAccess:
             not self.production
             or scope["type"] not in {"http", "websocket"}
             or scope.get("method") == "OPTIONS"
-            or scope["path"] in {"/health", "/api/v1/health"}
+            or scope["path"] in {"/health", "/api/v1/health", "/health/ready"}
         ):
             return await self.app(scope, receive, send)
         headers = dict(scope["headers"])

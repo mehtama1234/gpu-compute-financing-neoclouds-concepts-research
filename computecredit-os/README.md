@@ -13,7 +13,7 @@ docker compose up -d --build
 docker compose exec api python -m apps.api.seed
 ```
 
-Open **http://localhost:3000** for the terminal and **http://localhost:8000/docs** for OpenAPI. If the API container is still migrating when the seed command runs, wait for `http://localhost:8000/health` to return 200 and repeat the seed. The seed reuses stable deal IDs. `make dev` and `make seed` wrap the Compose commands.
+Open **http://localhost:3000** for the terminal and **http://localhost:8000/docs** for OpenAPI. `/health` is a liveness check; wait for `/health/ready` to return 200 before seeding or routing traffic because it also checks the application database. If the API container is still migrating when the seed command runs, repeat the seed after readiness succeeds. The seed reuses stable deal IDs. `make dev` and `make seed` wrap the Compose commands.
 
 ## Local startup
 
