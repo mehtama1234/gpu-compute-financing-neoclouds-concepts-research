@@ -2,7 +2,6 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
-import json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from .schema import RequestModel
@@ -23,26 +22,16 @@ from .deals import find
 from .radar import snapshot
 from .db import Document, Policy
 from .security.kms_escrow import custodian
+from packages.oracle.recovery import (
+    canonical,
+    observation_packet,
+    observation_packet_sha256,
+    reconciliation_packet,
+    reconciliation_sha256,
+)
 
 Family = Literal["rental_dscr", "resale_ltv"]
 router = APIRouter(prefix="/oracle")
-
-
-def observation_packet_sha256(observation):
-    packet = {
-        "id": observation.id,
-        "disposition_id": observation.disposition_id,
-        "sku": observation.sku,
-        "sale_day": observation.sale_day.isoformat(),
-        "serials": observation.data["serials"],
-        "quantity": observation.quantity,
-        "proceeds_cents": observation.proceeds_cents,
-        "participant": observation.participant,
-        "data": observation.data,
-        "synthetic": observation.synthetic,
-    }
-    canonical = json.dumps(packet, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    return sha256(canonical).hexdigest()
 
 
 class Trade(RequestModel):
@@ -390,6 +379,15 @@ async def settle_recovery_observations(
             key=lambda item: (item["observation_id"], item["reviewer"]),
         )
     )
+    if not observations[0].synthetic:
+        reconciliation = reconciliation_packet(
+            all_observations,
+            [
+                {"id": row.id, "reference": row.reference, "data": row.data}
+                for row in dispositions.values()
+            ],
+        )
+        result["source_reconciliation_sha256"] = reconciliation_sha256(reconciliation)
     s.add(Print(family="resale_ltv", sku=body.sku, day=body.day.isoformat(), data=result))
     try:
         await s.flush()
@@ -472,7 +470,6 @@ async def indices(family: Family, sku: str, s: AsyncSession = Depends(db)):
 
 @router.get("/indices/{family}/{sku}/signed-bundle")
 async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depends(db)):
-    from .draws import canonical
     from .security.attestation import sign_digest
 
     ticks = [
@@ -497,6 +494,85 @@ async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depend
         "sha256": digest,
         "attestation": attestation,
     }
+
+
+@router.get("/indices/resale_ltv/{sku}/recovery-witness/{day}")
+async def recovery_index_witness(
+    sku: str,
+    day: date,
+    reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    row = await s.scalar(
+        select(Print).where(
+            Print.family == "resale_ltv",
+            Print.sku == sku,
+            Print.day == day.isoformat(),
+        )
+    )
+    if row is None or "source_observation_ids" not in row.data:
+        raise HTTPException(404, "Recovery oracle print not found")
+    if row.data.get("synthetic"):
+        raise HTTPException(409, "Synthetic prints do not have a private evidence witness")
+
+    source_ids = row.data["source_observation_ids"]
+    observations = list(
+        await s.scalars(
+            select(RecoverySaleObservation).where(
+                RecoverySaleObservation.disposition_id.in_(
+                    select(RecoverySaleObservation.disposition_id).where(
+                        RecoverySaleObservation.id.in_(source_ids)
+                    )
+                )
+            )
+        )
+    )
+    by_id = {observation.id: observation for observation in observations}
+    if not set(source_ids).issubset(by_id):
+        raise HTTPException(409, "Recovery source observations are incomplete")
+    disposition_ids = {observation.disposition_id for observation in observations}
+    dispositions = list(
+        await s.scalars(
+            select(RecoveryDisposition).where(RecoveryDisposition.id.in_(disposition_ids))
+        )
+    )
+    reviews = list(
+        await s.scalars(
+            select(RecoveryObservationReview).where(
+                RecoveryObservationReview.observation_id.in_(source_ids)
+            )
+        )
+    )
+    tick = {"day": row.day, **row.data}
+    reconciliation = reconciliation_packet(
+        observations,
+        [
+            {"id": disposition.id, "reference": disposition.reference, "data": disposition.data}
+            for disposition in dispositions
+        ],
+    )
+    if reconciliation_sha256(reconciliation) != row.data.get("source_reconciliation_sha256"):
+        raise HTTPException(409, "Recovery reconciliation no longer matches the locked print")
+    witness = {
+        "format": "computecredit-recovery-witness/1",
+        "family": "resale_ltv",
+        "sku": sku,
+        "day": row.day,
+        "tick_sha256": sha256(canonical(tick)).hexdigest(),
+        "reconciliation": reconciliation,
+        "source_observation_ids": sorted(source_ids),
+        "reviews": [
+            {
+                "id": review.id,
+                "observation_id": review.observation_id,
+                "reviewer": review.reviewer,
+                "decision": review.decision,
+                "data": review.data,
+            }
+            for review in sorted(reviews, key=lambda item: (item.observation_id, item.reviewer))
+        ],
+    }
+    return witness
 
 
 class Quote(RequestModel):

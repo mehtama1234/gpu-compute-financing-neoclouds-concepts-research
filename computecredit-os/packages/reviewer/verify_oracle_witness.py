@@ -1,0 +1,36 @@
+"""Verify a signed index bundle against its private recovery witness offline."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from packages.reviewer.verify_oracle import verify_recovery_witness
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("bundle", type=Path, help="JSON from the signed-index endpoint")
+    parser.add_argument("witness", type=Path, help="Custodian-only recovery witness JSON")
+    parser.add_argument(
+        "--trusted-keys",
+        required=True,
+        type=Path,
+        help="JSON from /api/v1/attestations/public-keys",
+    )
+    args = parser.parse_args(argv)
+    try:
+        bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
+        witness = json.loads(args.witness.read_text(encoding="utf-8"))
+        key_data = json.loads(args.trusted_keys.read_text(encoding="utf-8"))
+        trusted = {item["public_key_hex"] for item in key_data["keys"]}
+        result = verify_recovery_witness(bundle, witness, trusted_pubkeys=trusted)
+    except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, sort_keys=True, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

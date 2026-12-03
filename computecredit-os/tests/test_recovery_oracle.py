@@ -1,12 +1,10 @@
+from copy import deepcopy
 from datetime import date, timedelta
 from hashlib import sha256
 
 import pytest
 from apps.api.draws import canonical
-from packages.reviewer.verify_oracle import verify_oracle_bundle
-
-import pytest
-
+from packages.reviewer.verify_oracle import verify_oracle_bundle, verify_recovery_witness
 
 @pytest.mark.parametrize("synthetic", [True, False])
 def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synthetic):
@@ -160,7 +158,36 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
         "/api/v1/oracle/indices/resale_ltv/H100/signed-bundle"
     ).json()
     assert verify_oracle_bundle(bundle, trusted_pubkeys=trusted)["attestation"]["verified"]
-    if not synthetic:
+    witness_url = (
+        f"/api/v1/oracle/indices/resale_ltv/H100/recovery-witness/{settlement_day}"
+    )
+    if synthetic:
+        monkeypatch.setenv(
+            "CUSTODIANS",
+            '{"reviewer-one":"review-token-one","reviewer-two":"review-token-two"}',
+        )
+        assert client.get(witness_url).status_code == 401
+        assert client.get(
+            witness_url,
+            headers={"Authorization": "Bearer review-token-one"},
+        ).status_code == 409
+    else:
+        witness_response = client.get(
+            witness_url,
+            headers={"Authorization": "Bearer review-token-one"},
+        )
+        assert witness_response.status_code == 200, witness_response.text
+        witness = witness_response.json()
+        verified_witness = verify_recovery_witness(
+            bundle, witness, trusted_pubkeys=trusted
+        )
+        assert verified_witness["recovery_witness_verified"] is True
+        assert verified_witness["recomputed_value"] == settled.json()["value"]
+        forged_witness = deepcopy(witness)
+        forged_witness["reconciliation"]["observations"][0]["quantity"] += 1
+        with pytest.raises(ValueError, match="reconciliation digest mismatch"):
+            verify_recovery_witness(bundle, forged_witness, trusted_pubkeys=trusted)
+
         forged = {
             **bundle,
             "record": {

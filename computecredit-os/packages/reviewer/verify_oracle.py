@@ -2,9 +2,12 @@
 
 from hashlib import sha256
 import re
+from datetime import date, timedelta
+from decimal import Decimal
 
 from apps.api.draws import canonical
 from apps.api.security.attestation import verify_attestation
+from packages.oracle.recovery import observation_packet_sha256, reconciliation_sha256
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -29,6 +32,10 @@ def _validate_recovery_provenance(tick: dict, idx: int) -> None:
         if reviews != []:
             raise ValueError(f"Oracle tick {idx} synthetic recovery print contains review evidence")
         return
+    if not isinstance(tick.get("source_reconciliation_sha256"), str) or not _SHA256.fullmatch(
+        tick["source_reconciliation_sha256"]
+    ):
+        raise ValueError(f"Oracle tick {idx} is missing its reconciliation commitment")
     if not isinstance(reviews, list):
         raise ValueError(f"Oracle tick {idx} is missing recovery review provenance")
 
@@ -119,4 +126,229 @@ def verify_oracle_bundle(
         "tick_count": len(ticks),
         "sha256": expected,
         "attestation": att_result,
+    }
+
+
+def verify_recovery_witness(
+    bundle: dict,
+    witness: dict,
+    trusted_pubkeys: set[str] | None = None,
+) -> dict:
+    """Recompute a private recovery print witness against its signed public bundle."""
+    verified_bundle = verify_oracle_bundle(bundle, trusted_pubkeys=trusted_pubkeys)
+    if not isinstance(witness, dict) or witness.get("format") != "computecredit-recovery-witness/1":
+        raise ValueError("Unsupported recovery witness format")
+    record = bundle["record"]
+    if witness.get("family") != "resale_ltv" or witness.get("sku") != record.get("sku"):
+        raise ValueError("Recovery witness does not match the signed index")
+    source_ids = witness.get("source_observation_ids")
+    reconciliation = witness.get("reconciliation")
+    if (
+        not isinstance(source_ids, list)
+        or not source_ids
+        or any(not isinstance(item, str) for item in source_ids)
+        or len(set(source_ids)) != len(source_ids)
+    ):
+        raise ValueError("Invalid recovery witness observation list")
+    matching_ticks = [
+        tick
+        for tick in record["ticks"]
+        if tick.get("day") == witness.get("day")
+        and tick.get("source_observation_ids") == source_ids
+    ]
+    if len(matching_ticks) != 1:
+        raise ValueError("Recovery witness does not identify exactly one signed tick")
+    if (
+        not isinstance(reconciliation, dict)
+        or reconciliation.get("format") != "computecredit-recovery-reconciliation/1"
+    ):
+        raise ValueError("Invalid recovery witness observation list")
+    if (
+        reconciliation_sha256(reconciliation)
+        != matching_ticks[0].get("source_reconciliation_sha256")
+    ):
+        raise ValueError("Recovery reconciliation digest mismatch")
+    observations = reconciliation.get("observations")
+    dispositions = reconciliation.get("dispositions")
+    if not isinstance(observations, list) or not isinstance(dispositions, list):
+        raise ValueError("Invalid recovery reconciliation packet")
+    by_id = {item.get("id"): item for item in observations if isinstance(item, dict)}
+    if len(by_id) != len(observations) or not set(source_ids).issubset(by_id):
+        raise ValueError("Recovery witness observation records are incomplete or duplicated")
+    tick = matching_ticks[0]
+    if witness.get("tick_sha256") != sha256(canonical(tick)).hexdigest():
+        raise ValueError("Recovery witness tick digest mismatch")
+    if tick.get("synthetic") is not False:
+        raise ValueError("Recovery witness can verify only real-evidence prints")
+
+    disposition_by_id = {
+        item.get("id"): item for item in dispositions if isinstance(item, dict)
+    }
+    if len(disposition_by_id) != len(dispositions):
+        raise ValueError("Recovery witness contains duplicate dispositions")
+    by_disposition = {}
+    for observation in observations:
+        if not isinstance(observation, dict):
+            raise ValueError("Invalid recovery witness observation")
+        if observation.get("id") not in by_id:
+            raise ValueError("Recovery witness observation ID is missing")
+        disposition_id = observation.get("disposition_id")
+        by_disposition.setdefault(disposition_id, []).append(observation)
+    for disposition_id, linked in by_disposition.items():
+        disposition = disposition_by_id.get(disposition_id)
+        command = (disposition or {}).get("data", {}).get("command", {})
+        serials = [
+            serial
+            for observation in linked
+            for serial in observation.get("serials", [])
+        ]
+        if (
+            not disposition
+            or not isinstance(command.get("serials"), list)
+            or len(command["serials"]) != len(set(command["serials"]))
+            or len(serials) != len(set(serials))
+            or set(serials) != set(command["serials"])
+            or sum(item.get("proceeds_cents", -1) for item in linked)
+            != command.get("proceeds_cents")
+        ):
+            raise ValueError(f"Recovery witness disposition {disposition_id} does not reconcile")
+    if set(disposition_by_id) != set(by_disposition):
+        raise ValueError("Recovery witness includes unrelated dispositions")
+
+    selected = [by_id[observation_id] for observation_id in source_ids]
+    sale_day = date.fromisoformat(witness["day"])
+    participants = set()
+    days = set()
+    groups = {}
+    for observation in selected:
+        data = observation.get("data", {})
+        evidence_input = data.get("input", {})
+        serials = observation.get("serials")
+        observation_day = date.fromisoformat(observation["sale_day"])
+        if (
+            observation.get("synthetic") is not False
+            or observation.get("sku") != witness["sku"]
+            or not sale_day - timedelta(days=2) <= observation_day <= sale_day
+            or not data.get("buyer_independent")
+            or not data.get("share_permission")
+            or not isinstance(serials, list)
+            or not serials
+            or any(not isinstance(serial, str) or not serial for serial in serials)
+            or len(serials) != len(set(serials))
+        ):
+            raise ValueError("Recovery witness contains an ineligible sale observation")
+        participant = observation.get("participant")
+        quantity = observation.get("quantity")
+        proceeds_cents = observation.get("proceeds_cents")
+        if (
+            not isinstance(participant, str)
+            or not participant
+            or participant in participants
+            or not isinstance(quantity, int)
+            or quantity <= 0
+            or not isinstance(proceeds_cents, int)
+            or proceeds_cents <= 0
+            or quantity != len(serials)
+            or set(serials) != set(evidence_input.get("serials", []))
+            or evidence_input.get("sku") != observation.get("sku")
+            or evidence_input.get("participant") != participant
+            or evidence_input.get("sale_day") != observation.get("sale_day")
+            or evidence_input.get("unit_proceeds_cents", 0) * quantity != proceeds_cents
+            or not isinstance(data.get("evidence_sha256"), str)
+            or not _SHA256.fullmatch(data["evidence_sha256"])
+            or not evidence_input.get("evidence_reference")
+        ):
+            raise ValueError("Recovery witness contains invalid or duplicate participant data")
+        participants.add(participant)
+        days.add(observation_day)
+        volume = Decimal(quantity)
+        proceeds = Decimal(proceeds_cents) / Decimal(100)
+        groups[participant] = [volume, proceeds]
+    total_volume = sum(volume for volume, _ in groups.values())
+    if len(groups) < 10 or total_volume < 100 or len(days) < 2:
+        raise ValueError("Recovery witness does not meet oracle liquidity rules")
+
+    remaining = dict(groups)
+    weights = {}
+    budget = Decimal(1)
+    cap = Decimal("0.1")
+    while remaining:
+        volume = sum(item[0] for item in remaining.values())
+        overweight = [
+            participant
+            for participant, (participant_volume, _) in remaining.items()
+            if budget * participant_volume > cap * volume
+        ]
+        if not overweight:
+            weights.update(
+                {
+                    participant: budget * participant_volume / volume
+                    for participant, (participant_volume, _) in remaining.items()
+                }
+            )
+            break
+        for participant in overweight:
+            weights[participant] = cap
+            budget -= cap
+            del remaining[participant]
+    value = sum(
+        weights[participant] * proceeds / volume
+        for participant, (volume, proceeds) in groups.items()
+    )
+    max_share_pct = max(weights.values()) * Decimal(100)
+    tolerance = Decimal("0.0000001")
+    if (
+        abs(Decimal(str(tick.get("value"))) - value) > tolerance
+        or abs(Decimal(str(tick.get("volume"))) - total_volume) > tolerance
+        or tick.get("participants") != len(groups)
+        or abs(Decimal(str(tick.get("max_share_pct"))) - max_share_pct) > tolerance
+    ):
+        raise ValueError("Recovery witness calculation does not match the signed tick")
+
+    reviews = witness.get("reviews")
+    if not isinstance(reviews, list):
+        raise ValueError("Recovery witness is missing source reviews")
+    review_refs = []
+    by_observation = {observation_id: [] for observation_id in source_ids}
+    for review in reviews:
+        if not isinstance(review, dict) or review.get("observation_id") not in by_observation:
+            raise ValueError("Recovery witness contains an unrelated review")
+        reviewer = review.get("reviewer")
+        decision = review.get("decision")
+        data = review.get("data", {})
+        observation_id = review["observation_id"]
+        packet_sha256 = observation_packet_sha256(by_id[observation_id])
+        if (
+            not isinstance(reviewer, str)
+            or not reviewer
+            or decision != "accept"
+            or data.get("reviewer") != reviewer
+            or data.get("decision") != decision
+            or data.get("observation_sha256") != packet_sha256
+        ):
+            raise ValueError("Recovery witness review does not match its observation")
+        by_observation[observation_id].append((review["id"], reviewer, packet_sha256, data.get("evidence_reference")))
+        review_refs.append(
+            {
+                "observation_id": observation_id,
+                "review_id": review["id"],
+                "reviewer": reviewer,
+                "decision": decision,
+                "observation_sha256": packet_sha256,
+                "evidence_reference": data.get("evidence_reference"),
+            }
+        )
+    for observation_id, observation_reviews in by_observation.items():
+        if len(observation_reviews) != 2 or len({item[1] for item in observation_reviews}) != 2:
+            raise ValueError(f"Recovery witness observation {observation_id} lacks independent reviews")
+    review_refs.sort(key=lambda item: (item["observation_id"], item["reviewer"]))
+    if review_refs != tick.get("source_reviews"):
+        raise ValueError("Recovery witness reviews do not match the signed tick")
+
+    return {
+        **verified_bundle,
+        "recovery_witness_verified": True,
+        "day": witness["day"],
+        "recomputed_value": float(value),
+        "observation_count": len(source_ids),
     }
