@@ -71,8 +71,8 @@ async def record_recovery_observation(
     if len(set(body.serials)) != len(body.serials):
         raise HTTPException(422, "Sale serials must be unique")
     sold_serials = set(disposition.data["command"]["serials"])
-    if set(body.serials) != sold_serials:
-        raise HTTPException(422, "Observation must reconcile every serial in this disposition")
+    if not set(body.serials).issubset(sold_serials):
+        raise HTTPException(422, "Observation serials must belong to the recovery disposition")
     assets = list(await s.scalars(select(Asset).where(Asset.deal_id == disposition.deal_id)))
     assets_by_serial = {asset.serial: asset for asset in assets}
     if any(
@@ -84,18 +84,30 @@ async def record_recovery_observation(
     proceeds = body.unit_proceeds_cents * len(body.serials)
     if proceeds > 9_000_000_000_000_000:
         raise HTTPException(422, "Observation proceeds exceed supported precision")
-    if proceeds != disposition.data["command"]["proceeds_cents"]:
-        raise HTTPException(422, "Sale proceeds must reconcile to the recovery disposition")
-    existing = await s.scalar(
-        select(RecoverySaleObservation).where(
+    existing_rows = list(
+        await s.scalars(select(RecoverySaleObservation).where(
             RecoverySaleObservation.disposition_id == body.disposition_id,
-            RecoverySaleObservation.sku == body.sku,
-        )
+        ))
     )
-    if existing:
-        if existing.data.get("input") == body.model_dump(mode="json"):
-            return {"id": existing.id, "status": "recorded", "synthetic": existing.synthetic}
+    existing_sku = next((row for row in existing_rows if row.sku == body.sku), None)
+    if existing_sku:
+        if existing_sku.data.get("input") == body.model_dump(mode="json"):
+            return {"id": existing_sku.id, "status": "recorded", "synthetic": existing_sku.synthetic}
         raise HTTPException(409, "A sale observation for this disposition and SKU is already fixed")
+    existing_serials = {
+        serial for row in existing_rows for serial in row.data.get("serials", [])
+    }
+    if existing_serials.intersection(body.serials):
+        raise HTTPException(422, "A serial cannot be included in multiple sale observations")
+    combined_serials = existing_serials.union(body.serials)
+    combined_proceeds = proceeds + sum(row.proceeds_cents for row in existing_rows)
+    disposition_proceeds = disposition.data["command"]["proceeds_cents"]
+    if combined_proceeds > disposition_proceeds:
+        raise HTTPException(422, "Observed proceeds exceed recovery disposition proceeds")
+    if combined_serials == sold_serials and combined_proceeds != disposition_proceeds:
+        raise HTTPException(422, "Sale proceeds must reconcile to the recovery disposition")
+    if combined_proceeds == disposition_proceeds and combined_serials != sold_serials:
+        raise HTTPException(422, "All disposition serials must be allocated to sale observations")
     observation = RecoverySaleObservation(
         deal_id=disposition.deal_id,
         disposition_id=body.disposition_id,
@@ -142,6 +154,35 @@ async def settle_recovery_observations(
         raise HTTPException(422, "Synthetic and real observations cannot share a print")
     if not observations[0].synthetic:
         raise HTTPException(409, "Real observations require independent evidence review before settlement")
+    dispositions = {
+        row.id: row
+        for row in await s.scalars(
+            select(RecoveryDisposition).where(
+                RecoveryDisposition.id.in_({o.disposition_id for o in observations})
+            )
+        )
+    }
+    all_observations = list(
+        await s.scalars(
+            select(RecoverySaleObservation).where(
+                RecoverySaleObservation.disposition_id.in_(dispositions)
+            )
+        )
+    )
+    by_disposition = defaultdict(list)
+    for observation in all_observations:
+        by_disposition[observation.disposition_id].append(observation)
+    for disposition_id, linked in by_disposition.items():
+        disposition = dispositions[disposition_id]
+        serials = {
+            serial for row in linked for serial in row.data.get("serials", [])
+        }
+        proceeds = sum(row.proceeds_cents for row in linked)
+        if (
+            serials != set(disposition.data["command"]["serials"])
+            or proceeds != disposition.data["command"]["proceeds_cents"]
+        ):
+            raise HTTPException(422, "Every source disposition must fully reconcile before settlement")
     trades = []
     seen_participants = set()
     for observation in observations:

@@ -28,15 +28,22 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
                     )
                 )
                 await session.flush()
-                serials = [f"SYN-{participant_index}-{unit}" for unit in range(10)]
-                for serial in serials:
-                    session.add(Asset(deal_id=deal.id, serial=serial, data={"sku": "H100"}))
+                serials = {
+                    sku: [f"SYN-{participant_index}-{sku}-{unit}" for unit in range(10)]
+                    for sku in ("H100", "H200")
+                }
+                for sku, sku_serials in serials.items():
+                    for serial in sku_serials:
+                        session.add(Asset(deal_id=deal.id, serial=serial, data={"sku": sku}))
                 disposition = RecoveryDisposition(
                     deal_id=deal.id,
                     case_id=case_id,
                     reference=f"synthetic-sale-{participant_index}",
                     data={
-                        "command": {"serials": serials, "proceeds_cents": 10_000_000},
+                        "command": {
+                            "serials": serials["H100"] + serials["H200"],
+                            "proceeds_cents": 20_000_000,
+                        },
                         "synthetic": True,
                     },
                 )
@@ -47,29 +54,30 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
             return dispositions
 
     dispositions = client.portal.call(prepare_dispositions)
-    observation_ids = []
-    for participant_index, (disposition_id, serials) in enumerate(dispositions):
-        response = client.post(
-            "/api/v1/oracle/recovery-observations",
-            json={
-                "disposition_id": disposition_id,
-                "sku": "H100",
-                "sale_day": str(settlement_day - timedelta(days=participant_index % 2)),
-                "serials": serials,
-                "participant": f"participant-{participant_index:04d}",
-                "unit_proceeds_cents": 1_000_000,
-                "buyer_independent": True,
-                "share_permission": True,
-                "evidence_sha256": f"{participant_index:064x}",
-                "synthetic": True,
-            },
-        )
-        assert response.status_code == 201, response.text
-        observation_ids.append(response.json()["id"])
+    observation_ids = {"H100": [], "H200": []}
+    for participant_index, (disposition_id, sku_serials) in enumerate(dispositions):
+        for sku, serials in sku_serials.items():
+            response = client.post(
+                "/api/v1/oracle/recovery-observations",
+                json={
+                    "disposition_id": disposition_id,
+                    "sku": sku,
+                    "sale_day": str(settlement_day - timedelta(days=participant_index % 2)),
+                    "serials": serials,
+                    "participant": f"participant-{participant_index:04d}",
+                    "unit_proceeds_cents": 1_000_000,
+                    "buyer_independent": True,
+                    "share_permission": True,
+                    "evidence_sha256": f"{participant_index:064x}",
+                    "synthetic": True,
+                },
+            )
+            assert response.status_code == 201, response.text
+            observation_ids[sku].append(response.json()["id"])
 
     settled = client.post(
         "/api/v1/oracle/recovery-ticks",
-        json={"sku": "H100", "day": str(settlement_day), "observation_ids": observation_ids},
+        json={"sku": "H100", "day": str(settlement_day), "observation_ids": observation_ids["H100"]},
     )
     assert settled.status_code == 201, settled.text
     assert settled.json()["value"] == 10_000
@@ -79,7 +87,7 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
 
     mixed = client.post(
         "/api/v1/oracle/recovery-ticks",
-        json={"sku": "H100", "day": str(settlement_day), "observation_ids": observation_ids[:9]},
+        json={"sku": "H100", "day": str(settlement_day), "observation_ids": observation_ids["H100"][:9]},
     )
     assert mixed.status_code == 422
     index = client.get("/api/v1/oracle/indices/resale_ltv/H100").json()
