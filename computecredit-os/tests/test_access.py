@@ -12,7 +12,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from apps.api.security.access import WorkspaceAccess, roles_for_write
+from apps.api.security.access import (
+    SENSITIVE_READ_ROLE_POLICIES,
+    WorkspaceAccess,
+    roles_for_sensitive_read,
+    roles_for_write,
+)
 from apps.api.security.kms_escrow import verified_workspace_identity
 
 
@@ -104,6 +109,11 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     def replace_ticks():
         return {"ok": True}
 
+    @app.get("/api/v1/oracle/indices/rental_dscr/H100/signed-bundle")
+    @app.get("/api/v1/portfolio/abs-pools/test/remittances/investor-package")
+    def signed_export():
+        return {"ok": True}
+
     @app.post("/api/v1/deals/test/statements")
     @app.post("/api/v1/deals/test/statements/id/disposition")
     @app.post("/api/v1/deals/test/draws/review/hold-plan")
@@ -158,6 +168,15 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "/api/v1/oracle/ticks",
                 headers={"X-Workspace-Assertion": assertion},
             ).status_code == 403
+            expected = 200 if role in {"settlement", "admin"} else 403
+            for path in (
+                "/api/v1/oracle/indices/rental_dscr/H100/signed-bundle",
+                "/api/v1/portfolio/abs-pools/test/remittances/investor-package",
+            ):
+                assert client.get(
+                    path,
+                    headers={"X-Workspace-Assertion": assertion},
+                ).status_code == expected
         with client.websocket_connect(
             "/stream",
             subprotocols=["computecredit", "credit." + assertions["analyst"]],
@@ -212,6 +231,10 @@ def test_every_post_route_has_an_explicit_write_policy():
         if "post" in operations:
             assert roles_for_write(path) is not None, path
     assert roles_for_write("/api/v1/unregistered/write") is None
+    paths = app.openapi()["paths"]
+    for path in SENSITIVE_READ_ROLE_POLICIES:
+        assert path in paths and "get" in paths[path], path
+        assert roles_for_sensitive_read(path) is not None
 
 
 def test_database_binding_requires_an_empty_database_and_is_immutable():

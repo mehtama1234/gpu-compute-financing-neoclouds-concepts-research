@@ -62,6 +62,13 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/portfolio/stress-test": _ANALYST,
 }
 
+# These GET routes mint a trustee-signed artifact, so they require explicit
+# authorization even though they do not mutate application records.
+SENSITIVE_READ_ROLE_POLICIES = {
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
+    "/api/v1/oracle/indices/{family}/{sku}/signed-bundle": _SETTLEMENT,
+}
+
 
 def _matches_template(template, path):
     template_parts = template.strip("/").split("/")
@@ -76,6 +83,15 @@ def roles_for_write(path):
     matches = [
         roles
         for template, roles in WRITE_ROLE_POLICIES.items()
+        if _matches_template(template, path)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def roles_for_sensitive_read(path):
+    matches = [
+        roles
+        for template, roles in SENSITIVE_READ_ROLE_POLICIES.items()
         if _matches_template(template, path)
     ]
     return matches[0] if len(matches) == 1 else None
@@ -118,6 +134,10 @@ class WorkspaceAccess:
             # must be denied until its own policy is added.
             allowed = roles_for_write(scope["path"]) if method == "POST" else None
             if allowed is None or role not in allowed:
+                status = 403
+        if role and method == "GET":
+            allowed = roles_for_sensitive_read(scope["path"])
+            if allowed is not None and role not in allowed:
                 status = 403
         if status != 200:
             if is_socket:
