@@ -210,6 +210,17 @@ class AbsPool(Record):
     reference = Column(String(160), nullable=False, unique=True)
 
 
+class AbsRemittance(Record):
+    __tablename__ = "abs_remittances"
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    period_index = Column(Integer, nullable=False)
+    period_ref = Column(String(64), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("pool_id", "period_index"),
+        UniqueConstraint("pool_id", "period_ref"),
+    )
+
+
 async def db():
     async with Session() as session:
         async with session.begin():

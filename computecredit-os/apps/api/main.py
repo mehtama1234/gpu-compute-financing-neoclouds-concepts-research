@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from . import (
+    abs_trustee,
     collateral,
     collateral_lifecycle,
     deals,
@@ -30,6 +31,7 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization", "X-Workspace-Token"],
 )
 for module in (
+    abs_trustee,
     deals,
     collateral,
     collateral_lifecycle,
