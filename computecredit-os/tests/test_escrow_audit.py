@@ -155,7 +155,8 @@ def test_dual_control_and_audit(client, monkeypatch, tmp_path):
         == result["facility_before"]["available_cents"]
     )
     tampered = deepcopy(sealed)
-    tampered["record"]["recovery"][0]["disposition"]["command"]["evidence"] = (
+    sealed_case = next(item for item in tampered["record"]["recovery"] if item["case_id"] == case)
+    sealed_case["disposition"]["command"]["evidence"] = (
         "changed evidence"
     )
     tampered["sha256"] = sha256(canonical(tampered["record"])).hexdigest()
