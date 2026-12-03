@@ -34,6 +34,12 @@ with sync_playwright() as p:
         assert response.ok, route
         page.get_by_text(marker, exact=True).first.wait_for(timeout=30000)
         if route == "/oracle":
+            page.get_by_text(
+                "Rental source status: SYNTHETIC SCENARIO", exact=True
+            ).wait_for()
+            page.get_by_text(
+                "Resale source status: SYNTHETIC SCENARIO", exact=True
+            ).wait_for()
             page.get_by_role("button", name="Build submission").click()
             page.locator("pre").filter(has_text="ready for underwriting").wait_for()
         if route == "/radar":
