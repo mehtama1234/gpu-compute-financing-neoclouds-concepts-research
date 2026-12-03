@@ -4,7 +4,7 @@ import pytest
 
 
 def test_recovery_sale_observations_build_synthetic_resale_print(client):
-    from apps.api.db import Asset, Deal, RecoveryDisposition, Session
+    from apps.api.db import Asset, Case, Deal, RecoveryDisposition, Session
 
     settlement_day = date(2025, 1, 3)
 
@@ -18,12 +18,22 @@ def test_recovery_sale_observations_build_synthetic_resale_print(client):
                 )
                 session.add(deal)
                 await session.flush()
+                case_id = f"synthetic-case-{participant_index}"
+                session.add(
+                    Case(
+                        id=case_id,
+                        deal_id=deal.id,
+                        trigger="borrower_default",
+                        data={"synthetic": True},
+                    )
+                )
+                await session.flush()
                 serials = [f"SYN-{participant_index}-{unit}" for unit in range(10)]
                 for serial in serials:
                     session.add(Asset(deal_id=deal.id, serial=serial, data={"sku": "H100"}))
                 disposition = RecoveryDisposition(
                     deal_id=deal.id,
-                    case_id=f"synthetic-case-{participant_index}",
+                    case_id=case_id,
                     reference=f"synthetic-sale-{participant_index}",
                     data={
                         "command": {"serials": serials, "proceeds_cents": 10_000_000},
