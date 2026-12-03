@@ -223,6 +223,46 @@ export function CreditControls({ d }: { d: Deal }) {
                   {usd(t.loss_cents)} ({t.recovery_pct}% recovery)
                 </p>
               ))}
+              <div className="row" style={{ gap: 8, marginTop: 6 }}>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void run(async () => {
+                      await api(
+                        `/portfolio/abs-pools/${p.id}/remittances/collect`,
+                        {
+                          period_ref: `remit-${new Date().toISOString().slice(0, 19)}`,
+                        },
+                      );
+                      await refresh();
+                    })
+                  }
+                >
+                  Collect ledger remittance
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void run(async () => {
+                      const pkg = await api(
+                        `/portfolio/abs-pools/${p.id}/remittances/investor-package`,
+                      );
+                      const url = URL.createObjectURL(
+                        new Blob([JSON.stringify(pkg, null, 2)], {
+                          type: "application/json",
+                        }),
+                      );
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `abs-investor-package-${p.reference}.json`;
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    })
+                  }
+                >
+                  Download investor package
+                </Button>
+              </div>
             </div>
           ))
         )}

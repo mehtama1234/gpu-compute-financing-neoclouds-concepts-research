@@ -1,0 +1,58 @@
+"""Offline independent verifier for sealed computecredit-abs-trustee/1 investor packages.
+
+Usage: python -m packages.reviewer.verify_abs PACKAGE.json
+"""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+from apps.api.abs_trustee import verify_remittance_chain
+from apps.api.draws import canonical
+from apps.api.securitization import verify_abs_pool
+
+
+def verify_abs_package(pkg: dict) -> dict:
+    record = pkg["record"]
+    if pkg["sha256"] != hashlib.sha256(canonical(record)).hexdigest():
+        raise ValueError("ABS investor package digest differs")
+    if record.get("format") != "computecredit-abs-trustee/1":
+        raise ValueError("Unknown ABS investor package format")
+
+    pool_check = verify_abs_pool(record["pool"])
+    seen_receipt_keys = set()
+    for remit in record["remittances"]:
+        sources = remit.get("cash_sources")
+        if sources is not None:
+            source_sum = 0
+            for src in sources:
+                key = (src["deal_id"], src["source_type"], src["reference"])
+                if key in seen_receipt_keys:
+                    raise ValueError(f"Duplicate cash receipt across periods: {key}")
+                seen_receipt_keys.add(key)
+                source_sum += src["amount_cents"]
+            if source_sum != remit["collected_cash_cents"]:
+                raise ValueError(
+                    f"Remittance period {remit['period_index']} collected cash differs from underlying facility receipts"
+                )
+
+    chain_check = verify_remittance_chain(record["pool"], record["remittances"])
+    return dict(
+        verified=True,
+        format=record["format"],
+        pool=pool_check["reference"],
+        periods_verified=chain_check["periods_verified"],
+        receipts_reconciled=len(seen_receipt_keys),
+        final_balances=chain_check["final_balances"],
+        chain_head_sha256=chain_check["chain_head_sha256"],
+    )
+
+
+if __name__ == "__main__":
+    print(
+        json.dumps(
+            verify_abs_package(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))),
+            indent=2,
+        )
+    )

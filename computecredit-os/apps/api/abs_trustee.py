@@ -309,3 +309,182 @@ async def verify_chain(pool_id: str, s: AsyncSession = Depends(db)):
         .order_by(AbsRemittance.period_index)
     )
     return verify_remittance_chain(pool_row.data, [r.data for r in rows])
+
+
+class CollectRemittanceRequest(RequestModel):
+    period_ref: str = Field(min_length=1, max_length=64)
+    servicing_fee_bps: int = Field(ge=0, le=500, default=50)
+    super_senior_coupon_bps: int = Field(ge=0, le=2000, default=650)
+    mezzanine_coupon_bps: int = Field(ge=0, le=3000, default=1100)
+    scheduled_senior_principal_cents: Cents = 0
+    scheduled_mezz_principal_cents: Cents = 0
+
+
+@router.post("/collect", status_code=201)
+async def collect_and_post_remittance(
+    pool_id: str,
+    body: CollectRemittanceRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    """Automatically collect all unallocated servicing repayments, recovery proceeds, and RVI payouts from member facilities."""
+    from .db import RecoveryDisposition, ServicingEvent
+
+    pool_row = await s.get(AbsPool, pool_id)
+    if not pool_row:
+        raise HTTPException(404, "ABS pool not found")
+
+    prior_rows = list(
+        await s.scalars(
+            select(AbsRemittance)
+            .where(AbsRemittance.pool_id == pool_id)
+            .order_by(AbsRemittance.period_index)
+        )
+    )
+    if any(r.period_ref == body.period_ref for r in prior_rows):
+        raise HTTPException(409, "Remittance period already recorded for this pool")
+
+    already_collected = set()
+    for pr in prior_rows:
+        for src in pr.data.get("cash_sources", []):
+            already_collected.add((src["deal_id"], src["source_type"], src["reference"]))
+
+    member_ids = [m["deal_id"] for m in pool_row.data["members"]]
+    cash_sources = []
+    for deal_id in sorted(member_ids):
+        # 1. Servicing principal repayments
+        events = await s.scalars(
+            select(ServicingEvent)
+            .where(ServicingEvent.deal_id == deal_id)
+            .order_by(ServicingEvent.id)
+        )
+        for ev in events:
+            if ev.data.get("action") == "repay":
+                k = (deal_id, "servicing_repay", ev.reference)
+                if k not in already_collected:
+                    cash_sources.append(
+                        dict(
+                            deal_id=deal_id,
+                            source_type="servicing_repay",
+                            reference=ev.reference,
+                            amount_cents=int(ev.data["amount_cents"]),
+                        )
+                    )
+        # 2. Recovery liquidation proceeds
+        disps = await s.scalars(
+            select(RecoveryDisposition)
+            .where(RecoveryDisposition.deal_id == deal_id)
+            .order_by(RecoveryDisposition.id)
+        )
+        for dp in disps:
+            proceeds = int(dp.data.get("command", {}).get("proceeds_cents", 0))
+            if proceeds > 0:
+                k = (deal_id, "recovery_proceeds", dp.reference)
+                if k not in already_collected:
+                    cash_sources.append(
+                        dict(
+                            deal_id=deal_id,
+                            source_type="recovery_proceeds",
+                            reference=dp.reference,
+                            amount_cents=proceeds,
+                        )
+                    )
+        # 3. Collateral Re-Mark RVI shortfall payouts
+        remarks = await s.scalars(
+            select(CollateralRemark)
+            .where(CollateralRemark.deal_id == deal_id)
+            .order_by(CollateralRemark.id)
+        )
+        for rm in remarks:
+            rvi = rm.data.get("rvi_claim")
+            if rvi and int(rvi.get("rvi_payout_cents", 0)) > 0:
+                k = (deal_id, "rvi_payout", rm.reference)
+                if k not in already_collected:
+                    cash_sources.append(
+                        dict(
+                            deal_id=deal_id,
+                            source_type="rvi_payout",
+                            reference=rm.reference,
+                            amount_cents=int(rvi["rvi_payout_cents"]),
+                        )
+                    )
+
+    collected_cash_cents = sum(x["amount_cents"] for x in cash_sources)
+    if prior_rows:
+        last = prior_rows[-1].data
+        opening_balances = last["closing_balances"]
+        prev_sha256 = last["remittance_sha256"]
+        period_index = prior_rows[-1].period_index + 1
+    else:
+        opening_balances = {
+            t["name"]: t["principal_cents"] for t in pool_row.data["tranches"]
+        }
+        prev_sha256 = pool_row.data["pool_sha256"]
+        period_index = 1
+
+    triggers = await _collect_pool_triggers(s, member_ids)
+    wf = run_monthly_waterfall(
+        opening_balances=opening_balances,
+        collected_cash_cents=collected_cash_cents,
+        servicing_fee_bps=body.servicing_fee_bps,
+        super_senior_coupon_bps=body.super_senior_coupon_bps,
+        mezzanine_coupon_bps=body.mezzanine_coupon_bps,
+        scheduled_senior_principal_cents=body.scheduled_senior_principal_cents,
+        scheduled_mezz_principal_cents=body.scheduled_mezz_principal_cents,
+        trigger_reasons=triggers,
+    )
+    core = dict(
+        pool_id=pool_id,
+        period_index=period_index,
+        period_ref=body.period_ref,
+        prev_sha256=prev_sha256,
+        collected_cash_cents=collected_cash_cents,
+        servicing_fee_bps=body.servicing_fee_bps,
+        super_senior_coupon_bps=body.super_senior_coupon_bps,
+        mezzanine_coupon_bps=body.mezzanine_coupon_bps,
+        scheduled_senior_principal_cents=body.scheduled_senior_principal_cents,
+        scheduled_mezz_principal_cents=body.scheduled_mezz_principal_cents,
+        **wf,
+    )
+    digest = sha256(canonical(core)).hexdigest()
+    payload = dict(
+        **core,
+        cash_sources=cash_sources,
+        remittance_sha256=digest,
+        recorded_by=identity(request),
+        recorded_at=utc().isoformat(),
+    )
+    key = str(uuid5(NAMESPACE_URL, f"abs_remit/{pool_id}/{body.period_ref}"))
+    row = AbsRemittance(
+        id=key,
+        pool_id=pool_id,
+        period_index=period_index,
+        period_ref=body.period_ref,
+        data=payload,
+    )
+    s.add(row)
+    await s.flush()
+    return {"id": row.id, **payload}
+
+
+@router.get("/investor-package")
+async def export_investor_package(
+    pool_id: str, request: Request, s: AsyncSession = Depends(db)
+):
+    """Seal a portable computecredit-abs-trustee/1 investor package for offline rating-agency replay."""
+    pool_row = await s.get(AbsPool, pool_id)
+    if not pool_row:
+        raise HTTPException(404, "ABS pool not found")
+    rows = await s.scalars(
+        select(AbsRemittance)
+        .where(AbsRemittance.pool_id == pool_id)
+        .order_by(AbsRemittance.period_index)
+    )
+    record = dict(
+        format="computecredit-abs-trustee/1",
+        sealed_at=utc().isoformat(),
+        sealed_by=identity(request),
+        pool=pool_row.data,
+        remittances=[r.data for r in rows],
+    )
+    return dict(record=record, sha256=sha256(canonical(record)).hexdigest())
