@@ -202,7 +202,10 @@ class WorkspaceAccess:
             allowed = roles_for_write(scope["path"]) if method == "POST" else None
             if allowed is None or role not in allowed:
                 status = 403
-        if role and method == "GET":
+        # FastAPI/Starlette routes generally accept HEAD wherever GET is
+        # registered. Apply the same read policy so the bodyless variant
+        # cannot bypass route-level authorization.
+        if role and method in {"GET", "HEAD"}:
             allowed = roles_for_read(scope["path"])
             if scope["path"].startswith("/api/v1/") and (
                 allowed is None or role not in allowed
