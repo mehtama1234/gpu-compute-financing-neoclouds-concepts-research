@@ -267,11 +267,14 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
             "/api/v1/unregistered/read",
             headers={"X-Workspace-Assertion": assertion},
         )
+        unauthenticated = http_client.get("/api/v1/deals")
 
     assert allowed.status_code == 200
     assert denied.status_code == 403
+    assert unauthenticated.status_code == 401
     assert allowed.headers["x-request-id"]
     assert denied.headers["x-request-id"]
+    assert unauthenticated.headers["x-request-id"]
 
     async def fetch_events():
         async with Session() as session:
@@ -279,7 +282,11 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                 await session.execute(
                     select(AccessAuditEvent).where(
                         AccessAuditEvent.request_id.in_(
-                            [allowed.headers["x-request-id"], denied.headers["x-request-id"]]
+                            [
+                                allowed.headers["x-request-id"],
+                                denied.headers["x-request-id"],
+                                unauthenticated.headers["x-request-id"],
+                            ]
                         )
                     )
                 )
@@ -289,6 +296,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     events = client.portal.call(fetch_events)
     allow_event = events[allowed.headers["x-request-id"]]
     deny_event = events[denied.headers["x-request-id"]]
+    unauthenticated_event = events[unauthenticated.headers["x-request-id"]]
     assert (allow_event.principal, allow_event.workspace_id) == (
         "institution-member-analyst",
         "institution-001",
@@ -303,6 +311,12 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         "DENY",
         403,
     )
+    assert (
+        unauthenticated_event.principal,
+        unauthenticated_event.resource,
+        unauthenticated_event.decision,
+        unauthenticated_event.response_status,
+    ) == (None, "/api/v1/deals", "DENY", 401)
 
     async def mutation_is_rejected():
         async with Session() as session:
