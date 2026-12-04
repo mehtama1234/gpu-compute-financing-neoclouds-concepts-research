@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +19,7 @@ router = APIRouter(prefix="/security")
 @router.get("/access-audit")
 async def access_audit(
     request: Request,
+    response: Response,
     limit: int = Query(default=100, ge=1, le=200),
     before: datetime | None = None,
     before_request_id: str | None = Query(
@@ -30,6 +31,7 @@ async def access_audit(
     workspace_id = getattr(request.state, "workspace_id", None)
     if not workspace_id:
         raise HTTPException(404, "Access audit export is unavailable")
+    response.headers["Cache-Control"] = "no-store"
     if (before is None) != (before_request_id is None) or (
         before is not None and before.tzinfo is None
     ):
