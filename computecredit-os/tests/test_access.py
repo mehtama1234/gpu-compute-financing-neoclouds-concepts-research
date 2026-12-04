@@ -1475,17 +1475,12 @@ def test_risk_transfer_quote_checks_deal_grant_before_lookup(monkeypatch):
 
 def test_abs_pool_creation_requires_grants_for_every_deal(monkeypatch):
     from apps.api import securitization
-    from apps.api.db import Deal, FacilityOpening
 
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
 
     class FakeSession:
         async def get(self, model, key):
-            if model is Deal:
-                return SimpleNamespace(id=key, name=key, data={"principal": 100})
-            if model is FacilityOpening:
-                return None
-            raise AssertionError(f"Unexpected lookup: {model}")
+            raise AssertionError("unauthorized pool request queried a deal")
 
     request = SimpleNamespace(
         state=SimpleNamespace(

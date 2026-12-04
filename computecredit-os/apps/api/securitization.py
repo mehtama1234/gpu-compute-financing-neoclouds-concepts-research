@@ -173,20 +173,22 @@ def verify_abs_pool(pool: dict) -> dict:
 async def create_pool(
     body: AbsPoolRequest, request: Request, s: AsyncSession = Depends(db)
 ):
+    from .security.access import require_resource_grant
+
+    for deal_id in sorted(body.deal_ids):
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "include_in_abs_pool",
+            hide_existence=True,
+        )
+
     members = []
     for deal_id in sorted(body.deal_ids):
         deal = await s.get(Deal, deal_id)
         if not deal:
             raise HTTPException(404, "Resource not found")
-        from .security.access import require_resource_grant
-
-        require_resource_grant(
-            request,
-            "deal",
-            deal.id,
-            "include_in_abs_pool",
-            hide_existence=True,
-        )
         opening = await s.get(FacilityOpening, deal_id)
         cents = (
             int(opening.data["commitment_cents"])
