@@ -1207,7 +1207,7 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
     assert roles_for_websocket("/api/v1/unregistered/stream") is None
 
 
-def test_every_parameterized_api_read_and_write_route_requires_a_resource_grant():
+def test_every_parameterized_api_route_requires_a_resource_grant():
     from apps.api.main import app
 
     for path, operations in app.openapi()["paths"].items():
@@ -1218,11 +1218,21 @@ def test_every_parameterized_api_read_and_write_route_requires_a_resource_grant(
             lambda match: "inventory-" + match.group(0)[1:-1],
             path,
         )
-        for method in ("get", "post"):
-            if method in operations:
+        for method, operation in (("GET", "get"), ("HEAD", "get"), ("POST", "post")):
+            if operation in operations:
                 assert _resource_grant_requirement(
-                    concrete_path, method.upper()
-                ) is not None, (method.upper(), path)
+                    concrete_path, method
+                ) is not None, (method, path)
+    for route in app.routes:
+        if route.__class__.__name__ != "APIWebSocketRoute" or "{" not in route.path:
+            continue
+        path = "/api/v1" + route.path
+        concrete_path = re.sub(
+            r"\{[^{}]+\}",
+            lambda match: "inventory-" + match.group(0)[1:-1],
+            path,
+        )
+        assert _resource_grant_requirement(concrete_path, "WEBSOCKET") is not None, path
 
 
 @pytest.mark.parametrize(
