@@ -52,6 +52,43 @@ def check_permission_artifacts(observations, supplied_permission_artifacts=None)
     return checks
 
 
+def check_sale_evidence_artifacts(observations, supplied_sale_artifacts=None):
+    supplied = supplied_sale_artifacts or {}
+    referenced = []
+    for observation in observations:
+        data = observation.get("data", {}) if isinstance(observation, dict) else {}
+        if isinstance(data, dict) and isinstance(data.get("evidence_sha256"), str):
+            evidence_input = data.get("input", {})
+            reference = (
+                evidence_input.get("evidence_reference")
+                if isinstance(evidence_input, dict)
+                else None
+            )
+            referenced.append((observation.get("id"), reference, data["evidence_sha256"]))
+    known_digests = {digest for _, _, digest in referenced if _SHA256.fullmatch(digest)}
+    if set(supplied) - known_digests:
+        raise ValueError("A supplied sale-evidence artifact is not referenced by this witness")
+    checks = []
+    for observation_id, reference, digest in referenced:
+        if not _SHA256.fullmatch(digest):
+            continue
+        status = "SALE_EVIDENCE_NOT_SUPPLIED"
+        if digest in supplied:
+            if file_sha256(supplied[digest]) != digest:
+                raise ValueError("Sale-evidence artifact digest differs")
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "observation_id": observation_id,
+                "evidence_reference": reference,
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_SALE_TERMS_NOT_VERIFIED",
+            }
+        )
+    return checks
+
+
 def _validate_recovery_provenance(tick: dict, idx: int) -> None:
     if not any(key in tick for key in ("source_observation_ids", "source_reviews")):
         return
@@ -220,6 +257,7 @@ def verify_recovery_witness(
     witness: dict,
     trusted_pubkeys: set[str] | None = None,
     permission_artifacts: dict[str, object] | None = None,
+    sale_artifacts: dict[str, object] | None = None,
 ) -> dict:
     """Recompute a private recovery print witness against its signed public bundle."""
     verified_bundle = verify_oracle_bundle(bundle, trusted_pubkeys=trusted_pubkeys)
@@ -323,6 +361,9 @@ def verify_recovery_witness(
     selected = [by_id[observation_id] for observation_id in source_ids]
     permission_artifact_checks = check_permission_artifacts(
         selected, permission_artifacts
+    )
+    sale_evidence_artifact_checks = check_sale_evidence_artifacts(
+        selected, sale_artifacts
     )
     sale_day = date.fromisoformat(witness["day"])
     participants = set()
@@ -513,4 +554,6 @@ def verify_recovery_witness(
     }
     if permission_artifact_checks:
         result["permission_artifact_checks"] = permission_artifact_checks
+    if sale_evidence_artifact_checks:
+        result["sale_evidence_artifact_checks"] = sale_evidence_artifact_checks
     return result

@@ -25,6 +25,13 @@ def main(argv=None):
         metavar="SHA256=PATH",
         help="Optionally check external permission-record bytes against a witness digest; this does not validate legal authority or scope.",
     )
+    parser.add_argument(
+        "--sale-record",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Optionally check private sale-record bytes against a witness digest; this does not verify source authority or sale terms.",
+    )
     args = parser.parse_args(argv)
     try:
         bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
@@ -39,11 +46,20 @@ def main(argv=None):
             if digest in permission_artifacts:
                 parser.error("Each permission-record digest may be supplied only once")
             permission_artifacts[digest] = Path(path)
+        sale_artifacts = {}
+        for value in args.sale_record:
+            digest, separator, path = value.partition("=")
+            if not separator or not path:
+                parser.error("--sale-record must use SHA256=PATH")
+            if digest in sale_artifacts:
+                parser.error("Each sale-record digest may be supplied only once")
+            sale_artifacts[digest] = Path(path)
         result = verify_recovery_witness(
             bundle,
             witness,
             trusted_pubkeys=trusted,
             permission_artifacts=permission_artifacts,
+            sale_artifacts=sale_artifacts,
         )
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
