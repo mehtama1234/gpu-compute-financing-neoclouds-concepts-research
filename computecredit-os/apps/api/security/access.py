@@ -76,7 +76,7 @@ WRITE_ROLE_POLICIES = {
 # their role policy is added and covered by the route-inventory test.
 READ_ROLE_POLICIES = {
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _ABS_READ,
-    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _ABS_READ,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
     "/api/v1/attestations/public-keys": _WORKSPACE_READ,
     "/api/v1/deals": _WORKSPACE_READ,
     "/api/v1/deals/{key}": _WORKSPACE_READ,

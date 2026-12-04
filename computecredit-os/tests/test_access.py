@@ -228,9 +228,7 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "/api/v1/oracle/indices/rental_dscr/H100/signed-bundle",
                 headers={"X-Workspace-Assertion": assertion},
             ).status_code == oracle_expected
-            abs_package_expected = (
-                200 if role in {"officer", "settlement", "admin"} else 403
-            )
+            abs_package_expected = 200 if role in {"settlement", "admin"} else 403
             assert client.get(
                 "/api/v1/portfolio/abs-pools/test/remittances/investor-package",
                 headers={"X-Workspace-Assertion": assertion},
@@ -634,6 +632,9 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
     assert "officer" not in roles_for_write(
         "/api/v1/deals/deal-1/facility-files/file-1/cosign"
     )
+    assert roles_for_read(
+        "/api/v1/portfolio/abs-pools/pool-1/remittances/investor-package"
+    ) == frozenset({"settlement", "admin"})
     paths = app.openapi()["paths"]
     for path in READ_ROLE_POLICIES:
         assert path in paths and "get" in paths[path], path
