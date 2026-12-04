@@ -250,7 +250,18 @@ async def record_recovery_observation(
     request: Request,
     s: AsyncSession = Depends(db),
 ):
-    disposition = await s.get(RecoveryDisposition, body.disposition_id)
+    dialect = s.get_bind().dialect.name
+    if dialect == "sqlite":
+        await s.execute(text("BEGIN IMMEDIATE"))
+        disposition = await s.get(RecoveryDisposition, body.disposition_id)
+    elif dialect == "postgresql":
+        disposition = await s.scalar(
+            select(RecoveryDisposition)
+            .where(RecoveryDisposition.id == body.disposition_id)
+            .with_for_update()
+        )
+    else:
+        disposition = await s.get(RecoveryDisposition, body.disposition_id)
     if disposition is None:
         raise HTTPException(404, "Resource not found")
     from .security.access import require_resource_grant
