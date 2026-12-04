@@ -79,8 +79,12 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         c = await details(case.id, s)
         c["disposition"] = dispositions.get(case.id)
         c["deadline"] = c["deadline"].isoformat()
-        events = await s.scalars(
-            select(Event).where(Event.case_id == case.id).order_by(Event.ts, Event.id)
+        events = list(
+            await s.scalars(
+                select(Event)
+                .where(Event.case_id == case.id)
+                .order_by(Event.ts, Event.id)
+            )
         )
         c["history"] = []
         for event in events:
