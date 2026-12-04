@@ -1,7 +1,8 @@
 """Convert an explicitly mapped servicing feed to the statement CSV intake shape.
 
-This offline adapter preserves source claims in a sidecar. It does not verify cash,
-validate partner authorization, or post transactions to the application.
+This offline adapter binds feed records to a supplied CSV snapshot and preserves
+source claims in a sidecar. It does not verify source authority or cash, validate
+partner authorization, or post transactions to the application.
 """
 
 import argparse
@@ -18,6 +19,10 @@ import sys
 FORMAT = "computecredit-servicing-intake/1"
 MAX_CENTS = 9_000_000_000_000_000
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+SOURCE_COLUMNS = (
+    "source_record_reference", "transaction_reference", "rack_reference", "action",
+    "amount_cents", "currency", "effective_at", "received_at", "source_status",
+)
 
 
 def _date(value, field):
@@ -54,9 +59,50 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
+def verify_source_rows(path, records):
+    """Bind mapped feed rows to canonical CSV records in the supplied snapshot."""
+    if not isinstance(records, list) or any(not isinstance(record, dict) for record in records):
+        raise ValueError("Feed records must be objects before source rows can be verified")
+    try:
+        source_text = Path(path).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Source snapshot must be UTF-8 CSV") from exc
+    reader = csv.DictReader(io.StringIO(source_text, newline=""))
+    if reader.fieldnames is None or len(reader.fieldnames) != len(set(reader.fieldnames)):
+        raise ValueError("Source snapshot must have unique CSV column names")
+    if tuple(reader.fieldnames) != SOURCE_COLUMNS:
+        raise ValueError("Source snapshot columns do not match the documented servicing mapping")
+
+    source_rows = {}
+    for number, row in enumerate(reader, start=2):
+        if None in row or any(value is None for value in row.values()):
+            raise ValueError(f"Source snapshot row {number} has the wrong number of columns")
+        reference = row["source_record_reference"]
+        if reference in source_rows:
+            raise ValueError(f"Duplicate source record reference: {reference}")
+        canonical = io.StringIO(newline="")
+        csv.writer(canonical, lineterminator="\n").writerow(row[column] for column in SOURCE_COLUMNS)
+        source_rows[reference] = (row, hashlib.sha256(canonical.getvalue().encode("utf-8")).hexdigest())
+
+    references = [record.get("source_record_reference") for record in records]
+    if any(not isinstance(reference, str) for reference in references):
+        raise ValueError("Feed records must identify their source records")
+    if set(source_rows) != set(references):
+        raise ValueError("Feed source record references do not match the source snapshot")
+    for record in records:
+        reference = record["source_record_reference"]
+        source_row, row_digest = source_rows[reference]
+        for column in SOURCE_COLUMNS:
+            if str(record.get(column)) != source_row[column]:
+                raise ValueError(f"Feed field {column} does not match source record {reference}")
+        if record.get("source_record_sha256") != row_digest:
+            raise ValueError(f"Feed source_record_sha256 does not match source record {reference}")
+
+
 def convert(
     feed,
     *,
+    source_snapshot_path,
     source_snapshot_sha256,
     statement_reference,
     period_start,
@@ -91,6 +137,7 @@ def convert(
         raise ValueError("source_snapshot_sha256 must be lowercase SHA-256")
     if source_snapshot_sha256 != source_digest:
         raise ValueError("Source snapshot file digest does not match the servicing feed")
+    verify_source_rows(source_snapshot_path, feed.get("records", []))
     snapshot_at = _date(feed.get("snapshot_at"), "snapshot_at")
     if not isinstance(include_statuses, set) or not include_statuses:
         raise ValueError("Explicitly select one or more source statuses to include")
@@ -242,7 +289,7 @@ def convert(
         "limitations": [
             "Source status selection is an operator mapping and is not an institutional approval.",
             "Receipt evidence is reported but remains unverified; this conversion does not prove cash settlement.",
-            "The conversion does not authenticate the source snapshot or partner authorization.",
+            "Snapshot and canonical row hashes bind the supplied bytes and mapped fields, not source authority or partner authorization.",
         ],
     }
     return csv_text, manifest
@@ -275,6 +322,7 @@ def main(argv=None):
         feed = json.loads(args.feed.read_text(encoding="utf-8"))
         csv_text, manifest = convert(
             feed,
+            source_snapshot_path=args.source_snapshot,
             source_snapshot_sha256=file_sha256(args.source_snapshot),
             statement_reference=args.statement_reference,
             period_start=args.period_start,

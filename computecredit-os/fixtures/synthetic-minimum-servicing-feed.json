@@ -9,7 +9,7 @@
   "records": [
     {
       "source_record_reference": "SYNTHETIC-BATCH-2026-10-15/001",
-      "source_record_sha256": "24933f2f5d6ed84700f5291b7b5ac2226de89274c6031bc9fcbe5d288d2909c7",
+      "source_record_sha256": "7d4f3193d8d91a62c8b3191a7e7792d5791a653ff7e1415e2caefcb25d3d3201",
       "transaction_reference": "SYNTHETIC-ADVANCE-001",
       "rack_reference": "SYNTHETIC-RACK-01",
       "action": "book",
@@ -22,7 +22,7 @@
     },
     {
       "source_record_reference": "SYNTHETIC-BATCH-2026-10-15/002",
-      "source_record_sha256": "11b7b4c07a255088adbed78bdc615b09ecde78fcb077ff5ff7c424de779aa051",
+      "source_record_sha256": "568cb82cafd4f855b853e7f58a1cf811e347776f99b27513ac0bc1f9dbfa1ca4",
       "transaction_reference": "SYNTHETIC-REPAYMENT-001",
       "rack_reference": "SYNTHETIC-RACK-01",
       "action": "repay",
