@@ -268,7 +268,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                       })
                     }
                   >
-                    Record scenario cure
+                    Record full cure (synthetic scenario)
                   </Button>
                   <Button
                     variant="secondary"
@@ -290,7 +290,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                       })
                     }
                   >
-                    Escalate scenario to default
+                    Escalate to default recovery (synthetic scenario)
                   </Button>
                 </div>
               )}
