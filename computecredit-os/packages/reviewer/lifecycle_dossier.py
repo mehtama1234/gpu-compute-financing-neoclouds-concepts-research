@@ -11,6 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import tempfile
 import zipfile
 
 from apps.api.draws import canonical
@@ -18,13 +19,16 @@ from packages.reviewer.verify import verify as verify_facility
 from packages.reviewer.verify_abs import verify_abs_package
 from packages.reviewer.verify_oracle import verify_oracle_bundle
 
-FORMAT = "computecredit-lifecycle-dossier/1"
+FORMAT = "computecredit-lifecycle-dossier/2"
 EVIDENCE_STATUS = "SYNTHETIC_DEMONSTRATION"
 MAX_COMPONENT_BYTES = 32 * 1024 * 1024
+MAX_SOURCE_BYTES = 32 * 1024 * 1024
 MAX_DOSSIER_BYTES = 64 * 1024 * 1024
 MAX_COMPONENTS = 50
+MAX_SERVICING_SOURCES = 50
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 COMPONENT_PATH = re.compile(r"^components/(facility|abs|oracle)-[0-9]{2}\.json$")
+SOURCE_PATH = re.compile(r"^sources/servicing-([0-9a-f]{64})\.csv$")
 
 
 def _read_json(path: Path) -> tuple[bytes, dict]:
@@ -67,7 +71,12 @@ def _trusted_keys(path: Path | None) -> set[str] | None:
     return keys
 
 
-def _component_report(kind: str, value: dict, trusted_pubkeys: set[str] | None) -> dict:
+def _component_report(
+    kind: str,
+    value: dict,
+    trusted_pubkeys: set[str] | None,
+    servicing_sources: dict[str, Path],
+) -> dict:
     if kind == "facility":
         record = value.get("record")
         if (
@@ -75,7 +84,17 @@ def _component_report(kind: str, value: dict, trusted_pubkeys: set[str] | None) 
             or record.get("format") != "computecredit-facility/1"
         ):
             raise ValueError("Facility component has an unsupported format")
-        report = verify_facility(value, trusted_pubkeys=trusted_pubkeys)
+        facility_source_digests = _required_servicing_source_digests([value])
+        facility_sources = {
+            digest: path
+            for digest, path in servicing_sources.items()
+            if digest in facility_source_digests
+        }
+        report = verify_facility(
+            value,
+            trusted_pubkeys=trusted_pubkeys,
+            servicing_source_snapshots=facility_sources,
+        )
         if report.get("record_integrity_status") != "DIGEST_AND_REPLAY_VERIFIED":
             raise ValueError("Facility component did not pass offline replay")
         return report
@@ -103,11 +122,35 @@ def _identity(kind: str, value: dict) -> dict:
     raise ValueError(f"Unknown lifecycle component kind: {kind}")
 
 
+def _required_servicing_source_digests(facilities: list[dict]) -> set[str]:
+    digests = set()
+    for package in facilities:
+        record = package.get("record") or {}
+        for statement in record.get("statements", []):
+            manifest = statement.get("conversion_manifest") or {}
+            digest = manifest.get("source_snapshot_sha256")
+            if isinstance(digest, str) and SHA256.fullmatch(digest):
+                digests.add(digest)
+    return digests
+
+
+def _servicing_source_entries(digests: set[str]) -> list[dict]:
+    return [
+        {
+            "path": f"sources/servicing-{digest}.csv",
+            "sha256": digest,
+            "evidence_status": EVIDENCE_STATUS,
+        }
+        for digest in sorted(digests)
+    ]
+
+
 def _analyze(
     facilities: list[dict],
     abs_packages: list[dict],
     oracle_bundles: list[dict],
     trusted_pubkeys: set[str] | None,
+    servicing_sources: dict[str, Path],
 ) -> tuple[dict, list[dict]]:
     if not facilities or not abs_packages or not oracle_bundles:
         raise ValueError(
@@ -121,7 +164,9 @@ def _analyze(
     reports = []
     links = []
     for package in facilities:
-        report = _component_report("facility", package, trusted_pubkeys)
+        report = _component_report(
+            "facility", package, trusted_pubkeys, servicing_sources
+        )
         record = package["record"]
         facility = record.get("facility") or {}
         deal_id = facility.get("id")
@@ -158,6 +203,21 @@ def _analyze(
         ):
             raise ValueError(
                 "Every statement must have a conversion manifest classified as synthetic"
+            )
+        required_digests = {
+            binding.get("source_snapshot_sha256") for binding in statement_bindings
+        }
+        if not required_digests.issubset(servicing_sources):
+            raise ValueError(
+                "Every synthetic statement source snapshot must be embedded in the dossier"
+            )
+        snapshot_checks = report.get("statement_source_snapshot_checks", [])
+        if any(
+            check.get("status") != "SNAPSHOT_AND_ALL_ROWS_MATCHED"
+            for check in snapshot_checks
+        ):
+            raise ValueError(
+                "Every embedded servicing source snapshot must match its complete feed mapping"
             )
         recovery_cases = record.get("recovery", [])
         linked_cases = [
@@ -198,7 +258,7 @@ def _analyze(
         reports.append({"kind": "facility", "deal_id": deal_id, "verification": report})
 
     for package in abs_packages:
-        report = _component_report("abs", package, trusted_pubkeys)
+        report = _component_report("abs", package, trusted_pubkeys, servicing_sources)
         record = package.get("record") or {}
         pool = record.get("pool") or {}
         members = pool.get("members")
@@ -271,7 +331,9 @@ def _analyze(
         )
 
     for package in oracle_bundles:
-        report = _component_report("oracle", package, trusted_pubkeys)
+        report = _component_report(
+            "oracle", package, trusted_pubkeys, servicing_sources
+        )
         record = package.get("record") or {}
         if record.get("family") not in {"rental_dscr", "resale_ltv"}:
             raise ValueError("Oracle component uses an unsupported index family")
@@ -315,6 +377,7 @@ def create_dossier(
     facility_paths: list[Path],
     abs_paths: list[Path],
     oracle_paths: list[Path],
+    servicing_source_paths: list[Path],
     output: Path,
     trusted_pubkeys: set[str] | None = None,
 ) -> dict:
@@ -342,7 +405,28 @@ def create_dossier(
     facilities = [value for kind, _, value in inputs if kind == "facility"]
     abs_packages = [value for kind, _, value in inputs if kind == "abs"]
     oracle_bundles = [value for kind, _, value in inputs if kind == "oracle"]
-    core, reports = _analyze(facilities, abs_packages, oracle_bundles, trusted_pubkeys)
+    source_data = {}
+    for path in servicing_source_paths:
+        raw = path.read_bytes()
+        if len(raw) > MAX_SOURCE_BYTES:
+            raise ValueError(f"Servicing source exceeds {MAX_SOURCE_BYTES} bytes: {path}")
+        digest = hashlib.sha256(raw).hexdigest()
+        source_data.setdefault(digest, (raw, path))
+    required_source_digests = _required_servicing_source_digests(facilities)
+    if set(source_data) != required_source_digests:
+        missing = sorted(required_source_digests - set(source_data))
+        extra = sorted(set(source_data) - required_source_digests)
+        raise ValueError(
+            f"Servicing source snapshots must exactly match statement manifests; missing={missing}, extra={extra}"
+        )
+    servicing_sources = {digest: item[1] for digest, item in source_data.items()}
+    core, reports = _analyze(
+        facilities,
+        abs_packages,
+        oracle_bundles,
+        trusted_pubkeys,
+        servicing_sources,
+    )
 
     entries = []
     counts = {"facility": 0, "abs": 0, "oracle": 0}
@@ -361,18 +445,28 @@ def create_dossier(
             }
         )
     core["components"] = entries
+    source_entries = _servicing_source_entries(set(source_data))
+    core["servicing_sources"] = source_entries
     manifest = {**core, "dossier_sha256": hashlib.sha256(canonical(core)).hexdigest()}
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         _write_zip_entry(archive, "manifest.json", canonical(manifest) + b"\n")
         for entry, (_, raw, _) in zip(entries, inputs):
             _write_zip_entry(archive, entry["path"], raw)
+        for entry in source_entries:
+            _write_zip_entry(
+                archive,
+                entry["path"],
+                source_data[entry["sha256"]][0],
+            )
     return {
         "format": FORMAT,
         "evidence_status": EVIDENCE_STATUS,
         "dossier_sha256": manifest["dossier_sha256"],
         "output": str(output),
         "component_count": len(entries),
+        "servicing_source_count": len(source_entries),
+        "servicing_sources": source_entries,
         "components": entries,
         "verification": reports,
         "scope": (
@@ -395,7 +489,7 @@ def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
         if len(names) != len(set(names)):
             raise ValueError("Dossier contains duplicate archive paths")
         if (
-            len(infos) > MAX_COMPONENTS + 1
+            len(infos) > MAX_COMPONENTS + MAX_SERVICING_SOURCES + 1
             or sum(info.file_size for info in infos) > MAX_DOSSIER_BYTES
         ):
             raise ValueError("Dossier exceeds component count or size limits")
@@ -418,21 +512,36 @@ def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
         if manifest.get("dossier_sha256") != digest:
             raise ValueError("Dossier manifest digest differs")
         components = manifest.get("components")
+        servicing_source_entries = manifest.get("servicing_sources")
         if (
             not isinstance(components, list)
             or not components
             or len(components) > MAX_COMPONENTS
         ):
             raise ValueError("Dossier component list is invalid")
+        if (
+            not isinstance(servicing_source_entries, list)
+            or not servicing_source_entries
+            or len(servicing_source_entries) > MAX_SERVICING_SOURCES
+        ):
+            raise ValueError("Dossier servicing source list is invalid")
         if any(not isinstance(item, dict) for item in components):
             raise ValueError("Dossier component list contains an invalid entry")
+        if any(not isinstance(item, dict) for item in servicing_source_entries):
+            raise ValueError("Dossier servicing source list contains an invalid entry")
         component_paths = [item.get("path") for item in components]
         if any(not isinstance(name, str) for name in component_paths):
             raise ValueError("Dossier component path is invalid")
-        if len(component_paths) != len(set(component_paths)) or set(names) != {
-            "manifest.json",
-            *component_paths,
-        }:
+        servicing_source_paths = [item.get("path") for item in servicing_source_entries]
+        if any(not isinstance(name, str) for name in servicing_source_paths):
+            raise ValueError("Dossier servicing source path is invalid")
+        expected_paths = {"manifest.json", *component_paths, *servicing_source_paths}
+        if (
+            len(component_paths) != len(set(component_paths))
+            or len(servicing_source_paths) != len(set(servicing_source_paths))
+            or set(component_paths) & set(servicing_source_paths)
+            or set(names) != expected_paths
+        ):
             raise ValueError("Dossier archive entries differ from its manifest")
 
         values: dict[str, list[dict]] = {"facility": [], "abs": [], "oracle": []}
@@ -470,9 +579,48 @@ def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
                 raise ValueError(f"Dossier component identity differs from its manifest: {name}")
             values[item["kind"]].append(value)
 
-        rebuilt, reports = _analyze(
-            values["facility"], values["abs"], values["oracle"], trusted_pubkeys
-        )
+        source_paths = {}
+        with tempfile.TemporaryDirectory(prefix="computecredit-dossier-") as temp_dir:
+            temp_root = Path(temp_dir)
+            for item in servicing_source_entries:
+                name = item.get("path")
+                digest_match = SOURCE_PATH.fullmatch(name) if isinstance(name, str) else None
+                digest_value = item.get("sha256")
+                if (
+                    digest_match is None
+                    or item.get("evidence_status") != EVIDENCE_STATUS
+                    or not isinstance(digest_value, str)
+                    or not SHA256.fullmatch(digest_value)
+                    or digest_match.group(1) != digest_value
+                ):
+                    raise ValueError("Dossier servicing source entry is invalid")
+                info = archive.getinfo(name)
+                if info.file_size > MAX_SOURCE_BYTES:
+                    raise ValueError("Dossier servicing source exceeds the size limit")
+                raw = archive.read(name)
+                if hashlib.sha256(raw).hexdigest() != digest_value:
+                    raise ValueError(f"Dossier servicing source digest differs: {name}")
+                snapshot_path = temp_root / f"{digest_value}.csv"
+                snapshot_path.write_bytes(raw)
+                source_paths[digest_value] = snapshot_path
+
+            required_sources = _required_servicing_source_digests(values["facility"])
+            if set(source_paths) != required_sources:
+                raise ValueError(
+                    "Dossier servicing sources do not match facility statement manifests"
+                )
+            rebuilt, reports = _analyze(
+                values["facility"],
+                values["abs"],
+                values["oracle"],
+                trusted_pubkeys,
+                source_paths,
+            )
+
+        if _servicing_source_entries(set(source_paths)) != servicing_source_entries:
+            raise ValueError(
+                "Dossier servicing source manifest differs from verified snapshots"
+            )
         if rebuilt["links"] != manifest.get("links"):
             raise ValueError(
                 "Dossier lifecycle links do not match its component records"
@@ -487,6 +635,8 @@ def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
             "evidence_status": EVIDENCE_STATUS,
             "dossier_sha256": digest,
             "component_count": len(components),
+            "servicing_source_count": len(servicing_source_entries),
+            "servicing_sources": servicing_source_entries,
             "components": components,
             "verification": reports,
             "integrity_verified": True,
@@ -497,7 +647,7 @@ def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
             ),
             "source_authenticity": "NOT_ESTABLISHED_BY_DOSSIER",
             "scope": (
-                "COMPONENT_INTEGRITY_AND_SYNTHETIC_LINKS_RECOMPUTED; "
+                "COMPONENTS_AND_SERVICING_SOURCE_SNAPSHOTS_REPLAYED; "
                 "NOT_INSTITUTIONAL_EVIDENCE"
             ),
         }
@@ -512,6 +662,13 @@ def main() -> None:
     create.add_argument("--facility-file", action="append", required=True, type=Path)
     create.add_argument("--abs-package", action="append", required=True, type=Path)
     create.add_argument("--oracle-bundle", action="append", required=True, type=Path)
+    create.add_argument(
+        "--servicing-source",
+        action="append",
+        required=True,
+        type=Path,
+        help="Original CSV snapshot for a statement conversion manifest; repeat as needed",
+    )
     create.add_argument("--output", required=True, type=Path)
     create.add_argument("--trusted-public-keys", type=Path)
     verify = subparsers.add_parser("verify", help="verify a lifecycle dossier offline")
@@ -521,7 +678,12 @@ def main() -> None:
     keys = _trusted_keys(args.trusted_public_keys)
     if args.command == "create":
         result = create_dossier(
-            args.facility_file, args.abs_package, args.oracle_bundle, args.output, keys
+            args.facility_file,
+            args.abs_package,
+            args.oracle_bundle,
+            args.servicing_source,
+            args.output,
+            keys,
         )
     else:
         result = verify_dossier(args.dossier, keys)
