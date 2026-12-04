@@ -1,6 +1,6 @@
 # ComputeCredit OS
 
-An institutional credit terminal for GPU-backed financing. The five workspaces share deal identifiers, source-document hashes, collateral records and recovery cases. The quantitative kernel reproduces all eight research labs at commit `b4e970f815b1caf790cf1b6ed68ea7aa0f297c44`.
+An institutional credit terminal for GPU-backed financing. Its five product workspaces share deal identifiers, source-document hashes, collateral records and recovery cases. The research labs have deterministic scenario outputs tracked in [`lab-verification-results.json`](../data/exports/lab-verification-results.json); these are synthetic research artifacts, not lender outcomes or market observations.
 
 ## Start with Docker
 
