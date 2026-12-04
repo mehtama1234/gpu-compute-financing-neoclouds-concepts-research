@@ -3,6 +3,7 @@
 import hashlib
 import json
 import sys
+from datetime import datetime, timezone
 from uuid import uuid5, NAMESPACE_URL
 from pathlib import Path
 from apps.api.draws import canonical
@@ -211,6 +212,11 @@ def verify_independent_replays(draw):
     seen = set()
     rack_inputs = {line["rack"]: line for line in draw["racks"]}
     evidence_by_rack = {}
+
+    def timestamp(value):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+
     for evidence in draw["evidence"]:
         evidence_by_rack.setdefault(evidence.get("rack"), set()).add(evidence["id"])
     for entry in draw.get("independent_replays", []):
@@ -263,17 +269,40 @@ def verify_independent_replays(draw):
             for item in data.get("differences", [])
         }
         require(
-            stored_differences == set(differences)
+            len(stored_differences) == len(data.get("differences", []))
+            and stored_differences == set(differences)
             and data.get("matches_original") == (not differences),
             "Independent replay comparison outcome differs",
         )
+        submitted_at = timestamp(data["submitted_at"])
+        require(
+            data.get("deadline_at") == draw.get("deadline_at")
+            and data.get("deadline_source_status")
+            == ("operator_supplied_unverified" if draw.get("deadline_at") else "not_supplied"),
+            "Independent replay deadline metadata differs",
+        )
+        if draw.get("deadline_at"):
+            require(
+                data.get("completed_before_deadline")
+                == (submitted_at <= timestamp(draw["deadline_at"])),
+                "Independent replay deadline result differs",
+            )
+        else:
+            require(data.get("completed_before_deadline") is None,
+                    "Unexpected independent replay deadline result")
         session = entry.get("session")
         if data.get("session_id"):
+            started_at = timestamp(data["session_started_at"])
             require(
                 session and session.get("id") == data["session_id"]
                 and session.get("data", {}).get("review_id") == draw["id"]
                 and session.get("data", {}).get("reviewer") == reviewer
-                and session.get("started_at") == data.get("session_started_at"),
+                and timestamp(session["started_at"]) == started_at
+                and timestamp(session["data"]["started_at"]) == started_at
+                and session["data"].get("timing_source")
+                == "server_timestamp_on_first_session_request"
+                and data.get("elapsed_seconds")
+                == round(max(0.0, (submitted_at - started_at).total_seconds()), 3),
                 "Independent replay session differs",
             )
         else:
