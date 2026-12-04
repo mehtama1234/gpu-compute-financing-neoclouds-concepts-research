@@ -18,6 +18,21 @@ Use this pack to evaluate whether ComputeCredit OS improves a real GPU credit de
 
 Before receiving records, agree the approved transfer path, access list, retention period, deletion procedure, and whether results can be cited outside the pilot. Use synthetic or redacted records until that agreement is in place.
 
+## Minimum authorized intake packet
+
+Use this as an internal request checklist; it is not permission to collect or transfer data. The institution must approve each field, source, and storage location before any real record is received. Prefer pseudonymous facility, rack, document, and actor IDs. Keep direct borrower, employee, buyer, and site contact identifiers out unless a named workflow requires them and the institution has approved their use.
+
+| Packet item | Minimum fields for replay | Required evidence boundary |
+|---|---|---|
+| Decision scope | Pseudonymous facility and review IDs; review type; decision date and deadline; decision owner and blinded reviewer roles | Institution identifies the in-scope record and authorizes the reviewer workflow |
+| Frozen source set | Each approved source file or excerpt; pseudonymous source ID; source type; source availability timestamp; decision-date snapshot; governing clause/page/span | Preserve what the original decision maker could see at decision time; record source hashes after approved transfer |
+| Facility and collateral | Approved facility terms; rack IDs or approved pseudonyms; SKU/model, quantity, requested amount, currency, schedule and relevant encumbrance status | Include serial-level linkage only if needed for the decision and expressly approved |
+| Original decision | Rack-level calls, approved/held exposure, required action, rationale, conditions, decision timestamp and approval roles | Keep the original recommendation hidden from the independent reviewer until submission |
+| Ordinary-process baseline | Packet receipt time, decision time, analyst hours, evidence requests and resubmissions, exceptions, and any funding-condition changes | Source each measure to the institution's approved process records; include missing observations in the denominator |
+| Minimum servicing slice | For the selected facility only: draw/repayment reference, action, amount, currency, effective and received timestamps, status, and any approved receipt evidence | Treat statements or operator assertions as unverified until the institution identifies an authoritative source and review process |
+
+Before starting a replay, confirm that the approved packet includes the original decision-date source set, source-availability timestamps, an ordinary-process baseline, and a separately identified reviewer. If any item is missing, record the gap and continue only as an explicitly incomplete replay; do not silently fill it with current documents, synthetic values, or reconstructed recollection. Keep real servicing fields out of the pilot if the institution has not approved their transfer.
+
 ## Historical replay set
 
 Select three completed decisions from the same lender workflow: a clean draw, a delayed deployment, and a waiver. Include cases with missing or conflicting evidence when available. Freeze the source packet to what was available on the original decision date.
