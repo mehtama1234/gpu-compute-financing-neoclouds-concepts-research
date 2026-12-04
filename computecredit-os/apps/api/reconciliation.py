@@ -103,18 +103,14 @@ class ExcludedRecord(ConversionModel):
     @model_validator(mode="after")
     def source_mapping_is_complete_or_legacy(self):
         fields = (
-            self.source_record_reference, self.source_record_sha256, self.rack_reference,
-            self.action, self.amount_cents, self.currency, self.effective_at, self.received_at,
-        )
-        if any(value is None for value in fields) and any(value is not None for value in fields):
-            raise ValueError("Excluded source row mapping must be complete")
-        return self
-
-    @model_validator(mode="after")
-    def source_mapping_is_complete_or_legacy(self):
-        fields = (
-            self.source_record_reference, self.source_record_sha256, self.rack_reference,
-            self.action, self.amount_cents, self.currency, self.effective_at, self.received_at,
+            self.source_record_reference,
+            self.source_record_sha256,
+            self.rack_reference,
+            self.action,
+            self.amount_cents,
+            self.currency,
+            self.effective_at,
+            self.received_at,
         )
         if any(value is None for value in fields) and any(value is not None for value in fields):
             raise ValueError("Excluded source row mapping must be complete")
