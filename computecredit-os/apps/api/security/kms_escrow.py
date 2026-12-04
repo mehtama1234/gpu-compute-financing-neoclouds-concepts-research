@@ -67,6 +67,7 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "record_telemetry",
             "stream_radar",
             "read_risk_transfer_quote",
+            "include_in_abs_pool",
         }
     ),
     "facility_file": frozenset({"read", "cosign"}),

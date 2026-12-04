@@ -1323,6 +1323,79 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
     assert deal_exc.value.detail == exc.value.detail
 
 
+def test_abs_pool_creation_requires_grants_for_every_deal(monkeypatch):
+    from apps.api import securitization
+    from apps.api.db import Deal, FacilityOpening
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    class FakeSession:
+        async def get(self, model, key):
+            if model is Deal:
+                return SimpleNamespace(id=key, name=key, data={"principal": 100})
+            if model is FacilityOpening:
+                return None
+            raise AssertionError(f"Unexpected lookup: {model}")
+
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset(
+                {("deal", "deal-1", "include_in_abs_pool")}
+            )
+        )
+    )
+    body = securitization.AbsPoolRequest(
+        reference="synthetic-pool",
+        deal_ids=["deal-1", "deal-2"],
+    )
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(securitization.create_pool(body, request, FakeSession()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
+def test_abs_pool_contagion_requires_exposure_grants(monkeypatch):
+    from apps.api import securitization
+    from apps.api.db import Deal, FacilityOpening
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    class FakeSession:
+        async def get(self, model, key):
+            if model is Deal:
+                return SimpleNamespace(id=key, name=key, data={"principal": 100})
+            if model is FacilityOpening:
+                return None
+            raise AssertionError(f"Unexpected lookup: {model}")
+
+    async def fake_exposure_graph(_session):
+        return {
+            "contagion_alerts": [
+                {"source_deals": ["deal-1"], "exposed_deals": ["deal-3"]}
+            ]
+        }
+
+    monkeypatch.setattr(securitization, "build_exposure_graph", fake_exposure_graph)
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset(
+                {
+                    ("deal", "deal-1", "include_in_abs_pool"),
+                    ("deal", "deal-2", "include_in_abs_pool"),
+                }
+            )
+        )
+    )
+    body = securitization.AbsPoolRequest(
+        reference="synthetic-pool",
+        deal_ids=["deal-1", "deal-2"],
+    )
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(securitization.create_pool(body, request, FakeSession()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
 def test_risk_transfer_quote_rejects_missing_deal_grant(monkeypatch):
     from apps.api import oracle
 

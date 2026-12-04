@@ -176,7 +176,16 @@ async def create_pool(
     for deal_id in sorted(body.deal_ids):
         deal = await s.get(Deal, deal_id)
         if not deal:
-            raise HTTPException(404, f"Facility {deal_id} not found")
+            raise HTTPException(404, "Resource not found")
+        from .security.access import require_resource_grant
+
+        require_resource_grant(
+            request,
+            "deal",
+            deal.id,
+            "include_in_abs_pool",
+            hide_existence=True,
+        )
         opening = await s.get(FacilityOpening, deal_id)
         cents = (
             int(opening.data["commitment_cents"])
@@ -196,6 +205,16 @@ async def create_pool(
         for a in graph["contagion_alerts"]
         if pool_set & (set(a["source_deals"]) | set(a["exposed_deals"]))
     ]
+    for alert in contagion:
+        related_deals = set(alert["source_deals"]) | set(alert["exposed_deals"])
+        for deal_id in sorted(related_deals):
+            require_resource_grant(
+                request,
+                "deal",
+                deal_id,
+                "read_exposure",
+                hide_existence=True,
+            )
     waterfall = evaluate_abs_waterfall(
         total_pool_cents=total_cents,
         super_senior_pct=body.super_senior_pct,
