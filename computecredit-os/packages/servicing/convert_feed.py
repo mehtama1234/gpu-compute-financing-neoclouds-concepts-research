@@ -202,6 +202,9 @@ def convert(feed, *, statement_reference, period_start, period_end, include_stat
             row["action"],
             row["amount_cents"],
         ])
+    csv_text = output.getvalue()
+    if len(csv_text.encode("utf-8")) > 500000:
+        raise ValueError("Generated statement CSV exceeds the 500 KB import limit")
     manifest = {
         "format": "computecredit-servicing-conversion/1",
         "evidence_classification": classification,
@@ -217,14 +220,14 @@ def convert(feed, *, statement_reference, period_start, period_end, include_stat
         "included_source_statuses": sorted(include_statuses),
         "included_records": rows,
         "excluded_records": sorted(excluded, key=lambda item: item["transaction_reference"]),
-        "statement_csv_sha256": hashlib.sha256(output.getvalue().encode()).hexdigest(),
+        "statement_csv_sha256": hashlib.sha256(csv_text.encode()).hexdigest(),
         "limitations": [
             "Source status selection is an operator mapping and is not an institutional approval.",
             "Receipt evidence is reported but remains unverified; this conversion does not prove cash settlement.",
             "The conversion does not authenticate the source snapshot or partner authorization.",
         ],
     }
-    return output.getvalue(), manifest
+    return csv_text, manifest
 
 
 def _write_private(path, content):

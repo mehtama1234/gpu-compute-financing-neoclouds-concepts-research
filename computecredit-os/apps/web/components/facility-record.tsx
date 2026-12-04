@@ -221,18 +221,31 @@ export default function FacilityRecord({
           </label>
           <label>
             Optional converter provenance manifest
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file)
+                  void run(async () => {
+                    if (file.size > 10000000)
+                      throw Error("Manifest file exceeds 10 MB");
+                    setManifestText(await file.text());
+                  });
+              }}
+            />
             <textarea
               name="conversion_manifest"
               value={manifestText}
               rows={4}
-              maxLength={2000000}
+              maxLength={10000000}
               onChange={(e) => setManifestText(e.target.value)}
             />
           </label>
           <p>
-            Paste the offline converter's manifest JSON to bind its status and
-            source references to this CSV. The match does not authenticate the
-            source or verify cash settlement.
+            Paste or select the offline converter's manifest JSON to bind its
+            status and source references to this CSV. The match does not
+            authenticate the source or verify cash settlement.
           </p>
           <button disabled={busy}>Compare statement</button>
         </form>
