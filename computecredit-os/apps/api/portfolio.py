@@ -26,16 +26,35 @@ class AssetRegistration(RequestModel):
 
 @router.post("/deals/{deal_id}/assets", status_code=201)
 async def register_asset(
-    deal_id: str, body: AssetRegistration, s: AsyncSession = Depends(db)
+    deal_id: str,
+    body: AssetRegistration,
+    request: Request,
+    s: AsyncSession = Depends(db),
 ):
     await find(s, Deal, deal_id)
     existing = await s.scalar(select(Asset).where(Asset.serial == body.serial))
     if existing:
         if existing.deal_id == deal_id:
             return {"id": existing.id, "deal_id": existing.deal_id, "serial": existing.serial, **existing.data}
+        from .security.access import require_resource_grant
+
+        try:
+            require_resource_grant(
+                request,
+                "deal",
+                existing.deal_id,
+                "read_deal",
+                hide_existence=True,
+            )
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+            raise HTTPException(
+                409, "Double-pledge blocked: this serial is already encumbered."
+            ) from exc
         raise HTTPException(
             409,
-            "Double-pledge blocked: this serial is already encumbered under another facility.",
+            f"Double-pledge blocked: serial {body.serial} is already encumbered under facility {existing.deal_id}.",
         )
     row = Asset(
         deal_id=deal_id,
