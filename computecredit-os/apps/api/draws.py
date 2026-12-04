@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db import Deal, DrawEvidence, DrawReview, db, utc
 from .deals import find
 from packages.draw_policy.review import DrawRequest, EvidenceInput, evaluate
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/deals/{deal_id}")
 SUMMARY = (
@@ -107,11 +108,17 @@ async def add_evidence(
     deal_id: str, body: EvidenceInput, request: Request, s: AsyncSession = Depends(db)
 ):
     await find(s, Deal, deal_id)
-    return source(
-        await save_source(
-            s, deal_id, body, getattr(request.state, "actor", "local analyst")
-        )
+    saved = source(
+        await save_source(s, deal_id, body, getattr(request.state, "actor", "local analyst"))
     )
+    link_request_resource(
+        s,
+        request,
+        action="record",
+        resource_type="draw_evidence",
+        resource_id=saved["id"],
+    )
+    return saved
 
 
 @router.post("/draws", status_code=201)
@@ -121,9 +128,17 @@ async def create(
     await find(s, Deal, deal_id)
     if body.as_of > utc().date():
         raise HTTPException(422, "Choose today or an earlier decision date")
-    return await prepare(
+    saved = await prepare(
         s, deal_id, body, getattr(request.state, "actor", "local analyst")
     )
+    link_request_resource(
+        s,
+        request,
+        action="create",
+        resource_type="draw_review",
+        resource_id=saved["id"],
+    )
+    return saved
 
 
 @router.get("/draws")

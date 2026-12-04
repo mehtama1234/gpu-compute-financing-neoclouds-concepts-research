@@ -9,7 +9,7 @@ import pytest
 import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -269,8 +269,15 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     from sqlalchemy.exc import DBAPIError
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from sqlalchemy.pool import NullPool
-    from apps.api.db import AccessAuditAttempt, AccessAuditEvent
+    from apps.api.db import (
+        AccessAuditAttempt,
+        AccessAuditEvent,
+        AccessAuditResourceLink,
+        Deal,
+        db,
+    )
     from apps.api.security import access as access_module
+    from apps.api.security.audit import link_request_resource
 
     private_key = _configure_identity(monkeypatch)
     assertion = _workspace_assertion(private_key, _claims("analyst"))
@@ -288,8 +295,29 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     )
 
     @app.get("/api/v1/deals")
-    def deals():
+    async def deals(request: Request, s=Depends(db)):
+        # The link is written in the same transaction as this endpoint's
+        # business work; the request attempt was committed by middleware first.
+        link_request_resource(
+            s,
+            request,
+            action="list",
+            resource_type="deal",
+            resource_id="deal-123",
+        )
         return []
+
+    @app.post("/api/v1/deals")
+    async def fail_deal_write(request: Request, s=Depends(db)):
+        s.add(Deal(name="rolled-back resource link test"))
+        link_request_resource(
+            s,
+            request,
+            action="create",
+            resource_type="deal",
+            resource_id="rolled-back-deal",
+        )
+        raise HTTPException(409, "Simulated rejected business transaction")
 
     @app.get("/api/v1/unregistered/read")
     def unregistered():
@@ -311,13 +339,20 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                 "/api/v1/unregistered/read",
                 headers={"X-Workspace-Assertion": assertion},
             )
+            rejected_write = await http_client.post(
+                "/api/v1/deals",
+                headers={"X-Workspace-Assertion": assertion},
+            )
             unauthenticated = await http_client.get("/api/v1/deals")
-            return allowed, denied, unauthenticated
+            return allowed, denied, rejected_write, unauthenticated
 
-    allowed, denied, unauthenticated = client.portal.call(make_requests)
+    allowed, denied, rejected_write, unauthenticated = client.portal.call(
+        make_requests
+    )
 
     assert allowed.status_code == 200
     assert denied.status_code == 403
+    assert rejected_write.status_code == 409
     assert unauthenticated.status_code == 401
     assert allowed.headers["x-request-id"]
     assert "x-request-id" in allowed.headers["access-control-expose-headers"].lower()
@@ -333,6 +368,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                             [
                                 allowed.headers["x-request-id"],
                                 denied.headers["x-request-id"],
+                                rejected_write.headers["x-request-id"],
                                 unauthenticated.headers["x-request-id"],
                             ]
                         )
@@ -348,14 +384,25 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                     )
                 )
             ).scalars().all()
+            links = (
+                await session.execute(
+                    select(AccessAuditResourceLink).where(
+                        AccessAuditResourceLink.request_id.in_(
+                            [event.request_id for event in events]
+                        )
+                    )
+                )
+            ).scalars().all()
             return (
                 {event.request_id: event for event in events},
                 {attempt.request_id: attempt for attempt in attempts},
+                {link.request_id: link for link in links},
             )
 
-    events, attempts = client.portal.call(fetch_events)
+    events, attempts, links = client.portal.call(fetch_events)
     allow_event = events[allowed.headers["x-request-id"]]
     deny_event = events[denied.headers["x-request-id"]]
+    rejected_event = events[rejected_write.headers["x-request-id"]]
     unauthenticated_event = events[unauthenticated.headers["x-request-id"]]
     assert (allow_event.principal, allow_event.workspace_id) == (
         "institution-member-analyst",
@@ -378,6 +425,10 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         unauthenticated_event.response_status,
     ) == (None, "/api/v1/deals", "DENY", 401)
     assert (
+        rejected_event.decision,
+        rejected_event.response_status,
+    ) == ("ALLOW", 409)
+    assert (
         attempts[allowed.headers["x-request-id"]].decision,
         attempts[allowed.headers["x-request-id"]].resource,
     ) == ("ALLOW", "/api/v1/deals")
@@ -385,6 +436,28 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         attempts[denied.headers["x-request-id"]].decision,
         attempts[denied.headers["x-request-id"]].resource,
     ) == ("DENY", "UNMATCHED")
+    assert (
+        links[allowed.headers["x-request-id"]].principal,
+        links[allowed.headers["x-request-id"]].workspace_id,
+        links[allowed.headers["x-request-id"]].resource_type,
+        links[allowed.headers["x-request-id"]].resource_id,
+    ) == (
+        "institution-member-analyst",
+        "institution-001",
+        "deal",
+        "deal-123",
+    )
+    assert denied.headers["x-request-id"] not in links
+    assert rejected_write.headers["x-request-id"] not in links
+    assert unauthenticated.headers["x-request-id"] not in links
+
+    async def rolled_back_business_record_is_absent():
+        async with test_session() as session:
+            return await session.scalar(
+                select(Deal).where(Deal.name == "rolled-back resource link test")
+            )
+
+    assert client.portal.call(rolled_back_business_record_is_absent) is None
 
     async def mutation_is_rejected():
         async with test_session() as session:
@@ -433,6 +506,32 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                 )
 
     client.portal.call(attempt_deletion_is_rejected)
+
+    async def resource_link_mutation_is_rejected():
+        async with test_session() as session:
+            with pytest.raises(DBAPIError):
+                await session.execute(
+                    update(AccessAuditResourceLink)
+                    .where(
+                        AccessAuditResourceLink.request_id
+                        == allowed.headers["x-request-id"]
+                    )
+                    .values(resource_id="deal-456")
+                )
+
+    client.portal.call(resource_link_mutation_is_rejected)
+
+    async def resource_link_deletion_is_rejected():
+        async with test_session() as session:
+            with pytest.raises(DBAPIError):
+                await session.execute(
+                    delete(AccessAuditResourceLink).where(
+                        AccessAuditResourceLink.request_id
+                        == allowed.headers["x-request-id"]
+                    )
+                )
+
+    client.portal.call(resource_link_deletion_is_rejected)
     client.portal.call(test_engine.dispose)
 
 

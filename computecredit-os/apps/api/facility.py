@@ -14,6 +14,7 @@ from packages.draw_policy.review import POLICY
 from .schema import RequestModel
 from .db import ServicingEvent, OpeningRelease
 from .servicing import Posting, ledger, redraw_policy, movement
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/deals/{deal_id}")
 Money = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
@@ -315,7 +316,17 @@ async def post_servicing(
 ):
     await lock_deal(s, deal_id)
     state = await servicing_state(s, deal_id, review_id)
-    return await append_posting(s, deal_id, review_id, body, identity(request), state)
+    receipt = await append_posting(
+        s, deal_id, review_id, body, identity(request), state
+    )
+    link_request_resource(
+        s,
+        request,
+        action=f"servicing_{body.action}",
+        resource_type="servicing_posting",
+        resource_id=f"{deal_id}:{body.reference}",
+    )
+    return receipt
 
 
 async def append_posting(s, deal_id, review_id, body, actor, state, correction=None):

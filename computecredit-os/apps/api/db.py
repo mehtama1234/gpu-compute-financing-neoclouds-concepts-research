@@ -244,6 +244,30 @@ class AccessAuditAttempt(Base):
     )
 
 
+class AccessAuditResourceLink(Base):
+    """Tie a dispatched request to a business record in its write transaction."""
+
+    __tablename__ = "workspace_access_resource_links"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    request_id = Column(
+        ForeignKey("workspace_access_attempts.request_id"), nullable=False
+    )
+    workspace_id = Column(String(128), nullable=False)
+    principal = Column(String(128), nullable=False)
+    action = Column(String(64), nullable=False)
+    resource_type = Column(String(64), nullable=False)
+    resource_id = Column(String(256), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        UniqueConstraint(
+            "request_id", "action", "resource_type", "resource_id",
+            name="uq_workspace_access_resource_link",
+        ),
+        Index("ix_workspace_access_resource_links_resource", "resource_type", "resource_id"),
+        Index("ix_workspace_access_resource_links_workspace_time", "workspace_id", "occurred_at"),
+    )
+
+
 class Vault(Linked):
     __tablename__ = "escrow_vault"
     ciphertext = Column(LargeBinary, nullable=False)
