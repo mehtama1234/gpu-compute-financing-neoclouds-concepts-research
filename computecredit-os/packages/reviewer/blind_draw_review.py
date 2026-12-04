@@ -177,6 +177,7 @@ def _load_challenge(path: Path) -> tuple[bytes, BlindDrawChallenge]:
 def compare(
     challenge_path: Path,
     answer_key_path: Path,
+    expected_answer_key_sha256: str,
     reviewer_response_path: Path,
     report_path: Path,
 ) -> dict:
@@ -187,6 +188,9 @@ def compare(
     if answer_key_mode & 0o077:
         raise ValueError("Answer key must not be readable or writable by group or other users")
     key_raw = answer_key_path.read_bytes()
+    answer_key_sha256 = _digest(key_raw)
+    if answer_key_sha256 != expected_answer_key_sha256:
+        raise ValueError("Answer key digest differs from the value recorded at preparation")
     try:
         key = json.loads(key_raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -238,6 +242,7 @@ def compare(
         "format": REPORT_FORMAT,
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "challenge_sha256": challenge_sha,
+        "answer_key_sha256": answer_key_sha256,
         "preparer_response_sha256": key["preparer_response_sha256"],
         "reviewer_response_sha256": _digest(reviewer_raw),
         "preparer_fund_cents": sum(r.exposure_cents for r in preparer.racks),
@@ -272,6 +277,7 @@ def main(argv=None) -> int:
     compare_parser = subparsers.add_parser("compare")
     compare_parser.add_argument("challenge", type=Path)
     compare_parser.add_argument("--answer-key", required=True, type=Path)
+    compare_parser.add_argument("--answer-key-sha256", required=True)
     compare_parser.add_argument("--reviewer-response", required=True, type=Path)
     compare_parser.add_argument("--report", required=True, type=Path)
     args = parser.parse_args(argv)
@@ -279,7 +285,13 @@ def main(argv=None) -> int:
         if args.command == "prepare":
             result = prepare(args.challenge, args.preparer_response, args.answer_key)
         else:
-            result = compare(args.challenge, args.answer_key, args.reviewer_response, args.report)
+            result = compare(
+                args.challenge,
+                args.answer_key,
+                args.answer_key_sha256,
+                args.reviewer_response,
+                args.report,
+            )
     except (OSError, ValueError) as exc:
         print(f"Blind draw review error: {exc}", file=sys.stderr)
         return 2

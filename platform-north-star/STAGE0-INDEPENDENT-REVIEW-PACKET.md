@@ -65,6 +65,7 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
    python -m packages.reviewer.blind_draw_review compare \
      fixtures/synthetic-blind-draw-challenge-v1.json \
      --answer-key /protected/stage0-answer-key.json \
+     --answer-key-sha256 RECORDED_ANSWER_KEY_SHA256 \
      --reviewer-response /protected/reviewer-response.json \
      --report /protected/stage0-comparison.json
    ```
