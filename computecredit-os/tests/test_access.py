@@ -1424,6 +1424,55 @@ def test_recovery_observation_checks_case_grant_before_sqlite_write_lock(monkeyp
     assert session.executed == []
 
 
+def test_recovery_print_checks_grants_before_loading_observations(monkeypatch):
+    from apps.api import oracle
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=frozenset()))
+    body = oracle.RecoveryWindowInput(
+        sku="H100",
+        day="2026-12-02",
+        observation_ids=[f"observation-{index:03d}" for index in range(10)],
+    )
+
+    class FakeSession:
+        async def scalars(self, statement):
+            raise AssertionError("unauthorized request loaded oracle observations")
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(oracle.settle_recovery_observations(body, request, FakeSession()))
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Resource not found"
+
+
+def test_risk_transfer_quote_checks_deal_grant_before_lookup(monkeypatch):
+    from apps.api import oracle
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=frozenset()))
+    body = oracle.Quote(
+        deal_id="deal-1",
+        product="All-Risk EDP",
+        limit=100,
+        insured_value=100,
+        tria=True,
+    )
+
+    class FakeSession:
+        pass
+
+    async def unexpected_find(*args):
+        raise AssertionError("unauthorized request looked up the deal")
+
+    monkeypatch.setattr(oracle, "find", unexpected_find)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(oracle.quote(body, request, FakeSession()))
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Resource not found"
+
+
 def test_abs_pool_creation_requires_grants_for_every_deal(monkeypatch):
     from apps.api import securitization
     from apps.api.db import Deal, FacilityOpening

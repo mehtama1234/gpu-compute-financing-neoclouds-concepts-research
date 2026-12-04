@@ -480,22 +480,13 @@ async def settle_recovery_observations(
         raise HTTPException(422, "Settlement window must have closed")
     if len(set(body.observation_ids)) != len(body.observation_ids):
         raise HTTPException(422, "Observation IDs must be unique")
-    observations = list(
-        await s.scalars(
-            select(RecoverySaleObservation).where(
-                RecoverySaleObservation.id.in_(body.observation_ids)
-            )
-        )
-    )
-    if len(observations) != len(body.observation_ids):
-        raise HTTPException(404, "Resource not found")
     from .security.access import require_resource_grant
 
-    for observation in observations:
+    for observation_id in body.observation_ids:
         require_resource_grant(
             request,
             "recovery_observation",
-            observation.id,
+            observation_id,
             "settle",
             hide_existence=True,
         )
@@ -506,6 +497,15 @@ async def settle_recovery_observations(
         "publish_recovery_print",
         hide_existence=True,
     )
+    observations = list(
+        await s.scalars(
+            select(RecoverySaleObservation).where(
+                RecoverySaleObservation.id.in_(body.observation_ids)
+            )
+        )
+    )
+    if len(observations) != len(body.observation_ids):
+        raise HTTPException(404, "Resource not found")
     synthetic_values = {o.synthetic for o in observations}
     if len(synthetic_values) != 1:
         raise HTTPException(422, "Synthetic and real observations cannot share a print")
@@ -908,21 +908,21 @@ class Quote(RequestModel):
 
 @router.post("/risk-transfer/quote")
 async def quote(b: Quote, request: Request, s: AsyncSession = Depends(db)):
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request,
+        "deal",
+        b.deal_id,
+        "read_risk_transfer_quote",
+        hide_existence=True,
+    )
     try:
         d = await find(s, Deal, b.deal_id)
     except HTTPException as exc:
         if exc.status_code == 404:
             raise HTTPException(404, "Resource not found") from exc
         raise
-    from .security.access import require_resource_grant
-
-    require_resource_grant(
-        request,
-        "deal",
-        d.id,
-        "read_risk_transfer_quote",
-        hide_existence=True,
-    )
     issues = []
     if b.product == "All-Risk EDP":
         if b.limit < 0.8 * b.insured_value:
