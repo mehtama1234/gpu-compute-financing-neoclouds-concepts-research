@@ -67,7 +67,7 @@ def _claims(role="officer", **overrides):
             {
                 "resource_type": "abs_pool",
                 "resource_id": "test",
-                "actions": ["export", "cosign"],
+                "actions": ["read", "verify", "collect", "export", "cosign"],
             },
         ],
     }
@@ -169,6 +169,19 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     @app.get("/api/v1/oracle/indices/rental_dscr/H100/signed-bundle")
     @app.get("/api/v1/portfolio/abs-pools/test/remittances/investor-package")
     def signed_export():
+        return {"ok": True}
+
+    @app.get("/api/v1/portfolio/abs-pools/test")
+    @app.get("/api/v1/portfolio/abs-pools/test/remittances")
+    def abs_pool_read():
+        return {"ok": True}
+
+    @app.post("/api/v1/portfolio/abs-pools/test/remittances/verify")
+    def abs_pool_verify():
+        return {"ok": True}
+
+    @app.post("/api/v1/portfolio/abs-pools/test/remittances/collect")
+    def abs_pool_collect():
         return {"ok": True}
 
     @app.get("/api/v1/deals/test/facility-files/file-1")
@@ -328,6 +341,52 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
         assert client.get(
             "/api/v1/portfolio/abs-pools/other/remittances/investor-package",
             headers={"X-Workspace-Assertion": settlement},
+        ).status_code == 403
+        for path in (
+            "/api/v1/portfolio/abs-pools/test",
+            "/api/v1/portfolio/abs-pools/test/remittances",
+        ):
+            assert client.get(
+                path, headers={"X-Workspace-Assertion": settlement}
+            ).status_code == 200
+            assert client.get(
+                path,
+                headers={"X-Workspace-Assertion": _workspace_assertion(
+                    private_key,
+                    _claims("settlement", resource_grants=[]),
+                )},
+            ).status_code == 403
+        assert client.post(
+            "/api/v1/portfolio/abs-pools/test/remittances/verify",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/portfolio/abs-pools/test/remittances/verify",
+            headers={"X-Workspace-Assertion": settlement},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/portfolio/abs-pools/test/remittances/collect",
+            headers={"X-Workspace-Assertion": settlement},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/portfolio/abs-pools/other/remittances/collect",
+            headers={"X-Workspace-Assertion": settlement},
+        ).status_code == 403
+        assert client.get(
+            "/api/v1/portfolio/abs-pools/test/remittances",
+            headers={"X-Workspace-Assertion": _workspace_assertion(
+                private_key,
+                _claims(
+                    "settlement",
+                    resource_grants=[
+                        {
+                            "resource_type": "abs_pool",
+                            "resource_id": "test",
+                            "actions": ["collect"],
+                        }
+                    ],
+                ),
+            )},
         ).status_code == 403
         with client.websocket_connect(
             "/stream",

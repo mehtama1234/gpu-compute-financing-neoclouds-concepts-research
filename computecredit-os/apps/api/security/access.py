@@ -173,6 +173,27 @@ def _resource_grant_requirement(path, method):
     parts = path.strip("/").split("/")
     if (
         len(parts) == 5
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and method in {"GET", "HEAD"}
+    ):
+        return "abs_pool", parts[4], "read"
+    if (
+        len(parts) == 6
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and method in {"GET", "HEAD"}
+    ):
+        return "abs_pool", parts[4], "read"
+    if (
+        len(parts) == 7
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and method == "POST"
+        and parts[6] in {"verify", "collect"}
+    ):
+        return "abs_pool", parts[4], parts[6]
+    if (
+        len(parts) == 5
         and parts[:3] == ["api", "v1", "deals"]
         and parts[4] == "facility-files"
         and method in {"GET", "HEAD"}

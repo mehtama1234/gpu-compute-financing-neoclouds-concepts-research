@@ -27,7 +27,7 @@ WORKSPACE_ROLES = {
 WORKSPACE_RESOURCE_ACTIONS = {
     "deal": frozenset({"list_facility_files", "seal_facility_file"}),
     "facility_file": frozenset({"read", "cosign"}),
-    "abs_pool": frozenset({"export", "cosign"}),
+    "abs_pool": frozenset({"read", "verify", "collect", "export", "cosign"}),
 }
 
 
