@@ -210,6 +210,35 @@ def _analyze(
             raise ValueError(
                 "Every ABS member must have an included synthetic facility file"
             )
+        for member in members:
+            deal_record = facility_by_deal[member["deal_id"]]
+            opening = deal_record.get("opening")
+            if opening is not None:
+                expected_cents = opening.get("commitment_cents")
+                if not isinstance(expected_cents, int) or isinstance(
+                    expected_cents, bool
+                ):
+                    raise ValueError(
+                        "Included facility opening is missing integer commitment cents"
+                    )
+            else:
+                principal = (deal_record.get("facility") or {}).get("principal")
+                if not isinstance(principal, (int, float)) or isinstance(
+                    principal, bool
+                ):
+                    raise ValueError(
+                        "Facility without an opening must include numeric principal"
+                    )
+                expected_cents = int(round(principal * 100))
+            contribution_cents = member.get("contribution_cents")
+            if (
+                not isinstance(contribution_cents, int)
+                or isinstance(contribution_cents, bool)
+                or contribution_cents != expected_cents
+            ):
+                raise ValueError(
+                    "ABS member contribution differs from the included facility exposure"
+                )
         for remittance in record.get("remittances", []):
             if (
                 remittance.get("collected_cash_cents", 0) != 0
