@@ -13,6 +13,7 @@ from .draws import canonical
 from .facility import identity
 from .portfolio import build_exposure_graph
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools")
 
@@ -243,6 +244,9 @@ async def create_pool(
     )
     if existing:
         if existing.data.get("pool_sha256") == digest:
+            link_request_resource(s, request, action="create_abs_pool", resource_type="abs_pool", resource_id=existing.id)
+            for deal_id in sorted(body.deal_ids):
+                link_request_resource(s, request, action="create_abs_pool", resource_type="deal", resource_id=deal_id)
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "Use a distinct reference for a new ABS pool")
 
@@ -256,6 +260,9 @@ async def create_pool(
     row = AbsPool(id=key, reference=body.reference, data=payload)
     s.add(row)
     await s.flush()
+    link_request_resource(s, request, action="create_abs_pool", resource_type="abs_pool", resource_id=row.id)
+    for deal_id in sorted(body.deal_ids):
+        link_request_resource(s, request, action="create_abs_pool", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, **payload}
 
 

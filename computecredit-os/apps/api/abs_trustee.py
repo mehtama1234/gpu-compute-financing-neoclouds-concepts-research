@@ -21,6 +21,7 @@ from .draws import canonical
 from .facility import identity
 from .portfolio import build_exposure_graph
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
@@ -524,6 +525,10 @@ async def collect_and_post_remittance(
     )
     s.add(row)
     await s.flush()
+    link_request_resource(s, request, action="collect_abs_remittance", resource_type="abs_remittance", resource_id=row.id)
+    link_request_resource(s, request, action="collect_abs_remittance", resource_type="abs_pool", resource_id=pool_id)
+    for deal_id in sorted(member_ids):
+        link_request_resource(s, request, action="collect_abs_remittance", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, **payload}
 
 
