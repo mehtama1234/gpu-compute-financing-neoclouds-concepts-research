@@ -49,7 +49,7 @@ This hypothesis is weakened or disproved if authorized officers cannot reconstru
 
 ## Next persistent goal
 
-**ComputeCredit OS — Portable Offline Blinded Review.** Make the source-only synthetic draw challenge and preparer/reviewer CLI a dependable, test-covered exchange: bind responses to the exact challenge and private answer key, validate rack scope, integer-cent exposure and citations, enforce declared roles and sequence, and keep key/report files private. Run it in CI and document what the software proves and what remains unauthenticated. This is a substantial repo-side step that can finish without partner access; it does not advance the institutional replay or shadow evidence gates.
+**ComputeCredit OS — Offline Signing Trust Bundle and Key Rotation.** Build a portable, versioned public-key lifecycle across facility, ABS, oracle-witness, and lifecycle-dossier offline verification. Carry a signed synthetic artifact from an active signer through rotation and offline review with the retained key, verify replacement signatures, and prove unknown, revoked, wrong-role, and modified bundles fail closed. Pin the exact bundle digest and document the separate trusted-channel requirement, missing signing-time proof, and absent KMS/HSM custody. This is a full repo-side workflow that does not depend on partner access; it strengthens artifact continuity without claiming institutional signer authority.
 
 The authorized lender replay and live shadow remain the next external proof sequence. They require named institutional owners, approved records and written transfer/use scope before execution. Until those inputs arrive, keep the lender-facing workflow synthetic and continue only repository work whose evidence can be honestly established in-house.
 

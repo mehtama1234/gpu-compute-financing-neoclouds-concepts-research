@@ -14,10 +14,11 @@ def main(argv=None):
     parser.add_argument("witness", type=Path, help="Custodian-only recovery witness JSON")
     parser.add_argument(
         "--trusted-keys",
-        required=True,
         type=Path,
-        help="JSON from /api/v1/attestations/public-keys",
+        help="Legacy JSON key allowlist from /api/v1/attestations/public-keys",
     )
+    parser.add_argument("--trust-bundle", type=Path)
+    parser.add_argument("--trust-bundle-sha256")
     parser.add_argument(
         "--permission-record",
         action="append",
@@ -34,10 +35,24 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     try:
+        if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
+            parser.error("--trust-bundle and --trust-bundle-sha256 must be supplied together")
+        if not args.trusted_keys and not args.trust_bundle:
+            parser.error("Supply a pinned --trust-bundle or legacy --trusted-keys file")
         bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
         witness = json.loads(args.witness.read_text(encoding="utf-8"))
-        key_data = json.loads(args.trusted_keys.read_text(encoding="utf-8"))
-        trusted = {item["public_key_hex"] for item in key_data["keys"]}
+        trusted = None
+        if args.trusted_keys:
+            key_data = json.loads(args.trusted_keys.read_text(encoding="utf-8"))
+            trusted = {item["public_key_hex"] for item in key_data["keys"]}
+        trust_bundle = None
+        trust_bundle_digest = None
+        if args.trust_bundle:
+            from packages.reviewer.signing_trust import load_pinned_bundle
+
+            trust_bundle, trust_bundle_digest = load_pinned_bundle(
+                args.trust_bundle, args.trust_bundle_sha256
+            )
         permission_artifacts = {}
         for value in args.permission_record:
             digest, separator, path = value.partition("=")
@@ -58,12 +73,15 @@ def main(argv=None):
             bundle,
             witness,
             trusted_pubkeys=trusted,
+            trust_bundle=trust_bundle,
             permission_artifacts=permission_artifacts,
             sale_artifacts=sale_artifacts,
         )
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
+    if trust_bundle_digest:
+        result["trust_bundle_sha256"] = trust_bundle_digest
     print(json.dumps(result, sort_keys=True, indent=2))
     return 0
 

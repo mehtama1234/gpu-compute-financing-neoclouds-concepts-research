@@ -524,6 +524,7 @@ def verify_independent_replays(draw, workspace_id=None):
 def verify(
     file,
     trusted_pubkeys=None,
+    trust_bundle=None,
     require_quorum=False,
     required_roles=None,
     servicing_source_snapshots=None,
@@ -1052,18 +1053,24 @@ def verify(
 
         if file.get("attestation") is not None:
             attestation_info = verify_attestation(
-                file["sha256"], file["attestation"], trusted_pubkeys=trusted_pubkeys
+                file["sha256"],
+                file["attestation"],
+                trusted_pubkeys=trusted_pubkeys,
+                trust_bundle=trust_bundle,
             )
         if raw_attestations is not None:
             verified_attestations = [
                 verify_attestation(
-                    file["sha256"], att, trusted_pubkeys=trusted_pubkeys
+                    file["sha256"],
+                    att,
+                    trusted_pubkeys=trusted_pubkeys,
+                    trust_bundle=trust_bundle,
                 )
                 for att in raw_attestations
             ]
         elif attestation_info is not None:
             verified_attestations = [attestation_info]
-    elif trusted_pubkeys is not None:
+    elif trusted_pubkeys is not None or trust_bundle is not None:
         raise ValueError("Missing Ed25519 attestation")
 
     if require_quorum or file.get("quorum_status") == "ATTESTED_FINAL":
@@ -1080,6 +1087,7 @@ def verify(
             required_roles=required_roles,
             min_signers=2,
             trusted_pubkeys=trusted_pubkeys,
+            trust_bundle=trust_bundle,
         )
 
     repayment_postings = [
@@ -1204,6 +1212,8 @@ def verify(
         quorum_trust_status=(
             "NOT_CHECKED"
             if quorum_info is None
+            else "TRUST_BUNDLE_CHECKED"
+            if trust_bundle is not None
             else "CALLER_TRUST_SET_CHECKED"
             if trusted_pubkeys is not None
             else "KEY_TRUST_UNCHECKED"
@@ -1221,6 +1231,8 @@ def verify(
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
+    parser.add_argument("--trust-bundle", type=Path)
+    parser.add_argument("--trust-bundle-sha256")
     parser.add_argument(
         "--servicing-source",
         action="append",
@@ -1243,6 +1255,16 @@ def main(argv=None):
         help="Supply reported repayment receipt bytes for digest comparison; this does not verify source or settlement.",
     )
     args = parser.parse_args(argv)
+    if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
+        parser.error("--trust-bundle and --trust-bundle-sha256 must be supplied together")
+    trust_bundle = None
+    trust_bundle_digest = None
+    if args.trust_bundle:
+        from packages.reviewer.signing_trust import load_pinned_bundle
+
+        trust_bundle, trust_bundle_digest = load_pinned_bundle(
+            args.trust_bundle, args.trust_bundle_sha256
+        )
     snapshots = {}
     for value in args.servicing_source:
         digest, separator, path = value.partition("=")
@@ -1267,17 +1289,17 @@ def main(argv=None):
         if digest in receipt_artifacts:
             parser.error("Each receipt digest may be supplied only once")
         receipt_artifacts[digest] = Path(path)
-    print(
-        json.dumps(
-            verify(
-                json.loads(args.file.read_text(encoding="utf-8")),
-                servicing_source_snapshots=snapshots,
-                authorization_artifacts=authorizations,
-                servicing_receipt_artifacts=receipt_artifacts,
-            ),
-            indent=2,
-        )
+    result = verify(
+        json.loads(args.file.read_text(encoding="utf-8")),
+        trust_bundle=trust_bundle,
+        servicing_source_snapshots=snapshots,
+        authorization_artifacts=authorizations,
+        servicing_receipt_artifacts=receipt_artifacts,
     )
+    if trust_bundle_digest:
+        result["trust_bundle_sha256"] = trust_bundle_digest
+        result["signer_trust_status"] = "PINNED_TRUST_BUNDLE_CHECKED"
+    print(json.dumps(result, indent=2))
     return 0
 
 

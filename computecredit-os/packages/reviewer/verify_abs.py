@@ -56,13 +56,14 @@ def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dic
 def verify_abs_package(
     pkg: dict,
     trusted_pubkeys: set[str] | None = None,
+    trust_bundle: dict | None = None,
     require_quorum: bool = False,
     required_roles: set[str] | None = None,
     cash_receipt_artifacts: dict[str, object] | None = None,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
-    ) and trusted_pubkeys is None:
+    ) and trusted_pubkeys is None and trust_bundle is None:
         raise ValueError("Trusted public keys are required to verify signer quorum")
     record = pkg["record"]
     if pkg["sha256"] != hashlib.sha256(canonical(record)).hexdigest():
@@ -113,23 +114,31 @@ def verify_abs_package(
 
         if pkg.get("attestation") is not None:
             attestation_info = verify_attestation(
-                pkg["sha256"], pkg["attestation"], trusted_pubkeys=trusted_pubkeys
+                pkg["sha256"],
+                pkg["attestation"],
+                trusted_pubkeys=trusted_pubkeys,
+                trust_bundle=trust_bundle,
             )
         if raw_attestations is not None:
             verified_attestations = [
                 verify_attestation(
-                    pkg["sha256"], att, trusted_pubkeys=trusted_pubkeys
+                    pkg["sha256"],
+                    att,
+                    trusted_pubkeys=trusted_pubkeys,
+                    trust_bundle=trust_bundle,
                 )
                 for att in raw_attestations
             ]
         elif attestation_info is not None:
             verified_attestations = [attestation_info]
-    elif trusted_pubkeys is not None:
+    elif trusted_pubkeys is not None or trust_bundle is not None:
         raise ValueError("Missing Ed25519 attestation")
 
     integrity_verified = True
     signature_verified = bool(verified_attestations)
-    trust_established = signature_verified and trusted_pubkeys is not None
+    trust_established = signature_verified and (
+        trusted_pubkeys is not None or trust_bundle is not None
+    )
     verification_complete = integrity_verified and trust_established
 
     if require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL":
@@ -146,6 +155,7 @@ def verify_abs_package(
             required_roles=required_roles,
             min_signers=2,
             trusted_pubkeys=trusted_pubkeys,
+            trust_bundle=trust_bundle,
         )
 
     result = dict(
@@ -153,6 +163,9 @@ def verify_abs_package(
         integrity_verified=integrity_verified,
         signature_verified=signature_verified,
         signer_trust_established=trust_established,
+        trust_bundle_status=(
+            "TRUST_BUNDLE_CHECKED" if trust_bundle is not None else None
+        ),
         format=record["format"],
         pool=pool_check["reference"],
         periods_verified=chain_check["periods_verified"],
@@ -177,6 +190,8 @@ def verify_abs_package(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Verify an ABS investor package")
     parser.add_argument("package", type=Path)
+    parser.add_argument("--trust-bundle", type=Path)
+    parser.add_argument("--trust-bundle-sha256")
     parser.add_argument(
         "--trusted-public-keys",
         type=Path,
@@ -195,15 +210,25 @@ if __name__ == "__main__":
         help="Optionally compare private cash receipt bytes with receipt digests in the package",
     )
     args = parser.parse_args()
+    if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
+        parser.error("--trust-bundle and --trust-bundle-sha256 must be supplied together")
+    trust_bundle = None
+    trust_bundle_digest = None
+    if args.trust_bundle:
+        from packages.reviewer.signing_trust import load_pinned_bundle
+
+        trust_bundle, trust_bundle_digest = load_pinned_bundle(
+            args.trust_bundle, args.trust_bundle_sha256
+        )
     trusted_pubkeys = None
     if args.trusted_public_keys:
-        trust_bundle = json.loads(
+        legacy_key_export = json.loads(
             args.trusted_public_keys.read_text(encoding="utf-8")
         )
         keys = (
-            trust_bundle.get("keys", [])
-            if isinstance(trust_bundle, dict)
-            else trust_bundle
+            legacy_key_export.get("keys", [])
+            if isinstance(legacy_key_export, dict)
+            else legacy_key_export
         )
         if not isinstance(keys, list) or not keys:
             raise ValueError("Trusted public key bundle must contain a nonempty keys list")
@@ -218,14 +243,13 @@ if __name__ == "__main__":
         if digest in cash_receipt_artifacts:
             parser.error("Each cash-receipt digest may be supplied only once")
         cash_receipt_artifacts[digest] = Path(path)
-    print(
-        json.dumps(
-            verify_abs_package(
-                json.loads(args.package.read_text(encoding="utf-8")),
-                trusted_pubkeys=trusted_pubkeys,
-                require_quorum=args.require_quorum,
-                cash_receipt_artifacts=cash_receipt_artifacts,
-            ),
-            indent=2,
-        )
+    result = verify_abs_package(
+        json.loads(args.package.read_text(encoding="utf-8")),
+        trusted_pubkeys=trusted_pubkeys,
+        trust_bundle=trust_bundle,
+        require_quorum=args.require_quorum,
+        cash_receipt_artifacts=cash_receipt_artifacts,
     )
+    if trust_bundle_digest:
+        result["trust_bundle_sha256"] = trust_bundle_digest
+    print(json.dumps(result, indent=2))

@@ -76,6 +76,7 @@ def _component_report(
     value: dict,
     trusted_pubkeys: set[str] | None,
     servicing_sources: dict[str, Path],
+    trust_bundle: dict | None = None,
 ) -> dict:
     if kind == "facility":
         record = value.get("record")
@@ -93,18 +94,23 @@ def _component_report(
         report = verify_facility(
             value,
             trusted_pubkeys=trusted_pubkeys,
+            trust_bundle=trust_bundle,
             servicing_source_snapshots=facility_sources,
         )
         if report.get("record_integrity_status") != "DIGEST_AND_REPLAY_VERIFIED":
             raise ValueError("Facility component did not pass offline replay")
         return report
     if kind == "abs":
-        report = verify_abs_package(value, trusted_pubkeys=trusted_pubkeys)
+        report = verify_abs_package(
+            value, trusted_pubkeys=trusted_pubkeys, trust_bundle=trust_bundle
+        )
         if not report.get("integrity_verified"):
             raise ValueError("ABS component did not pass integrity verification")
         return report
     if kind == "oracle":
-        report = verify_oracle_bundle(value, trusted_pubkeys=trusted_pubkeys)
+        report = verify_oracle_bundle(
+            value, trusted_pubkeys=trusted_pubkeys, trust_bundle=trust_bundle
+        )
         if report.get("data_status") != "SYNTHETIC_SCENARIO":
             raise ValueError("Oracle component is not entirely classified synthetic")
         return report
@@ -151,6 +157,7 @@ def _analyze(
     oracle_bundles: list[dict],
     trusted_pubkeys: set[str] | None,
     servicing_sources: dict[str, Path],
+    trust_bundle: dict | None = None,
 ) -> tuple[dict, list[dict]]:
     if not facilities or not abs_packages or not oracle_bundles:
         raise ValueError(
@@ -165,7 +172,7 @@ def _analyze(
     links = []
     for package in facilities:
         report = _component_report(
-            "facility", package, trusted_pubkeys, servicing_sources
+            "facility", package, trusted_pubkeys, servicing_sources, trust_bundle
         )
         record = package["record"]
         facility = record.get("facility") or {}
@@ -258,7 +265,9 @@ def _analyze(
         reports.append({"kind": "facility", "deal_id": deal_id, "verification": report})
 
     for package in abs_packages:
-        report = _component_report("abs", package, trusted_pubkeys, servicing_sources)
+        report = _component_report(
+            "abs", package, trusted_pubkeys, servicing_sources, trust_bundle
+        )
         record = package.get("record") or {}
         pool = record.get("pool") or {}
         members = pool.get("members")
@@ -332,7 +341,7 @@ def _analyze(
 
     for package in oracle_bundles:
         report = _component_report(
-            "oracle", package, trusted_pubkeys, servicing_sources
+            "oracle", package, trusted_pubkeys, servicing_sources, trust_bundle
         )
         record = package.get("record") or {}
         if record.get("family") not in {"rental_dscr", "resale_ltv"}:
@@ -380,6 +389,7 @@ def create_dossier(
     servicing_source_paths: list[Path],
     output: Path,
     trusted_pubkeys: set[str] | None = None,
+    trust_bundle: dict | None = None,
 ) -> dict:
     inputs = []
     for kind, paths in (
@@ -426,6 +436,7 @@ def create_dossier(
         oracle_bundles,
         trusted_pubkeys,
         servicing_sources,
+        trust_bundle,
     )
 
     entries = []
@@ -482,7 +493,11 @@ def _write_zip_entry(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
     archive.writestr(info, data)
 
 
-def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
+def verify_dossier(
+    path: Path,
+    trusted_pubkeys: set[str] | None = None,
+    trust_bundle: dict | None = None,
+) -> dict:
     with zipfile.ZipFile(path) as archive:
         infos = archive.infolist()
         names = [info.filename for info in infos]
@@ -615,6 +630,7 @@ def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
                 values["oracle"],
                 trusted_pubkeys,
                 source_paths,
+                trust_bundle,
             )
 
         if _servicing_source_entries(set(source_paths)) != servicing_source_entries:
@@ -641,7 +657,9 @@ def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
             "verification": reports,
             "integrity_verified": True,
             "signer_trust": (
-                "CHECKED_AGAINST_CALLER_TRUST_SET"
+                "TRUST_BUNDLE_CHECKED"
+                if trust_bundle is not None
+                else "CHECKED_AGAINST_CALLER_TRUST_SET"
                 if trusted_pubkeys is not None
                 else "NOT_ESTABLISHED"
             ),
@@ -671,11 +689,25 @@ def main() -> None:
     )
     create.add_argument("--output", required=True, type=Path)
     create.add_argument("--trusted-public-keys", type=Path)
+    create.add_argument("--trust-bundle", type=Path)
+    create.add_argument("--trust-bundle-sha256")
     verify = subparsers.add_parser("verify", help="verify a lifecycle dossier offline")
     verify.add_argument("dossier", type=Path)
     verify.add_argument("--trusted-public-keys", type=Path)
+    verify.add_argument("--trust-bundle", type=Path)
+    verify.add_argument("--trust-bundle-sha256")
     args = parser.parse_args()
     keys = _trusted_keys(args.trusted_public_keys)
+    if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
+        parser.error("--trust-bundle and --trust-bundle-sha256 must be supplied together")
+    trust_bundle = None
+    trust_digest = None
+    if args.trust_bundle:
+        from packages.reviewer.signing_trust import load_pinned_bundle
+
+        trust_bundle, trust_digest = load_pinned_bundle(
+            args.trust_bundle, args.trust_bundle_sha256
+        )
     if args.command == "create":
         result = create_dossier(
             args.facility_file,
@@ -684,9 +716,13 @@ def main() -> None:
             args.servicing_source,
             args.output,
             keys,
+            trust_bundle,
         )
     else:
-        result = verify_dossier(args.dossier, keys)
+        result = verify_dossier(args.dossier, keys, trust_bundle)
+    if trust_digest:
+        result["trust_bundle_sha256"] = trust_digest
+        result["signer_trust"] = "PINNED_TRUST_BUNDLE_CHECKED"
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

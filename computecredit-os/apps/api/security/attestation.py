@@ -126,6 +126,7 @@ def verify_attestation(
     digest_hex: str,
     attestation: dict,
     trusted_pubkeys: set[str] | None = None,
+    trust_bundle: dict | None = None,
 ) -> dict:
     if attestation.get("algorithm") != "Ed25519":
         raise ValueError("Unsupported attestation algorithm")
@@ -134,6 +135,11 @@ def verify_attestation(
     pub_hex = attestation.get("public_key_hex", "")
     if trusted_pubkeys is not None and pub_hex not in trusted_pubkeys:
         raise ValueError("Attestation public key is not in trusted key set")
+    trust_status = None
+    if trust_bundle is not None:
+        from packages.reviewer.signing_trust import trust_for_attestation
+
+        trust_status = trust_for_attestation(attestation, trust_bundle)
     pub_bytes = bytes.fromhex(pub_hex)
     if sha256(pub_bytes).hexdigest()[:16] != attestation.get("key_id"):
         raise ValueError("Attestation key_id does not match public key")
@@ -159,6 +165,7 @@ def verify_attestation(
         signer_role=role,
         public_key_hex=pub_hex,
         signer_subject_hash=subject_hash,
+        trust_status=trust_status,
     )
 
 
@@ -168,6 +175,7 @@ def verify_quorum(
     required_roles: set[str] | None = None,
     min_signers: int = 2,
     trusted_pubkeys: set[str] | None = None,
+    trust_bundle: dict | None = None,
 ) -> dict:
     if not isinstance(attestations, list):
         raise ValueError("Attestations must be a list")
@@ -176,7 +184,12 @@ def verify_quorum(
     seen_subject_hashes: set[str] = set()
     verified_signers: list[dict] = []
     for att in attestations:
-        res = verify_attestation(digest_hex, att, trusted_pubkeys=trusted_pubkeys)
+        res = verify_attestation(
+            digest_hex,
+            att,
+            trusted_pubkeys=trusted_pubkeys,
+            trust_bundle=trust_bundle,
+        )
         role = res["signer_role"]
         if not role:
             raise ValueError("Attestation missing signer_role")

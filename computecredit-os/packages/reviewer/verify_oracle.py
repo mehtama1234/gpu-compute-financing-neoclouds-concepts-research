@@ -168,6 +168,7 @@ def _validate_recovery_provenance(tick: dict, idx: int) -> None:
 def verify_oracle_bundle(
     bundle: dict,
     trusted_pubkeys: set[str] | None = None,
+    trust_bundle: dict | None = None,
 ) -> dict:
     record = bundle.get("record")
     if not isinstance(record, dict):
@@ -210,7 +211,10 @@ def verify_oracle_bundle(
     if not isinstance(attestation, dict):
         raise ValueError("Missing Ed25519 attestation on oracle bundle")
     att_result = verify_attestation(
-        expected, attestation, trusted_pubkeys=trusted_pubkeys
+        expected,
+        attestation,
+        trusted_pubkeys=trusted_pubkeys,
+        trust_bundle=trust_bundle,
     )
     statuses = [tick.get("synthetic") for tick in ticks]
     observed_recovery_ticks = [
@@ -256,11 +260,16 @@ def verify_recovery_witness(
     bundle: dict,
     witness: dict,
     trusted_pubkeys: set[str] | None = None,
+    trust_bundle: dict | None = None,
     permission_artifacts: dict[str, object] | None = None,
     sale_artifacts: dict[str, object] | None = None,
 ) -> dict:
     """Recompute a private recovery print witness against its signed public bundle."""
-    verified_bundle = verify_oracle_bundle(bundle, trusted_pubkeys=trusted_pubkeys)
+    verified_bundle = verify_oracle_bundle(
+        bundle,
+        trusted_pubkeys=trusted_pubkeys,
+        trust_bundle=trust_bundle,
+    )
     if not isinstance(witness, dict) or witness.get("format") != "computecredit-recovery-witness/1":
         raise ValueError("Unsupported recovery witness format")
     record = bundle["record"]

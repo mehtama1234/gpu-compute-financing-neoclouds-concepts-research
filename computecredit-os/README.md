@@ -143,6 +143,32 @@ python -m packages.reviewer.blind_draw_review compare \
 
 The key and report are created exclusively with mode `0600`; the comparator rejects challenge changes, changed key bytes, out-of-scope rack citations, wrong roles, repeated respondent references, and invalid response timing. The identity labels and response timestamps are declarations, not authenticated identity or time. This is a synthetic offline rehearsal only; it does not establish an independent reviewer, lender replay, or institutional outcome.
 
+### Offline signing key rotation
+
+Offline signature verification can use a versioned public-key trust bundle rather than a bare allowlist. Export `/api/v1/attestations/public-keys` to a JSON file, then create the initial bundle:
+
+```sh
+python -m packages.reviewer.signing_trust create public-keys.json \
+  --output signing-trust.json
+```
+
+After changing the configured signer keys and restarting the signing service, export its new public keys and create a replacement bundle. The old active keys become `retired`; the new keys become `active`:
+
+```sh
+python -m packages.reviewer.signing_trust rotate signing-trust.json new-public-keys.json \
+  --output signing-trust-rotated.json
+```
+
+The CLI prints a SHA-256 for each bundle. Transfer the bundle and its digest separately from the signing system. Pin that digest when verifying a signed facility file; the same flags are available on `verify_abs`, `verify_oracle_witness`, and the lifecycle-dossier `create` and `verify` commands:
+
+```sh
+python -m packages.reviewer.verify facility-file.json \
+  --trust-bundle signing-trust-rotated.json \
+  --trust-bundle-sha256 <independently-delivered-bundle-digest>
+```
+
+Signatures from `retired` keys remain verifiable, while `revoked`, unknown, mismatched-role, and unpinned or modified trust bundles fail. To revoke a retired key, create a new bundle with `python -m packages.reviewer.signing_trust revoke signing-trust-rotated.json <key-id> --output signing-trust-revoked.json`; distribute and pin the new file digest. Revocation rejects that key's signatures, including old artifacts. The existing attestation format does not carry an authenticated signing time, so retirement does not prove an artifact was signed before rotation. Bundle states are operator declarations, and the separate digest channel is essential. This adds no KMS/HSM custody or institutional signer authorization.
+
 ### Facility authorization
 
 In **Draw review → Facility authorization**, Aster opens with a $5 million draw sublimit, $3 million outstanding and $500,000 in existing reservations. That leaves $1.5 million available. Recording the proposed $1.25 million A-01 reservation leaves $250,000. The $750,000 A-02 eligibility hold consumes no capacity.
