@@ -1499,7 +1499,7 @@ def test_abs_pool_creation_requires_grants_for_every_deal(monkeypatch):
     assert denied.value.detail == "Resource not found"
 
 
-def test_abs_pool_contagion_requires_exposure_grants(monkeypatch):
+def test_abs_pool_requires_related_grants_before_building_graph(monkeypatch):
     from apps.api import securitization
     from apps.api.db import Deal, FacilityOpening
 
@@ -1513,20 +1513,22 @@ def test_abs_pool_contagion_requires_exposure_grants(monkeypatch):
                 return None
             raise AssertionError(f"Unexpected lookup: {model}")
 
-    async def fake_exposure_graph(_session):
-        return {
-            "contagion_alerts": [
-                {"source_deals": ["deal-1"], "exposed_deals": ["deal-3"]}
-            ]
-        }
+    async def fake_related_deals(_session, deal_id):
+        return {deal_id, "deal-3"} if deal_id == "deal-1" else {deal_id}
 
-    monkeypatch.setattr(securitization, "build_exposure_graph", fake_exposure_graph)
+    async def unexpected_exposure_graph(*args, **kwargs):
+        raise AssertionError("portfolio graph built before related grants")
+
+    monkeypatch.setattr(securitization, "related_exposure_deal_ids", fake_related_deals)
+    monkeypatch.setattr(securitization, "build_exposure_graph", unexpected_exposure_graph)
     request = SimpleNamespace(
         state=SimpleNamespace(
             resource_grants=frozenset(
                 {
                     ("deal", "deal-1", "include_in_abs_pool"),
                     ("deal", "deal-2", "include_in_abs_pool"),
+                    ("deal", "deal-1", "read_exposure"),
+                    ("deal", "deal-2", "read_exposure"),
                 }
             )
         )
@@ -1537,6 +1539,120 @@ def test_abs_pool_contagion_requires_exposure_grants(monkeypatch):
     )
     with pytest.raises(HTTPException) as denied:
         asyncio.run(securitization.create_pool(body, request, FakeSession()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
+def test_abs_pool_builds_graph_only_for_granted_facilities(monkeypatch):
+    from apps.api import securitization
+    from apps.api.db import Deal, FacilityOpening
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    class FakeSession:
+        async def get(self, model, key):
+            if model is Deal:
+                return SimpleNamespace(id=key, name=key, data={"principal": 100})
+            if model is FacilityOpening:
+                return None
+            raise AssertionError(f"Unexpected lookup: {model}")
+
+        async def scalar(self, _statement):
+            return None
+
+        def add(self, _row):
+            pass
+
+        async def flush(self):
+            pass
+
+    async def fake_related_deals(_session, deal_id):
+        return {deal_id, "deal-3"} if deal_id == "deal-1" else {deal_id}
+
+    async def scoped_graph(_session, *, deal_ids):
+        assert deal_ids == {"deal-1", "deal-2", "deal-3"}
+        return {"contagion_alerts": [
+            {"source_deals": ["deal-1"], "exposed_deals": ["deal-3"]}
+        ]}
+
+    monkeypatch.setattr(securitization, "related_exposure_deal_ids", fake_related_deals)
+    monkeypatch.setattr(securitization, "build_exposure_graph", scoped_graph)
+    grants = frozenset(
+        ("deal", deal_id, action)
+        for deal_id in ("deal-1", "deal-2", "deal-3")
+        for action in ("include_in_abs_pool", "read_exposure")
+    )
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=grants))
+    body = securitization.AbsPoolRequest(
+        reference="synthetic-pool-scoped",
+        deal_ids=["deal-1", "deal-2"],
+    )
+    result = asyncio.run(securitization.create_pool(body, request, FakeSession()))
+    assert result["contagion_alerts"][0]["exposed_deals"] == ["deal-3"]
+
+
+def test_facility_file_seal_checks_peer_grant_before_loading_file_evidence(monkeypatch):
+    from apps.api import facility_file, portfolio
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    class FakeSession:
+        def get_bind(self):
+            return SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
+        async def execute(self, _statement):
+            return None
+
+        async def scalars(self, _statement):
+            raise AssertionError("facility evidence loaded before peer grant")
+
+    async def existing_deal(_session, model, deal_id):
+        assert deal_id == "deal-1"
+        return SimpleNamespace(id=deal_id)
+
+    async def related_deals(_session, deal_id):
+        return {deal_id, "deal-2"}
+
+    monkeypatch.setattr(facility_file, "find", existing_deal)
+    monkeypatch.setattr(portfolio, "related_exposure_deal_ids", related_deals)
+    monkeypatch.setattr(
+        portfolio,
+        "build_exposure_graph",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("exposure graph built before peer grant")
+        ),
+    )
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=frozenset()))
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(facility_file.seal("deal-1", request, FakeSession()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
+def test_trustee_collection_checks_peer_grants_before_contagion_graph(monkeypatch):
+    from apps.api import abs_trustee
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    class FakeSession:
+        async def scalars(self, _statement):
+            return []
+
+    async def related_deals(_session, deal_id):
+        return {deal_id, "deal-2"}
+
+    async def unexpected_graph(*args, **kwargs):
+        raise AssertionError("contagion graph built before peer grant")
+
+    monkeypatch.setattr(abs_trustee, "related_exposure_deal_ids", related_deals)
+    monkeypatch.setattr(abs_trustee, "build_exposure_graph", unexpected_graph)
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset({("deal", "deal-1", "read_exposure")})
+        )
+    )
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(abs_trustee._collect_pool_triggers(FakeSession(), ["deal-1"], request))
     assert denied.value.status_code == 404
     assert denied.value.detail == "Resource not found"
 
@@ -1588,6 +1704,48 @@ def test_deal_exposure_requires_grants_for_related_facilities(monkeypatch):
         asyncio.run(portfolio.deal_exposure("deal-1", request, object()))
     assert denied.value.status_code == 404
     assert denied.value.detail == "Resource not found"
+
+
+def test_deal_exposure_builds_only_the_preflighted_graph_scope(monkeypatch):
+    from apps.api import portfolio
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    async def scoped_graph(_session, *, deal_ids):
+        assert deal_ids == {"deal-1", "deal-2"}
+        return {
+            "shared_colocation_hosts": [],
+            "shared_offtakers": [],
+            "contagion_alerts": [],
+        }
+
+    async def related_deals(_session, deal_id):
+        assert deal_id == "deal-1"
+        return {"deal-1", "deal-2"}
+
+    async def existing_deal(_session, _model, deal_id):
+        return SimpleNamespace(id=deal_id)
+
+    monkeypatch.setattr(portfolio, "build_exposure_graph", scoped_graph)
+    monkeypatch.setattr(portfolio, "related_exposure_deal_ids", related_deals)
+    monkeypatch.setattr(portfolio, "find", existing_deal)
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset(
+                {
+                    ("deal", "deal-1", "read_exposure"),
+                    ("deal", "deal-2", "read_exposure"),
+                }
+            )
+        )
+    )
+    result = asyncio.run(portfolio.deal_exposure("deal-1", request, object()))
+    assert result == {
+        "deal_id": "deal-1",
+        "shared_colocation_hosts": [],
+        "shared_offtakers": [],
+        "contagion_alerts": [],
+    }
 
 
 def test_deal_exposure_requires_grant_for_target_before_lookup(monkeypatch):

@@ -76,12 +76,31 @@ async def register_asset(
     return {"id": row.id, "deal_id": deal_id, "serial": row.serial, **row.data}
 
 
-async def build_exposure_graph(s: AsyncSession) -> dict:
-    deals = {d.id: d for d in await s.scalars(select(Deal).order_by(Deal.id))}
-    assets = list(await s.scalars(select(Asset).order_by(Asset.serial)))
-    colos = list(await s.scalars(select(Colo).order_by(Colo.id)))
-    offtakes = list(await s.scalars(select(Offtake).order_by(Offtake.id)))
-    cases = list(await s.scalars(select(Case).order_by(Case.id)))
+async def build_exposure_graph(
+    s: AsyncSession, deal_ids: set[str] | None = None
+) -> dict:
+    """Build a graph over all facilities, or a caller-authorized facility subset."""
+
+    def scoped(statement, model):
+        if deal_ids is None:
+            return statement
+        key_column = Deal.id if model is Deal else model.deal_id
+        return statement.where(key_column.in_(deal_ids))
+
+    deals = {
+        d.id: d
+        for d in await s.scalars(
+            scoped(select(Deal).order_by(Deal.id), Deal)
+        )
+    }
+    assets = list(
+        await s.scalars(scoped(select(Asset).order_by(Asset.serial), Asset))
+    )
+    colos = list(await s.scalars(scoped(select(Colo).order_by(Colo.id), Colo)))
+    offtakes = list(
+        await s.scalars(scoped(select(Offtake).order_by(Offtake.id), Offtake))
+    )
+    cases = list(await s.scalars(scoped(select(Case).order_by(Case.id), Case)))
 
     # Latest telemetry per deal to detect host utility arrears
     arrears_deals = set()
@@ -271,7 +290,7 @@ async def deal_exposure(
         require_resource_grant(
             request, "deal", related_id, "read_exposure", hide_existence=True
         )
-    graph = await build_exposure_graph(s)
+    graph = await build_exposure_graph(s, deal_ids=related_deals)
     result = dict(
         deal_id=deal_id,
         shared_colocation_hosts=[

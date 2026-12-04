@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db import AbsPool, Deal, FacilityOpening, db, utc
 from .draws import canonical
 from .facility import identity
-from .portfolio import build_exposure_graph
+from .portfolio import build_exposure_graph, related_exposure_deal_ids
 from .schema import RequestModel
 from .security.audit import link_request_resource
 
@@ -184,6 +184,18 @@ async def create_pool(
             hide_existence=True,
         )
 
+    graph_deal_ids = set(body.deal_ids)
+    for deal_id in sorted(body.deal_ids):
+        graph_deal_ids.update(await related_exposure_deal_ids(s, deal_id))
+    for deal_id in sorted(graph_deal_ids):
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "read_exposure",
+            hide_existence=True,
+        )
+
     members = []
     for deal_id in sorted(body.deal_ids):
         deal = await s.get(Deal, deal_id)
@@ -201,23 +213,13 @@ async def create_pool(
     max_share = round(
         100.0 * max(m["contribution_cents"] for m in members) / total_cents, 2
     )
-    graph = await build_exposure_graph(s)
+    graph = await build_exposure_graph(s, deal_ids=graph_deal_ids)
     pool_set = set(body.deal_ids)
     contagion = [
         a
         for a in graph["contagion_alerts"]
         if pool_set & (set(a["source_deals"]) | set(a["exposed_deals"]))
     ]
-    for alert in contagion:
-        related_deals = set(alert["source_deals"]) | set(alert["exposed_deals"])
-        for deal_id in sorted(related_deals):
-            require_resource_grant(
-                request,
-                "deal",
-                deal_id,
-                "read_exposure",
-                hide_existence=True,
-            )
     waterfall = evaluate_abs_waterfall(
         total_pool_cents=total_cents,
         super_senior_pct=body.super_senior_pct,

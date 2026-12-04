@@ -58,6 +58,18 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         )
     )
     deal = await find(s, Deal, deal_id)
+    from .portfolio import build_exposure_graph, related_exposure_deal_ids
+    from .security.access import require_resource_grant
+
+    graph_deal_ids = await related_exposure_deal_ids(s, deal_id)
+    for related_id in sorted(graph_deal_ids - {deal_id}):
+        require_resource_grant(
+            request,
+            "deal",
+            related_id,
+            "read_exposure",
+            hide_existence=True,
+        )
 
     async def records(model):
         return list(
@@ -287,7 +299,6 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         recovery=cases,
     )
     from .db import CollateralRemark, DrawGateSnapshot
-    from .portfolio import build_exposure_graph
 
     remarks = [{"id": r.id, **r.data} for r in await records(CollateralRemark)]
     gates = [{"id": g.id, **g.data} for g in await records(DrawGateSnapshot)]
@@ -295,7 +306,7 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         record["collateral_remarks"] = remarks
     if gates:
         record["draw_gates"] = gates
-    graph = await build_exposure_graph(s)
+    graph = await build_exposure_graph(s, deal_ids=graph_deal_ids)
     deal_contagion = [
         a
         for a in graph["contagion_alerts"]

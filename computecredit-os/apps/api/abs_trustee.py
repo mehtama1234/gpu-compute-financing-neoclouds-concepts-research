@@ -19,7 +19,7 @@ from .db import (
 )
 from .draws import canonical
 from .facility import identity
-from .portfolio import build_exposure_graph
+from .portfolio import build_exposure_graph, related_exposure_deal_ids
 from .schema import RequestModel
 from .security.audit import link_request_resource
 
@@ -283,7 +283,9 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
     )
 
 
-async def _collect_pool_triggers(s: AsyncSession, member_deal_ids: list[str]) -> list[str]:
+async def _collect_pool_triggers(
+    s: AsyncSession, member_deal_ids: list[str], request: Request
+) -> list[str]:
     reasons = []
     deal_set = set(member_deal_ids)
     # 1. Check latest Collateral Re-Mark LTV covenant breaches across pooled facilities
@@ -311,7 +313,20 @@ async def _collect_pool_triggers(s: AsyncSession, member_deal_ids: list[str]) ->
                     f"Facility {deal_id}: Telemetry draw gate HOLD ({latest_gate['reference']})."
                 )
     # 2. Check cross-facility contagion alerts touching the pool
-    graph = await build_exposure_graph(s)
+    graph_deal_ids = set(member_deal_ids)
+    for deal_id in sorted(deal_set):
+        graph_deal_ids.update(await related_exposure_deal_ids(s, deal_id))
+    from .security.access import require_resource_grant
+
+    for deal_id in sorted(graph_deal_ids):
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "read_exposure",
+            hide_existence=True,
+        )
+    graph = await build_exposure_graph(s, deal_ids=graph_deal_ids)
     for alert in graph["contagion_alerts"]:
         if deal_set & (set(alert["source_deals"]) | set(alert["exposed_deals"])):
             reasons.append(f"Portfolio contagion ({alert['vector']}): {alert['entity']}.")
@@ -526,7 +541,7 @@ async def collect_and_post_remittance(
         prev_sha256 = pool_row.data["pool_sha256"]
         period_index = 1
 
-    triggers = await _collect_pool_triggers(s, member_ids)
+    triggers = await _collect_pool_triggers(s, member_ids, request)
     wf = run_monthly_waterfall(
         opening_balances=opening_balances,
         collected_cash_cents=collected_cash_cents,
