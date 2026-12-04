@@ -1280,6 +1280,7 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
             resource_grants=frozenset(
                 {
                     ("recovery_case", "case-1", "record_observation"),
+                    ("deal", "deal-1", "read_risk_transfer_quote"),
                     ("recovery_observation", "obs-1", "settle"),
                     ("oracle_index", "resale_ltv/H100", "publish_recovery_print"),
                     ("oracle_index", "rental_dscr/H100", "publish_synthetic_print"),
@@ -1289,6 +1290,9 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
     )
     require_resource_grant(
         request, "recovery_case", "case-1", "record_observation"
+    )
+    require_resource_grant(
+        request, "deal", "deal-1", "read_risk_transfer_quote"
     )
     require_resource_grant(request, "recovery_observation", "obs-1", "settle")
     require_resource_grant(
@@ -1307,6 +1311,16 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
         )
     assert exc.value.status_code == 404
     assert exc.value.detail == "Resource not found"
+    with pytest.raises(HTTPException) as deal_exc:
+        require_resource_grant(
+            request,
+            "deal",
+            "deal-2",
+            "read_risk_transfer_quote",
+            hide_existence=True,
+        )
+    assert deal_exc.value.status_code == 404
+    assert deal_exc.value.detail == exc.value.detail
 
 
 def test_body_resolved_resource_grants_remain_optional_outside_production(monkeypatch):
@@ -1314,6 +1328,9 @@ def test_body_resolved_resource_grants_remain_optional_outside_production(monkey
     request = SimpleNamespace(state=SimpleNamespace())
     require_resource_grant(
         request, "recovery_case", "case-1", "record_observation"
+    )
+    require_resource_grant(
+        request, "deal", "deal-1", "read_risk_transfer_quote"
     )
 
 

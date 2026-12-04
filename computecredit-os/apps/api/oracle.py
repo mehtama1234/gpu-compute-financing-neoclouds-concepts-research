@@ -641,8 +641,17 @@ class Quote(RequestModel):
 
 
 @router.post("/risk-transfer/quote")
-async def quote(b: Quote, s: AsyncSession = Depends(db)):
+async def quote(b: Quote, request: Request, s: AsyncSession = Depends(db)):
     d = await find(s, Deal, b.deal_id)
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request,
+        "deal",
+        d.id,
+        "read_risk_transfer_quote",
+        hide_existence=True,
+    )
     issues = []
     if b.product == "All-Risk EDP":
         if b.limit < 0.8 * b.insured_value:

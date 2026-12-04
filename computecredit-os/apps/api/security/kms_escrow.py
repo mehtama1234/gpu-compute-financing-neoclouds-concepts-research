@@ -66,6 +66,7 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "record_invoice",
             "record_telemetry",
             "stream_radar",
+            "read_risk_transfer_quote",
         }
     ),
     "facility_file": frozenset({"read", "cosign"}),
