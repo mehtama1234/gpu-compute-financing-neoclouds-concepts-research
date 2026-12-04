@@ -4,7 +4,7 @@ from hashlib import sha256
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,7 +46,10 @@ class BindPolicyRequest(RequestModel):
 
 @router.post("/backup-operator", status_code=201)
 async def register_backup_operator(
-    deal_id: str, body: BackupOperatorRequest, s: AsyncSession = Depends(db)
+    deal_id: str,
+    body: BackupOperatorRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
 ):
     deal = await find(s, Deal, deal_id)
     if body.takeover_window_hours > 72:
@@ -76,12 +79,24 @@ async def register_backup_operator(
     }
     deal.data = {**deal.data, "backup_operator_sla": record}
     await s.flush()
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="configure_backup_operator",
+        resource_type="deal",
+        resource_id=deal.id,
+    )
     return {"deal_id": deal.id, "backup_operator_sla": record}
 
 
 @router.post("/bind-policy", status_code=201)
 async def bind_risk_transfer_policy(
-    deal_id: str, body: BindPolicyRequest, s: AsyncSession = Depends(db)
+    deal_id: str,
+    body: BindPolicyRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
 ):
     await find(s, Deal, deal_id)
 
@@ -141,6 +156,22 @@ async def bind_risk_transfer_policy(
     row = Policy(id=certificate["policy_id"], deal_id=deal_id, data=stored)
     s.add(row)
     await s.flush()
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="bind_step_in_policy",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="bind_step_in_policy",
+        resource_type="risk_transfer_policy",
+        resource_id=row.id,
+    )
     return stored
 
 

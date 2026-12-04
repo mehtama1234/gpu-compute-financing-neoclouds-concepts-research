@@ -126,6 +126,15 @@ async def create_remark(
             "Collateral re-marks require a locked resale_ltv oracle print; rental_dscr cannot mark collateral LTV.",
         )
     deal = await find(s, Deal, deal_id)
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request,
+        "oracle_index",
+        f"resale_ltv/{body.sku}",
+        "read",
+        hide_existence=True,
+    )
     tick = await s.scalar(
         select(Print).where(
             Print.family == "resale_ltv",
@@ -175,6 +184,29 @@ async def create_remark(
     digest = sha256(canonical(core)).hexdigest()
     if existing:
         if existing.data.get("remark_sha256") == digest:
+            from .security.audit import link_request_resource
+
+            link_request_resource(
+                s,
+                request,
+                action="record_collateral_remark",
+                resource_type="deal",
+                resource_id=deal_id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action="read_oracle_print",
+                resource_type="oracle_index",
+                resource_id=f"resale_ltv/{body.sku}",
+            )
+            link_request_resource(
+                s,
+                request,
+                action="record_collateral_remark",
+                resource_type="collateral_remark",
+                resource_id=existing.id,
+            )
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "Use a distinct reference for a new collateral re-mark")
 
@@ -188,6 +220,29 @@ async def create_remark(
     row = CollateralRemark(id=key, deal_id=deal_id, reference=body.reference, data=payload)
     s.add(row)
     await s.flush()
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="record_collateral_remark",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="read_oracle_print",
+        resource_type="oracle_index",
+        resource_id=f"resale_ltv/{body.sku}",
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_collateral_remark",
+        resource_type="collateral_remark",
+        resource_id=row.id,
+    )
     return {"id": row.id, **payload}
 
 
