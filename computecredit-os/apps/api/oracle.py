@@ -22,6 +22,7 @@ from .deals import find
 from .radar import snapshot
 from .db import Document, Policy
 from .security.kms_escrow import custodian
+from .security.audit import link_request_resource
 from packages.oracle.recovery import (
     canonical,
     observation_packet,
@@ -138,6 +139,7 @@ async def recovery_observation_review_packet(
 async def review_recovery_observation(
     observation_id: str,
     body: RecoveryObservationReviewInput,
+    request: Request,
     reviewer: str = Depends(custodian),
     s: AsyncSession = Depends(db),
 ):
@@ -173,6 +175,20 @@ async def review_recovery_observation(
         await s.flush()
     except IntegrityError as exc:
         raise HTTPException(409, "Reviewer has already reviewed this observation") from exc
+    link_request_resource(
+        s,
+        request,
+        action="review_recovery_observation",
+        resource_type="recovery_observation_review",
+        resource_id=row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="review_recovery_observation",
+        resource_type="recovery_observation",
+        resource_id=observation.id,
+    )
     reviews.append(row)
     status = (
         "REJECTED"
@@ -244,6 +260,20 @@ async def record_recovery_observation(
     existing_sku = next((row for row in existing_rows if row.sku == body.sku), None)
     if existing_sku:
         if existing_sku.data.get("input") == body.model_dump(mode="json"):
+            link_request_resource(
+                s,
+                request,
+                action="record_recovery_observation",
+                resource_type="recovery_observation",
+                resource_id=existing_sku.id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action="record_recovery_observation",
+                resource_type="recovery_case",
+                resource_id=disposition.case_id,
+            )
             return {"id": existing_sku.id, "status": "recorded", "synthetic": existing_sku.synthetic}
         raise HTTPException(409, "A sale observation for this disposition and SKU is already fixed")
     existing_serials = {
@@ -282,6 +312,20 @@ async def record_recovery_observation(
     )
     s.add(observation)
     await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="record_recovery_observation",
+        resource_type="recovery_observation",
+        resource_id=observation.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_recovery_observation",
+        resource_type="recovery_case",
+        resource_id=disposition.case_id,
+    )
     return {"id": observation.id, "status": "recorded", "synthetic": observation.synthetic}
 
 
@@ -431,11 +475,43 @@ async def settle_recovery_observations(
             ],
         )
         result["source_reconciliation_sha256"] = reconciliation_sha256(reconciliation)
-    s.add(Print(family="resale_ltv", sku=body.sku, day=body.day.isoformat(), data=result))
+    print_row = Print(
+        family="resale_ltv", sku=body.sku, day=body.day.isoformat(), data=result
+    )
+    s.add(print_row)
     try:
         await s.flush()
     except IntegrityError as exc:
         raise HTTPException(409, "First recovery print already locked") from exc
+    link_request_resource(
+        s,
+        request,
+        action="publish_recovery_print",
+        resource_type="oracle_print",
+        resource_id=print_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="publish_recovery_print",
+        resource_type="oracle_index",
+        resource_id=f"resale_ltv/{body.sku}",
+    )
+    for observation in observations:
+        link_request_resource(
+            s,
+            request,
+            action="publish_recovery_print",
+            resource_type="recovery_observation",
+            resource_id=observation.id,
+        )
+        link_request_resource(
+            s,
+            request,
+            action="publish_recovery_print",
+            resource_type="recovery_case",
+            resource_id=dispositions[observation.disposition_id].case_id,
+        )
     return result
 
 
@@ -505,11 +581,28 @@ async def tick(b: Window, request: Request, s: AsyncSession = Depends(db)):
         "publish_synthetic_print",
     )
     result = settle(b)
-    s.add(Print(family=b.family, sku=b.sku, day=b.day.isoformat(), data=result))
+    print_row = Print(
+        family=b.family, sku=b.sku, day=b.day.isoformat(), data=result
+    )
+    s.add(print_row)
     try:
         await s.flush()
     except IntegrityError as exc:
         raise HTTPException(409, "First print already locked") from exc
+    link_request_resource(
+        s,
+        request,
+        action="publish_synthetic_print",
+        resource_type="oracle_print",
+        resource_id=print_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="publish_synthetic_print",
+        resource_type="oracle_index",
+        resource_id=f"{b.family}/{b.sku}",
+    )
     return result
 
 
