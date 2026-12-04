@@ -240,6 +240,12 @@ The facility verifier's authorization-artifact path is now factored into a direc
 
 The offline recovery-witness verifier can now accept separately held permission documents keyed by their claimed SHA-256. It rejects documents that are not referenced by the witness and rejects byte mismatches; matching bytes are reported as `ARTIFACT_DIGEST_MATCHED_UNVERIFIED`. The report preserves the limit that bytes do not prove who granted permission or whether scope is valid. Two focused checks cover missing/matching bytes and unrelated/mutated documents. This improves offline evidence traceability while keeping documents external and private; it does not validate a real sale, legal permission, or institutional use.
 
+The full local Python suite passed with 180 tests. PR workflow [47300530656](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47300530656) passed both database test runs, TypeScript typecheck, production build, and Chromium smoke. This confirms integration of the verifier change, not permission validity or institution use.
+
+### Stage 0 synthetic dossier reproduction — December 4, 2026
+
+Re-ran the checked-in `computecredit-os/fixtures/synthetic-lifecycle-dossier-stage0-v2.zip` through the offline verifier. All four components passed, both facility statement snapshots reported `SNAPSHOT_AND_ALL_ROWS_MATCHED`, and the output remained labeled `SYNTHETIC_DEMONSTRATION`, with signer trust and source authenticity explicitly not established. Two separate temporary tamper copies were rejected: one with an altered facility component and one with altered servicing source bytes. This reproduces the dossier-integrity subgate only. The exercise used the same local operator and does not complete an independent blinded draw replay or any institutional evidence gate.
+
 Commit `a54bb15` passed PR workflow [47294071894](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47294071894), including both Python suites, TypeScript typecheck, production build, and Chromium smoke. This confirms repository integration, not independent reviewer identity, a blinded human replay, or institutional evidence.
 
 ### Partner servicing authorization artifact binding — December 4, 2026
