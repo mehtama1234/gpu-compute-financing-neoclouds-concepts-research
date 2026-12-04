@@ -201,19 +201,20 @@ def parse_statement(raw):
     return result
 
 
-def bind_conversion_manifest(manifest, body, external):
+def bind_conversion_manifest(
+    manifest, *, statement_reference, period_start, period_end, csv_text, external
+):
     if manifest is None:
         return None
     if (
-        manifest.statement_reference != body.reference
-        or manifest.period_start != body.period_start
-        or manifest.period_end != body.period_end
+        manifest.statement_reference != statement_reference
+        or manifest.period_start != period_start
+        or manifest.period_end != period_end
         or manifest.statement_csv_sha256
-        != hashlib.sha256(body.csv_text.encode()).hexdigest()
+        != hashlib.sha256(csv_text.encode()).hexdigest()
     ):
-        raise HTTPException(
-            422,
-            "Conversion manifest does not match this statement's reference, period, and CSV bytes",
+        raise ValueError(
+            "Conversion manifest does not match this statement's reference, period, and CSV bytes"
         )
     included = {row.transaction_reference: row for row in manifest.included_records}
     excluded_ids = [row.transaction_reference for row in manifest.excluded_records]
@@ -223,7 +224,7 @@ def bind_conversion_manifest(manifest, body, external):
         or set(included).intersection(excluded_ids)
         or set(included) != set(external)
     ):
-        raise HTTPException(422, "Conversion manifest rows do not match the imported statement")
+        raise ValueError("Conversion manifest rows do not match the imported statement")
     for reference, source in included.items():
         line = external[reference]
         if (
@@ -231,10 +232,7 @@ def bind_conversion_manifest(manifest, body, external):
             or source.action != line["action"]
             or source.amount_cents != line["amount_cents"]
         ):
-            raise HTTPException(
-                422,
-                f"Conversion manifest line does not match CSV reference {reference}",
-            )
+            raise ValueError(f"Conversion manifest line does not match CSV reference {reference}")
     return manifest.model_dump(mode="json")
 
 
@@ -359,9 +357,17 @@ async def ingest(
             return {"id": existing.id}
         raise HTTPException(409, "Use a distinct reference for a revised statement")
     ext = parse_statement(body.csv_text)
-    conversion_manifest = bind_conversion_manifest(
-        body.conversion_manifest, body, ext
-    )
+    try:
+        conversion_manifest = bind_conversion_manifest(
+            body.conversion_manifest,
+            statement_reference=body.reference,
+            period_start=body.period_start,
+            period_end=body.period_end,
+            csv_text=body.csv_text,
+            external=ext,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     postings = await s.scalars(
         select(ServicingEvent).where(ServicingEvent.deal_id == deal_id)
     )

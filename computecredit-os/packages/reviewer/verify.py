@@ -3,11 +3,17 @@
 import hashlib
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import uuid5, NAMESPACE_URL
 from pathlib import Path
 from apps.api.draws import canonical
-from apps.api.reconciliation import parse_statement, reconcile, statement_postings
+from apps.api.reconciliation import (
+    ConversionManifest,
+    bind_conversion_manifest,
+    parse_statement,
+    reconcile,
+    statement_postings,
+)
 from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 
@@ -486,10 +492,39 @@ def verify(
             hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
             "Statement source changed",
         )
+        external = parse_statement(s["csv_text"])
+        manifest_data = s.get("conversion_manifest")
+        if manifest_data is None:
+            require(
+                s.get("conversion_manifest_status") in (None, "NOT_PROVIDED")
+                and s.get("source_status") != "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
+                "Statement manifest status does not match its evidence",
+            )
+        else:
+            try:
+                manifest = ConversionManifest.model_validate(manifest_data)
+                bound_manifest = bind_conversion_manifest(
+                    manifest,
+                    statement_reference=s["reference"],
+                    period_start=date.fromisoformat(s["period_start"]),
+                    period_end=date.fromisoformat(s["period_end"]),
+                    csv_text=s["csv_text"],
+                    external=external,
+                )
+            except ValueError as exc:
+                raise ValueError("Statement conversion manifest is invalid") from exc
+            require(
+                bound_manifest == manifest_data
+                and s.get("conversion_manifest_status")
+                == "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
+                and s.get("source_status")
+                == "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
+                "Statement conversion manifest binding differs",
+            )
         postings = statement_postings(
             r["servicing"], s["period_start"], s["period_end"], s["through_sequence"]
         )
-        lines = reconcile(parse_statement(s["csv_text"]), postings)
+        lines = reconcile(external, postings)
         require(
             lines
             == [
@@ -736,6 +771,19 @@ def verify(
             {
                 "reference": statement["reference"],
                 "status": statement.get("source_status", "LEGACY_STATUS_UNKNOWN"),
+            }
+            for statement in r["statements"]
+        ],
+        statement_provenance_bindings=[
+            {
+                "reference": statement["reference"],
+                "status": statement.get(
+                    "conversion_manifest_status", "NOT_PROVIDED"
+                ),
+                "evidence_classification": (
+                    statement.get("conversion_manifest") or {}
+                ).get("evidence_classification"),
+                "scope": "CSV_BYTES_AND_ROWS_MATCHED; SOURCE_AND_CASH_UNVERIFIED",
             }
             for statement in r["statements"]
         ],
