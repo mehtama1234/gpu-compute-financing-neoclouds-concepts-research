@@ -321,17 +321,38 @@ async def start_replay_session(
             "timing_source": "server_timestamp_on_first_session_request",
         }
         session_id = stable_id(DrawReplaySession, deal_id, data)
-        saved = DrawReplaySession(
-            id=session_id,
-            deal_id=deal_id,
-            review_id=review_id,
-            reviewer=reviewer,
-            started_at=started_at,
-            data=data,
-            created_at=started_at,
+        dialect = (
+            postgresql
+            if s.get_bind().dialect.name == "postgresql"
+            else sqlite
         )
-        s.add(saved)
-        await s.flush()
+        inserted_id = await s.scalar(
+            dialect.insert(DrawReplaySession)
+            .values(
+                id=session_id,
+                deal_id=deal_id,
+                review_id=review_id,
+                reviewer=reviewer,
+                started_at=started_at,
+                data=data,
+                created_at=started_at,
+            )
+            .on_conflict_do_nothing(index_elements=["review_id", "reviewer"])
+            .returning(DrawReplaySession.id)
+        )
+        if inserted_id is None:
+            saved = await s.scalar(
+                select(DrawReplaySession).where(
+                    DrawReplaySession.review_id == review_id,
+                    DrawReplaySession.reviewer == reviewer,
+                )
+            )
+            if saved is None:
+                raise HTTPException(409, "Replay session could not be started")
+        else:
+            saved = await s.get(DrawReplaySession, inserted_id)
+            if saved is None:
+                raise HTTPException(409, "Replay session could not be started")
     link_request_resource(
         s,
         request,
