@@ -195,6 +195,7 @@ def _find_breach(deal: Deal, breach_id: str) -> tuple[list[dict], int, dict]:
 async def simulate_breach(
     deal_id: str,
     body: SimulateBreachRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     deal = await find(s, Deal, deal_id)
@@ -218,6 +219,22 @@ async def simulate_breach(
     )
     s.add(telemetry)
     await s.flush()
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="simulate_breach",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="simulate_breach",
+        resource_type="telemetry",
+        resource_id=telemetry.id,
+    )
 
     triggers = _evaluate_triggers(body)
     if not triggers:
@@ -277,6 +294,13 @@ async def simulate_breach(
         "recovery_waterfall": None,
     }
     deal.data = {**deal.data, "covenant_breaches": [*existing_breaches, breach]}
+    link_request_resource(
+        s,
+        request,
+        action="simulate_breach",
+        resource_type="covenant_breach",
+        resource_id=breach["id"],
+    )
     return breach
 
 
@@ -292,6 +316,7 @@ async def record_cure_payment(
     deal_id: str,
     breach_id: str,
     body: CurePaymentRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     deal = await find(s, Deal, deal_id)
@@ -324,6 +349,22 @@ async def record_cure_payment(
 
     breaches[idx] = updated
     deal.data = {**deal.data, "covenant_breaches": breaches}
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="record_cure",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_cure",
+        resource_type="covenant_breach",
+        resource_id=breach_id,
+    )
     return updated
 
 
@@ -424,4 +465,35 @@ async def escalate_default(
     }
     breaches[idx] = updated
     deal.data = {**deal.data, "case_id": case.id, "covenant_breaches": breaches}
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="escalate_default",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="escalate_default",
+        resource_type="covenant_breach",
+        resource_id=breach_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="escalate_default",
+        resource_type="recovery_case",
+        resource_id=case.id,
+    )
+    for pool in related_pools:
+        link_request_resource(
+            s,
+            request,
+            action="read_abs_tranche_impact",
+            resource_type="abs_pool",
+            resource_id=pool.id,
+        )
     return updated
