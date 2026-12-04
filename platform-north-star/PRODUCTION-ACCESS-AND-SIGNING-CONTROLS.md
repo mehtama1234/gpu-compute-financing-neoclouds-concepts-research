@@ -39,7 +39,7 @@ IDs must be exact; wildcards, unknown resource types and unknown actions are rej
 
 Keep the explicit route-template policy in `WRITE_ROLE_POLICIES` synchronized with the API. The route inventory test requires every OpenAPI POST operation to match exactly one policy, and unknown paths fail closed. If PUT, PATCH, or DELETE operations are introduced, extend the policy format and route inventory to match on both method and path before enabling them; the current middleware denies these verbs. Continue splitting high-impact actions including credit approval, sealing, co-signing, escrow release, recovery disposition, cash posting, index publication, and access administration into distinct permissions. Expand resource-scoped grants to the remaining protected routes and add resource-scoped query filters before treating workspace separation as tenant isolation. Require distinct human principals for four-eyes operations and prevent one person from satisfying quorum through multiple credentials.
 
-Return a consistent not-found response for inaccessible and nonexistent resources when existence would reveal another institution's data. Body-addressed recovery observation writes now follow this rule; extend it to every resource-resolving endpoint.
+Return a consistent not-found response for inaccessible and nonexistent resources when existence would reveal another institution's data. Asset registration also avoids returning the ID of a different facility when a globally pledged serial causes a conflict. Body-addressed recovery observation writes now follow this rule; extend it to every resource-resolving endpoint.
 
 ## Tenant and audit boundaries
 

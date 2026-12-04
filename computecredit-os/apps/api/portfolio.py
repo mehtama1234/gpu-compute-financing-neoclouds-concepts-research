@@ -35,7 +35,7 @@ async def register_asset(
             return {"id": existing.id, "deal_id": existing.deal_id, "serial": existing.serial, **existing.data}
         raise HTTPException(
             409,
-            f"Double-pledge blocked: serial {body.serial} is already encumbered under facility {existing.deal_id}.",
+            "Double-pledge blocked: this serial is already encumbered under another facility.",
         )
     row = Asset(
         deal_id=deal_id,
