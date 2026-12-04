@@ -20,6 +20,7 @@ from apps.api.security.access import (
     READ_ROLE_POLICIES,
     WEBSOCKET_ROLE_POLICIES,
     WorkspaceAccess,
+    _resource_grant_requirement,
     roles_for_read,
     roles_for_write,
     roles_for_websocket,
@@ -57,7 +58,22 @@ def _claims(role="officer", **overrides):
             {
                 "resource_type": "deal",
                 "resource_id": "test",
-                "actions": ["list_facility_files", "seal_facility_file"],
+                "actions": [
+                    "list_facility_files",
+                    "seal_facility_file",
+                    "read_draws",
+                    "create_draw",
+                    "attach_draw_evidence",
+                    "create_hold_plan",
+                    "release_opening",
+                    "redecide_draw",
+                    "authorize_draw",
+                    "post_servicing",
+                    "record_facility_opening",
+                    "read_statements",
+                    "import_statement",
+                    "dispose_statement",
+                ],
             },
             {
                 "resource_type": "facility_file",
@@ -192,6 +208,22 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     def facility_files():
         return []
 
+    @app.get("/api/v1/deals/test/draws")
+    @app.get("/api/v1/deals/test/draws/review")
+    def draw_reads():
+        return {"ok": True}
+
+    @app.get("/api/v1/deals/test/draws/review/hold-plan")
+    @app.get("/api/v1/deals/test/draws/review/hold-outcome")
+    @app.get("/api/v1/deals/test/draws/review/authorization")
+    @app.get("/api/v1/deals/test/draws/review/servicing")
+    def draw_detail_reads():
+        return {"ok": True}
+
+    @app.get("/api/v1/deals/test/statements")
+    def statement_reads():
+        return {"ok": True}
+
     @app.post("/api/v1/deals/test/facility-files/file-1/cosign")
     def facility_file_cosign():
         return {"ok": True}
@@ -204,6 +236,8 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
 
     @app.post("/api/v1/deals/test/statements")
     @app.post("/api/v1/deals/test/statements/id/disposition")
+    @app.post("/api/v1/deals/test/draws")
+    @app.post("/api/v1/deals/test/draw-evidence")
     @app.post("/api/v1/deals/test/draws/review/hold-plan")
     @app.post("/api/v1/deals/test/draws/review/opening-release")
     @app.post("/api/v1/deals/test/draws/review/redecision")
@@ -329,6 +363,63 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                     ],
                 ),
             )},
+        ).status_code == 403
+        assert client.get(
+            "/api/v1/deals/test/draws",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.get(
+            "/api/v1/deals/other/draws",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 403
+        assert client.get(
+            "/api/v1/deals/test/statements",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/deals/test/draws",
+            headers={"X-Workspace-Assertion": assertions["analyst"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/deals/test/draw-evidence",
+            headers={"X-Workspace-Assertion": assertions["analyst"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/deals/test/draws/review/hold-plan",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/deals/test/draws/review/hold-plan",
+            headers={"X-Workspace-Assertion": assertions["analyst"]},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/deals/test/facility-opening",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/deals/test/statements",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/deals/test/statements/id/disposition",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        mismatched_draw_grant = _workspace_assertion(
+            private_key,
+            _claims(
+                "analyst",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": "test",
+                        "actions": ["read_draws"],
+                    }
+                ],
+            ),
+        )
+        assert client.post(
+            "/api/v1/deals/test/draws",
+            headers={"X-Workspace-Assertion": mismatched_draw_grant},
         ).status_code == 403
         assert client.post(
             "/api/v1/portfolio/abs-pools/test/remittances/investor-package/cosign",
@@ -840,6 +931,32 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
     for path in WEBSOCKET_ROLE_POLICIES:
         assert roles_for_websocket(path) is not None
     assert roles_for_websocket("/api/v1/unregistered/stream") is None
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "expected"),
+    [
+        ("GET", "/api/v1/deals/d-1/draws", ("deal", "d-1", "read_draws")),
+        ("POST", "/api/v1/deals/d-1/draws", ("deal", "d-1", "create_draw")),
+        ("POST", "/api/v1/deals/d-1/draw-evidence", ("deal", "d-1", "attach_draw_evidence")),
+        ("GET", "/api/v1/deals/d-1/draws/r-1", ("deal", "d-1", "read_draws")),
+        ("POST", "/api/v1/deals/d-1/draws/r-1/hold-plan", ("deal", "d-1", "create_hold_plan")),
+        ("POST", "/api/v1/deals/d-1/draws/r-1/opening-release", ("deal", "d-1", "release_opening")),
+        ("POST", "/api/v1/deals/d-1/draws/r-1/redecision", ("deal", "d-1", "redecide_draw")),
+        ("POST", "/api/v1/deals/d-1/draws/r-1/authorization", ("deal", "d-1", "authorize_draw")),
+        ("POST", "/api/v1/deals/d-1/draws/r-1/servicing", ("deal", "d-1", "post_servicing")),
+        ("POST", "/api/v1/deals/d-1/facility-opening", ("deal", "d-1", "record_facility_opening")),
+        ("GET", "/api/v1/deals/d-1/statements", ("deal", "d-1", "read_statements")),
+        ("POST", "/api/v1/deals/d-1/statements", ("deal", "d-1", "import_statement")),
+        ("POST", "/api/v1/deals/d-1/statements/s-1/disposition", ("deal", "d-1", "dispose_statement")),
+        ("GET", "/api/v1/portfolio/abs-pools/p-1", ("abs_pool", "p-1", "read")),
+        ("GET", "/api/v1/portfolio/abs-pools/p-1/remittances", ("abs_pool", "p-1", "read")),
+        ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/verify", ("abs_pool", "p-1", "verify")),
+        ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/collect", ("abs_pool", "p-1", "collect")),
+    ],
+)
+def test_resource_grant_inventory_binds_sensitive_lifecycle_routes(method, path, expected):
+    assert _resource_grant_requirement(path, method) == expected
 
 
 def test_database_binding_requires_an_empty_database_and_is_immutable():

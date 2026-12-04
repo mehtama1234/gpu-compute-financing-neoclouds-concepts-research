@@ -25,7 +25,24 @@ WORKSPACE_ROLES = {
     "admin",
 }
 WORKSPACE_RESOURCE_ACTIONS = {
-    "deal": frozenset({"list_facility_files", "seal_facility_file"}),
+    "deal": frozenset(
+        {
+            "list_facility_files",
+            "seal_facility_file",
+            "read_draws",
+            "create_draw",
+            "attach_draw_evidence",
+            "create_hold_plan",
+            "release_opening",
+            "redecide_draw",
+            "authorize_draw",
+            "post_servicing",
+            "record_facility_opening",
+            "read_statements",
+            "import_statement",
+            "dispose_statement",
+        }
+    ),
     "facility_file": frozenset({"read", "cosign"}),
     "abs_pool": frozenset({"read", "verify", "collect", "export", "cosign"}),
 }

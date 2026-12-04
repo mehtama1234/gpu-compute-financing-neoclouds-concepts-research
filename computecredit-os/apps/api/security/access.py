@@ -173,6 +173,74 @@ def _resource_grant_requirement(path, method):
     parts = path.strip("/").split("/")
     if (
         len(parts) == 5
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "draws"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "deal", parts[3], "read_draws"
+        if method == "POST":
+            return "deal", parts[3], "create_draw"
+    if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "draws"
+        and method in {"GET", "HEAD"}
+    ):
+        return "deal", parts[3], "read_draws"
+    if (
+        len(parts) == 7
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "draws"
+    ):
+        action = {
+            "hold-plan": "create_hold_plan",
+            "opening-release": "release_opening",
+            "redecision": "redecide_draw",
+            "authorization": "authorize_draw",
+            "servicing": "post_servicing",
+        }.get(parts[6])
+        if parts[5] and action and method == "POST":
+            return "deal", parts[3], action
+        if (
+            parts[5]
+            and parts[6]
+            in {"hold-plan", "hold-outcome", "authorization", "servicing"}
+            and method in {"GET", "HEAD"}
+        ):
+            return "deal", parts[3], "read_draws"
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "draw-evidence"
+        and method == "POST"
+    ):
+        return "deal", parts[3], "attach_draw_evidence"
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "facility-opening"
+        and method == "POST"
+    ):
+        return "deal", parts[3], "record_facility_opening"
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "statements"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "deal", parts[3], "read_statements"
+        if method == "POST":
+            return "deal", parts[3], "import_statement"
+    if (
+        len(parts) == 7
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "statements"
+        and parts[6] == "disposition"
+        and method == "POST"
+    ):
+        return "deal", parts[3], "dispose_statement"
+    if (
+        len(parts) == 5
         and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
         and method in {"GET", "HEAD"}
     ):
