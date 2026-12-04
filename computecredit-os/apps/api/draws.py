@@ -400,7 +400,11 @@ async def own_replay_session(
             DrawReplaySession.reviewer == reviewer,
         )
     )
-    return {"recorded": False} if saved is None else {"id": saved.id, **saved.data}
+    return (
+        {"recorded": False}
+        if saved is None
+        else {"id": saved.id, "recorded": True, **saved.data}
+    )
 
 
 @router.post("/draws/{review_id}/independent-review", status_code=201)
@@ -592,4 +596,8 @@ async def own_independent_review(
             DrawReplayReview.reviewer == reviewer,
         )
     )
-    return {"recorded": False} if saved is None else {"id": saved.id, **saved.data}
+    return (
+        {"recorded": False}
+        if saved is None
+        else {"id": saved.id, "recorded": True, **saved.data}
+    )

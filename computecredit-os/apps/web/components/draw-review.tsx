@@ -405,11 +405,18 @@ export function DrawReview({
         let saved: Packet | null = null;
         let replay: ReplayPacket | null = null;
         let ownReplay: ReplayResult | null = null;
-        if (list.length) {
-          try {
-            saved = await api(base + "/draws/" + list[0].id);
-          } catch {
-            const reviewBase = base + "/draws/" + list[0].id;
+        const query = new URLSearchParams(window.location.search);
+        const independentMode = query.get("mode") === "independent";
+        const requestedReviewId = independentMode ? query.get("review_id") : null;
+        const selectedReview = requestedReviewId
+          ? list.find((item) => item.id === requestedReviewId)
+          : list[0];
+        if (requestedReviewId && !selectedReview) {
+          throw new Error("The requested draw review is not in this deal history.");
+        }
+        if (selectedReview) {
+          const reviewBase = base + "/draws/" + selectedReview.id;
+          const loadIndependentReplay = async () => {
             const own = await api(reviewBase + "/independent-review");
             let session: ReplaySession | null = null;
             if (!own.recorded) {
@@ -418,11 +425,18 @@ export function DrawReview({
               const priorSession = await api(reviewBase + "/replay-session");
               session = priorSession.recorded ? priorSession : null;
             }
-            replay = await api(
-              reviewBase + "/replay-packet",
-            );
+            replay = await api(reviewBase + "/replay-packet");
             ownReplay = own.recorded ? own : null;
             if (active) setReplaySession(session);
+          };
+          if (independentMode) {
+            await loadIndependentReplay();
+          } else {
+            try {
+              saved = await api(reviewBase);
+            } catch {
+              await loadIndependentReplay();
+            }
           }
         }
         if (active) {

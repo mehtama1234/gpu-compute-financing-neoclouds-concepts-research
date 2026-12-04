@@ -5,7 +5,10 @@ import json
 import httpx
 from playwright.sync_api import sync_playwright
 
-from browser_institutional import exercise_institutional_workflows
+from browser_institutional import (
+    exercise_blind_draw_replay,
+    exercise_institutional_workflows,
+)
 
 web = os.getenv("CREDIT_WEB", "http://localhost:3000")
 api = os.getenv("CREDIT_API", "http://localhost:8000")
@@ -535,6 +538,7 @@ with sync_playwright() as p:
         flush=True,
     )
     with httpx.Client(base_url=api, timeout=20) as backend:
+        exercise_blind_draw_replay(browser, web, backend)
         exercise_institutional_workflows(page, web, backend)
     assert not errors, errors
     print(
