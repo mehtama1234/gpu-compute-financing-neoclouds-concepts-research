@@ -479,6 +479,19 @@ def resource_grant_allows(grants, resource_type, resource_id, action):
     return (resource_type, resource_id, action) in grants
 
 
+def visible_resource_ids(request, resource_type, resource_ids, action):
+    """Return scoped resources for collection reads in production workspaces."""
+    ids = set(resource_ids)
+    if os.getenv("COMPUTECREDIT_MODE") != "production":
+        return ids
+    grants = getattr(request.state, "resource_grants", frozenset())
+    return {
+        resource_id
+        for resource_id in ids
+        if resource_grant_allows(grants, resource_type, resource_id, action)
+    }
+
+
 def require_resource_grant(
     request, resource_type, resource_id, action, *, hide_existence=False
 ):

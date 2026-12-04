@@ -46,14 +46,13 @@ async def create(body: DealInput, request: Request, s: AsyncSession = Depends(db
 
 @router.get("/deals")
 async def deals(request: Request, s: AsyncSession = Depends(db)):
-    from .security.access import require_resource_grant
+    from .security.access import visible_resource_ids
 
     rows = list(await s.scalars(select(Deal).order_by(Deal.name)))
-    for row in rows:
-        require_resource_grant(
-            request, "deal", row.id, "read_deal", hide_existence=True
-        )
-    return [view(d) for d in rows]
+    visible_ids = visible_resource_ids(
+        request, "deal", (row.id for row in rows), "read_deal"
+    )
+    return [view(row) for row in rows if row.id in visible_ids]
 
 
 @router.get("/deals/{key}")
