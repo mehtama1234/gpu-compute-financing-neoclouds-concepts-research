@@ -4,7 +4,28 @@ from hashlib import sha256
 
 import pytest
 from apps.api.draws import canonical
+from apps.api.oracle import RecoveryDataRights, permission_covers_sale_and_publication
 from packages.reviewer.verify_oracle import verify_oracle_bundle, verify_recovery_witness
+
+
+def test_permission_dates_must_cover_sale_and_publication_days():
+    sale_day = date(2025, 1, 3)
+    publication_day = date(2025, 1, 4)
+    permission = RecoveryDataRights(
+        grantor="fictional-grantor",
+        permission_reference="synthetic-permission-001",
+        permission_sha256="a" * 64,
+        allowed_uses=["retain", "index"],
+        effective_on=date(2024, 1, 1),
+        expires_on=date(2025, 1, 3),
+    )
+
+    assert not permission_covers_sale_and_publication(
+        permission, sale_day, publication_day
+    )
+    assert permission_covers_sale_and_publication(
+        permission, sale_day, sale_day
+    )
 
 @pytest.mark.parametrize("synthetic", [True, False])
 def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synthetic, tmp_path):

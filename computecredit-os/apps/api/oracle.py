@@ -74,6 +74,16 @@ class RecoveryDataRights(RequestModel):
         return self
 
 
+def permission_covers_sale_and_publication(
+    permission: RecoveryDataRights, sale_day: date, publication_day: date
+) -> bool:
+    """Check declared dates only; this does not authenticate the grantor or rights."""
+    return (
+        permission.effective_on <= sale_day <= permission.expires_on
+        and permission.effective_on <= publication_day <= permission.expires_on
+    )
+
+
 class RecoveryObservationInput(RequestModel):
     disposition_id: str
     sku: str = Field(min_length=1, max_length=50)
@@ -293,8 +303,13 @@ async def record_recovery_observation(
                 "Production observed sales require permission evidence for retention and index use",
             )
         today = datetime.now(timezone.utc).date()
-        if permission.effective_on > today or permission.expires_on < today:
-            raise HTTPException(422, "Data permission is not active for current index use")
+        if not permission_covers_sale_and_publication(
+            permission, body.sale_day, today
+        ):
+            raise HTTPException(
+                422,
+                "Data permission must cover both the sale date and current index use",
+            )
     if body.sale_day > datetime.now(timezone.utc).date():
         raise HTTPException(422, "Sale date cannot be in the future")
     if len(set(body.serials)) != len(body.serials):
