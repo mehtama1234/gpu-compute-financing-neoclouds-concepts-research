@@ -32,7 +32,10 @@ from . import (
 )
 from .security import attestation, audit_export
 from .security.access import WorkspaceAccess
-from .security.workspace import bind_database_to_workspace
+from .security.workspace import (
+    bind_database_to_workspace,
+    validate_production_database_role,
+)
 from .db import Session
 
 
@@ -48,6 +51,7 @@ def schema_head():
 async def lifespan(_app):
     if os.getenv("COMPUTECREDIT_MODE") == "production":
         attestation.validate_signing_key_config()
+        await validate_production_database_role()
         await bind_database_to_workspace(os.getenv("COMPUTECREDIT_WORKSPACE_ID", ""))
     yield
 

@@ -1,6 +1,6 @@
 """Bind one production database to one institutional workspace."""
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from ..db import Base, Session, WorkspaceDatabaseBinding
@@ -47,3 +47,39 @@ async def bind_database_to_workspace(workspace_id: str, *, session_factory=Sessi
                 raise RuntimeError(
                     "Database is already bound to a different workspace"
                 ) from None
+
+
+async def validate_production_database_role(*, session_factory=Session) -> None:
+    """Reject privileged PostgreSQL runtime accounts before serving traffic."""
+    async with session_factory() as session:
+        bind = session.get_bind()
+        if bind.dialect.name != "postgresql":
+            raise RuntimeError("Production application database must use PostgreSQL")
+        result = await session.execute(
+            text(
+                """
+                SELECT r.rolsuper AS is_superuser,
+                       r.rolbypassrls AS bypasses_row_security,
+                       has_database_privilege(current_user, current_database(), 'CREATE')
+                           AS can_create_database_objects,
+                       has_schema_privilege(current_user, current_schema(), 'CREATE')
+                           AS can_create_schema_objects,
+                       EXISTS (
+                           SELECT 1
+                           FROM pg_class c
+                           JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE n.nspname = current_schema()
+                             AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+                             AND pg_has_role(current_user, c.relowner, 'MEMBER')
+                       ) AS owns_application_objects
+                FROM pg_roles r
+                WHERE r.rolname = current_user
+                """
+            )
+        )
+        privileges = result.mappings().one()
+        if any(privileges.values()):
+            raise RuntimeError(
+                "Production application database role is privileged; use a non-owner "
+                "runtime role without superuser, BYPASSRLS, CREATE, or object ownership"
+            )
