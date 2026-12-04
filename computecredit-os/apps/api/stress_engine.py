@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -404,9 +404,15 @@ async def get_stress_presets():
 
 @router.post("")
 async def run_stress_test(
-    body: StressTestRequest, s: AsyncSession = Depends(db)
+    body: StressTestRequest, request: Request, s: AsyncSession = Depends(db)
 ):
+    from .security.access import require_resource_grant
+
     deal_rows = list(await s.scalars(select(Deal).order_by(Deal.name, Deal.id)))
+    for deal in deal_rows:
+        require_resource_grant(
+            request, "deal", deal.id, "read_exposure", hide_existence=True
+        )
     opening_rows = {
         o.id: o for o in await s.scalars(select(FacilityOpening))
     }
@@ -421,9 +427,21 @@ async def run_stress_test(
             .order_by(Print.day.asc(), Print.id.asc())
         )
     )
+    for sku in sorted({row.sku for row in print_rows}):
+        require_resource_grant(
+            request,
+            "oracle_index",
+            f"rental_dscr/{sku}",
+            "read",
+            hide_existence=True,
+        )
     pool_rows = list(
         await s.scalars(select(AbsPool).order_by(AbsPool.reference, AbsPool.id))
     )
+    for pool in pool_rows:
+        require_resource_grant(
+            request, "abs_pool", pool.id, "read", hide_existence=True
+        )
 
     deals_payload: list[dict] = []
     for d in deal_rows:
