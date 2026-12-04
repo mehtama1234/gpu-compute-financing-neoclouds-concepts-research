@@ -459,12 +459,16 @@ def resource_grant_allows(grants, resource_type, resource_id, action):
     return (resource_type, resource_id, action) in grants
 
 
-def require_resource_grant(request, resource_type, resource_id, action):
+def require_resource_grant(
+    request, resource_type, resource_id, action, *, hide_existence=False
+):
     """Enforce an exact grant after resolving resources from request bodies."""
     if os.getenv("COMPUTECREDIT_MODE") != "production":
         return
     grants = getattr(request.state, "resource_grants", frozenset())
     if not resource_grant_allows(grants, resource_type, resource_id, action):
+        if hide_existence:
+            raise HTTPException(404, "Resource not found")
         raise HTTPException(403, "A matching resource grant is required")
 
 

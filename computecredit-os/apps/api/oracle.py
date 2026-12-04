@@ -206,6 +206,7 @@ async def record_recovery_observation(
         "recovery_case",
         disposition.case_id,
         "record_observation",
+        hide_existence=True,
     )
     disposition_synthetic = disposition.data.get("synthetic")
     if not isinstance(disposition_synthetic, bool):
@@ -302,18 +303,23 @@ async def settle_recovery_observations(
         )
     )
     if len(observations) != len(body.observation_ids):
-        raise HTTPException(404, "One or more recovery observations were not found")
+        raise HTTPException(404, "Resource not found")
     from .security.access import require_resource_grant
 
     for observation in observations:
         require_resource_grant(
-            request, "recovery_observation", observation.id, "settle"
+            request,
+            "recovery_observation",
+            observation.id,
+            "settle",
+            hide_existence=True,
         )
     require_resource_grant(
         request,
         "oracle_index",
         f"resale_ltv/{body.sku}",
         "publish_recovery_print",
+        hide_existence=True,
     )
     synthetic_values = {o.synthetic for o in observations}
     if len(synthetic_values) != 1:

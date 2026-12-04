@@ -1299,9 +1299,14 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
     )
     with pytest.raises(HTTPException) as exc:
         require_resource_grant(
-            request, "recovery_case", "case-2", "record_observation"
+            request,
+            "recovery_case",
+            "case-2",
+            "record_observation",
+            hide_existence=True,
         )
-    assert exc.value.status_code == 403
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Resource not found"
 
 
 def test_body_resolved_resource_grants_remain_optional_outside_production(monkeypatch):
