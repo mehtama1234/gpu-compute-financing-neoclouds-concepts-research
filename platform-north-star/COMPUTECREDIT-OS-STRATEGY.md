@@ -82,7 +82,7 @@ All target numbers in existing vision documents, including time-to-diligence, bo
 1. Complete review and merge of the institutional workflow verification PR after maintainer approval.
 2. Conduct the 30-day lender discovery and historical replay with two institutions. Capture the north-star metric and baseline workflow costs.
 3. Fix the pilot's highest-friction evidence intake and export paths. Agree the first supported servicing integration with a lender.
-4. Define production tenant isolation, role authorization, audit events, signer lifecycle, and deployment threat model before external use.
+4. Before a two-institution pilot, validate isolated per-workspace deployments end to end: separate database credentials, backup/restore, object storage, assertion audience/workspace binding, and cross-workspace ID denial. The prototype currently has deployment-level database binding, not row-level isolation. If the product moves to a shared database or multi-workspace process, add workspace IDs and database-enforced row filtering before that deployment.
 5. Run a partner recovery tabletop and record operational timing, handoffs, and unresolved dependencies.
 6. Specify the recovery-to-oracle observation contract, permissions, eligibility rules, participant identity controls, and append-only corrections before implementing ingestion.
 7. Build the observation path and offline verifier, then test it against real, permissioned sale evidence.
