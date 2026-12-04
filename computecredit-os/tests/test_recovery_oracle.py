@@ -1,6 +1,7 @@
 from copy import deepcopy
 from datetime import date, timedelta
 from hashlib import sha256
+import json
 
 import pytest
 from apps.api.draws import canonical
@@ -28,7 +29,9 @@ def test_permission_dates_must_cover_sale_and_publication_days():
     )
 
 @pytest.mark.parametrize("synthetic", [True, False])
-def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synthetic, tmp_path):
+def test_recovery_sale_observations_build_resale_print(
+    client, monkeypatch, synthetic, tmp_path, capsys
+):
     from apps.api.db import Asset, Case, Deal, RecoveryDisposition, Session
 
     settlement_day = date(2025, 1, 3) if synthetic else date(2025, 1, 4)
@@ -255,6 +258,33 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
         assert all(
             item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
             for item in verified_with_artifacts["sale_evidence_artifact_checks"]
+        )
+        from packages.reviewer.verify_oracle_witness import main as verify_witness_cli
+
+        bundle_path = tmp_path / "signed-bundle.json"
+        witness_path = tmp_path / "private-witness.json"
+        trusted_keys_path = tmp_path / "trusted-keys.json"
+        bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
+        witness_path.write_text(json.dumps(witness), encoding="utf-8")
+        trusted_keys_path.write_text(
+            json.dumps(client.get("/api/v1/attestations/public-keys").json()),
+            encoding="utf-8",
+        )
+        cli_args = [
+            str(bundle_path),
+            str(witness_path),
+            "--trusted-keys",
+            str(trusted_keys_path),
+            "--permission-record",
+            f"{permission_digest}={permission_path}",
+        ]
+        for digest, path in sale_evidence_artifacts.items():
+            cli_args.extend(("--sale-record", f"{digest}={path}"))
+        assert verify_witness_cli(cli_args) == 0
+        cli_report = json.loads(capsys.readouterr().out)
+        assert all(
+            item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for item in cli_report["sale_evidence_artifact_checks"]
         )
         forged_witness = deepcopy(witness)
         forged_witness["reconciliation"]["observations"][0]["quantity"] += 1
