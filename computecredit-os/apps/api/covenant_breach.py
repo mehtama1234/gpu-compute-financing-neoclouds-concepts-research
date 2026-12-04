@@ -4,7 +4,7 @@ from datetime import timedelta
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -332,6 +332,7 @@ async def escalate_default(
     deal_id: str,
     breach_id: str,
     body: EscalateDefaultRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     deal = await find(s, Deal, deal_id)
@@ -339,6 +340,15 @@ async def escalate_default(
     if breach.get("status") in {"CURED", "ESCALATED_TO_DEFAULT"}:
         raise HTTPException(
             409, f"Breach is already closed with status {breach['status']}"
+        )
+
+    pools = list(await s.scalars(select(AbsPool).order_by(AbsPool.reference)))
+    related_pools = [pool for pool in pools if _pool_contains_deal(pool.data, deal_id)]
+    from .security.access import require_resource_grant
+
+    for pool in related_pools:
+        require_resource_grant(
+            request, "abs_pool", pool.id, "read", hide_existence=True
         )
 
     case = Case(
@@ -369,11 +379,9 @@ async def escalate_default(
         else 100.0
     )
 
-    pools = list(await s.scalars(select(AbsPool).order_by(AbsPool.reference)))
     abs_tranche_impacts = [
         _propagate_loss_to_abs_pool(pool, facility_loss_cents)
-        for pool in pools
-        if _pool_contains_deal(pool.data, deal_id)
+        for pool in related_pools
     ]
 
     recovery_waterfall = {
