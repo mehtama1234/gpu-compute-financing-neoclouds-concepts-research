@@ -130,6 +130,8 @@ Statement reconciliation now labels uploaded CSV content as unverified even thou
 
 The offline facility verifier now reports uploaded statement source claims, disposition evidence statuses, and repayment cash-evidence status alongside replayed ledger availability. Its output explicitly says that arithmetic replay does not authenticate cash settlement, including for files with valid signatures.
 
+It also separates record digest/replay integrity, cryptographic signature validity, whether the caller supplied a matching key trust set, quorum verification, signer authority, and source authenticity. A file signature binds bytes to a key; it does not establish the source truth or institutional delegation of the signer.
+
 The offline status increment at `9f1ecb4` passed PR workflow [47261233467](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47261233467), including both Python suites, typecheck, production build, and Chromium smoke. It verifies verifier integration; a valid signature and successful arithmetic replay still do not establish cash settlement or authenticate an uploaded statement source.
 
 The statement-evidence labeling increment at `44727cd` passed PR workflow [47260706357](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47260706357), including both Python suites, TypeScript typecheck, production build, and Chromium smoke. This validates repository integration only; the application still lacks an independent servicing-receipt intake/verification process, and uploaded CSV authenticity remains unverified.

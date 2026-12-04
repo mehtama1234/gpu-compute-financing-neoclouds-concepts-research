@@ -513,9 +513,20 @@ def verify(
         cash_evidence_status = "REPAYMENT_RECEIPT_STATUS_UNKNOWN"
     else:
         cash_evidence_status = "MIXED_OR_REVIEW_REQUIRED"
+    has_verified_signature = bool(verified_attestations or attestation_info)
+    if not has_verified_signature:
+        signature_status = "NOT_PRESENT"
+    elif trusted_pubkeys is None:
+        signature_status = "CRYPTOGRAPHICALLY_VALID; KEY_TRUST_UNCHECKED"
+    else:
+        signature_status = "CRYPTOGRAPHICALLY_VALID; KEY_MATCHED_CALLER_TRUST_SET"
 
     return dict(
         facility=r["facility"]["name"],
+        record_integrity_status="DIGEST_AND_REPLAY_VERIFIED",
+        signature_status=signature_status,
+        signer_authority_status="NOT_ESTABLISHED_BY_SIGNATURE",
+        source_authenticity_status="NOT_VERIFIED_BY_THIS_TOOL",
         draws=len(reviews),
         statements=len(r["statements"]),
         statement_source_claims=[
@@ -544,6 +555,16 @@ def verify(
         attestation=attestation_info,
         attestations=verified_attestations,
         quorum_status=file.get("quorum_status"),
+        quorum_verification_status=(
+            "VERIFIED" if quorum_info and quorum_info.get("quorum_met") else "NOT_CHECKED"
+        ),
+        quorum_trust_status=(
+            "NOT_CHECKED"
+            if quorum_info is None
+            else "CALLER_TRUST_SET_CHECKED"
+            if trusted_pubkeys is not None
+            else "KEY_TRUST_UNCHECKED"
+        ),
         quorum=quorum_info,
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
     )
