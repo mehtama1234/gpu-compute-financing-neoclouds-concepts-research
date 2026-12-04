@@ -259,7 +259,7 @@ async def approve(
     key: str,
     request: Request,
     actor: str = Depends(custodian),
-    s: AsyncSession = Depends(db),
+    s: AsyncSession = Depends(db, scope="function"),
 ):
     c = await find(s, Case, key)
     if c.step != 1:
@@ -417,7 +417,7 @@ async def advance(
     b: Step,
     request: Request,
     actor: str = Depends(custodian),
-    s: AsyncSession = Depends(db),
+    s: AsyncSession = Depends(db, scope="function"),
 ):
     c = await find(s, Case, key)
     if c.step != b.expected_step or c.step >= len(BRANCHES[c.trigger]):
