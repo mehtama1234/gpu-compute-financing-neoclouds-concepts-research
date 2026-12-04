@@ -1396,6 +1396,56 @@ def test_abs_pool_contagion_requires_exposure_grants(monkeypatch):
     assert denied.value.detail == "Resource not found"
 
 
+def test_portfolio_exposure_graph_requires_each_deal_grant(monkeypatch):
+    from apps.api import portfolio
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    class FakeSession:
+        async def scalars(self, _statement):
+            return ["deal-1", "deal-2"]
+
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset({("deal", "deal-1", "read_exposure")})
+        )
+    )
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(portfolio.portfolio_exposure(request, FakeSession()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
+def test_deal_exposure_requires_grants_for_related_facilities(monkeypatch):
+    from apps.api import portfolio
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    async def fake_find(_session, _model, key):
+        return SimpleNamespace(id=key)
+
+    async def fake_graph(_session):
+        return {
+            "shared_colocation_hosts": [
+                {"host": "synthetic-host", "deal_ids": ["deal-1", "deal-2"]}
+            ],
+            "shared_offtakers": [],
+            "contagion_alerts": [],
+        }
+
+    monkeypatch.setattr(portfolio, "find", fake_find)
+    monkeypatch.setattr(portfolio, "build_exposure_graph", fake_graph)
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset({("deal", "deal-1", "read_exposure")})
+        )
+    )
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(portfolio.deal_exposure("deal-1", request, object()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
 def test_risk_transfer_quote_rejects_missing_deal_grant(monkeypatch):
     from apps.api import oracle
 

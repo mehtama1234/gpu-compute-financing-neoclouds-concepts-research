@@ -1,7 +1,7 @@
 """Goal 2: Global UCC-1 serial uniqueness, cross-facility exposure graph, and host/offtaker contagion alerts."""
 
 from collections import defaultdict
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -152,15 +152,29 @@ async def build_exposure_graph(s: AsyncSession) -> dict:
 
 
 @router.get("/portfolio/exposure-graph")
-async def portfolio_exposure(s: AsyncSession = Depends(db)):
+async def portfolio_exposure(request: Request, s: AsyncSession = Depends(db)):
+    from .security.access import require_resource_grant
+
+    deal_ids = list(await s.scalars(select(Deal.id).order_by(Deal.id)))
+    for deal_id in deal_ids:
+        require_resource_grant(
+            request, "deal", deal_id, "read_exposure", hide_existence=True
+        )
     return await build_exposure_graph(s)
 
 
 @router.get("/deals/{deal_id}/exposure")
-async def deal_exposure(deal_id: str, s: AsyncSession = Depends(db)):
-    await find(s, Deal, deal_id)
+async def deal_exposure(
+    deal_id: str, request: Request, s: AsyncSession = Depends(db)
+):
+    try:
+        await find(s, Deal, deal_id)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(404, "Resource not found") from exc
+        raise
     graph = await build_exposure_graph(s)
-    return dict(
+    result = dict(
         deal_id=deal_id,
         shared_colocation_hosts=[
             x for x in graph["shared_colocation_hosts"] if deal_id in x["deal_ids"]
@@ -174,3 +188,17 @@ async def deal_exposure(deal_id: str, s: AsyncSession = Depends(db)):
             if deal_id in a["exposed_deals"] or deal_id in a["source_deals"]
         ],
     )
+    from .security.access import require_resource_grant
+
+    related_deals = {deal_id}
+    for category in ("shared_colocation_hosts", "shared_offtakers"):
+        for row in result[category]:
+            related_deals.update(row["deal_ids"])
+    for alert in result["contagion_alerts"]:
+        related_deals.update(alert["source_deals"])
+        related_deals.update(alert["exposed_deals"])
+    for related_id in sorted(related_deals):
+        require_resource_grant(
+            request, "deal", related_id, "read_exposure", hide_existence=True
+        )
+    return result
