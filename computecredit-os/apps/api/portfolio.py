@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db import Asset, Case, Colo, Deal, Offtake, Telemetry, db
 from .deals import find
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter()
 
@@ -35,6 +36,8 @@ async def register_asset(
     existing = await s.scalar(select(Asset).where(Asset.serial == body.serial))
     if existing:
         if existing.deal_id == deal_id:
+            link_request_resource(s, request, action="add_assets", resource_type="asset", resource_id=existing.id)
+            link_request_resource(s, request, action="add_assets", resource_type="deal", resource_id=deal_id)
             return {"id": existing.id, "deal_id": existing.deal_id, "serial": existing.serial, **existing.data}
         from .security.access import require_resource_grant
 
@@ -68,6 +71,8 @@ async def register_asset(
         raise HTTPException(
             409, f"Double-pledge blocked: serial {body.serial} already registered."
         ) from exc
+    link_request_resource(s, request, action="add_assets", resource_type="asset", resource_id=row.id)
+    link_request_resource(s, request, action="add_assets", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, "deal_id": deal_id, "serial": row.serial, **row.data}
 
 

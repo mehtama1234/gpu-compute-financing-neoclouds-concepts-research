@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import Deal, Document, Bom, Offtake, Colo, db
 from packages.clause_rules.engine import audit
+from .security.audit import link_request_resource
 
 router = APIRouter()
 
@@ -35,10 +36,11 @@ def view(row):
 
 
 @router.post("/deals", status_code=201)
-async def create(body: DealInput, s: AsyncSession = Depends(db)):
+async def create(body: DealInput, request: Request, s: AsyncSession = Depends(db)):
     row = Deal(name=body.name, data=body.model_dump(exclude={"name"}))
     s.add(row)
     await s.flush()
+    link_request_resource(s, request, action="create_deal", resource_type="deal", resource_id=row.id)
     return view(row)
 
 
@@ -78,6 +80,7 @@ class Line(RequestModel):
 @router.post("/deals/{key}/ingest-documents")
 async def ingest(
     key: str,
+    request: Request,
     kind: Literal["colocation", "offtake", "bom"] = Form(...),
     file: UploadFile = File(...),
     s: AsyncSession = Depends(db),
@@ -95,6 +98,8 @@ async def ingest(
         )
     )
     if existing:
+        link_request_resource(s, request, action="ingest_documents", resource_type="document", resource_id=existing.id)
+        link_request_resource(s, request, action="ingest_documents", resource_type="deal", resource_id=key)
         return existing.data
     try:
         text = (
@@ -146,7 +151,11 @@ async def ingest(
             422, "Expected readable UTF-8 text, text PDF, or a BOM JSON array"
         ) from exc
     result = dict(kind=kind, digest=digest, text=text, findings=findings)
-    s.add(Document(deal_id=key, kind=kind, digest=digest, data=result))
+    document = Document(deal_id=key, kind=kind, digest=digest, data=result)
+    s.add(document)
+    await s.flush()
+    link_request_resource(s, request, action="ingest_documents", resource_type="document", resource_id=document.id)
+    link_request_resource(s, request, action="ingest_documents", resource_type="deal", resource_id=key)
     return result
 
 
