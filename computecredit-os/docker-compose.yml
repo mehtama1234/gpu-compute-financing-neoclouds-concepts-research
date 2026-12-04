@@ -18,7 +18,8 @@ services:
     depends_on:
       db: {condition: service_healthy}
     environment:
-      DATABASE_URL: postgresql+asyncpg://credit:${POSTGRES_PASSWORD}@db/credit
+      DATABASE_URL: ${APPLICATION_DATABASE_URL:-postgresql+asyncpg://credit:${POSTGRES_PASSWORD}@db/credit}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
       CUSTODIANS: ${CUSTODIANS:-}
       KMS_KEY_ID: ${KMS_KEY_ID:-}
       COMPUTECREDIT_MODE: ${COMPUTECREDIT_MODE:-demo}
