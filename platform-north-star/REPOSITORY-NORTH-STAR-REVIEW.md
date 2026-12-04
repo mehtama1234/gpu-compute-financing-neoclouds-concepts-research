@@ -35,6 +35,8 @@ The follow-up scan found the recovery observation POST similarly began SQLite's 
 
 The same scan moved recovery-print grants ahead of loading observations and the risk-transfer quote grant ahead of deal lookup. Their identifiers are present in the request body, so the route can reject a missing grant before querying those records. Regression coverage ensures each unauthorized path stops before the session lookup. These changes reduce unnecessary database access; they do not replace institution review of identity, grant issuance, or tenant boundaries.
 
+The three body-resolved authorization-ordering changes and their denial-path regressions are in `fd171c4`. Local Python verification passed 205 tests with 9 PostgreSQL-only skips. CI run [47318992583](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47318992583) passed the full Python/database, synthetic dossier, typecheck, production build, and browser-smoke workflow. The PostgreSQL CI path validates the shared endpoint integration; this is not production authorization review.
+
 ## Evidence gates and execution order
 
 1. **Internal reproducibility:** Preserve synthetic labels and dated snapshots; keep the dossier and blind-review instructions usable by an independent reviewer. Record any reviewer challenge, tampering, or interpretation as a separate result. No synthetic result advances a partner gate.
