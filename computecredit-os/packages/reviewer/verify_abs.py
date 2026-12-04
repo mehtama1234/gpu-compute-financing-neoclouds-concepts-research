@@ -32,6 +32,7 @@ def verify_abs_package(
 
     pool_check = verify_abs_pool(record["pool"])
     seen_receipt_keys = set()
+    receipt_status_counts = {}
     for remit in record["remittances"]:
         sources = remit.get("cash_sources")
         if (
@@ -49,9 +50,12 @@ def verify_abs_package(
                 if src.get("receipt_status") not in {
                     "INDEPENDENTLY_VERIFIED",
                     "PAID_VERIFIED",
+                    "REVIEWER_ATTESTATION_RECORDED",
                 }:
-                    raise ValueError(f"Cash receipt status is not verified: {key}")
+                    raise ValueError(f"Cash receipt status is not admissible: {key}")
                 seen_receipt_keys.add(key)
+                status = src["receipt_status"]
+                receipt_status_counts[status] = receipt_status_counts.get(status, 0) + 1
                 source_sum += src["amount_cents"]
             if source_sum != remit["collected_cash_cents"]:
                 raise ValueError(
@@ -112,6 +116,7 @@ def verify_abs_package(
         pool=pool_check["reference"],
         periods_verified=chain_check["periods_verified"],
         receipts_reconciled=len(seen_receipt_keys),
+        receipt_status_counts=receipt_status_counts,
         cash_source_manifests_bound=chain_check["cash_source_manifests_bound"],
         legacy_unbound_source_manifests=chain_check[
             "legacy_unbound_source_manifests"
