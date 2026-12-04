@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.local/contracts/blind-draw-response/1",
+  "title": "ComputeCredit OS synthetic blind-draw response",
+  "description": "Private preparer or reviewer response bound to the SHA-256 of a source-only challenge. Respondent identity and locked_at are declarations unless separately authenticated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "evidence_classification", "challenge_sha256", "respondent_reference", "respondent_role", "locked_at", "policy", "racks"],
+  "properties": {
+    "format": { "const": "computecredit-blind-draw-response/1" },
+    "evidence_classification": { "const": "SYNTHETIC_SCENARIO" },
+    "challenge_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "respondent_reference": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Use a pseudonymous reference; identity is not authenticated by this file." },
+    "respondent_role": { "enum": ["PREPARER", "INDEPENDENT_REVIEWER"] },
+    "locked_at": { "type": "string", "format": "date-time" },
+    "policy": { "const": "rack-draw/2" },
+    "racks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rack", "order", "requested_cents", "call", "exposure_cents", "required_actions", "cited_source_indices", "rationale"],
+        "properties": {
+          "rack": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "order": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "requested_cents": { "type": "integer", "minimum": 1, "maximum": 100000000000000 },
+          "call": { "enum": ["FUND", "HOLD"] },
+          "exposure_cents": { "type": "integer", "minimum": 0, "maximum": 100000000000000 },
+          "required_actions": { "type": "array", "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+          "cited_source_indices": { "type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": { "type": "integer", "minimum": 0 } },
+          "rationale": { "type": "string", "minLength": 1, "maxLength": 4000 }
+        }
+      }
+    }
+  }
+}
