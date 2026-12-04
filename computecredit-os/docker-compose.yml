@@ -18,6 +18,7 @@ services:
     depends_on:
       db: {condition: service_healthy}
     environment:
+      APPLICATION_DATABASE_URL: ${APPLICATION_DATABASE_URL:-}
       DATABASE_URL: ${APPLICATION_DATABASE_URL:-postgresql+asyncpg://credit:${POSTGRES_PASSWORD}@db/credit}
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
       CUSTODIANS: ${CUSTODIANS:-}
