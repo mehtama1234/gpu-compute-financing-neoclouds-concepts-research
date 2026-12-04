@@ -159,6 +159,22 @@ In **Independent facility review**, seal and download a JSON file. A second offi
 
 The pilot still needs real lender statements, consent to retain outcomes, a second officer's timed replay and a comparison with the lender's normal process. CI demonstrates reproducibility on synthetic inputs.
 
+### Bundle a synthetic lifecycle dossier
+
+For an internal walkthrough, save the downloaded sealed facility file, ABS investor package and signed oracle bundle as JSON. Use Aster's sealed file and an ABS package containing that facility; the oracle bundle must use a SKU present in the facility collateral. Include the synthetic statement exception and its linked recovery case in the sealed file.
+
+```sh
+python -m packages.reviewer.lifecycle_dossier create \
+  --facility-file aster-facility.json \
+  --abs-package aster-abs-package.json \
+  --oracle-bundle h100-oracle-bundle.json \
+  --output aster-synthetic-lifecycle.zip
+
+python -m packages.reviewer.lifecycle_dossier verify aster-synthetic-lifecycle.zip
+```
+
+Repeat `--facility-file` for every facility in the ABS pool and `--oracle-bundle` for each synthetic family/SKU print. The builder rejects production-workspace facility files, non-synthetic draw evidence, missing servicing/exception/recovery links, ABS members without an included facility file, ABS cash collections, non-synthetic oracle ticks, and oracle SKUs absent from the included collateral. It verifies each component with its existing offline verifier and records the cross-component links in an unsigned envelope. `--trusted-public-keys PATH` can be supplied to both commands to check signatures against an independently obtained trust set. Without that trust set, cryptographic integrity does not establish signer trust. The dossier cannot authenticate source documents, settlement cash, permission rights, or institution use; it is only a local synthetic rehearsal.
+
 ### Conflicting source claims
 
 New rack-draw/2 packets pair the governing evidence with competing dated claims, the precedence rule and both extracts. Equal-date contradictions that the policy cannot resolve show no governing source. The rack amount and decision are shown once; several conflicts or holds can apply to the same dollars.

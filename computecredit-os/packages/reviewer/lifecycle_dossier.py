@@ -1,0 +1,489 @@
+"""Build and verify a portable, local-only synthetic lifecycle dossier.
+
+The dossier is an unsigned envelope around existing facility, ABS, and oracle
+exports. Each component remains subject to its own offline verifier and trust
+bundle. The envelope never upgrades source authenticity, cash settlement, or
+institutional authority.
+"""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import zipfile
+
+from apps.api.draws import canonical
+from packages.reviewer.verify import verify as verify_facility
+from packages.reviewer.verify_abs import verify_abs_package
+from packages.reviewer.verify_oracle import verify_oracle_bundle
+
+FORMAT = "computecredit-lifecycle-dossier/1"
+EVIDENCE_STATUS = "SYNTHETIC_DEMONSTRATION"
+MAX_COMPONENT_BYTES = 32 * 1024 * 1024
+MAX_DOSSIER_BYTES = 64 * 1024 * 1024
+MAX_COMPONENTS = 50
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+COMPONENT_PATH = re.compile(r"^components/(facility|abs|oracle)-[0-9]{2}\.json$")
+
+
+def _read_json(path: Path) -> tuple[bytes, dict]:
+    raw = path.read_bytes()
+    if len(raw) > MAX_COMPONENT_BYTES:
+        raise ValueError(f"Component exceeds {MAX_COMPONENT_BYTES} bytes: {path}")
+    try:
+        value = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Component is not valid UTF-8 JSON: {path}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"Component must contain a JSON object: {path}")
+    return raw, value
+
+
+def _trusted_keys(path: Path | None) -> set[str] | None:
+    if path is None:
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Trusted public-key file is not valid UTF-8 JSON") from exc
+    values = raw.get("keys", []) if isinstance(raw, dict) else raw
+    if not isinstance(values, list) or not values:
+        raise ValueError("Trusted public-key file must contain a nonempty keys list")
+    keys = set()
+    for item in values:
+        key = (
+            item
+            if isinstance(item, str)
+            else item.get("public_key_hex")
+            if isinstance(item, dict)
+            else None
+        )
+        if not isinstance(key, str) or not key:
+            raise ValueError(
+                "Trusted public-key entries must be strings or public_key_hex objects"
+            )
+        keys.add(key)
+    return keys
+
+
+def _component_report(kind: str, value: dict, trusted_pubkeys: set[str] | None) -> dict:
+    if kind == "facility":
+        record = value.get("record")
+        if (
+            not isinstance(record, dict)
+            or record.get("format") != "computecredit-facility/1"
+        ):
+            raise ValueError("Facility component has an unsupported format")
+        report = verify_facility(value, trusted_pubkeys=trusted_pubkeys)
+        if report.get("record_integrity_status") != "DIGEST_AND_REPLAY_VERIFIED":
+            raise ValueError("Facility component did not pass offline replay")
+        return report
+    if kind == "abs":
+        report = verify_abs_package(value, trusted_pubkeys=trusted_pubkeys)
+        if not report.get("integrity_verified"):
+            raise ValueError("ABS component did not pass integrity verification")
+        return report
+    if kind == "oracle":
+        report = verify_oracle_bundle(value, trusted_pubkeys=trusted_pubkeys)
+        if report.get("data_status") != "SYNTHETIC_SCENARIO":
+            raise ValueError("Oracle component is not entirely classified synthetic")
+        return report
+    raise ValueError(f"Unknown lifecycle component kind: {kind}")
+
+
+def _identity(kind: str, value: dict) -> dict:
+    record = value.get("record") or {}
+    if kind == "facility":
+        return {"deal_id": (record.get("facility") or {}).get("id")}
+    if kind == "abs":
+        return {"pool_reference": (record.get("pool") or {}).get("reference")}
+    if kind == "oracle":
+        return {"family": record.get("family"), "sku": record.get("sku")}
+    raise ValueError(f"Unknown lifecycle component kind: {kind}")
+
+
+def _analyze(
+    facilities: list[dict],
+    abs_packages: list[dict],
+    oracle_bundles: list[dict],
+    trusted_pubkeys: set[str] | None,
+) -> tuple[dict, list[dict]]:
+    if not facilities or not abs_packages or not oracle_bundles:
+        raise ValueError(
+            "A dossier requires facility files, an ABS package, and oracle bundles"
+        )
+    if len(facilities) + len(abs_packages) + len(oracle_bundles) > MAX_COMPONENTS:
+        raise ValueError(f"A dossier can contain at most {MAX_COMPONENTS} components")
+
+    facility_by_deal: dict[str, dict] = {}
+    collateral_skus: dict[str, set[str]] = {}
+    reports = []
+    links = []
+    for package in facilities:
+        report = _component_report("facility", package, trusted_pubkeys)
+        record = package["record"]
+        facility = record.get("facility") or {}
+        deal_id = facility.get("id")
+        if not isinstance(deal_id, str) or not deal_id:
+            raise ValueError("Facility file is missing its deal ID")
+        if deal_id in facility_by_deal:
+            raise ValueError(f"Duplicate facility file for deal {deal_id}")
+        if facility.get("demo") is not True or record.get("workspace_id") is not None:
+            raise ValueError(
+                "Only unbound local demo facilities may enter this synthetic dossier"
+            )
+        draw_claims = report.get("draw_evidence_availability_claims", [])
+        if not draw_claims or any(
+            claim.get("status") != "SYNTHETIC_SCENARIO_ONLY" for claim in draw_claims
+        ):
+            raise ValueError("Facility draw evidence must be explicitly synthetic")
+        statements = record.get("statements", [])
+        exception_statement_ids = {
+            statement.get("id")
+            for statement in statements
+            if any(
+                line.get("status") != "matched"
+                for line in statement.get("lines", [])
+            )
+        }
+        if not record.get("servicing") or not exception_statement_ids:
+            raise ValueError(
+                "Facility file must link servicing postings to a statement exception"
+            )
+        recovery_cases = record.get("recovery", [])
+        linked_cases = [
+            case
+            for case in recovery_cases
+            if (case.get("statement_exception") or {}).get("statement_id")
+            in exception_statement_ids
+        ]
+        if not linked_cases:
+            raise ValueError(
+                "Facility file must link a statement exception to a recovery case"
+            )
+        for case in recovery_cases:
+            disposition = case.get("disposition")
+            if disposition is not None and disposition.get("synthetic") is not True:
+                raise ValueError(
+                    "Real or unclassified recovery dispositions cannot enter this synthetic dossier"
+                )
+            if case.get("proceeds_receipt_reviews"):
+                raise ValueError(
+                    "Recovery receipt attestations cannot be represented as synthetic cash"
+                )
+        skus = {
+            asset.get("sku")
+            for asset in record.get("collateral", [])
+            if isinstance(asset.get("sku"), str) and asset.get("sku")
+        }
+        facility_by_deal[deal_id] = record
+        collateral_skus[deal_id] = skus
+        links.append(
+            {
+                "kind": "facility_lifecycle",
+                "deal_id": deal_id,
+                "statement_exception_ids": sorted(exception_statement_ids),
+                "recovery_case_ids": sorted(case["case_id"] for case in linked_cases),
+            }
+        )
+        reports.append({"kind": "facility", "deal_id": deal_id, "verification": report})
+
+    for package in abs_packages:
+        report = _component_report("abs", package, trusted_pubkeys)
+        record = package.get("record") or {}
+        pool = record.get("pool") or {}
+        members = pool.get("members")
+        if not isinstance(members, list) or not members:
+            raise ValueError("ABS package must identify at least one facility member")
+        member_ids = sorted(
+            member.get("deal_id") for member in members if isinstance(member, dict)
+        )
+        if (
+            len(member_ids) != len(members)
+            or not set(member_ids).issubset(facility_by_deal)
+        ):
+            raise ValueError(
+                "Every ABS member must have an included synthetic facility file"
+            )
+        for remittance in record.get("remittances", []):
+            if (
+                remittance.get("collected_cash_cents", 0) != 0
+                or remittance.get("cash_sources")
+            ):
+                raise ValueError(
+                    "Synthetic dossiers cannot present ABS collections as settled cash"
+                )
+        links.append(
+            {
+                "kind": "abs_membership",
+                "pool_reference": pool.get("reference"),
+                "deal_ids": member_ids,
+            }
+        )
+        reports.append(
+            {
+                "kind": "abs",
+                "pool_reference": pool.get("reference"),
+                "verification": report,
+            }
+        )
+
+    for package in oracle_bundles:
+        report = _component_report("oracle", package, trusted_pubkeys)
+        record = package.get("record") or {}
+        matching_deals = sorted(
+            deal_id
+            for deal_id, skus in collateral_skus.items()
+            if record.get("sku") in skus
+        )
+        if not matching_deals:
+            raise ValueError(
+                "Oracle SKU must match collateral in an included facility file"
+            )
+        links.append(
+            {
+                "kind": "oracle_collateral_sku",
+                "family": record.get("family"),
+                "sku": record.get("sku"),
+                "deal_ids": matching_deals,
+                "data_status": report["data_status"],
+            }
+        )
+        reports.append(
+            {
+                "kind": "oracle",
+                "family": record.get("family"),
+                "sku": record.get("sku"),
+                "verification": report,
+            }
+        )
+
+    core = {
+        "format": FORMAT,
+        "evidence_status": EVIDENCE_STATUS,
+        "components": [],
+        "links": sorted(links, key=lambda item: canonical(item)),
+    }
+    return core, reports
+
+
+def create_dossier(
+    facility_paths: list[Path],
+    abs_paths: list[Path],
+    oracle_paths: list[Path],
+    output: Path,
+    trusted_pubkeys: set[str] | None = None,
+) -> dict:
+    inputs = []
+    for kind, paths in (
+        ("facility", facility_paths),
+        ("abs", abs_paths),
+        ("oracle", oracle_paths),
+    ):
+        for path in paths:
+            raw, value = _read_json(path)
+            inputs.append((kind, raw, value))
+    inputs.sort(
+        key=lambda item: (
+            item[0],
+            str(
+                (item[2].get("record") or {}).get("facility", {}).get("id")
+                or (item[2].get("record") or {}).get("pool", {}).get("reference")
+                or (item[2].get("record") or {}).get("sku")
+                or ""
+            ),
+            hashlib.sha256(item[1]).hexdigest(),
+        )
+    )
+    facilities = [value for kind, _, value in inputs if kind == "facility"]
+    abs_packages = [value for kind, _, value in inputs if kind == "abs"]
+    oracle_bundles = [value for kind, _, value in inputs if kind == "oracle"]
+    core, reports = _analyze(facilities, abs_packages, oracle_bundles, trusted_pubkeys)
+
+    entries = []
+    counts = {"facility": 0, "abs": 0, "oracle": 0}
+    for kind, raw, value in inputs:
+        counts[kind] += 1
+        name = f"components/{kind}-{counts[kind]:02d}.json"
+        record = value.get("record") or {}
+        entries.append(
+            {
+                "kind": kind,
+                "path": name,
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "format": record.get("format"),
+                "identity": _identity(kind, value),
+                "evidence_status": EVIDENCE_STATUS,
+            }
+        )
+    core["components"] = entries
+    manifest = {**core, "dossier_sha256": hashlib.sha256(canonical(core)).hexdigest()}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        _write_zip_entry(archive, "manifest.json", canonical(manifest) + b"\n")
+        for entry, (_, raw, _) in zip(entries, inputs):
+            _write_zip_entry(archive, entry["path"], raw)
+    return {
+        "format": FORMAT,
+        "evidence_status": EVIDENCE_STATUS,
+        "dossier_sha256": manifest["dossier_sha256"],
+        "output": str(output),
+        "component_count": len(entries),
+        "components": entries,
+        "verification": reports,
+        "scope": (
+            "UNSIGNED_ENVELOPE; COMPONENT_SOURCE_AUTHORITY_AND_INSTITUTIONAL_USE_NOT_ESTABLISHED"
+        ),
+    }
+
+
+def _write_zip_entry(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
+    info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o100600 << 16
+    archive.writestr(info, data)
+
+
+def verify_dossier(path: Path, trusted_pubkeys: set[str] | None = None) -> dict:
+    with zipfile.ZipFile(path) as archive:
+        infos = archive.infolist()
+        names = [info.filename for info in infos]
+        if len(names) != len(set(names)):
+            raise ValueError("Dossier contains duplicate archive paths")
+        if (
+            len(infos) > MAX_COMPONENTS + 1
+            or sum(info.file_size for info in infos) > MAX_DOSSIER_BYTES
+        ):
+            raise ValueError("Dossier exceeds component count or size limits")
+        if "manifest.json" not in names:
+            raise ValueError("Dossier is missing manifest.json")
+        manifest_info = archive.getinfo("manifest.json")
+        if manifest_info.file_size > 1024 * 1024:
+            raise ValueError("Dossier manifest exceeds the size limit")
+        manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
+        if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
+            raise ValueError("Unsupported lifecycle dossier format")
+        if manifest.get("evidence_status") != EVIDENCE_STATUS:
+            raise ValueError("Dossier evidence status must remain synthetic")
+        core = {
+            key: value
+            for key, value in manifest.items()
+            if key != "dossier_sha256"
+        }
+        digest = hashlib.sha256(canonical(core)).hexdigest()
+        if manifest.get("dossier_sha256") != digest:
+            raise ValueError("Dossier manifest digest differs")
+        components = manifest.get("components")
+        if (
+            not isinstance(components, list)
+            or not components
+            or len(components) > MAX_COMPONENTS
+        ):
+            raise ValueError("Dossier component list is invalid")
+        if any(not isinstance(item, dict) for item in components):
+            raise ValueError("Dossier component list contains an invalid entry")
+        component_paths = [item.get("path") for item in components]
+        if any(not isinstance(name, str) for name in component_paths):
+            raise ValueError("Dossier component path is invalid")
+        if len(component_paths) != len(set(component_paths)) or set(names) != {
+            "manifest.json",
+            *component_paths,
+        }:
+            raise ValueError("Dossier archive entries differ from its manifest")
+
+        values: dict[str, list[dict]] = {"facility": [], "abs": [], "oracle": []}
+        for item in components:
+            if not isinstance(item, dict) or item.get("kind") not in values:
+                raise ValueError("Dossier contains an unknown component kind")
+            name = item.get("path")
+            if (
+                not isinstance(name, str)
+                or not COMPONENT_PATH.fullmatch(name)
+                or item.get("evidence_status") != EVIDENCE_STATUS
+                or not isinstance(item.get("sha256"), str)
+                or not SHA256.fullmatch(item["sha256"])
+            ):
+                raise ValueError("Dossier component manifest entry is invalid")
+            info = archive.getinfo(name)
+            if info.file_size > MAX_COMPONENT_BYTES:
+                raise ValueError("Dossier component exceeds the size limit")
+            raw = archive.read(name)
+            if hashlib.sha256(raw).hexdigest() != item["sha256"]:
+                raise ValueError(f"Dossier component digest differs: {name}")
+            try:
+                value = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError(
+                    f"Dossier component is not UTF-8 JSON: {name}"
+                ) from exc
+            if not isinstance(value, dict):
+                raise ValueError(f"Dossier component is not a JSON object: {name}")
+            record = value.get("record") or {}
+            if (
+                item.get("format") != record.get("format")
+                or item.get("identity") != _identity(item["kind"], value)
+            ):
+                raise ValueError(f"Dossier component identity differs from its manifest: {name}")
+            values[item["kind"]].append(value)
+
+        rebuilt, reports = _analyze(
+            values["facility"], values["abs"], values["oracle"], trusted_pubkeys
+        )
+        if rebuilt["links"] != manifest.get("links"):
+            raise ValueError(
+                "Dossier lifecycle links do not match its component records"
+            )
+        if (
+            rebuilt["format"] != manifest["format"]
+            or rebuilt["evidence_status"] != manifest["evidence_status"]
+        ):
+            raise ValueError("Dossier core fields differ from verified component records")
+        return {
+            "format": FORMAT,
+            "evidence_status": EVIDENCE_STATUS,
+            "dossier_sha256": digest,
+            "component_count": len(components),
+            "components": components,
+            "verification": reports,
+            "integrity_verified": True,
+            "signer_trust": (
+                "CHECKED_AGAINST_CALLER_TRUST_SET"
+                if trusted_pubkeys is not None
+                else "NOT_ESTABLISHED"
+            ),
+            "source_authenticity": "NOT_ESTABLISHED_BY_DOSSIER",
+            "scope": (
+                "COMPONENT_INTEGRITY_AND_SYNTHETIC_LINKS_RECOMPUTED; "
+                "NOT_INSTITUTIONAL_EVIDENCE"
+            ),
+        }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    create = subparsers.add_parser(
+        "create", help="package synthetic facility, ABS, and oracle exports"
+    )
+    create.add_argument("--facility-file", action="append", required=True, type=Path)
+    create.add_argument("--abs-package", action="append", required=True, type=Path)
+    create.add_argument("--oracle-bundle", action="append", required=True, type=Path)
+    create.add_argument("--output", required=True, type=Path)
+    create.add_argument("--trusted-public-keys", type=Path)
+    verify = subparsers.add_parser("verify", help="verify a lifecycle dossier offline")
+    verify.add_argument("dossier", type=Path)
+    verify.add_argument("--trusted-public-keys", type=Path)
+    args = parser.parse_args()
+    keys = _trusted_keys(args.trusted_public_keys)
+    if args.command == "create":
+        result = create_dossier(
+            args.facility_file, args.abs_package, args.oracle_bundle, args.output, keys
+        )
+    else:
+        result = verify_dossier(args.dossier, keys)
+    print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
