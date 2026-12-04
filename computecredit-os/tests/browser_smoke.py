@@ -367,7 +367,7 @@ with sync_playwright() as p:
         ("Document title", "Borrower inventory"),
         ("Issuer", "Borrower"),
         ("Issued on", "2020-01-10"),
-        ("Available to lender on", "2020-01-10"),
+        ("Reported available to lender on", "2020-01-10"),
         ("Borrower status date", "2020-01-10"),
         ("Source text", "M1 is unencumbered."),
         ("Exact supporting excerpt", "M1 is unencumbered."),
@@ -417,7 +417,7 @@ with sync_playwright() as p:
         ("Document title", "AM-17"),
         ("Issuer", "Meridian customer"),
         ("Issued on", str(day)),
-        ("Available to lender on", str(day)),
+        ("Reported available to lender on", str(day)),
         ("Amended cutoff", str(day + timedelta(days=8))),
         ("Source text", "Signed amendment extends delivery by eight days."),
         (
