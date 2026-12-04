@@ -172,6 +172,48 @@ def _resource_template(path, scope):
 def _resource_grant_requirement(path, method):
     parts = path.strip("/").split("/")
     if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4:6] == ["covenants", "breaches"]
+        and method in {"GET", "HEAD"}
+    ):
+        return "deal", parts[3], "read_breaches"
+    if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "covenants"
+        and parts[5] == "simulate-breach"
+        and method == "POST"
+    ):
+        return "deal", parts[3], "simulate_breach"
+    if (
+        len(parts) == 8
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4:6] == ["covenants", "breaches"]
+        and method == "POST"
+    ):
+        action = {
+            "cure": "record_cure",
+            "escalate-default": "escalate_default",
+        }.get(parts[7])
+        if action:
+            return "deal", parts[3], action
+    if parts[:3] == ["api", "v1", "recovery"]:
+        if len(parts) == 4 and method in {"GET", "HEAD"}:
+            return "recovery_case", parts[3], "read"
+        if len(parts) == 5 and parts[4] == "trigger" and method == "POST":
+            return "deal", parts[3], "open_recovery"
+        if len(parts) == 5 and parts[4] == "vault" and method == "POST":
+            return "deal", parts[3], "provision_vault"
+        if len(parts) == 5 and parts[4] == "disposition" and method == "POST":
+            return "recovery_case", parts[3], "record_disposition"
+        if len(parts) == 5 and parts[4] == "approve-escrow" and method == "POST":
+            return "recovery_case", parts[3], "approve_escrow"
+        if len(parts) == 5 and parts[4] == "advance-step" and method == "POST":
+            return "recovery_case", parts[3], "advance_step"
+        if len(parts) == 6 and parts[4] == "release" and method == "POST":
+            return "recovery_case", parts[3], "release_vault"
+    if (
         len(parts) == 5
         and parts[:3] == ["api", "v1", "deals"]
         and parts[4] == "draws"

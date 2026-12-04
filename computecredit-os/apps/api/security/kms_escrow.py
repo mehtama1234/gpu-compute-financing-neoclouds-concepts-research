@@ -41,9 +41,18 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "read_statements",
             "import_statement",
             "dispose_statement",
+            "open_recovery",
+            "provision_vault",
+            "simulate_breach",
+            "read_breaches",
+            "record_cure",
+            "escalate_default",
         }
     ),
     "facility_file": frozenset({"read", "cosign"}),
+    "recovery_case": frozenset(
+        {"read", "record_disposition", "approve_escrow", "release_vault", "advance_step"}
+    ),
     "abs_pool": frozenset({"read", "verify", "collect", "export", "cosign"}),
 }
 

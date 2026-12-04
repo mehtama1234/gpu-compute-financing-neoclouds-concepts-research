@@ -73,6 +73,12 @@ def _claims(role="officer", **overrides):
                     "read_statements",
                     "import_statement",
                     "dispose_statement",
+                    "open_recovery",
+                    "provision_vault",
+                    "simulate_breach",
+                    "read_breaches",
+                    "record_cure",
+                    "escalate_default",
                 ],
             },
             {
@@ -84,6 +90,17 @@ def _claims(role="officer", **overrides):
                 "resource_type": "abs_pool",
                 "resource_id": "test",
                 "actions": ["read", "verify", "collect", "export", "cosign"],
+            },
+            {
+                "resource_type": "recovery_case",
+                "resource_id": "case",
+                "actions": [
+                    "read",
+                    "record_disposition",
+                    "approve_escrow",
+                    "release_vault",
+                    "advance_step",
+                ],
             },
         ],
     }
@@ -181,6 +198,27 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     @app.get("/api/v1/recovery/case")
     def recovery_case():
         return {"id": "case"}
+
+    @app.post("/api/v1/recovery/test/trigger")
+    @app.post("/api/v1/recovery/test/vault")
+    @app.post("/api/v1/recovery/case/disposition")
+    @app.post("/api/v1/recovery/case/approve-escrow")
+    @app.post("/api/v1/recovery/case/release/vault-1")
+    @app.post("/api/v1/recovery/case/advance-step")
+    def recovery_write():
+        return {"ok": True}
+
+    @app.get("/api/v1/deals/test/covenants/breaches")
+    def covenant_reads():
+        return {"ok": True}
+
+    @app.post("/api/v1/deals/test/covenants/simulate-breach")
+    @app.post("/api/v1/deals/test/covenants/breaches/breach-1/cure")
+    @app.post(
+        "/api/v1/deals/test/covenants/breaches/breach-1/escalate-default"
+    )
+    def covenant_writes():
+        return {"ok": True}
 
     @app.get("/api/v1/oracle/indices/rental_dscr/H100/signed-bundle")
     @app.get("/api/v1/portfolio/abs-pools/test/remittances/investor-package")
@@ -292,6 +330,10 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "/api/v1/recovery/case",
                 headers={"X-Workspace-Assertion": assertion},
             ).status_code == expected
+        assert client.get(
+            "/api/v1/recovery/other-case",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 403
         assert client.post(
             "/api/v1/oracle/ticks",
             headers={"X-Workspace-Assertion": assertions["analyst"]},
@@ -404,6 +446,54 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
             "/api/v1/deals/test/statements/id/disposition",
             headers={"X-Workspace-Assertion": assertions["officer"]},
         ).status_code == 200
+        for path in (
+            "/api/v1/recovery/test/trigger",
+            "/api/v1/recovery/test/vault",
+        ):
+            assert client.post(
+                path, headers={"X-Workspace-Assertion": assertions["officer"]}
+            ).status_code == 200
+        for path in (
+            "/api/v1/recovery/case/disposition",
+            "/api/v1/recovery/case/approve-escrow",
+            "/api/v1/recovery/case/release/vault-1",
+            "/api/v1/recovery/case/advance-step",
+        ):
+            assert client.post(
+                path, headers={"X-Workspace-Assertion": assertions["officer"]}
+            ).status_code == 200
+        case_grantless_officer = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": "test",
+                        "actions": ["open_recovery"],
+                    }
+                ],
+            ),
+        )
+        assert client.post(
+            "/api/v1/recovery/case/disposition",
+            headers={"X-Workspace-Assertion": case_grantless_officer},
+        ).status_code == 403
+        assert client.get(
+            "/api/v1/deals/test/covenants/breaches",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        for path, assertion in (
+            ("/api/v1/deals/test/covenants/simulate-breach", assertions["analyst"]),
+            ("/api/v1/deals/test/covenants/breaches/breach-1/cure", assertions["officer"]),
+            (
+                "/api/v1/deals/test/covenants/breaches/breach-1/escalate-default",
+                assertions["officer"],
+            ),
+        ):
+            assert client.post(
+                path, headers={"X-Workspace-Assertion": assertion}
+            ).status_code == 200
         mismatched_draw_grant = _workspace_assertion(
             private_key,
             _claims(
@@ -953,6 +1043,17 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
         ("GET", "/api/v1/portfolio/abs-pools/p-1/remittances", ("abs_pool", "p-1", "read")),
         ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/verify", ("abs_pool", "p-1", "verify")),
         ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/collect", ("abs_pool", "p-1", "collect")),
+        ("GET", "/api/v1/deals/d-1/covenants/breaches", ("deal", "d-1", "read_breaches")),
+        ("POST", "/api/v1/deals/d-1/covenants/simulate-breach", ("deal", "d-1", "simulate_breach")),
+        ("POST", "/api/v1/deals/d-1/covenants/breaches/b-1/cure", ("deal", "d-1", "record_cure")),
+        ("POST", "/api/v1/deals/d-1/covenants/breaches/b-1/escalate-default", ("deal", "d-1", "escalate_default")),
+        ("GET", "/api/v1/recovery/c-1", ("recovery_case", "c-1", "read")),
+        ("POST", "/api/v1/recovery/d-1/trigger", ("deal", "d-1", "open_recovery")),
+        ("POST", "/api/v1/recovery/d-1/vault", ("deal", "d-1", "provision_vault")),
+        ("POST", "/api/v1/recovery/c-1/disposition", ("recovery_case", "c-1", "record_disposition")),
+        ("POST", "/api/v1/recovery/c-1/approve-escrow", ("recovery_case", "c-1", "approve_escrow")),
+        ("POST", "/api/v1/recovery/c-1/release/v-1", ("recovery_case", "c-1", "release_vault")),
+        ("POST", "/api/v1/recovery/c-1/advance-step", ("recovery_case", "c-1", "advance_step")),
     ],
 )
 def test_resource_grant_inventory_binds_sensitive_lifecycle_routes(method, path, expected):
