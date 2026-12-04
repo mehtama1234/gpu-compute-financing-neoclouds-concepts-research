@@ -49,7 +49,9 @@ This hypothesis is weakened or disproved if authorized officers cannot reconstru
 
 ## Next persistent goal
 
-**ComputeCredit OS — Authorized Lender Replay and Shadow.** Prepare and execute the smallest authorized two-institution replay, then a lender-supervised live shadow with minimum servicing evidence and institution-reviewed production controls. Keep synthetic-only progress explicit while partner access is pending. Do not declare success until the replay and shadow are documented from authorized institutional records; keep recovery, oracle use, and repeat payment as subsequent evidence gates.
+**ComputeCredit OS — Portable Offline Blinded Review.** Make the source-only synthetic draw challenge and preparer/reviewer CLI a dependable, test-covered exchange: bind responses to the exact challenge and private answer key, validate rack scope, integer-cent exposure and citations, enforce declared roles and sequence, and keep key/report files private. Run it in CI and document what the software proves and what remains unauthenticated. This is a substantial repo-side step that can finish without partner access; it does not advance the institutional replay or shadow evidence gates.
+
+The authorized lender replay and live shadow remain the next external proof sequence. They require named institutional owners, approved records and written transfer/use scope before execution. Until those inputs arrive, keep the lender-facing workflow synthetic and continue only repository work whose evidence can be honestly established in-house.
 
 ## Evidence boundary
 
