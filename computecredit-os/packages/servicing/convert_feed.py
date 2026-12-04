@@ -111,6 +111,7 @@ def verify_source_rows(path, records, *, require_exact=True):
                 raise ValueError(f"Feed field {column} does not match source record {reference}")
         if record.get("source_record_sha256") != row_digest:
             raise ValueError(f"Feed source_record_sha256 does not match source record {reference}")
+    return len(source_rows)
 
 
 def convert(

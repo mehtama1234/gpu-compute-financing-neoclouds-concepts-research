@@ -645,7 +645,7 @@ def verify(
                     *manifest_data["included_records"],
                     *(excluded_records if complete_excluded_mapping else []),
                 ]
-                verify_source_rows(
+                snapshot_row_count = verify_source_rows(
                     snapshot_path,
                     source_records,
                     require_exact=complete_excluded_mapping,
@@ -662,6 +662,14 @@ def verify(
                         if complete_excluded_mapping
                         else "EXCLUDED_ROWS_SOURCE_LINKAGE_AND_SOURCE_AUTHORITY_NOT_VERIFIED"
                     ),
+                    "row_counts": {
+                        "snapshot_rows": snapshot_row_count,
+                        "included_rows_bound": len(manifest_data["included_records"]),
+                        "excluded_rows_bound": (
+                            len(excluded_records) if complete_excluded_mapping else None
+                        ),
+                        "all_snapshot_rows_bound": complete_excluded_mapping,
+                    },
                 })
             else:
                 source_snapshot_checks.append({

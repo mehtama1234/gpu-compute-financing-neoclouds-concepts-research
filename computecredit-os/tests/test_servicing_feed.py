@@ -6,7 +6,7 @@ import pytest
 
 from apps.api.reconciliation import ConversionManifest
 from packages.reviewer.verify import check_authorization_artifacts
-from packages.servicing.convert_feed import convert
+from packages.servicing.convert_feed import convert, verify_source_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +35,7 @@ def test_synthetic_feed_keeps_v1_manifest_without_authorization_digest():
     assert manifest["format"] == "computecredit-servicing-conversion/1"
     assert manifest["authorization_sha256"] is None
     assert ConversionManifest.model_validate(manifest).authorization_sha256 is None
+    assert verify_source_rows(SOURCE_PATH, feed["records"]) == 2
 
 
 def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):

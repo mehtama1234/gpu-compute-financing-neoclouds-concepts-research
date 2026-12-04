@@ -159,6 +159,12 @@
         "statement_source_snapshot_checks": [
           {
             "reference": "SYNTH-ASTER-2026-12-04",
+            "row_counts": {
+              "all_snapshot_rows_bound": true,
+              "excluded_rows_bound": 0,
+              "included_rows_bound": 3,
+              "snapshot_rows": 3
+            },
             "scope": "SOURCE_AUTHORITY_NOT_VERIFIED",
             "status": "SNAPSHOT_AND_ALL_ROWS_MATCHED"
           }
@@ -261,6 +267,12 @@
         "statement_source_snapshot_checks": [
           {
             "reference": "SYNTH-CINDER-2026-12-04",
+            "row_counts": {
+              "all_snapshot_rows_bound": true,
+              "excluded_rows_bound": 0,
+              "included_rows_bound": 3,
+              "snapshot_rows": 3
+            },
             "scope": "SOURCE_AUTHORITY_NOT_VERIFIED",
             "status": "SNAPSHOT_AND_ALL_ROWS_MATCHED"
           }

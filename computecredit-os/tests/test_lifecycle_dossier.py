@@ -49,6 +49,20 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     assert {item["status"] for item in source_checks} == {
         "SNAPSHOT_AND_ALL_ROWS_MATCHED"
     }
+    assert [item["row_counts"] for item in source_checks] == [
+        {
+            "snapshot_rows": 3,
+            "included_rows_bound": 3,
+            "excluded_rows_bound": 0,
+            "all_snapshot_rows_bound": True,
+        },
+        {
+            "snapshot_rows": 3,
+            "included_rows_bound": 3,
+            "excluded_rows_bound": 0,
+            "all_snapshot_rows_bound": True,
+        },
+    ]
 
     with zipfile.ZipFile(FIXTURE) as archive:
         source_entry = next(
