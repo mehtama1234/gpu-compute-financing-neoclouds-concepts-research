@@ -290,6 +290,8 @@ def convert(
                 "source_record_reference": source_ref,
                 "source_record_sha256": source_hash,
                 **{column: row[column] for column in SOURCE_COLUMNS if column != "source_record_reference"},
+                "receipt_status": receipt_status,
+                "receipt_evidence": receipt_claim,
             })
 
     rows = sorted(included, key=lambda item: item["transaction_reference"])

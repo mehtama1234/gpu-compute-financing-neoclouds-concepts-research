@@ -99,6 +99,8 @@ class ExcludedRecord(ConversionModel):
     currency: Literal["USD"] | None = None
     effective_at: AwareDatetime | None = None
     received_at: AwareDatetime | None = None
+    receipt_status: Literal["NOT_PROVIDED", "REPORTED_UNVERIFIED"] = "NOT_PROVIDED"
+    receipt_evidence: ReceiptClaim | None = None
 
     @model_validator(mode="after")
     def source_mapping_is_complete_or_legacy(self):
@@ -114,6 +116,18 @@ class ExcludedRecord(ConversionModel):
         )
         if any(value is None for value in fields) and any(value is not None for value in fields):
             raise ValueError("Excluded source row mapping must be complete")
+        if self.receipt_evidence is None:
+            if self.receipt_status != "NOT_PROVIDED":
+                raise ValueError("Excluded receipt status must match absent receipt evidence")
+        elif (
+            self.receipt_status != "REPORTED_UNVERIFIED"
+            or self.action != "repay"
+            or self.receipt_evidence.related_transaction_reference
+            != self.transaction_reference
+            or self.receipt_evidence.amount_cents != self.amount_cents
+            or self.receipt_evidence.currency != self.currency
+        ):
+            raise ValueError("Excluded receipt evidence must match its unverified repayment")
         return self
 
 
@@ -170,12 +184,15 @@ class ConversionManifest(ConversionModel):
         if any(record.source_status in statuses for record in self.excluded_records):
             raise ValueError("Excluded record status appears in the status allowlist")
         if any(
-            record.received_at > self.snapshot_at
+            (
+                record.received_at is not None
+                and record.received_at > self.snapshot_at
+            )
             or (
                 record.receipt_evidence is not None
                 and record.receipt_evidence.settled_at > self.snapshot_at
             )
-            for record in self.included_records
+            for record in [*self.included_records, *self.excluded_records]
         ):
             raise ValueError("Manifest records postdate the declared source snapshot")
         return self

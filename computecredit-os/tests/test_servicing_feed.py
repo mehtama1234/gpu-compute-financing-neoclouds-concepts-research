@@ -1,4 +1,6 @@
+import csv
 import hashlib
+import io
 import json
 from pathlib import Path
 import zipfile
@@ -11,8 +13,9 @@ from packages.reviewer.verify import (
     check_authorization_artifacts,
     check_servicing_receipt_artifacts,
     main as verify_main,
+    statement_provenance_binding,
 )
-from packages.servicing.convert_feed import convert, verify_source_rows
+from packages.servicing.convert_feed import SOURCE_COLUMNS, convert, verify_source_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,11 +23,11 @@ FEED_PATH = ROOT / "fixtures/synthetic-minimum-servicing-feed.json"
 SOURCE_PATH = ROOT / "fixtures/synthetic-servicer-source.csv"
 
 
-def _convert(feed, authorization_path=None):
+def _convert(feed, authorization_path=None, source_path=SOURCE_PATH):
     return convert(
         feed,
-        source_snapshot_path=SOURCE_PATH,
-        source_snapshot_sha256=hashlib.sha256(SOURCE_PATH.read_bytes()).hexdigest(),
+        source_snapshot_path=source_path,
+        source_snapshot_sha256=hashlib.sha256(source_path.read_bytes()).hexdigest(),
         authorization_record_path=authorization_path,
         statement_reference="TEST-STATEMENT-001",
         period_start="2026-10-01",
@@ -159,9 +162,51 @@ def test_offline_verifier_checks_reported_servicing_receipt_bytes(tmp_path):
 
     assert missing[0]["status"] == "RECEIPT_ARTIFACT_NOT_SUPPLIED"
     assert matched[0]["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+    assert matched[0]["row_disposition"] == "included"
     assert matched[0]["scope"] == (
         "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED"
     )
+
+
+def test_excluded_feed_rows_preserve_unverified_receipt_claims(tmp_path):
+    feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
+    source_rows = list(csv.DictReader(SOURCE_PATH.read_text(encoding="utf-8").splitlines()))
+    source_rows[1]["source_status"] = "pending"
+    feed["records"][1]["source_status"] = "pending"
+
+    source_buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(source_buffer, fieldnames=SOURCE_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(source_rows)
+    source_path = tmp_path / "source.csv"
+    source_path.write_text(source_buffer.getvalue(), encoding="utf-8", newline="")
+    for feed_record, source_row in zip(feed["records"], source_rows, strict=True):
+        row_buffer = io.StringIO(newline="")
+        csv.writer(row_buffer, lineterminator="\n").writerow(
+            source_row[column] for column in SOURCE_COLUMNS
+        )
+        feed_record["source_record_sha256"] = hashlib.sha256(
+            row_buffer.getvalue().encode("utf-8")
+        ).hexdigest()
+    feed["source_snapshot_sha256"] = hashlib.sha256(
+        source_path.read_bytes()
+    ).hexdigest()
+
+    _, manifest = _convert(feed, source_path=source_path)
+    ConversionManifest.model_validate(manifest)
+
+    excluded = manifest["excluded_records"][0]
+    assert excluded["transaction_reference"] == feed["records"][1]["transaction_reference"]
+    assert excluded["receipt_status"] == "REPORTED_UNVERIFIED"
+    assert excluded["receipt_evidence"]["evidence_reference"] == "SYNTHETIC-CASH-RECEIPT-001"
+    binding = statement_provenance_binding(
+        {"reference": "TEST-STATEMENT-001", "conversion_manifest": manifest}
+    )
+    assert binding["reported_unverified_receipt_claims"] == 1
+    receipt_check = check_servicing_receipt_artifacts(
+        [{"reference": "TEST-STATEMENT-001", "conversion_manifest": manifest}]
+    )[0]
+    assert receipt_check["row_disposition"] == "excluded"
 
 
 def test_offline_verifier_rejects_unreferenced_or_changed_servicing_receipt(tmp_path):

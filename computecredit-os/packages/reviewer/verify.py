@@ -39,7 +39,10 @@ def statement_provenance_binding(statement):
         "included_source_statuses": manifest.get("included_source_statuses", []),
         "reported_unverified_receipt_claims": sum(
             item.get("receipt_status") == "REPORTED_UNVERIFIED"
-            for item in manifest.get("included_records", [])
+            for item in [
+                *manifest.get("included_records", []),
+                *manifest.get("excluded_records", []),
+            ]
         ),
         "scope": (
             "CSV_AND_SOURCE_MANIFEST_BINDING_RECOMPUTED; SOURCE_AUTHENTICITY_AND_CASH_UNVERIFIED"
@@ -100,25 +103,28 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
     referenced = []
     for statement in statements:
         manifest = statement.get("conversion_manifest") or {}
-        for record in manifest.get("included_records", []):
-            if not isinstance(record, dict):
-                continue
-            evidence = record.get("receipt_evidence")
-            if (
-                record.get("receipt_status") != "REPORTED_UNVERIFIED"
-                or not isinstance(evidence, dict)
-            ):
-                continue
-            digest = evidence.get("artifact_sha256")
-            if isinstance(digest, str) and SOURCE_SHA256.fullmatch(digest):
-                referenced.append((statement, record, evidence, digest))
-    known_digests = {digest for _, _, _, digest in referenced}
+        for row_disposition in ("included", "excluded"):
+            for record in manifest.get(f"{row_disposition}_records", []):
+                if not isinstance(record, dict):
+                    continue
+                evidence = record.get("receipt_evidence")
+                if (
+                    record.get("receipt_status") != "REPORTED_UNVERIFIED"
+                    or not isinstance(evidence, dict)
+                ):
+                    continue
+                digest = evidence.get("artifact_sha256")
+                if isinstance(digest, str) and SOURCE_SHA256.fullmatch(digest):
+                    referenced.append(
+                        (statement, record, evidence, digest, row_disposition)
+                    )
+    known_digests = {digest for _, _, _, digest, _ in referenced}
     require(
         set(supplied) <= known_digests,
         "A supplied servicing receipt artifact is not referenced by this facility file",
     )
     checks = []
-    for statement, record, evidence, digest in referenced:
+    for statement, record, evidence, digest, row_disposition in referenced:
         status = "RECEIPT_ARTIFACT_NOT_SUPPLIED"
         if digest in supplied:
             require(
@@ -131,6 +137,7 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
                 "statement_reference": statement["reference"],
                 "transaction_reference": record.get("transaction_reference"),
                 "evidence_reference": evidence.get("evidence_reference"),
+                "row_disposition": row_disposition,
                 "evidence_classification": (
                     (statement.get("conversion_manifest") or {}).get(
                         "evidence_classification"
