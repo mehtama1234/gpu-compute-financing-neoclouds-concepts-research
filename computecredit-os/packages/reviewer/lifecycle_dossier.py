@@ -196,13 +196,17 @@ def _analyze(
         members = pool.get("members")
         if not isinstance(members, list) or not members:
             raise ValueError("ABS package must identify at least one facility member")
-        member_ids = sorted(
-            member.get("deal_id") for member in members if isinstance(member, dict)
-        )
-        if (
-            len(member_ids) != len(members)
-            or not set(member_ids).issubset(facility_by_deal)
+        if any(
+            not isinstance(member, dict)
+            or not isinstance(member.get("deal_id"), str)
+            or not member["deal_id"]
+            for member in members
         ):
+            raise ValueError("Every ABS pool member must identify a facility deal ID")
+        member_ids = sorted(member["deal_id"] for member in members)
+        if len(member_ids) != len(set(member_ids)):
+            raise ValueError("ABS pool cannot include the same facility more than once")
+        if not set(member_ids).issubset(facility_by_deal):
             raise ValueError(
                 "Every ABS member must have an included synthetic facility file"
             )
