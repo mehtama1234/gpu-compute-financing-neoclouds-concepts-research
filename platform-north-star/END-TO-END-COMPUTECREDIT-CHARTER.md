@@ -242,6 +242,10 @@ The offline recovery-witness verifier can now accept separately held permission 
 
 The full local Python suite passed with 180 tests. PR workflow [47300530656](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47300530656) passed both database test runs, TypeScript typecheck, production build, and Chromium smoke. This confirms integration of the verifier change, not permission validity or institution use.
 
+### Stage 0 CI replay and browser readiness — December 4, 2026
+
+The ComputeCredit PR workflow now runs the checked-in synthetic lifecycle dossier through its offline verifier, so component and servicing-source integrity are checked on every matching code change. The same workflow also waits for the newly created deal to become the active selection before navigating to Radar in its browser smoke. Run [47300998883](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47300998883) failed that browser selection assertion; after adding the readiness check, run [47301555544](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47301555544) passed both database suites, dossier verification, typecheck, production build, and Chromium smoke. These checks exercise synthetic software flows and do not constitute reviewer independence, partner evidence, or institutional acceptance.
+
 ### Stage 0 synthetic dossier reproduction — December 4, 2026
 
 Re-ran the checked-in `computecredit-os/fixtures/synthetic-lifecycle-dossier-stage0-v2.zip` through the offline verifier. All four components passed, both facility statement snapshots reported `SNAPSHOT_AND_ALL_ROWS_MATCHED`, and the output remained labeled `SYNTHETIC_DEMONSTRATION`, with signer trust and source authenticity explicitly not established. Two separate temporary tamper copies were rejected: one with an altered facility component and one with altered servicing source bytes. This reproduces the dossier-integrity subgate only. The exercise used the same local operator and does not complete an independent blinded draw replay or any institutional evidence gate.
