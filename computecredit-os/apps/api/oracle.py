@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from .schema import RequestModel
 from pydantic import Field, PositiveFloat, StrictBool, model_validator
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
@@ -167,7 +167,18 @@ async def review_recovery_observation(
     reviewer: str = Depends(custodian),
     s: AsyncSession = Depends(db),
 ):
-    observation = await s.get(RecoverySaleObservation, observation_id)
+    dialect = s.get_bind().dialect.name
+    if dialect == "sqlite":
+        await s.execute(text("BEGIN IMMEDIATE"))
+        observation = await s.get(RecoverySaleObservation, observation_id)
+    elif dialect == "postgresql":
+        observation = await s.scalar(
+            select(RecoverySaleObservation)
+            .where(RecoverySaleObservation.id == observation_id)
+            .with_for_update()
+        )
+    else:
+        observation = await s.get(RecoverySaleObservation, observation_id)
     if observation is None:
         raise HTTPException(404, "Recovery observation not found")
     if observation.synthetic:
