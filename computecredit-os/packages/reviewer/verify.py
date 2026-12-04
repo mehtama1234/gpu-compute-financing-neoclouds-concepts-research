@@ -29,7 +29,7 @@ def require(ok, message):
 
 def statement_provenance_binding(statement):
     manifest = statement.get("conversion_manifest") or {}
-    return {
+    binding = {
         "reference": statement["reference"],
         "status": statement.get("conversion_manifest_status", "NOT_PROVIDED"),
         "evidence_classification": manifest.get("evidence_classification"),
@@ -47,6 +47,15 @@ def statement_provenance_binding(statement):
             else "CSV_DIGEST_AND_LEDGER_REPLAYED; SOURCE_AUTHENTICITY_AND_CASH_UNVERIFIED"
         ),
     }
+    if manifest.get("authorization_reference") or manifest.get("authorization_sha256"):
+        binding.update(
+            authorization_reference=manifest.get("authorization_reference"),
+            authorization_artifact_sha256=manifest.get("authorization_sha256"),
+            authorization_artifact_scope=(
+                "DECLARED_DIGEST_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
+            ),
+        )
+    return binding
 
 
 def replay_ledger(record, reviews):
@@ -423,6 +432,7 @@ def verify(
     require_quorum=False,
     required_roles=None,
     servicing_source_snapshots=None,
+    authorization_artifacts=None,
 ):
     r = file["record"]
     require(
@@ -523,6 +533,7 @@ def verify(
     linked = set()
     source_snapshot_checks = []
     supplied_snapshots = servicing_source_snapshots or {}
+    supplied_authorizations = authorization_artifacts or {}
     known_snapshot_digests = {
         (statement.get("conversion_manifest") or {}).get("source_snapshot_sha256")
         for statement in r["statements"]
@@ -532,6 +543,17 @@ def verify(
         set(supplied_snapshots) <= known_snapshot_digests,
         "A supplied servicing source snapshot is not referenced by this facility file",
     )
+    known_authorization_digests = {
+        manifest.get("authorization_sha256")
+        for statement in r["statements"]
+        if (manifest := statement.get("conversion_manifest"))
+        and manifest.get("authorization_sha256")
+    }
+    require(
+        set(supplied_authorizations) <= known_authorization_digests,
+        "A supplied authorization artifact is not referenced by this facility file",
+    )
+    authorization_artifact_checks = []
     for s in r["statements"]:
         require(
             hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
@@ -539,6 +561,25 @@ def verify(
         )
         external = parse_statement(s["csv_text"])
         manifest_data = s.get("conversion_manifest")
+        authorization_digest = (manifest_data or {}).get("authorization_sha256")
+        if authorization_digest:
+            authorization_status = "AUTHORIZATION_ARTIFACT_NOT_SUPPLIED"
+            if authorization_digest in supplied_authorizations:
+                require(
+                    file_sha256(supplied_authorizations[authorization_digest])
+                    == authorization_digest,
+                    "Authorization artifact digest differs",
+                )
+                authorization_status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            authorization_artifact_checks.append(
+                {
+                    "reference": s["reference"],
+                    "authorization_reference": manifest_data.get("authorization_reference"),
+                    "sha256": authorization_digest,
+                    "status": authorization_status,
+                    "scope": "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED",
+                }
+            )
         if manifest_data is None:
             require(
                 s.get("conversion_manifest_status") in (None, "NOT_PROVIDED")
@@ -1024,7 +1065,7 @@ def verify(
             ),
         })
 
-    return dict(
+    result = dict(
         facility=r["facility"]["name"],
         workspace_id=r.get("workspace_id"),
         record_integrity_status="DIGEST_AND_REPLAY_VERIFIED",
@@ -1090,6 +1131,9 @@ def verify(
         quorum=quorum_info,
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
     )
+    if authorization_artifact_checks:
+        result["statement_authorization_artifact_checks"] = authorization_artifact_checks
+    return result
 
 
 if __name__ == "__main__":
@@ -1102,6 +1146,13 @@ if __name__ == "__main__":
         metavar="SHA256=PATH",
         help="Supply an original servicing source CSV for offline digest and included-row verification; repeat as needed.",
     )
+    parser.add_argument(
+        "--authorization-record",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply an authorization artifact for digest verification; this does not validate authority or scope.",
+    )
     args = parser.parse_args()
     snapshots = {}
     for value in args.servicing_source:
@@ -1111,11 +1162,20 @@ if __name__ == "__main__":
         if digest in snapshots:
             parser.error("Each servicing source digest may be supplied only once")
         snapshots[digest] = Path(path)
+    authorizations = {}
+    for value in args.authorization_record:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--authorization-record must use SHA256=PATH")
+        if digest in authorizations:
+            parser.error("Each authorization digest may be supplied only once")
+        authorizations[digest] = Path(path)
     print(
         json.dumps(
             verify(
                 json.loads(args.file.read_text(encoding="utf-8")),
                 servicing_source_snapshots=snapshots,
+                authorization_artifacts=authorizations,
             ),
             indent=2,
         )

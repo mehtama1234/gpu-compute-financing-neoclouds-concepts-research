@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://computecredit.local/contracts/servicing-feed/1",
   "title": "ComputeCredit OS minimum servicing intake",
-  "description": "Neutral pilot handoff contract. Conversion checks source_snapshot_sha256 against a supplied UTF-8 CSV and binds each feed record to its matching canonical CSV row. This schema does not prove source authority, cash settlement, or partner approval.",
+  "description": "Neutral pilot handoff contract: /1 is synthetic, /2 is partner-authorized and carries the digest of a separately supplied authorization artifact. Conversion binds source rows and declared artifact bytes; it does not prove source authority, cash settlement, grantor authority, or approved scope.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,12 +15,13 @@
     "records"
   ],
   "properties": {
-    "format": { "const": "computecredit-servicing-intake/1" },
+    "format": { "enum": ["computecredit-servicing-intake/1", "computecredit-servicing-intake/2"] },
     "evidence_classification": {
       "enum": ["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
     },
     "scenario_label": { "type": "string", "minLength": 1, "maxLength": 160 },
     "authorization_reference": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "authorization_sha256": { "$ref": "#/$defs/sha256", "description": "Digest of the separately supplied authorization artifact. This binds bytes only; authority and scope still require review." },
     "facility_reference": { "type": "string", "minLength": 1, "maxLength": 128 },
     "source_system": { "type": "string", "minLength": 1, "maxLength": 160 },
     "source_snapshot_sha256": { "$ref": "#/$defs/sha256" },
@@ -38,14 +39,26 @@
         "properties": { "evidence_classification": { "const": "SYNTHETIC_SCENARIO" } },
         "required": ["evidence_classification"]
       },
-      "then": { "required": ["scenario_label"] }
+      "then": {
+        "properties": { "format": { "const": "computecredit-servicing-intake/1" } },
+        "required": ["scenario_label"],
+        "not": {
+          "anyOf": [
+            { "required": ["authorization_reference"] },
+            { "required": ["authorization_sha256"] }
+          ]
+        }
+      }
     },
     {
       "if": {
         "properties": { "evidence_classification": { "const": "PARTNER_AUTHORIZED" } },
         "required": ["evidence_classification"]
       },
-      "then": { "required": ["authorization_reference"] }
+      "then": {
+        "properties": { "format": { "const": "computecredit-servicing-intake/2" } },
+        "required": ["authorization_reference", "authorization_sha256"]
+      }
     }
   ],
   "$defs": {

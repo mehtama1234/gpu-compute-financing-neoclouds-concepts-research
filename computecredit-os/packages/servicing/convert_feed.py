@@ -1,8 +1,9 @@
 """Convert an explicitly mapped servicing feed to the statement CSV intake shape.
 
 This offline adapter binds feed records to a supplied CSV snapshot and preserves
-source claims in a sidecar. It does not verify source authority or cash, validate
-partner authorization, or post transactions to the application.
+source claims in a sidecar. Partner intake also binds the bytes of a separately
+supplied authorization artifact by digest. It does not authenticate the grantor,
+validate approval scope or currency, verify cash, or post transactions.
 """
 
 import argparse
@@ -16,7 +17,10 @@ from pathlib import Path
 import re
 import sys
 
-FORMAT = "computecredit-servicing-intake/1"
+SYNTHETIC_FEED_FORMAT = "computecredit-servicing-intake/1"
+PARTNER_FEED_FORMAT = "computecredit-servicing-intake/2"
+SYNTHETIC_MANIFEST_FORMAT = "computecredit-servicing-conversion/1"
+PARTNER_MANIFEST_FORMAT = "computecredit-servicing-conversion/2"
 MAX_CENTS = 9_000_000_000_000_000
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SOURCE_COLUMNS = (
@@ -114,30 +118,45 @@ def convert(
     *,
     source_snapshot_path,
     source_snapshot_sha256,
+    authorization_record_sha256=None,
     statement_reference,
     period_start,
     period_end,
     include_statuses,
 ):
     """Return (statement_csv, provenance_manifest) for a validated feed envelope."""
-    if not isinstance(feed, dict) or feed.get("format") != FORMAT:
-        raise ValueError(f"Expected a {FORMAT} feed")
+    if not isinstance(feed, dict):
+        raise ValueError("Expected a servicing feed object")
     classification = feed.get("evidence_classification")
     if classification not in {"SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"}:
         raise ValueError("Unknown feed evidence classification")
     if classification == "SYNTHETIC_SCENARIO":
+        if feed.get("format") != SYNTHETIC_FEED_FORMAT:
+            raise ValueError(f"Synthetic feeds must use {SYNTHETIC_FEED_FORMAT}")
         scenario_label = _required_text(feed, "scenario_label", 160)
+        authorization_sha256 = None
+        manifest_format = SYNTHETIC_MANIFEST_FORMAT
         allowed_feed_keys = {
             "format", "evidence_classification", "scenario_label", "facility_reference",
             "source_system", "source_snapshot_sha256", "snapshot_at", "records",
         }
     else:
+        if feed.get("format") != PARTNER_FEED_FORMAT:
+            raise ValueError(f"Partner feeds must use {PARTNER_FEED_FORMAT}")
         scenario_label = None
         _required_text(feed, "authorization_reference")
+        authorization_sha256 = _required_text(feed, "authorization_sha256", 64)
+        if not SHA256.fullmatch(authorization_sha256):
+            raise ValueError("authorization_sha256 must be lowercase SHA-256")
+        if authorization_record_sha256 != authorization_sha256:
+            raise ValueError("Authorization record file digest does not match the servicing feed")
+        manifest_format = PARTNER_MANIFEST_FORMAT
         allowed_feed_keys = {
             "format", "evidence_classification", "authorization_reference", "facility_reference",
-            "source_system", "source_snapshot_sha256", "snapshot_at", "records",
+            "authorization_sha256", "source_system", "source_snapshot_sha256", "snapshot_at", "records",
         }
+    if classification == "SYNTHETIC_SCENARIO" and authorization_record_sha256 is not None:
+        raise ValueError("Synthetic feeds must not be paired with a partner authorization record")
     if set(feed) != allowed_feed_keys:
         raise ValueError("Feed has missing or unsupported top-level fields")
     facility = _required_text(feed, "facility_reference", 128)
@@ -284,11 +303,21 @@ def convert(
     csv_text = output.getvalue()
     if len(csv_text.encode("utf-8")) > 500000:
         raise ValueError("Generated statement CSV exceeds the 500 KB import limit")
+    limitations = [
+        "Source status selection is an operator mapping and is not an institutional approval.",
+        "Receipt evidence is reported but remains unverified; this conversion does not prove cash settlement.",
+        "Snapshot and canonical row hashes bind the supplied bytes and mapped fields, not source authority or partner authorization.",
+    ]
+    if authorization_sha256 is not None:
+        limitations.append(
+            "Authorization artifact digest records the supplied bytes only; it does not authenticate the grantor or validate scope, purpose, or current approval."
+        )
     manifest = {
-        "format": "computecredit-servicing-conversion/1",
+        "format": manifest_format,
         "evidence_classification": classification,
         "scenario_label": scenario_label,
         "authorization_reference": feed.get("authorization_reference"),
+        "authorization_sha256": authorization_sha256,
         "facility_reference": facility,
         "source_system": source_system,
         "source_snapshot_sha256": source_digest,
@@ -300,11 +329,7 @@ def convert(
         "included_records": rows,
         "excluded_records": sorted(excluded, key=lambda item: item["transaction_reference"]),
         "statement_csv_sha256": hashlib.sha256(csv_text.encode()).hexdigest(),
-        "limitations": [
-            "Source status selection is an operator mapping and is not an institutional approval.",
-            "Receipt evidence is reported but remains unverified; this conversion does not prove cash settlement.",
-            "Snapshot and canonical row hashes bind the supplied bytes and mapped fields, not source authority or partner authorization.",
-        ],
+        "limitations": limitations,
     }
     return csv_text, manifest
 
@@ -323,6 +348,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("feed", type=Path)
     parser.add_argument("--source-snapshot", type=Path, required=True)
+    parser.add_argument(
+        "--authorization-record",
+        type=Path,
+        help="Required for PARTNER_AUTHORIZED feeds; its digest must match authorization_sha256.",
+    )
     parser.add_argument("--output-base", type=Path, required=True)
     parser.add_argument("--statement-reference", required=True)
     parser.add_argument("--period-start", required=True)
@@ -334,10 +364,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         feed = json.loads(args.feed.read_text(encoding="utf-8"))
+        authorization_record_sha256 = (
+            file_sha256(args.authorization_record)
+            if args.authorization_record is not None
+            else None
+        )
         csv_text, manifest = convert(
             feed,
             source_snapshot_path=args.source_snapshot,
             source_snapshot_sha256=file_sha256(args.source_snapshot),
+            authorization_record_sha256=authorization_record_sha256,
             statement_reference=args.statement_reference,
             period_start=args.period_start,
             period_end=args.period_end,

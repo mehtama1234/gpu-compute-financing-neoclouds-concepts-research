@@ -118,10 +118,14 @@ class ExcludedRecord(ConversionModel):
 
 
 class ConversionManifest(ConversionModel):
-    format: Literal["computecredit-servicing-conversion/1"]
+    format: Literal[
+        "computecredit-servicing-conversion/1",
+        "computecredit-servicing-conversion/2",
+    ]
     evidence_classification: Literal["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
     scenario_label: str | None
     authorization_reference: str | None
+    authorization_sha256: str | None = Field(default=None, pattern=SHA256_PATTERN)
     facility_reference: str = Field(min_length=1, max_length=128)
     source_system: str = Field(min_length=1, max_length=160)
     source_snapshot_sha256: str = Field(pattern=SHA256_PATTERN)
@@ -140,10 +144,20 @@ class ConversionManifest(ConversionModel):
         if self.period_end < self.period_start:
             raise ValueError("Manifest period end precedes its start")
         if self.evidence_classification == "SYNTHETIC_SCENARIO":
-            if not self.scenario_label or self.authorization_reference is not None:
-                raise ValueError("Synthetic manifests require only a scenario label")
-        elif not self.authorization_reference or self.scenario_label is not None:
-            raise ValueError("Partner manifests require only an authorization reference")
+            if (
+                self.format != "computecredit-servicing-conversion/1"
+                or not self.scenario_label
+                or self.authorization_reference is not None
+                or self.authorization_sha256 is not None
+            ):
+                raise ValueError("Synthetic manifests require format /1 and only a scenario label")
+        elif (
+            self.format != "computecredit-servicing-conversion/2"
+            or not self.authorization_reference
+            or self.authorization_sha256 is None
+            or self.scenario_label is not None
+        ):
+            raise ValueError("Partner manifests require format /2, an authorization reference, and artifact digest")
         statuses = self.included_source_statuses
         if (
             not statuses
