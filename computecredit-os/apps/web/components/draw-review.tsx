@@ -60,6 +60,7 @@ type ReplayPacket = {
   as_of: string;
   policy: string;
   deadline_at?: string | null;
+  deadline_source_status?: string;
   source_status: string;
   racks: ReplayInput[];
   evidence: Evidence[];
@@ -329,7 +330,9 @@ function IndependentReplay({
       {error && <p role="alert" className="error">{error}</p>}
       <p>
         Server-recorded replay start: {session?.started_at || "not recorded"} ·
-        decision deadline: {packet.deadline_at || "not provided"}
+        decision deadline: {packet.deadline_at
+          ? `${packet.deadline_at} (operator supplied; unverified)`
+          : "not provided"}
       </p>
       {result ? (
         <div role="status">
@@ -568,7 +571,7 @@ export function DrawReview({
               />
             </label>
             <label>
-              Decision deadline (optional; use institution's recorded deadline){" "}
+              Decision deadline (optional; use institution's recorded deadline; not verified here){" "}
               <input
                 type="datetime-local"
                 value={deadlineAt}

@@ -260,6 +260,10 @@ def verify(
         )
         result = evaluate(req, d["evidence"], policy=d["policy"])
         core = {k: v for k, v in result.items() if k != "evidence"}
+        # Replay timing metadata is part of the persisted packet when present.
+        # Preserve compatibility with older packets that predate this field.
+        if "deadline_at" in d:
+            core["deadline_at"] = d["deadline_at"]
         if follow := d.get("follow_up"):
             parent = follow["parent_review_id"]
             plan = plans.get(parent)

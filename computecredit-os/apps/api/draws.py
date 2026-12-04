@@ -276,6 +276,11 @@ async def replay_packet(deal_id: str, review_id: str, s: AsyncSession = Depends(
         "as_of": row.data["as_of"],
         "policy": row.data["policy"],
         "deadline_at": row.data.get("deadline_at"),
+        "deadline_source_status": (
+            "operator_supplied_unverified"
+            if row.data.get("deadline_at")
+            else "not_supplied"
+        ),
         "source_status": source_status,
         "racks": racks,
         "evidence": [
@@ -475,6 +480,9 @@ async def record_independent_review(
         "session_started_at": started_at.isoformat() if started_at else None,
         "elapsed_seconds": elapsed_seconds,
         "deadline_at": deadline_at,
+        "deadline_source_status": (
+            "operator_supplied_unverified" if deadline_at else "not_supplied"
+        ),
         "completed_before_deadline": completed_before_deadline,
         "racks": [submitted[rack] for rack in expected],
         "fund_cents": body.fund_cents,
