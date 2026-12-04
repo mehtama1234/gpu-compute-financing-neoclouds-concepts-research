@@ -10,6 +10,7 @@ from apps.api.security.attestation import verify_attestation
 from packages.oracle.recovery import observation_packet_sha256, reconciliation_sha256
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_MAX_CENTS = 9_000_000_000_000_000
 
 
 def _validate_recovery_provenance(tick: dict, idx: int) -> None:
@@ -251,6 +252,8 @@ def verify_recovery_witness(
     for disposition_id, linked in by_disposition.items():
         disposition = disposition_by_id.get(disposition_id)
         command = (disposition or {}).get("data", {}).get("command", {})
+        command_proceeds = command.get("proceeds_cents")
+        linked_proceeds = [item.get("proceeds_cents") for item in linked]
         serials = [
             serial
             for observation in linked
@@ -259,11 +262,19 @@ def verify_recovery_witness(
         if (
             not disposition
             or not isinstance(command.get("serials"), list)
+            or not isinstance(command_proceeds, int)
+            or isinstance(command_proceeds, bool)
+            or not 0 < command_proceeds <= _MAX_CENTS
+            or any(
+                not isinstance(amount, int)
+                or isinstance(amount, bool)
+                or not 0 < amount <= _MAX_CENTS
+                for amount in linked_proceeds
+            )
             or len(command["serials"]) != len(set(command["serials"]))
             or len(serials) != len(set(serials))
             or set(serials) != set(command["serials"])
-            or sum(item.get("proceeds_cents", -1) for item in linked)
-            != command.get("proceeds_cents")
+            or sum(linked_proceeds) != command_proceeds
         ):
             raise ValueError(f"Recovery witness disposition {disposition_id} does not reconcile")
     if set(disposition_by_id) != set(by_disposition):
@@ -279,6 +290,7 @@ def verify_recovery_witness(
         evidence_input = data.get("input", {})
         permission = evidence_input.get("permission_evidence")
         serials = observation.get("serials")
+        input_serials = evidence_input.get("serials")
         observation_day = date.fromisoformat(observation["sale_day"])
         if (
             observation.get("synthetic") is not False
@@ -290,6 +302,9 @@ def verify_recovery_witness(
             or not serials
             or any(not isinstance(serial, str) or not serial for serial in serials)
             or len(serials) != len(set(serials))
+            or not isinstance(input_serials, list)
+            or any(not isinstance(serial, str) or not serial for serial in input_serials)
+            or len(input_serials) != len(set(input_serials))
         ):
             raise ValueError("Recovery witness contains an ineligible sale observation")
         if permission_status == "REVIEWED_PERMISSION_CLAIM":
@@ -320,20 +335,26 @@ def verify_recovery_witness(
         participant = observation.get("participant")
         quantity = observation.get("quantity")
         proceeds_cents = observation.get("proceeds_cents")
+        unit_proceeds_cents = evidence_input.get("unit_proceeds_cents")
         if (
             not isinstance(participant, str)
             or not participant
             or participant in participants
             or not isinstance(quantity, int)
-            or quantity <= 0
+            or isinstance(quantity, bool)
+            or not 0 < quantity <= 10000
             or not isinstance(proceeds_cents, int)
-            or proceeds_cents <= 0
+            or isinstance(proceeds_cents, bool)
+            or not 0 < proceeds_cents <= _MAX_CENTS
+            or not isinstance(unit_proceeds_cents, int)
+            or isinstance(unit_proceeds_cents, bool)
+            or not 0 < unit_proceeds_cents <= _MAX_CENTS
             or quantity != len(serials)
-            or set(serials) != set(evidence_input.get("serials", []))
+            or set(serials) != set(input_serials)
             or evidence_input.get("sku") != observation.get("sku")
             or evidence_input.get("participant") != participant
             or evidence_input.get("sale_day") != observation.get("sale_day")
-            or evidence_input.get("unit_proceeds_cents", 0) * quantity != proceeds_cents
+            or unit_proceeds_cents * quantity != proceeds_cents
             or not isinstance(data.get("evidence_sha256"), str)
             or not _SHA256.fullmatch(data["evidence_sha256"])
             or not evidence_input.get("evidence_reference")
