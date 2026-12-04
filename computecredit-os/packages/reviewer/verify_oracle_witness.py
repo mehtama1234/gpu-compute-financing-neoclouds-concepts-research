@@ -18,13 +18,33 @@ def main(argv=None):
         type=Path,
         help="JSON from /api/v1/attestations/public-keys",
     )
+    parser.add_argument(
+        "--permission-record",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Optionally check external permission-record bytes against a witness digest; this does not validate legal authority or scope.",
+    )
     args = parser.parse_args(argv)
     try:
         bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
         witness = json.loads(args.witness.read_text(encoding="utf-8"))
         key_data = json.loads(args.trusted_keys.read_text(encoding="utf-8"))
         trusted = {item["public_key_hex"] for item in key_data["keys"]}
-        result = verify_recovery_witness(bundle, witness, trusted_pubkeys=trusted)
+        permission_artifacts = {}
+        for value in args.permission_record:
+            digest, separator, path = value.partition("=")
+            if not separator or not path:
+                parser.error("--permission-record must use SHA256=PATH")
+            if digest in permission_artifacts:
+                parser.error("Each permission-record digest may be supplied only once")
+            permission_artifacts[digest] = Path(path)
+        result = verify_recovery_witness(
+            bundle,
+            witness,
+            trusted_pubkeys=trusted,
+            permission_artifacts=permission_artifacts,
+        )
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1

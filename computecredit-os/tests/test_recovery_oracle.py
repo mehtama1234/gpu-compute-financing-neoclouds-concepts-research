@@ -7,10 +7,14 @@ from apps.api.draws import canonical
 from packages.reviewer.verify_oracle import verify_oracle_bundle, verify_recovery_witness
 
 @pytest.mark.parametrize("synthetic", [True, False])
-def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synthetic):
+def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synthetic, tmp_path):
     from apps.api.db import Asset, Case, Deal, RecoveryDisposition, Session
 
     settlement_day = date(2025, 1, 3) if synthetic else date(2025, 1, 4)
+    permission_record = b"synthetic sale permission artifact; not institutional evidence\n"
+    permission_digest = sha256(permission_record).hexdigest()
+    permission_path = tmp_path / "permission-record.txt"
+    permission_path.write_bytes(permission_record)
 
     async def prepare_dispositions():
         async with Session() as session:
@@ -61,21 +65,31 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
     observation_ids = {"H100": [], "H200": []}
     for participant_index, (disposition_id, sku_serials) in enumerate(dispositions):
         for sku, serials in sku_serials.items():
+            observation_input = {
+                "disposition_id": disposition_id,
+                "sku": sku,
+                "sale_day": str(settlement_day - timedelta(days=participant_index % 2)),
+                "serials": serials,
+                "participant": f"participant-{participant_index:04d}",
+                "unit_proceeds_cents": 1_000_000,
+                "buyer_independent": True,
+                "share_permission": True,
+                "evidence_reference": f"sale-evidence-{participant_index}-{sku}",
+                "evidence_sha256": f"{participant_index:064x}",
+                "synthetic": synthetic,
+            }
+            if not synthetic:
+                observation_input["permission_evidence"] = {
+                    "grantor": "fictional-grantor",
+                    "permission_reference": "synthetic-permission-001",
+                    "permission_sha256": permission_digest,
+                    "allowed_uses": ["retain", "index"],
+                    "effective_on": "2024-01-01",
+                    "expires_on": "2030-12-31",
+                }
             response = client.post(
                 "/api/v1/oracle/recovery-observations",
-                json={
-                    "disposition_id": disposition_id,
-                    "sku": sku,
-                    "sale_day": str(settlement_day - timedelta(days=participant_index % 2)),
-                    "serials": serials,
-                    "participant": f"participant-{participant_index:04d}",
-                    "unit_proceeds_cents": 1_000_000,
-                    "buyer_independent": True,
-                    "share_permission": True,
-                    "evidence_reference": f"sale-evidence-{participant_index}-{sku}",
-                    "evidence_sha256": f"{participant_index:064x}",
-                    "synthetic": synthetic,
-                },
+                json=observation_input,
             )
             assert response.status_code == 201, response.text
             observation_ids[sku].append(response.json()["id"])
@@ -189,6 +203,20 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
         )
         assert verified_witness["recovery_witness_verified"] is True
         assert verified_witness["recomputed_value"] == settled.json()["value"]
+        assert all(
+            item["status"] == "PERMISSION_ARTIFACT_NOT_SUPPLIED"
+            for item in verified_witness["permission_artifact_checks"]
+        )
+        verified_with_permission = verify_recovery_witness(
+            bundle,
+            witness,
+            trusted_pubkeys=trusted,
+            permission_artifacts={permission_digest: permission_path},
+        )
+        assert all(
+            item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for item in verified_with_permission["permission_artifact_checks"]
+        )
         forged_witness = deepcopy(witness)
         forged_witness["reconciliation"]["observations"][0]["quantity"] += 1
         with pytest.raises(ValueError, match="reconciliation digest mismatch"):

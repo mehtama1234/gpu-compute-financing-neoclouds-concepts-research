@@ -8,9 +8,48 @@ from decimal import Decimal
 from apps.api.draws import canonical
 from apps.api.security.attestation import verify_attestation
 from packages.oracle.recovery import observation_packet_sha256, reconciliation_sha256
+from packages.servicing.convert_feed import file_sha256
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _MAX_CENTS = 9_000_000_000_000_000
+
+
+def check_permission_artifacts(observations, supplied_permission_artifacts=None):
+    supplied = supplied_permission_artifacts or {}
+    referenced = []
+    for observation in observations:
+        data = observation.get("data", {}) if isinstance(observation, dict) else {}
+        evidence_input = data.get("input", {}) if isinstance(data, dict) else {}
+        permission = evidence_input.get("permission_evidence") if isinstance(evidence_input, dict) else None
+        if isinstance(permission, dict) and isinstance(permission.get("permission_sha256"), str):
+            referenced.append((observation.get("id"), permission))
+    known_digests = {
+        permission["permission_sha256"]
+        for _, permission in referenced
+        if _SHA256.fullmatch(permission["permission_sha256"])
+    }
+    if set(supplied) - known_digests:
+        raise ValueError("A supplied permission artifact is not referenced by this witness")
+    checks = []
+    for observation_id, permission in referenced:
+        digest = permission["permission_sha256"]
+        if not _SHA256.fullmatch(digest):
+            continue
+        status = "PERMISSION_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            if file_sha256(supplied[digest]) != digest:
+                raise ValueError("Permission artifact digest differs")
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "observation_id": observation_id,
+                "permission_reference": permission.get("permission_reference"),
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED",
+            }
+        )
+    return checks
 
 
 def _validate_recovery_provenance(tick: dict, idx: int) -> None:
@@ -180,6 +219,7 @@ def verify_recovery_witness(
     bundle: dict,
     witness: dict,
     trusted_pubkeys: set[str] | None = None,
+    permission_artifacts: dict[str, object] | None = None,
 ) -> dict:
     """Recompute a private recovery print witness against its signed public bundle."""
     verified_bundle = verify_oracle_bundle(bundle, trusted_pubkeys=trusted_pubkeys)
@@ -281,6 +321,9 @@ def verify_recovery_witness(
         raise ValueError("Recovery witness includes unrelated dispositions")
 
     selected = [by_id[observation_id] for observation_id in source_ids]
+    permission_artifact_checks = check_permission_artifacts(
+        selected, permission_artifacts
+    )
     sale_day = date.fromisoformat(witness["day"])
     participants = set()
     days = set()
@@ -455,7 +498,7 @@ def verify_recovery_witness(
     if review_refs != tick.get("source_reviews"):
         raise ValueError("Recovery witness reviews do not match the signed tick")
 
-    return {
+    result = {
         **verified_bundle,
         "recovery_witness_verified": True,
         "permission_status": permission_status,
@@ -468,3 +511,6 @@ def verify_recovery_witness(
         "recomputed_value": float(value),
         "observation_count": len(source_ids),
     }
+    if permission_artifact_checks:
+        result["permission_artifact_checks"] = permission_artifact_checks
+    return result

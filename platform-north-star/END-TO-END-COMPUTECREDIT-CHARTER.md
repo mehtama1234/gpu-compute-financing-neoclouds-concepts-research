@@ -236,6 +236,10 @@ The preparer/reviewer utility now checks that the preparer response precedes ans
 
 The facility verifier's authorization-artifact path is now factored into a directly exercised helper. It rejects a supplied digest that no statement references, rejects artifact bytes whose hash differs from the recorded digest, distinguishes a missing artifact from a byte match, and labels matches `ARTIFACT_DIGEST_MATCHED_UNVERIFIED`. The report scope explicitly says grantor authority and approved scope are not verified. Six focused feed/verifier checks and the full 178-test Python suite pass locally. PR workflow [47298357170](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47298357170) also passed both database suites, typecheck, production build, and browser smoke. These checks make offline traceability reproducible; they do not make an approval legally or operationally valid.
 
+### Permissioned resale evidence byte checks — December 4, 2026
+
+The offline recovery-witness verifier can now accept separately held permission documents keyed by their claimed SHA-256. It rejects documents that are not referenced by the witness and rejects byte mismatches; matching bytes are reported as `ARTIFACT_DIGEST_MATCHED_UNVERIFIED`. The report preserves the limit that bytes do not prove who granted permission or whether scope is valid. Two focused checks cover missing/matching bytes and unrelated/mutated documents. This improves offline evidence traceability while keeping documents external and private; it does not validate a real sale, legal permission, or institutional use.
+
 Commit `a54bb15` passed PR workflow [47294071894](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47294071894), including both Python suites, TypeScript typecheck, production build, and Chromium smoke. This confirms repository integration, not independent reviewer identity, a blinded human replay, or institutional evidence.
 
 ### Partner servicing authorization artifact binding — December 4, 2026
