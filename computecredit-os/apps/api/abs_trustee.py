@@ -664,6 +664,28 @@ async def cosign_investor_package(
         len(stored_cosigns) + 1,
         cosig,
     )
+    link_request_resource(
+        s,
+        request,
+        action="cosign_investor_package",
+        resource_type="abs_pool",
+        resource_id=pool_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="cosign_investor_package",
+        resource_type="abs_investor_package",
+        resource_id=f"{pool_row.id}:{digest}",
+    )
+    for member in pool_row.data["members"]:
+        link_request_resource(
+            s,
+            request,
+            action="cosign_investor_package",
+            resource_type="deal",
+            resource_id=member["deal_id"],
+        )
     stored_cosigns.append(cosig)
 
     trustee_att = sign_digest(digest, role="trustee")
