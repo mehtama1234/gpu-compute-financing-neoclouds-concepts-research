@@ -190,10 +190,13 @@ async def history(
     )
     rows = list(rows)
     actor = getattr(request.state, "actor", "local analyst")
+    # Local demo access stays compatible with seeded walkthroughs; production
+    # deployments hide decision outcomes from every non-preparer.
+    production_workspace = getattr(request.state, "workspace_id", None) is not None
     result = []
     for row in rows:
         item = summary(row)
-        if actor != row.data.get("prepared_by"):
+        if production_workspace and actor != row.data.get("prepared_by"):
             for field in ("fund_cents", "hold_cents", "prepared_by", "packet_sha256"):
                 item.pop(field, None)
         result.append(item)
@@ -204,14 +207,17 @@ async def history(
 async def detail(
     deal_id: str,
     review_id: str,
-    request: Request,
     s: AsyncSession = Depends(db),
+    request: Request = None,  # type: ignore[assignment]
 ):
     row = await s.get(DrawReview, review_id)
     if row is None or row.deal_id != deal_id:
         raise HTTPException(404, "Draw review not found for this deal")
-    actor = getattr(request.state, "actor", "local analyst")
-    if actor != row.data.get("prepared_by"):
+    actor = getattr(getattr(request, "state", None), "actor", "local analyst")
+    production_workspace = (
+        getattr(getattr(request, "state", None), "workspace_id", None) is not None
+    )
+    if production_workspace and actor != row.data.get("prepared_by"):
         raise HTTPException(404, "Draw review not found for this deal")
     ids = row.data["evidence_ids"]
     refs = {
