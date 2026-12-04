@@ -91,12 +91,29 @@ class RecoveryObservationInput(RequestModel):
     serials: list[str] = Field(min_length=1, max_length=10000)
     participant: str = Field(min_length=16, max_length=128)
     unit_proceeds_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    unit_gross_proceeds_cents: int | None = Field(
+        default=None, strict=True, gt=0, le=9_000_000_000_000_000
+    )
+    unit_costs_cents: int | None = Field(
+        default=None, strict=True, ge=0, le=9_000_000_000_000_000
+    )
     buyer_independent: bool
     share_permission: bool
     evidence_reference: str = Field(min_length=1, max_length=500)
     evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     permission_evidence: RecoveryDataRights | None = None
     synthetic: StrictBool = True
+
+    @model_validator(mode="after")
+    def validate_net_sale_proceeds(self):
+        if (self.unit_gross_proceeds_cents is None) != (self.unit_costs_cents is None):
+            raise ValueError("Gross proceeds and costs must be supplied together")
+        if self.unit_gross_proceeds_cents is not None and (
+            self.unit_gross_proceeds_cents - self.unit_costs_cents
+            != self.unit_proceeds_cents
+        ):
+            raise ValueError("Net proceeds must equal gross proceeds less costs")
+        return self
 
 
 class RecoveryWindowInput(RequestModel):
@@ -294,6 +311,15 @@ async def record_recovery_observation(
     if not body.buyer_independent or not body.share_permission:
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
     permission = body.permission_evidence
+    if (
+        not body.synthetic
+        and (permission is not None or os.getenv("COMPUTECREDIT_MODE") == "production")
+        and body.unit_gross_proceeds_cents is None
+    ):
+        raise HTTPException(
+            422,
+            "Permission-claimed or production observed sales require gross proceeds and transaction costs",
+        )
     if not body.synthetic and os.getenv("COMPUTECREDIT_MODE") == "production":
         if permission is None or not {"retain", "index"}.issubset(
             permission.allowed_uses

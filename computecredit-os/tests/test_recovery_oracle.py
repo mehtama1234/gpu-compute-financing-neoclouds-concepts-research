@@ -5,7 +5,11 @@ import json
 
 import pytest
 from apps.api.draws import canonical
-from apps.api.oracle import RecoveryDataRights, permission_covers_sale_and_publication
+from apps.api.oracle import (
+    RecoveryDataRights,
+    RecoveryObservationInput,
+    permission_covers_sale_and_publication,
+)
 from packages.reviewer.verify_oracle import verify_oracle_bundle, verify_recovery_witness
 
 
@@ -27,6 +31,36 @@ def test_permission_dates_must_cover_sale_and_publication_days():
     assert permission_covers_sale_and_publication(
         permission, sale_day, sale_day
     )
+
+
+def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():
+    from pydantic import ValidationError
+
+    observation = {
+        "disposition_id": "disposition-1",
+        "sku": "H100",
+        "sale_day": "2025-01-03",
+        "serials": ["serial-1"],
+        "participant": "participant-0000001",
+        "unit_proceeds_cents": 100_000,
+        "unit_gross_proceeds_cents": 110_000,
+        "unit_costs_cents": 10_000,
+        "buyer_independent": True,
+        "share_permission": True,
+        "evidence_reference": "synthetic-sale-record",
+        "evidence_sha256": "a" * 64,
+        "synthetic": True,
+    }
+
+    assert RecoveryObservationInput.model_validate(observation).unit_proceeds_cents == 100_000
+    with pytest.raises(ValidationError, match="Gross proceeds and costs must be supplied together"):
+        RecoveryObservationInput.model_validate(
+            {**observation, "unit_costs_cents": None}
+        )
+    with pytest.raises(ValidationError, match="Net proceeds must equal gross proceeds less costs"):
+        RecoveryObservationInput.model_validate(
+            {**observation, "unit_costs_cents": 9_999}
+        )
 
 @pytest.mark.parametrize("synthetic", [True, False])
 def test_recovery_sale_observations_build_resale_print(
@@ -105,6 +139,8 @@ def test_recovery_sale_observations_build_resale_print(
                 "serials": serials,
                 "participant": f"participant-{participant_index:04d}",
                 "unit_proceeds_cents": 1_000_000,
+                "unit_gross_proceeds_cents": 1_100_000,
+                "unit_costs_cents": 100_000,
                 "buyer_independent": True,
                 "share_permission": True,
                 "evidence_reference": f"sale-evidence-{participant_index}-{sku}",
@@ -236,6 +272,7 @@ def test_recovery_sale_observations_build_resale_print(
         )
         assert verified_witness["recovery_witness_verified"] is True
         assert verified_witness["recomputed_value"] == settled.json()["value"]
+        assert verified_witness["proceeds_cost_status"] == "GROSS_COSTS_RECONCILED"
         assert all(
             item["status"] == "PERMISSION_ARTIFACT_NOT_SUPPLIED"
             for item in verified_witness["permission_artifact_checks"]

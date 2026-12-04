@@ -369,6 +369,7 @@ def verify_recovery_witness(
     participants = set()
     days = set()
     groups = {}
+    all_costs_reconciled = True
     for observation in selected:
         data = observation.get("data", {})
         evidence_input = data.get("input", {})
@@ -420,6 +421,29 @@ def verify_recovery_witness(
         quantity = observation.get("quantity")
         proceeds_cents = observation.get("proceeds_cents")
         unit_proceeds_cents = evidence_input.get("unit_proceeds_cents")
+        unit_gross_proceeds_cents = evidence_input.get("unit_gross_proceeds_cents")
+        unit_costs_cents = evidence_input.get("unit_costs_cents")
+        if unit_gross_proceeds_cents is None and unit_costs_cents is None:
+            all_costs_reconciled = False
+            if permission_status == "REVIEWED_PERMISSION_CLAIM":
+                raise ValueError(
+                    "Recovery witness is missing gross proceeds and transaction costs"
+                )
+        elif (
+            not isinstance(unit_proceeds_cents, int)
+            or isinstance(unit_proceeds_cents, bool)
+            or not 0 < unit_proceeds_cents <= _MAX_CENTS
+            or not isinstance(unit_gross_proceeds_cents, int)
+            or isinstance(unit_gross_proceeds_cents, bool)
+            or not 0 < unit_gross_proceeds_cents <= _MAX_CENTS
+            or not isinstance(unit_costs_cents, int)
+            or isinstance(unit_costs_cents, bool)
+            or not 0 <= unit_costs_cents <= _MAX_CENTS
+            or unit_gross_proceeds_cents - unit_costs_cents != unit_proceeds_cents
+        ):
+            raise ValueError(
+                "Recovery witness net proceeds do not equal gross proceeds less costs"
+            )
         if (
             not isinstance(participant, str)
             or not participant
@@ -543,6 +567,11 @@ def verify_recovery_witness(
         **verified_bundle,
         "recovery_witness_verified": True,
         "permission_status": permission_status,
+        "proceeds_cost_status": (
+            "GROSS_COSTS_RECONCILED"
+            if all_costs_reconciled
+            else "LEGACY_NET_ONLY"
+        ),
         "reviewer_separation_status": (
             "REVIEWER_DISTINCT_FROM_SUBMITTER"
             if not missing_submitter_identity
