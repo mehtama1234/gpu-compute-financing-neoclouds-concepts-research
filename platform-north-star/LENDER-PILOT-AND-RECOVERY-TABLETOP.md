@@ -117,6 +117,29 @@ Record the source for each measure and identify who calculated it. Do not combin
 
 The lender retains the credit decision and all required approvals. Record whether the system changed the decision, the evidence request, the exposure calculation, or only the time and documentation.
 
+### Shadow servicing reconciliation
+
+Complete this only for fields, rows, and evidence sources approved in the authorization gate. Keep source records and any row-level identifiers in the institution-approved workspace; this repository template is not a place to store partner evidence. Preserve signed amounts in integer minor units with the institution-approved currency and scale. Do not describe a reported feed row or matching hash as settled cash unless the institution's approved source and review process establishes that status.
+
+| Reconciliation summary | Value / protected evidence reference |
+|---|---|
+| Institution, pseudonymous facility, approved scope, and period | |
+| Opening booked balance and source record | |
+| New authorized draws and source records | |
+| Principal repayments in the approved feed and source records | |
+| Cash receipts matched to the institution-approved evidence source | |
+| Closing booked balance and source record | |
+| Unmatched, pending, excluded, duplicate, or reversed row counts and amount totals | |
+| Reconciliation denominator and completeness calculation | |
+| Variances, affected pseudonymous references, and owner | |
+| Reviewer, review date, and unresolved status | |
+
+| Pseudonymous booking reference | Feed reference | Amount / currency / scale | Effective / received time | Approved cash-evidence reference | Match status | Exception or disposition |
+|---|---|---|---|---|---|---|
+| | | | | | `MATCHED`, `UNMATCHED`, `PENDING`, `EXCLUDED`, `DUPLICATE`, or `REVERSED` | |
+
+Include every approved row in the denominator, including incomplete, excluded, and unmatched items. Document the institution-approved status mapping before import; retain unknown statuses as unknown and report their impact. The ledger may support comparison, but it does not move cash or replace the lender's books.
+
 ## Repeat-use decision
 
 | Question | Answer and evidence |
