@@ -81,6 +81,7 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "release_vault",
             "advance_step",
             "record_observation",
+            "verify_proceeds_receipt",
         }
     ),
     "abs_pool": frozenset({"read", "verify", "collect", "export", "cosign"}),

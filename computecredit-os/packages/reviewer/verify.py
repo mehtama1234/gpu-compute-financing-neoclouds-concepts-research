@@ -695,9 +695,22 @@ def verify(
                     ),
                     "Recovery link differs",
                 )
+    recovery_receipt_reviews = []
+    seen_recovery_receipt_references = set()
     for case in r["recovery"]:
         disposition = case.get("disposition")
+        receipt_events = [
+            event
+            for event in case.get("history", [])
+            if event.get("action") == "recovery proceeds receipt reviewed"
+        ]
         if not disposition:
+            require(not receipt_events, "Receipt review exists without a recovery disposition")
+            recovery_receipt_reviews.append({
+                "case_id": case["case_id"],
+                "status": "NO_DISPOSITION",
+                "scope": "NO_RECOVERY_PROCEEDS_RECORDED",
+            })
             continue
         command = disposition["command"]
         require(
@@ -716,6 +729,82 @@ def verify(
             ),
             "Recovery disposition differs",
         )
+        require(len(receipt_events) <= 1, "Multiple receipt reviews exist for one disposition")
+        if not receipt_events:
+            recovery_receipt_reviews.append({
+                "case_id": case["case_id"],
+                "status": (
+                    "SYNTHETIC_SCENARIO"
+                    if disposition.get("synthetic") is True
+                    else "REPORTED_UNVERIFIED"
+                ),
+                "receipt_reference": None,
+                "scope": "NO_INDEPENDENT_RECEIPT_REVIEW",
+            })
+            continue
+        event = receipt_events[0]
+        review = event.get("receipt_review") or {}
+        try:
+            if not all(
+                isinstance(review.get(field), str)
+                for field in ("settled_at", "verified_at")
+            ) or not isinstance(event.get("recorded_at"), str):
+                raise ValueError("timestamps must be strings")
+            settled_at = datetime.fromisoformat(review["settled_at"].replace("Z", "+00:00"))
+            verified_at = datetime.fromisoformat(review["verified_at"].replace("Z", "+00:00"))
+            event_at = datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00"))
+            # SQLite may serialize the database event timestamp without an
+            # offset; the service stores it in UTC, so normalize before compare.
+            settled_at = settled_at.replace(tzinfo=timezone.utc) if settled_at.tzinfo is None else settled_at.astimezone(timezone.utc)
+            verified_at = verified_at.replace(tzinfo=timezone.utc) if verified_at.tzinfo is None else verified_at.astimezone(timezone.utc)
+            event_at = event_at.replace(tzinfo=timezone.utc) if event_at.tzinfo is None else event_at.astimezone(timezone.utc)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Recovery receipt review timestamps are invalid") from exc
+        require(
+            disposition.get("synthetic") is False
+            and review.get("status") == "INDEPENDENTLY_VERIFIED"
+            and type(review.get("amount_cents")) is int
+            and review.get("amount_cents") == command["proceeds_cents"]
+            and isinstance(review.get("receipt_reference"), str)
+            and review["receipt_reference"].strip()
+            and isinstance(review.get("source_identity"), str)
+            and review["source_identity"].strip()
+            and isinstance(review.get("source_authority"), str)
+            and review["source_authority"].strip()
+            and isinstance(review.get("evidence_sha256"), str)
+            and SOURCE_SHA256.fullmatch(review["evidence_sha256"])
+            and review.get("recorded_by") == disposition.get("officer")
+            and isinstance(review.get("verified_by"), str)
+            and review["verified_by"].strip()
+            and review.get("verified_by") != disposition.get("officer")
+            and review.get("disposition_reference") == disposition["reference"]
+            and review.get("disposition_source_sha256") == disposition["source_sha256"]
+            and settled_at.tzinfo is not None
+            and verified_at.tzinfo is not None
+            and event_at.tzinfo is not None
+            and settled_at <= verified_at <= event_at,
+            "Recovery receipt review differs from its disposition or authority fields",
+        )
+        require(
+            review["receipt_reference"] not in seen_recovery_receipt_references,
+            "Recovery receipt reference was reused",
+        )
+        seen_recovery_receipt_references.add(review["receipt_reference"])
+        recovery_receipt_reviews.append({
+            "case_id": case["case_id"],
+            "status": "REVIEWER_ATTESTATION_RECORDED",
+            "receipt_status": review["status"],
+            "receipt_reference": review["receipt_reference"],
+            "amount_cents": review["amount_cents"],
+            "source_identity": review["source_identity"],
+            "source_authority": review["source_authority"],
+            "evidence_sha256": review["evidence_sha256"],
+            "settled_at": review["settled_at"],
+            "recorded_by": review["recorded_by"],
+            "verified_by": review["verified_by"],
+            "verified_at": review["verified_at"],
+            "scope": "REVIEWER_ATTESTED; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL",
+        })
     require(
         linked == {e["reference"] for e in r["servicing"] if e.get("correction")},
         "Unlinked repayment correction",
@@ -915,6 +1004,7 @@ def verify(
             "INTERNAL_LEDGER_REPLAY; DOES NOT AUTHENTICATE CASH SETTLEMENT"
         ),
         collateral_remarks=len(r.get("collateral_remarks", [])),
+        recovery_proceeds_receipt_reviews=recovery_receipt_reviews,
         draw_gates=len(r.get("draw_gates", [])),
         attestation=attestation_info,
         attestations=verified_attestations,

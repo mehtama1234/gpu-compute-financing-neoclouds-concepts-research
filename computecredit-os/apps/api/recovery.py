@@ -4,7 +4,7 @@ from typing import Literal
 import boto3
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from .schema import RequestModel
-from pydantic import Field, SecretStr, StrictBool
+from pydantic import AwareDatetime, Field, SecretStr, StrictBool
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -69,6 +69,15 @@ class Disposition(RequestModel):
     synthetic: StrictBool = True
 
 
+class ProceedsReceiptReview(RequestModel):
+    receipt_reference: str = Field(min_length=1, max_length=160)
+    source_identity: str = Field(min_length=1, max_length=200)
+    source_authority: str = Field(min_length=1, max_length=200)
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    settled_at: AwareDatetime
+    amount_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+
+
 @router.post("/{key}/trigger", status_code=201)
 async def trigger(
     key: str,
@@ -113,6 +122,14 @@ async def details(key: str, s: AsyncSession = Depends(db)):
     disposition = await s.scalar(
         select(RecoveryDisposition).where(RecoveryDisposition.case_id == key)
     )
+    events = list(
+        await s.scalars(select(Event).where(Event.case_id == key).order_by(Event.ts, Event.id))
+    )
+    receipt_reviews = [
+        event.data["receipt_review"]
+        for event in events
+        if event.data.get("action") == "recovery proceeds receipt reviewed"
+    ]
     return dict(
         case_id=key,
         deal_id=c.deal_id,
@@ -123,8 +140,114 @@ async def details(key: str, s: AsyncSession = Depends(db)):
         approvals=approvals,
         serials=[{"serial": a.serial, **a.data} for a in assets],
         disposition=disposition.data if disposition else None,
+        proceeds_receipt_reviews=receipt_reviews,
         **c.data,
     )
+
+
+@router.post("/{key}/verify-proceeds-receipt", status_code=201)
+async def verify_proceeds_receipt(
+    key: str,
+    body: ProceedsReceiptReview,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    case = await s.scalar(select(Case).where(Case.id == key).with_for_update())
+    if case is None:
+        raise HTTPException(404, "Recovery case not found")
+    disposition = await s.scalar(
+        select(RecoveryDisposition).where(RecoveryDisposition.case_id == key)
+    )
+    if disposition is None:
+        raise HTTPException(409, "Record the recovery disposition before reviewing its receipt")
+    if disposition.data.get("synthetic") is not False:
+        raise HTTPException(409, "Synthetic proceeds cannot be reviewed as settled cash")
+    if body.amount_cents != disposition.data["command"]["proceeds_cents"]:
+        raise HTTPException(422, "Receipt amount must equal the full recovery disposition")
+    reviewer = actor
+    if reviewer == disposition.data.get("officer"):
+        raise HTTPException(403, "The disposition officer cannot review the proceeds receipt")
+    reviewed_at = utc()
+    if body.settled_at > reviewed_at:
+        raise HTTPException(422, "Receipt settlement time cannot be in the future")
+    reference = body.receipt_reference.strip()
+    source_identity = body.source_identity.strip()
+    source_authority = body.source_authority.strip()
+    if not reference or not source_identity or not source_authority:
+        raise HTTPException(422, "Receipt reference and source identifiers cannot be blank")
+
+    await s.scalar(select(Deal).where(Deal.id == case.deal_id).with_for_update())
+
+    existing_events = list(
+        await s.scalars(select(Event).where(Event.case_id == key).order_by(Event.ts, Event.id))
+    )
+    existing = next(
+        (
+            event
+            for event in existing_events
+            if event.data.get("action") == "recovery proceeds receipt reviewed"
+        ),
+        None,
+    )
+    review_data = {
+        "status": "INDEPENDENTLY_VERIFIED",
+        "receipt_reference": reference,
+        "amount_cents": body.amount_cents,
+        "source_identity": source_identity,
+        "source_authority": source_authority,
+        "evidence_sha256": body.evidence_sha256,
+        "settled_at": body.settled_at.isoformat(),
+        "recorded_by": disposition.data.get("officer"),
+        "verified_by": reviewer,
+        "verified_at": reviewed_at.isoformat(),
+        "disposition_reference": disposition.reference,
+        "disposition_source_sha256": disposition.data["source_sha256"],
+    }
+    if existing:
+        prior = existing.data.get("receipt_review") or {}
+        comparable = {key: value for key, value in review_data.items() if key != "verified_at"}
+        prior_comparable = {key: value for key, value in prior.items() if key != "verified_at"}
+        if prior_comparable == comparable:
+            link_request_resource(
+                s,
+                request,
+                action="verify_proceeds_receipt",
+                resource_type="recovery_case",
+                resource_id=key,
+            )
+            return prior
+        raise HTTPException(409, "A receipt review is already fixed for this disposition")
+
+    case_ids = list(
+        await s.scalars(select(Case.id).where(Case.deal_id == case.deal_id))
+    )
+    if case_ids:
+        all_events = await s.scalars(select(Event).where(Event.case_id.in_(case_ids)))
+        if any(
+            event.data.get("action") == "recovery proceeds receipt reviewed"
+            and (event.data.get("receipt_review") or {}).get("receipt_reference") == reference
+            for event in all_events
+        ):
+            raise HTTPException(409, "Receipt reference was already used for this facility")
+
+    event = Event(
+        id=str(uuid5(NAMESPACE_URL, f"recovery-receipt-review/{key}")),
+        case_id=key,
+        data={
+            "action": "recovery proceeds receipt reviewed",
+            "receipt_review": review_data,
+        },
+    )
+    s.add(event)
+    link_request_resource(
+        s,
+        request,
+        action="verify_proceeds_receipt",
+        resource_type="recovery_case",
+        resource_id=key,
+    )
+    return review_data
 
 
 @router.post("/{key}/disposition", status_code=201)

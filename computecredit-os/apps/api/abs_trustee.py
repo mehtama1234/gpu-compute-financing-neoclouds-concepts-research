@@ -355,7 +355,7 @@ async def collect_and_post_remittance(
     s: AsyncSession = Depends(db),
 ):
     """Automatically collect all unallocated servicing repayments, recovery proceeds, and RVI payouts from member facilities."""
-    from .db import RecoveryDisposition, ServicingEvent
+    from .db import Event, RecoveryDisposition, ServicingEvent
 
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
@@ -411,9 +411,44 @@ async def collect_and_post_remittance(
             .order_by(RecoveryDisposition.id)
         )
         for dp in disps:
-            receipt = _verified_receipt_fields(
-                dp.data, "proceeds_status", "officer"
-            )
+            events = await s.scalars(select(Event).where(Event.case_id == dp.case_id))
+            receipt_reviews = [
+                event.data.get("receipt_review")
+                for event in events
+                if event.data.get("action") == "recovery proceeds receipt reviewed"
+            ]
+            if len(receipt_reviews) > 1:
+                raise HTTPException(422, "Multiple receipt reviews exist for one recovery disposition")
+            receipt = None
+            if receipt_reviews:
+                review = receipt_reviews[0] or {}
+                if (
+                    review.get("status") != "INDEPENDENTLY_VERIFIED"
+                    or type(review.get("amount_cents")) is not int
+                    or review.get("amount_cents")
+                    != dp.data.get("command", {}).get("proceeds_cents")
+                    or review.get("disposition_reference") != dp.reference
+                    or review.get("disposition_source_sha256") != dp.data.get("source_sha256")
+                    or dp.data.get("synthetic") is not False
+                    or review.get("recorded_by") != dp.data.get("officer")
+                ):
+                    raise HTTPException(422, "Recovery receipt review does not match its disposition")
+                reviewed_record = {
+                    **dp.data,
+                    "receipt_status": review.get("status"),
+                    "receipt_reference": review.get("receipt_reference"),
+                    "receipt_source_identity": review.get("source_identity"),
+                    "receipt_source_authority": review.get("source_authority"),
+                    "receipt_source_sha256": review.get("evidence_sha256"),
+                    "receipt_settled_at": review.get("settled_at"),
+                    "receipt_verified_by": review.get("verified_by"),
+                    "receipt_verified_at": review.get("verified_at"),
+                }
+                receipt = _verified_receipt_fields(
+                    reviewed_record, "receipt_status", "officer"
+                )
+                if receipt is None:
+                    raise HTTPException(422, "Recovery receipt review is incomplete")
             # Scenario, reported, and legacy-unclassified proceeds are not
             # trustee cash receipts. Admit only a separately verified status.
             if (

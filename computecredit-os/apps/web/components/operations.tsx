@@ -177,6 +177,18 @@ type Case = {
     };
     recorded_at: string;
   };
+  proceeds_receipt_reviews?: {
+    status: string;
+    receipt_reference: string;
+    amount_cents: number;
+    source_identity: string;
+    source_authority: string;
+    evidence_sha256: string;
+    settled_at: string;
+    recorded_by: string;
+    verified_by: string;
+    verified_at: string;
+  }[];
 };
 export function Recovery({ id }: { id: string }) {
   const [c, set] = useState<Case>(),
@@ -191,6 +203,12 @@ export function Recovery({ id }: { id: string }) {
     [proceeds, net] = useState(0);
   const [dispositionReference, setDispositionReference] = useState("");
   const [dispositionRationale, setDispositionRationale] = useState("");
+  const [receiptReference, setReceiptReference] = useState("");
+  const [receiptSourceIdentity, setReceiptSourceIdentity] = useState("");
+  const [receiptSourceAuthority, setReceiptSourceAuthority] = useState("");
+  const [receiptEvidenceHash, setReceiptEvidenceHash] = useState("");
+  const [receiptSettledAt, setReceiptSettledAt] = useState("");
+  const [syntheticDisposition, setSyntheticDisposition] = useState(true);
   const modal = useRef<HTMLDialogElement>(null);
   const [vaultId, setVaultId] = useState("");
   const [revealed, setRevealed] = useState("");
@@ -308,6 +326,61 @@ export function Recovery({ id }: { id: string }) {
                     )}
                   </p>
                   <p>Serials: {c.disposition.command.serials.join(", ")}</p>
+                  {(c.proceeds_receipt_reviews || []).map((receipt) => (
+                    <div key={receipt.receipt_reference}>
+                      <p>
+                        SECOND-PERSON RECEIPT REVIEW RECORDED · {receipt.receipt_reference} · {money(receipt.amount_cents / 100)} · reviewer {receipt.verified_by} · {receipt.verified_at}
+                      </p>
+                      <p>
+                        {receipt.source_identity} · {receipt.source_authority} · settled {receipt.settled_at}
+                      </p>
+                      <small>
+                        Receipt SHA-256 <code>{receipt.evidence_sha256}</code>. The reviewer attests to the artifact; the application does not authenticate or store the underlying bank evidence.
+                      </small>
+                    </div>
+                  ))}
+                  {c.disposition.synthetic === false &&
+                    !(c.proceeds_receipt_reviews || []).length && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void action("verify-proceeds-receipt", {
+                            receipt_reference: receiptReference,
+                            amount_cents: c.disposition!.command.proceeds_cents,
+                            source_identity: receiptSourceIdentity,
+                            source_authority: receiptSourceAuthority,
+                            evidence_sha256: receiptEvidenceHash,
+                            settled_at: new Date(receiptSettledAt).toISOString(),
+                          });
+                        }}
+                      >
+                        <h3>Review recovery proceeds receipt</h3>
+                        <p>
+                          A custodian other than the disposition officer must inspect the source artifact outside this application. This records that review and its identifiers; it does not authenticate or retain the artifact.
+                        </p>
+                        <label>
+                          Receipt reference{" "}
+                          <input required maxLength={160} value={receiptReference} onChange={(e) => setReceiptReference(e.target.value)} />
+                        </label>
+                        <label>
+                          Settlement source identity{" "}
+                          <input required maxLength={200} value={receiptSourceIdentity} onChange={(e) => setReceiptSourceIdentity(e.target.value)} />
+                        </label>
+                        <label>
+                          Settlement source authority{" "}
+                          <input required maxLength={200} value={receiptSourceAuthority} onChange={(e) => setReceiptSourceAuthority(e.target.value)} />
+                        </label>
+                        <label>
+                          Receipt artifact SHA-256{" "}
+                          <input required pattern="[0-9a-f]{64}" value={receiptEvidenceHash} onChange={(e) => setReceiptEvidenceHash(e.target.value)} />
+                        </label>
+                        <label>
+                          Settled at{" "}
+                          <input required type="datetime-local" value={receiptSettledAt} onChange={(e) => setReceiptSettledAt(e.target.value)} />
+                        </label>
+                        <Button>Record independent receipt review</Button>
+                      </form>
+                    )}
                 </div>
               ) : (
                 c.step >= c.steps.length && (
@@ -321,7 +394,7 @@ export function Recovery({ id }: { id: string }) {
                         proceeds_cents: Math.round(proceeds * 100),
                         evidence,
                         rationale: dispositionRationale,
-                        synthetic: true,
+                        synthetic: syntheticDisposition,
                       });
                     }}
                   >
@@ -329,9 +402,18 @@ export function Recovery({ id }: { id: string }) {
                     <p>
                       Two custodian approvals are required. This records
                       reported proceeds against every reconciled serial.
-                      Dispositions are synthetic by default; the application
-                      does not verify source records or sale proceeds.
+                      Synthetic is selected by default. Uncheck it only for an
+                      authorized real record; proceeds stay reported-unverified
+                      until a different custodian reviews the receipt.
                     </p>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={syntheticDisposition}
+                        onChange={(e) => setSyntheticDisposition(e.target.checked)}
+                      />{" "}
+                      Synthetic scenario (default)
+                    </label>
                     <label>
                       Disposition reference{" "}
                       <input

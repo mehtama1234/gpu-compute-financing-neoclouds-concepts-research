@@ -62,6 +62,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/radar/{key}/invoices": _ANALYST,
     "/api/v1/recovery/{key}/trigger": _OFFICER,
     "/api/v1/recovery/{key}/disposition": _OFFICER,
+    "/api/v1/recovery/{key}/verify-proceeds-receipt": _OFFICER,
     "/api/v1/recovery/{key}/approve-escrow": _OFFICER,
     "/api/v1/recovery/{deal_id}/vault": _OFFICER,
     "/api/v1/recovery/{key}/release/{vault_id}": _OFFICER,
@@ -320,6 +321,8 @@ def _resource_grant_requirement(path, method):
             return "deal", parts[3], "provision_vault"
         if len(parts) == 5 and parts[4] == "disposition" and method == "POST":
             return "recovery_case", parts[3], "record_disposition"
+        if len(parts) == 5 and parts[4] == "verify-proceeds-receipt" and method == "POST":
+            return "recovery_case", parts[3], "verify_proceeds_receipt"
         if len(parts) == 5 and parts[4] == "approve-escrow" and method == "POST":
             return "recovery_case", parts[3], "approve_escrow"
         if len(parts) == 5 and parts[4] == "advance-step" and method == "POST":
