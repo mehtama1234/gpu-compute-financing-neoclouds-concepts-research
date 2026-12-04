@@ -834,6 +834,32 @@ def verify(
     else:
         replay_audit_coverage = "PARTIAL_AUDIT_ATTRIBUTION"
 
+    draw_availability_claims = []
+    for draw in reviews.values():
+        evidence = draw.get("evidence", [])
+        synthetic_count = sum(item.get("synthetic", False) is True for item in evidence)
+        asserted_count = len(evidence) - synthetic_count
+        if not evidence:
+            status = "NO_SOURCE_EVIDENCE"
+        elif synthetic_count == len(evidence):
+            status = "SYNTHETIC_SCENARIO_ONLY"
+        elif synthetic_count:
+            status = "MIXED_SYNTHETIC_AND_OPERATOR_ASSERTED_UNVERIFIED"
+        else:
+            status = "OPERATOR_ASSERTED_UNVERIFIED"
+        draw_availability_claims.append({
+            "review_reference": draw["reference"],
+            "decision_date": draw["as_of"],
+            "status": status,
+            "synthetic_source_count": synthetic_count,
+            "operator_asserted_source_count": asserted_count,
+            "reported_available_on_dates": sorted({item["available_on"] for item in evidence}),
+            "scope": (
+                "POLICY_REPLAY_CHECKS_AVAILABLE_ON_NOT_AFTER_DECISION_DATE; "
+                "DOES_NOT_AUTHENTICATE_LENDER_RECEIPT_TIME"
+            ),
+        })
+
     return dict(
         facility=r["facility"]["name"],
         workspace_id=r.get("workspace_id"),
@@ -854,6 +880,7 @@ def verify(
         independent_replay_audit_interpretation=(
             "APPLICATION_AUDIT_RECORD; NOT A REVIEWER SIGNATURE"
         ),
+        draw_evidence_availability_claims=draw_availability_claims,
         statements=len(r["statements"]),
         statement_source_claims=[
             {

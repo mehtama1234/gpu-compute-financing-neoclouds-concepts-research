@@ -126,7 +126,7 @@ function Source({ doc }: { doc: Evidence }) {
         {kinds[doc.kind]} · {doc.rack} · {doc.order}
       </p>
       <p>
-        Issued {doc.issued_on} · Available {doc.available_on}
+        Issued {doc.issued_on} · Reported availability {doc.available_on} (unverified)
         {doc.recorded_by ? " · Recorded by " + doc.recorded_by : ""}
       </p>
       <pre>
@@ -242,7 +242,8 @@ function IndependentReplay({
       <p>
         Review each rack from the dated sources. Record your call, required
         actions, and supporting citations before the system compares your result.
-        A source not marked synthetic is not thereby verified.
+        A source not marked synthetic is not thereby verified. Availability dates
+        are operator-reported and are not authenticated by this application.
       </p>
       {packet.racks.map((rack) => {
         const documents = packet.evidence.filter((doc) => doc.rack === rack.rack);
@@ -307,7 +308,7 @@ function IndependentReplay({
                           });
                         }}
                       />{" "}
-                      {doc.title} · {doc.issuer} · {doc.issued_on} · available {doc.available_on}
+                      {doc.title} · {doc.issuer} · {doc.issued_on} · reported available {doc.available_on} (unverified)
                     </label>
                     <blockquote>{doc.excerpt}</blockquote>
                     <small>{doc.synthetic ? "Synthetic source" : "Unverified source"}</small>
@@ -678,7 +679,7 @@ export function DrawReview({
           <div className="row">
             {[
               ["issued_on", "Issued on"],
-              ["available_on", "Available to lender on"],
+              ["available_on", "Reported available to lender on"],
               [
                 "fact_date",
                 (
@@ -699,6 +700,9 @@ export function DrawReview({
               </label>
             ))}
           </div>
+          <small>
+            Enter the claimed availability date. The application does not authenticate when the lender received this source.
+          </small>
           <label>
             Source text
             <textarea required name="text" maxLength={60000} rows={4} />
