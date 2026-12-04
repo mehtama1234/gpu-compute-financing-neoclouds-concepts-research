@@ -105,8 +105,12 @@ Record the source for each measure and identify who calculated it. Do not combin
 | Field | Entry |
 |---|---|
 | Facility reference and decision deadline | |
+| Approved shadow scope and linked authorization-gate reference | |
+| Shadow start/end window and observation cutoff | |
+| Workflow, policy, and software version used | |
 | Decision owner | |
 | Independent reviewer | |
+| Shadow operator and escalation contact | |
 | Frozen evidence timestamp | |
 | Ordinary process recommendation and time | |
 | ComputeCredit OS recommendation and time | |
@@ -114,8 +118,10 @@ Record the source for each measure and identify who calculated it. Do not combin
 | Rack-level differences and resolution | |
 | Final lender decision | |
 | Evidence or integration friction | |
+| Pause/stop event, time, and accountable owner (if triggered) | |
+| Data/evidence disposition at shadow close under the approved retention plan | |
 
-The lender retains the credit decision and all required approvals. Record whether the system changed the decision, the evidence request, the exposure calculation, or only the time and documentation.
+The lender retains the credit decision and all required approvals. A shadow recommendation must not release funds, change a booking, send a borrower instruction, or trigger a servicing action. Before starting, name the operator authorized to pause the shadow and the escalation path for a material discrepancy, stale or missing input, unauthorized data, or unexpected system action. Preserve the trigger, time, and disposition for each pause. Record whether the system changed the decision, the evidence request, the exposure calculation, or only the time and documentation.
 
 ### Shadow servicing reconciliation
 
