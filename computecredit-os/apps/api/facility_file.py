@@ -33,6 +33,7 @@ from .reconciliation import statements
 from .radar import snapshot
 from .recovery import details
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/deals/{deal_id}/facility-files")
 
@@ -165,6 +166,8 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
     )
     s.add(row)
     await s.flush()
+    link_request_resource(s, request, action="seal_facility_file", resource_type="facility_file", resource_id=row.id)
+    link_request_resource(s, request, action="seal_facility_file", resource_type="deal", resource_id=deal_id)
     return {
         "id": row.id,
         "sha256": digest,
@@ -288,6 +291,8 @@ async def cosign(
     await save_cosignature(
         s, "facility_file", row.id, digest, body.role, len(stored_cosigns) + 1, cosig
     )
+    link_request_resource(s, request, action="cosign_facility_file", resource_type="facility_file", resource_id=row.id)
+    link_request_resource(s, request, action="cosign_facility_file", resource_type="deal", resource_id=deal_id)
     attestations = [*existing, cosig]
     distinct_roles = {
         a.get("signer_role") for a in attestations if a.get("signer_role")

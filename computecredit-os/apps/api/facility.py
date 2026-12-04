@@ -90,10 +90,14 @@ async def open_facility(
     if existing:
         previous = {"redraw_policy": "non_revolving", **existing.data}
         if all(previous[k] == v for k, v in data.items()):
+            link_request_resource(s, request, action="record_facility_opening", resource_type="facility_opening", resource_id=deal_id)
+            link_request_resource(s, request, action="record_facility_opening", resource_type="deal", resource_id=deal_id)
             return existing.data
         raise HTTPException(409, "The facility already has an opening position")
     data["recorded_by"] = identity(request)
     s.add(FacilityOpening(id=deal_id, data=data))
+    link_request_resource(s, request, action="record_facility_opening", resource_type="facility_opening", resource_id=deal_id)
+    link_request_resource(s, request, action="record_facility_opening", resource_type="deal", resource_id=deal_id)
     return data
 
 
@@ -230,6 +234,8 @@ async def authorize(
     actor = identity(request)
     if saved:
         if saved.data["instruction"] == command and saved.data["officer"] == actor:
+            link_request_resource(s, request, action="authorize_draw", resource_type="draw_authorization", resource_id=review_id)
+            link_request_resource(s, request, action="authorize_draw", resource_type="deal", resource_id=deal_id)
             return saved.data
         raise HTTPException(
             409, "This review already has a recorded decision. Reload to inspect it."
@@ -277,6 +283,8 @@ async def authorize(
         recorded_at=recorded_at.isoformat(),
     )
     s.add(DrawAuthorization(id=review_id, deal_id=deal_id, data=p))
+    link_request_resource(s, request, action="authorize_draw", resource_type="draw_authorization", resource_id=review_id)
+    link_request_resource(s, request, action="authorize_draw", resource_type="deal", resource_id=deal_id)
     return p
 
 
