@@ -84,8 +84,17 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
 
     dispositions = client.portal.call(prepare_dispositions)
     observation_ids = {"H100": [], "H200": []}
+    sale_evidence_artifacts = {}
     for participant_index, (disposition_id, sku_serials) in enumerate(dispositions):
         for sku, serials in sku_serials.items():
+            sale_record = (
+                f"synthetic sale receipt {participant_index} {sku}; not institutional evidence\n"
+            ).encode()
+            sale_digest = sha256(sale_record).hexdigest()
+            sale_path = tmp_path / f"sale-record-{participant_index}-{sku}.txt"
+            sale_path.write_bytes(sale_record)
+            if sku == "H100":
+                sale_evidence_artifacts[sale_digest] = sale_path
             observation_input = {
                 "disposition_id": disposition_id,
                 "sku": sku,
@@ -96,7 +105,7 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
                 "buyer_independent": True,
                 "share_permission": True,
                 "evidence_reference": f"sale-evidence-{participant_index}-{sku}",
-                "evidence_sha256": f"{participant_index:064x}",
+                "evidence_sha256": sale_digest,
                 "synthetic": synthetic,
             }
             if not synthetic:
@@ -228,15 +237,24 @@ def test_recovery_sale_observations_build_resale_print(client, monkeypatch, synt
             item["status"] == "PERMISSION_ARTIFACT_NOT_SUPPLIED"
             for item in verified_witness["permission_artifact_checks"]
         )
-        verified_with_permission = verify_recovery_witness(
+        assert all(
+            item["status"] == "SALE_EVIDENCE_NOT_SUPPLIED"
+            for item in verified_witness["sale_evidence_artifact_checks"]
+        )
+        verified_with_artifacts = verify_recovery_witness(
             bundle,
             witness,
             trusted_pubkeys=trusted,
             permission_artifacts={permission_digest: permission_path},
+            sale_artifacts=sale_evidence_artifacts,
         )
         assert all(
             item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
-            for item in verified_with_permission["permission_artifact_checks"]
+            for item in verified_with_artifacts["permission_artifact_checks"]
+        )
+        assert all(
+            item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for item in verified_with_artifacts["sale_evidence_artifact_checks"]
         )
         forged_witness = deepcopy(witness)
         forged_witness["reconciliation"]["observations"][0]["quantity"] += 1
