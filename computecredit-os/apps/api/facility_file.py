@@ -14,6 +14,8 @@ from .db import (
     Bom,
     Policy,
     DrawReview,
+    DrawReplayReview,
+    DrawReplaySession,
     DrawAuthorization,
     Case,
     FacilityFile,
@@ -83,6 +85,35 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
     for review in await records(DrawReview):
         d = await detail(deal_id, review.id, s)
         d["recorded_at"] = d["recorded_at"].isoformat()
+        replays = await s.scalars(
+            select(DrawReplayReview)
+            .where(DrawReplayReview.review_id == review.id)
+            .order_by(DrawReplayReview.created_at, DrawReplayReview.id)
+        )
+        d["independent_replays"] = []
+        for replay in replays:
+            session = (
+                await s.get(DrawReplaySession, replay.session_id)
+                if replay.session_id
+                else None
+            )
+            d["independent_replays"].append(
+                {
+                    "id": replay.id,
+                    "created_at": replay.created_at.isoformat(),
+                    "data": replay.data,
+                    "session": (
+                        {
+                            "id": session.id,
+                            "created_at": session.created_at.isoformat(),
+                            "started_at": session.started_at.isoformat(),
+                            "data": session.data,
+                        }
+                        if session
+                        else None
+                    ),
+                }
+            )
         draws.append(d)
     record = dict(
         format="computecredit-facility/1",

@@ -206,6 +206,84 @@ def replay_ledger(record, reviews):
     require(record["balances"] == totals(), "Facility balance differs")
 
 
+def verify_independent_replays(draw):
+    """Recompute each saved second-officer comparison from the frozen packet."""
+    seen = set()
+    rack_inputs = {line["rack"]: line for line in draw["racks"]}
+    evidence_by_rack = {}
+    for evidence in draw["evidence"]:
+        evidence_by_rack.setdefault(evidence.get("rack"), set()).add(evidence["id"])
+    for entry in draw.get("independent_replays", []):
+        data = entry.get("data") or {}
+        reviewer = data.get("reviewer")
+        require(
+            entry.get("id") and reviewer and reviewer != draw.get("prepared_by")
+            and reviewer not in seen and data.get("review_id") == draw["id"]
+            and data.get("original_packet_sha256") == draw["packet_sha256"],
+            "Independent replay identity or packet link differs",
+        )
+        seen.add(reviewer)
+        submitted = data.get("racks", [])
+        require(
+            len(submitted) == len(rack_inputs)
+            and {line.get("rack") for line in submitted} == set(rack_inputs),
+            "Independent replay rack coverage differs",
+        )
+        differences = []
+        for actual in submitted:
+            rack = actual["rack"]
+            original = rack_inputs[rack]
+            citations = set(actual.get("cited_evidence_ids", []))
+            valid_citations = evidence_by_rack.get(rack, set())
+            require(
+                citations.issubset(valid_citations)
+                and (not valid_citations or citations),
+                "Independent replay evidence citations differ",
+            )
+            if actual.get("call") != original["call"]:
+                differences.append((rack, "call"))
+            expected_actions = sorted(
+                check["name"] for check in original["checks"] if not check["passed"]
+            )
+            if sorted(actual.get("required_actions", [])) != expected_actions:
+                differences.append((rack, "required_actions"))
+        expected_fund = sum(
+            line["requested_cents"]
+            for line in rack_inputs.values()
+            if line["call"] == "FUND"
+        )
+        expected_total = sum(line["requested_cents"] for line in rack_inputs.values())
+        expected_hold = expected_total - expected_fund
+        if data.get("fund_cents") != expected_fund:
+            differences.append((None, "fund_cents"))
+        if data.get("hold_cents") != expected_hold:
+            differences.append((None, "hold_cents"))
+        stored_differences = {
+            (item.get("rack"), item.get("field"))
+            for item in data.get("differences", [])
+        }
+        require(
+            stored_differences == set(differences)
+            and data.get("matches_original") == (not differences),
+            "Independent replay comparison outcome differs",
+        )
+        session = entry.get("session")
+        if data.get("session_id"):
+            require(
+                session and session.get("id") == data["session_id"]
+                and session.get("data", {}).get("review_id") == draw["id"]
+                and session.get("data", {}).get("reviewer") == reviewer
+                and session.get("started_at") == data.get("session_started_at"),
+                "Independent replay session differs",
+            )
+        else:
+            require(
+                session is None and data.get("session_started_at") is None
+                and data.get("elapsed_seconds") is None,
+                "Unexpected independent replay session data",
+            )
+
+
 def verify(
     file,
     trusted_pubkeys=None,
@@ -305,6 +383,7 @@ def verify(
             ),
             "Rack decision differs",
         )
+        verify_independent_replays(d)
     replay_ledger(r, reviews)
     receipts = {e["reference"]: e for e in r["servicing"]}
     linked = set()
@@ -528,6 +607,15 @@ def verify(
         signer_authority_status="NOT_ESTABLISHED_BY_SIGNATURE",
         source_authenticity_status="NOT_VERIFIED_BY_THIS_TOOL",
         draws=len(reviews),
+        independent_replays=sum(
+            len(draw.get("independent_replays", [])) for draw in reviews.values()
+        ),
+        independent_replay_matches=sum(
+            1
+            for draw in reviews.values()
+            for replay in draw.get("independent_replays", [])
+            if replay.get("data", {}).get("matches_original") is True
+        ),
         statements=len(r["statements"]),
         statement_source_claims=[
             {
