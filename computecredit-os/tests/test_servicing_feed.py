@@ -192,13 +192,14 @@ def test_excluded_feed_rows_preserve_unverified_receipt_claims(tmp_path):
         source_path.read_bytes()
     ).hexdigest()
 
-    _, manifest = _convert(feed, source_path=source_path)
+    statement_csv, manifest = _convert(feed, source_path=source_path)
     ConversionManifest.model_validate(manifest)
 
     excluded = manifest["excluded_records"][0]
     assert excluded["transaction_reference"] == feed["records"][1]["transaction_reference"]
     assert excluded["receipt_status"] == "REPORTED_UNVERIFIED"
     assert excluded["receipt_evidence"]["evidence_reference"] == "SYNTHETIC-CASH-RECEIPT-001"
+    assert feed["records"][1]["transaction_reference"] not in statement_csv
     binding = statement_provenance_binding(
         {"reference": "TEST-STATEMENT-001", "conversion_manifest": manifest}
     )
@@ -207,6 +208,8 @@ def test_excluded_feed_rows_preserve_unverified_receipt_claims(tmp_path):
         [{"reference": "TEST-STATEMENT-001", "conversion_manifest": manifest}]
     )[0]
     assert receipt_check["row_disposition"] == "excluded"
+    assert receipt_check["source_status"] == "pending"
+    assert receipt_check["evidence_classification"] == "SYNTHETIC_SCENARIO"
 
 
 def test_offline_verifier_rejects_unreferenced_or_changed_servicing_receipt(tmp_path):

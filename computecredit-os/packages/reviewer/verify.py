@@ -137,6 +137,7 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
                 "statement_reference": statement["reference"],
                 "transaction_reference": record.get("transaction_reference"),
                 "evidence_reference": evidence.get("evidence_reference"),
+                "source_status": record.get("source_status"),
                 "row_disposition": row_disposition,
                 "evidence_classification": (
                     (statement.get("conversion_manifest") or {}).get(
