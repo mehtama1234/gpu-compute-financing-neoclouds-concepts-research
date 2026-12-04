@@ -502,8 +502,14 @@ async def record_independent_review(
         "original_packet_sha256": row.data["packet_sha256"],
     }
     record_id = stable_id(DrawReplayReview, deal_id, data)
-    s.add(
-        DrawReplayReview(
+    dialect = (
+        postgresql
+        if s.get_bind().dialect.name == "postgresql"
+        else sqlite
+    )
+    inserted_id = await s.scalar(
+        dialect.insert(DrawReplayReview)
+        .values(
             id=record_id,
             deal_id=deal_id,
             review_id=review_id,
@@ -512,8 +518,11 @@ async def record_independent_review(
             data=data,
             created_at=utc(),
         )
+        .on_conflict_do_nothing(index_elements=["review_id", "reviewer"])
+        .returning(DrawReplayReview.id)
     )
-    await s.flush()
+    if inserted_id is None:
+        raise HTTPException(409, "This reviewer has already submitted a replay")
     link_request_resource(
         s,
         request,
