@@ -59,7 +59,7 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
-def verify_source_rows(path, records):
+def verify_source_rows(path, records, *, require_exact=True):
     """Bind mapped feed rows to canonical CSV records in the supplied snapshot."""
     if not isinstance(records, list) or any(not isinstance(record, dict) for record in records):
         raise ValueError("Feed records must be objects before source rows can be verified")
@@ -87,13 +87,21 @@ def verify_source_rows(path, records):
     references = [record.get("source_record_reference") for record in records]
     if any(not isinstance(reference, str) for reference in references):
         raise ValueError("Feed records must identify their source records")
-    if set(source_rows) != set(references):
+    if (require_exact and set(source_rows) != set(references)) or not set(references) <= set(source_rows):
         raise ValueError("Feed source record references do not match the source snapshot")
     for record in records:
         reference = record["source_record_reference"]
         source_row, row_digest = source_rows[reference]
         for column in SOURCE_COLUMNS:
-            if str(record.get(column)) != source_row[column]:
+            record_value = str(record.get(column))
+            source_value = source_row[column]
+            if column in {"effective_at", "received_at"}:
+                try:
+                    record_value = datetime.fromisoformat(record_value.replace("Z", "+00:00")).isoformat()
+                    source_value = datetime.fromisoformat(source_value.replace("Z", "+00:00")).isoformat()
+                except ValueError as exc:
+                    raise ValueError(f"Invalid timestamp for source record {reference}") from exc
+            if record_value != source_value:
                 raise ValueError(f"Feed field {column} does not match source record {reference}")
         if record.get("source_record_sha256") != row_digest:
             raise ValueError(f"Feed source_record_sha256 does not match source record {reference}")

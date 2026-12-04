@@ -1,8 +1,9 @@
 """Verify a downloaded facility record with python -m packages.reviewer.verify FILE."""
 
 import hashlib
+import argparse
 import json
-import sys
+import re
 from datetime import date, datetime, timezone
 from uuid import uuid5, NAMESPACE_URL
 from pathlib import Path
@@ -16,6 +17,9 @@ from apps.api.reconciliation import (
 )
 from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
+from packages.servicing.convert_feed import file_sha256, verify_source_rows
+
+SOURCE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def require(ok, message):
@@ -410,6 +414,7 @@ def verify(
     trusted_pubkeys=None,
     require_quorum=False,
     required_roles=None,
+    servicing_source_snapshots=None,
 ):
     r = file["record"]
     require(
@@ -508,6 +513,17 @@ def verify(
     replay_ledger(r, reviews)
     receipts = {e["reference"]: e for e in r["servicing"]}
     linked = set()
+    source_snapshot_checks = []
+    supplied_snapshots = servicing_source_snapshots or {}
+    known_snapshot_digests = {
+        (statement.get("conversion_manifest") or {}).get("source_snapshot_sha256")
+        for statement in r["statements"]
+        if statement.get("conversion_manifest")
+    }
+    require(
+        set(supplied_snapshots) <= known_snapshot_digests,
+        "A supplied servicing source snapshot is not referenced by this facility file",
+    )
     for s in r["statements"]:
         require(
             hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
@@ -542,6 +558,29 @@ def verify(
                 == "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
                 "Statement conversion manifest binding differs",
             )
+            snapshot_digest = manifest_data["source_snapshot_sha256"]
+            if snapshot_digest in supplied_snapshots:
+                snapshot_path = supplied_snapshots[snapshot_digest]
+                require(
+                    file_sha256(snapshot_path) == snapshot_digest,
+                    "Servicing source snapshot digest differs",
+                )
+                verify_source_rows(
+                    snapshot_path,
+                    manifest_data["included_records"],
+                    require_exact=False,
+                )
+                source_snapshot_checks.append({
+                    "reference": s["reference"],
+                    "status": "SNAPSHOT_AND_INCLUDED_ROWS_MATCHED",
+                    "scope": "EXCLUDED_ROWS_SOURCE_LINKAGE_AND_SOURCE_AUTHORITY_NOT_VERIFIED",
+                })
+            else:
+                source_snapshot_checks.append({
+                    "reference": s["reference"],
+                    "status": "SOURCE_SNAPSHOT_NOT_SUPPLIED",
+                    "scope": "DECLARED_SNAPSHOT_DIGEST_ONLY",
+                })
         postings = statement_postings(
             r["servicing"], s["period_start"], s["period_end"], s["through_sequence"]
         )
@@ -798,6 +837,7 @@ def verify(
         statement_provenance_bindings=[
             statement_provenance_binding(statement) for statement in r["statements"]
         ],
+        statement_source_snapshot_checks=source_snapshot_checks,
         statement_evidence_statuses=sorted(
             {
                 line["disposition"].get(
@@ -833,8 +873,30 @@ def verify(
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file", type=Path)
+    parser.add_argument(
+        "--servicing-source",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply an original servicing source CSV for offline digest and included-row verification; repeat as needed.",
+    )
+    args = parser.parse_args()
+    snapshots = {}
+    for value in args.servicing_source:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--servicing-source must use SHA256=PATH")
+        if digest in snapshots:
+            parser.error("Each servicing source digest may be supplied only once")
+        snapshots[digest] = Path(path)
     print(
         json.dumps(
-            verify(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))), indent=2
+            verify(
+                json.loads(args.file.read_text(encoding="utf-8")),
+                servicing_source_snapshots=snapshots,
+            ),
+            indent=2,
         )
     )
