@@ -24,6 +24,11 @@ WORKSPACE_ROLES = {
     "trustee",
     "admin",
 }
+WORKSPACE_RESOURCE_ACTIONS = {
+    "deal": frozenset({"list_facility_files", "seal_facility_file"}),
+    "facility_file": frozenset({"read", "cosign"}),
+    "abs_pool": frozenset({"export", "cosign"}),
+}
 
 
 def _production_assertion_keys():
@@ -136,8 +141,48 @@ def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
         raise HTTPException(401, "A valid custodian assertion is required") from None
 
 
-def verified_workspace_identity(assertion: str) -> tuple[str, str]:
-    """Verify an MFA-backed, short-lived identity-gateway workspace assertion."""
+def _workspace_resource_grants(value):
+    if value is None:
+        return frozenset()
+    if not isinstance(value, list) or len(value) > 1000:
+        raise ValueError("Invalid workspace resource grants")
+    grants = set()
+    for grant in value:
+        if not isinstance(grant, dict) or set(grant) != {
+            "resource_type",
+            "resource_id",
+            "actions",
+        }:
+            raise ValueError("Invalid workspace resource grant")
+        resource_type = grant["resource_type"]
+        resource_id = grant["resource_id"]
+        actions = grant["actions"]
+        if (
+            not isinstance(resource_type, str)
+            or resource_type not in WORKSPACE_RESOURCE_ACTIONS
+            or not isinstance(resource_id, str)
+            or not resource_id.strip()
+            or resource_id != resource_id.strip()
+            or len(resource_id) > 128
+            or not isinstance(actions, list)
+            or not actions
+            or len(actions) > len(WORKSPACE_RESOURCE_ACTIONS[resource_type])
+            or any(
+                not isinstance(action, str)
+                or action not in WORKSPACE_RESOURCE_ACTIONS[resource_type]
+                for action in actions
+            )
+            or len(set(actions)) != len(actions)
+        ):
+            raise ValueError("Invalid workspace resource grant")
+        grants.update((resource_type, resource_id, action) for action in actions)
+    return frozenset(grants)
+
+
+def verified_workspace_identity_context(
+    assertion: str,
+) -> tuple[str, str, frozenset[tuple[str, str, str]]]:
+    """Verify an MFA-backed workspace assertion and its exact resource grants."""
     try:
         if len(assertion) > 8192:
             raise ValueError("Assertion is too large")
@@ -203,9 +248,16 @@ def verified_workspace_identity(assertion: str) -> tuple[str, str]:
             or "mfa" not in amr
         ):
             raise ValueError("Invalid workspace assertion claims")
-        return subject.strip(), role
+        grants = _workspace_resource_grants(claims.get("resource_grants"))
+        return subject.strip(), role, grants
     except (InvalidSignature, KeyError, TypeError, ValueError, json.JSONDecodeError):
         raise HTTPException(401, "A valid workspace assertion is required") from None
+
+
+def verified_workspace_identity(assertion: str) -> tuple[str, str]:
+    """Compatibility helper for callers needing only principal and role."""
+    subject, role, _ = verified_workspace_identity_context(assertion)
+    return subject, role
 
 
 async def custodian(

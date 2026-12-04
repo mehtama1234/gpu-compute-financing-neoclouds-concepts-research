@@ -53,6 +53,23 @@ def _claims(role="officer", **overrides):
         "iat": now,
         "exp": now + 300,
         "jti": secrets.token_urlsafe(20),
+        "resource_grants": [
+            {
+                "resource_type": "deal",
+                "resource_id": "test",
+                "actions": ["list_facility_files", "seal_facility_file"],
+            },
+            {
+                "resource_type": "facility_file",
+                "resource_id": "file-1",
+                "actions": ["read", "cosign"],
+            },
+            {
+                "resource_type": "abs_pool",
+                "resource_id": "test",
+                "actions": ["export", "cosign"],
+            },
+        ],
     }
     claims.update(overrides)
     return claims
@@ -154,6 +171,24 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     def signed_export():
         return {"ok": True}
 
+    @app.get("/api/v1/deals/test/facility-files/file-1")
+    def facility_file():
+        return {"ok": True}
+
+    @app.get("/api/v1/deals/test/facility-files")
+    def facility_files():
+        return []
+
+    @app.post("/api/v1/deals/test/facility-files/file-1/cosign")
+    def facility_file_cosign():
+        return {"ok": True}
+
+    @app.post(
+        "/api/v1/portfolio/abs-pools/test/remittances/investor-package/cosign"
+    )
+    def investor_package_cosign():
+        return {"ok": True}
+
     @app.post("/api/v1/deals/test/statements")
     @app.post("/api/v1/deals/test/statements/id/disposition")
     @app.post("/api/v1/deals/test/draws/review/hold-plan")
@@ -233,6 +268,67 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "/api/v1/portfolio/abs-pools/test/remittances/investor-package",
                 headers={"X-Workspace-Assertion": assertion},
             ).status_code == abs_package_expected
+        specialist = _workspace_assertion(
+            private_key, _claims("collateral_agent")
+        )
+        trustee = _workspace_assertion(private_key, _claims("trustee"))
+        settlement = assertions["settlement"]
+        grantless_settlement = _workspace_assertion(
+            private_key, _claims("settlement", resource_grants=[])
+        )
+        assert client.get(
+            "/api/v1/deals/test/facility-files",
+            headers={"X-Workspace-Assertion": specialist},
+        ).status_code == 200
+        assert client.get(
+            "/api/v1/deals/test/facility-files",
+            headers={
+                "X-Workspace-Assertion": _workspace_assertion(
+                    private_key,
+                    _claims("collateral_agent", resource_grants=[]),
+                )
+            },
+        ).status_code == 403
+        assert client.get(
+            "/api/v1/deals/test/facility-files/file-1",
+            headers={"X-Workspace-Assertion": specialist},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/deals/test/facility-files/file-1/cosign",
+            headers={"X-Workspace-Assertion": specialist},
+        ).status_code == 200
+        assert client.get(
+            "/api/v1/deals/test/facility-files/file-2",
+            headers={"X-Workspace-Assertion": specialist},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/deals/test/facility-files/file-1/cosign",
+            headers={"X-Workspace-Assertion": _workspace_assertion(
+                private_key,
+                _claims(
+                    "collateral_agent",
+                    resource_grants=[
+                        {
+                            "resource_type": "facility_file",
+                            "resource_id": "file-2",
+                            "actions": ["cosign"],
+                        }
+                    ],
+                ),
+            )},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/portfolio/abs-pools/test/remittances/investor-package/cosign",
+            headers={"X-Workspace-Assertion": trustee},
+        ).status_code == 200
+        assert client.get(
+            "/api/v1/portfolio/abs-pools/test/remittances/investor-package",
+            headers={"X-Workspace-Assertion": grantless_settlement},
+        ).status_code == 403
+        assert client.get(
+            "/api/v1/portfolio/abs-pools/other/remittances/investor-package",
+            headers={"X-Workspace-Assertion": settlement},
+        ).status_code == 403
         with client.websocket_connect(
             "/stream",
             subprotocols=["computecredit", "credit." + assertions["analyst"]],
@@ -586,6 +682,25 @@ def test_production_api_fails_closed_when_access_attempt_cannot_be_recorded(
         {"exp": int(time.time()) + 3601},
         {"iat": int(time.time()) + 60},
         {"sub": " "},
+        {"resource_grants": "all"},
+        {
+            "resource_grants": [
+                {
+                    "resource_type": "deal",
+                    "resource_id": "deal-1",
+                    "actions": ["read"],
+                }
+            ]
+        },
+        {
+            "resource_grants": [
+                {
+                    "resource_type": "facility_file",
+                    "resource_id": "file-1",
+                    "actions": ["admin"],
+                }
+            ]
+        },
     ],
 )
 def test_workspace_assertion_rejects_invalid_claims(monkeypatch, overrides):

@@ -6,7 +6,10 @@ from uuid import uuid4
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
 from ..db import AccessAuditAttempt, AccessAuditEvent, Session
-from .kms_escrow import validate_custodian_auth_config, verified_workspace_identity
+from .kms_escrow import (
+    validate_custodian_auth_config,
+    verified_workspace_identity_context,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -166,6 +169,59 @@ def _resource_template(path, scope):
     return next(iter(templates))[:256] if len(templates) == 1 else "UNMATCHED"
 
 
+def _resource_grant_requirement(path, method):
+    parts = path.strip("/").split("/")
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "facility-files"
+        and method in {"GET", "HEAD"}
+    ):
+        return "deal", parts[3], "list_facility_files"
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "facility-files"
+        and method == "POST"
+    ):
+        return "deal", parts[3], "seal_facility_file"
+    if (
+        len(parts) == 7
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "facility-files"
+        and parts[6] == "cosign"
+        and method == "POST"
+    ):
+        return "facility_file", parts[5], "cosign"
+    if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "facility-files"
+        and method in {"GET", "HEAD"}
+    ):
+        return "facility_file", parts[5], "read"
+    if (
+        len(parts) == 8
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5:7] == ["remittances", "investor-package"]
+        and parts[7] == "cosign"
+        and method == "POST"
+    ):
+        return "abs_pool", parts[4], "cosign"
+    if (
+        len(parts) == 7
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5:7] == ["remittances", "investor-package"]
+        and method in {"GET", "HEAD"}
+    ):
+        return "abs_pool", parts[4], "export"
+    return None
+
+
+def resource_grant_allows(grants, resource_type, resource_id, action):
+    return (resource_type, resource_id, action) in grants
+
+
 class WorkspaceAccess:
     def __init__(self, app):
         self.app = app
@@ -190,10 +246,12 @@ class WorkspaceAccess:
                 (p[7:] for p in tokens if p.startswith("credit.")), ""
             )
         try:
-            actor, role = verified_workspace_identity(assertion)
+            actor, role, resource_grants = verified_workspace_identity_context(
+                assertion
+            )
             status = 200
         except HTTPException as exc:
-            actor, role = None, None
+            actor, role, resource_grants = None, None, frozenset()
             status = exc.status_code
         method = scope.get("method")
         if role and method in _WRITE_METHODS:
@@ -225,6 +283,15 @@ class WorkspaceAccess:
             allowed = roles_for_websocket(scope["path"])
             if allowed is None or role not in allowed:
                 status = 403
+        resource_requirement = _resource_grant_requirement(
+            scope["path"], method
+        )
+        if (
+            status == 200
+            and resource_requirement is not None
+            and not resource_grant_allows(resource_grants, *resource_requirement)
+        ):
+            status = 403
         state = scope.setdefault("state", {})
         request_id = str(uuid4())
         state["request_id"] = request_id
@@ -233,6 +300,7 @@ class WorkspaceAccess:
             state["actor"] = actor
             state["role"] = role
             state["workspace_id"] = workspace_id
+            state["resource_grants"] = resource_grants
 
         response_status = None
         socket_close_code = None
