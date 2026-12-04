@@ -161,7 +161,7 @@ The pilot still needs real lender statements, consent to retain outcomes, a seco
 
 ### Bundle a synthetic lifecycle dossier
 
-For an internal walkthrough, save the downloaded sealed facility file, ABS investor package and signed oracle bundle as JSON. Use Aster's sealed file and an ABS package containing that facility; the oracle bundle must use a SKU present in the facility collateral. Include the synthetic statement exception and its linked recovery case in the sealed file.
+For an internal walkthrough, save the downloaded sealed facility file, ABS investor package and signed oracle bundle as JSON. Use Aster's sealed file and an ABS package containing that facility; the oracle bundle must use a SKU present in the facility collateral. Re-import any statement that lacks a conversion manifest from a synthetic conversion fixture before sealing: every statement in the sealed file must carry a manifest classified `SYNTHETIC_SCENARIO`, while unclassified uploads and partner-authorized feeds are rejected. Include the synthetic statement exception and its linked recovery case in the sealed file.
 
 ```sh
 python -m packages.reviewer.lifecycle_dossier create \
@@ -173,7 +173,7 @@ python -m packages.reviewer.lifecycle_dossier create \
 python -m packages.reviewer.lifecycle_dossier verify aster-synthetic-lifecycle.zip
 ```
 
-Repeat `--facility-file` for every facility in the ABS pool and `--oracle-bundle` for each synthetic family/SKU print. The builder rejects production-workspace facility files, non-synthetic draw evidence, missing servicing/exception/recovery links, missing or duplicate ABS member facility IDs, members without an included facility file, contribution amounts that differ from each included facility's opening commitment (or principal when no opening exists), ABS cash collections, non-synthetic oracle ticks, unsupported oracle families, and oracle SKUs absent from the included collateral. It verifies each component with its existing offline verifier and records the cross-component links in an unsigned envelope. `--trusted-public-keys PATH` can be supplied to both commands to check signatures against an independently obtained trust set. Without that trust set, cryptographic integrity does not establish signer trust. The dossier cannot authenticate source documents, settlement cash, permission rights, or institution use; it is only a local synthetic rehearsal.
+Repeat `--facility-file` for every facility in the ABS pool and `--oracle-bundle` for each synthetic family/SKU print. The builder rejects production-workspace facility files, non-synthetic draw evidence, statements without an explicitly synthetic conversion manifest, missing servicing/exception/recovery links, missing or duplicate ABS member facility IDs, members without an included facility file, contribution amounts that differ from each included facility's opening commitment (or principal when no opening exists), ABS cash collections, non-synthetic oracle ticks, unsupported oracle families, and oracle SKUs absent from the included collateral. It verifies each component with its existing offline verifier and records the cross-component links in an unsigned envelope. `--trusted-public-keys PATH` can be supplied to both commands to check signatures against an independently obtained trust set. Without that trust set, cryptographic integrity does not establish signer trust. The dossier cannot authenticate source documents, settlement cash, permission rights, or institution use; it is only a local synthetic rehearsal.
 
 ### Conflicting source claims
 

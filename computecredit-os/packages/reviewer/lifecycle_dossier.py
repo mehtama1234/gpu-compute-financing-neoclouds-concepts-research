@@ -151,6 +151,14 @@ def _analyze(
             raise ValueError(
                 "Facility file must link servicing postings to a statement exception"
             )
+        statement_bindings = report.get("statement_provenance_bindings", [])
+        if not statement_bindings or any(
+            binding.get("evidence_classification") != "SYNTHETIC_SCENARIO"
+            for binding in statement_bindings
+        ):
+            raise ValueError(
+                "Every statement must have a conversion manifest classified as synthetic"
+            )
         recovery_cases = record.get("recovery", [])
         linked_cases = [
             case
