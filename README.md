@@ -11,9 +11,11 @@ A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing 
 
 ---
 
-## 8 Thematic Pillars, Fundamental Limits & Verification Labs
+## 8 Thematic Pillars, Fundamental Limits & Scenario Labs
 
-| # | Theme Slug | Fundamental Limit | MML Brief (Validated) | Zero-GPU Lab (`labs/`) |
+The lab figures below are deterministic outputs from stated illustrative assumptions. They are not observed loan terms, customer savings, realized recovery rates, current market prices, or forecasts. Source-backed historical facts are described in the linked research briefs and retain their own scope and limitations.
+
+| # | Theme Slug | Fundamental Limit | MML Brief (Schema-validated draft) | Zero-GPU Lab (scenario output) |
 |---|---|---|---|---|
 | 1 | `spv-debt-stack-and-offtake-underwriting` | `incentive_or_proxy_gap` | [Brief](mml/spv-debt-stack-and-offtake-underwriting.md) | [`lab01_spv_debt_stack.py`](labs/lab01_spv_debt_stack.py) — 625 bps spread compression; DSCR drops `1.29x -> 0.58x` on cancellation |
 | 2 | `gpu-depreciation-and-residual-value-risk` | `boundary_constraint` | [Brief](mml/gpu-depreciation-and-residual-value-risk.md) | [`lab02_gpu_depreciation_ltv.py`](labs/lab02_gpu_depreciation_ltv.py) — 70% LTV climbs to `93.5%` mid-life LTV ($1.99M book vs market gap) |
