@@ -441,6 +441,16 @@ async def record_independent_review(
     )
     expected_total = sum(item["requested_cents"] for item in expected.values())
     expected_hold = expected_total - expected_fund
+    replay_fund = sum(
+        expected[rack]["requested_cents"]
+        for rack, item in submitted.items()
+        if item["call"] == "FUND"
+    )
+    replay_hold = expected_total - replay_fund
+    if body.fund_cents != replay_fund or body.hold_cents != replay_hold:
+        raise HTTPException(
+            422, "Exposure totals must match the independent rack calls"
+        )
     expected_actions = {
         rack: sorted(
             check["name"] for check in item["checks"] if not check["passed"]
@@ -453,9 +463,9 @@ async def record_independent_review(
             differences.append({"rack": rack, "field": "call"})
         if sorted(actual["required_actions"]) != expected_actions[rack]:
             differences.append({"rack": rack, "field": "required_actions"})
-    if body.fund_cents != expected_fund:
+    if replay_fund != expected_fund:
         differences.append({"field": "fund_cents"})
-    if body.hold_cents != expected_hold:
+    if replay_hold != expected_hold:
         differences.append({"field": "hold_cents"})
 
     submitted_at = utc()
@@ -485,8 +495,8 @@ async def record_independent_review(
         ),
         "completed_before_deadline": completed_before_deadline,
         "racks": [submitted[rack] for rack in expected],
-        "fund_cents": body.fund_cents,
-        "hold_cents": body.hold_cents,
+        "fund_cents": replay_fund,
+        "hold_cents": replay_hold,
         "matches_original": not differences,
         "differences": differences,
         "original_packet_sha256": row.data["packet_sha256"],

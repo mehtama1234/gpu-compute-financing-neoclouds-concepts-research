@@ -277,6 +277,8 @@ def verify_independent_replays(draw, workspace_id=None):
         for actual in submitted:
             rack = actual["rack"]
             original = rack_inputs[rack]
+            require(actual.get("call") in {"FUND", "HOLD"},
+                    "Independent replay contains an invalid rack call")
             citations = set(actual.get("cited_evidence_ids", []))
             valid_citations = evidence_by_rack.get(rack, set())
             require(
@@ -291,16 +293,27 @@ def verify_independent_replays(draw, workspace_id=None):
             )
             if sorted(actual.get("required_actions", [])) != expected_actions:
                 differences.append((rack, "required_actions"))
-        expected_fund = sum(
+        original_fund = sum(
             line["requested_cents"]
             for line in rack_inputs.values()
             if line["call"] == "FUND"
         )
         expected_total = sum(line["requested_cents"] for line in rack_inputs.values())
-        expected_hold = expected_total - expected_fund
-        if data.get("fund_cents") != expected_fund:
+        original_hold = expected_total - original_fund
+        replay_fund = sum(
+            rack_inputs[line["rack"]]["requested_cents"]
+            for line in submitted
+            if line.get("call") == "FUND"
+        )
+        replay_hold = expected_total - replay_fund
+        require(
+            data.get("fund_cents") == replay_fund
+            and data.get("hold_cents") == replay_hold,
+            "Independent replay exposure does not match its rack calls",
+        )
+        if replay_fund != original_fund:
             differences.append((None, "fund_cents"))
-        if data.get("hold_cents") != expected_hold:
+        if replay_hold != original_hold:
             differences.append((None, "hold_cents"))
         stored_differences = {
             (item.get("rack"), item.get("field"))
