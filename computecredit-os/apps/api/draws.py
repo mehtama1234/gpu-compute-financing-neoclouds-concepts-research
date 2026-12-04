@@ -118,6 +118,13 @@ async def add_evidence(
         resource_type="draw_evidence",
         resource_id=saved["id"],
     )
+    link_request_resource(
+        s,
+        request,
+        action="record_draw_evidence",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
     return saved
 
 
@@ -137,6 +144,13 @@ async def create(
         action="create",
         resource_type="draw_review",
         resource_id=saved["id"],
+    )
+    link_request_resource(
+        s,
+        request,
+        action="create_draw_review",
+        resource_type="deal",
+        resource_id=deal_id,
     )
     return saved
 

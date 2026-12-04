@@ -326,6 +326,13 @@ async def post_servicing(
         resource_type="servicing_posting",
         resource_id=f"{deal_id}:{body.reference}",
     )
+    link_request_resource(
+        s,
+        request,
+        action=f"servicing_{body.action}",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
     return receipt
 
 

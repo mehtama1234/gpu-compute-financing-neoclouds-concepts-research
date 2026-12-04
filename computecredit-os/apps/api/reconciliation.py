@@ -28,6 +28,7 @@ from .facility import lock_deal, identity, servicing_state, append_posting
 from .servicing import Posting
 from .recovery import Trigger, trigger
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/deals/{deal_id}")
 HEADERS = ["reference", "rack", "action", "amount_cents"]
@@ -194,6 +195,20 @@ async def ingest(
     )
     if existing:
         if all(existing.data[k] == v for k, v in values.items()):
+            link_request_resource(
+                s,
+                request,
+                action="import_statement",
+                resource_type="facility_statement",
+                resource_id=existing.id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action="import_statement",
+                resource_type="deal",
+                resource_id=deal_id,
+            )
             return {"id": existing.id}
         raise HTTPException(409, "Use a distinct reference for a revised statement")
     ext = parse_statement(body.csv_text)
@@ -224,6 +239,20 @@ async def ingest(
     )
     s.add(doc)
     await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="import_statement",
+        resource_type="facility_statement",
+        resource_id=doc.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="import_statement",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
     return {"id": doc.id}
 
 
@@ -277,6 +306,35 @@ async def dispose(
             all(existing.data[k] == v for k, v in command.items())
             and existing.data["officer"] == actor
         ):
+            link_request_resource(
+                s,
+                request,
+                action=f"disposition_{body.outcome}",
+                resource_type="statement_disposition",
+                resource_id=existing.id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action=f"disposition_{body.outcome}",
+                resource_type="facility_statement",
+                resource_id=statement_id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action=f"disposition_{body.outcome}",
+                resource_type="deal",
+                resource_id=deal_id,
+            )
+            if existing.data.get("case_id"):
+                link_request_resource(
+                    s,
+                    request,
+                    action="escalate_recovery",
+                    resource_type="recovery_case",
+                    resource_id=existing.data["case_id"],
+                )
             return existing.data
         raise HTTPException(409, "This exception already has a disposition")
     data = dict(
@@ -330,6 +388,13 @@ async def dispose(
         receipt = await append_posting(
             s, deal_id, original["review_id"], posting, actor, state, correction=link
         )
+        link_request_resource(
+            s,
+            request,
+            action="reconciliation_repay",
+            resource_type="servicing_posting",
+            resource_id=f"{deal_id}:{receipt['reference']}",
+        )
         data.update(
             receipt_reference=receipt["reference"],
             receipt_sequence=receipt["sequence"],
@@ -337,7 +402,9 @@ async def dispose(
             available_after_cents=receipt["facility_after"]["available_cents"],
         )
     if body.trigger:
-        opened = await trigger(deal_id, Trigger(trigger=body.trigger), s)
+        opened = await trigger(
+            deal_id, Trigger(trigger=body.trigger), request=request, s=s
+        )
         data["case_id"] = opened["case_id"]
         case = await s.get(Case, data["case_id"])
         assets = await s.scalars(
@@ -375,4 +442,33 @@ async def dispose(
             data=data,
         )
     )
+    link_request_resource(
+        s,
+        request,
+        action=f"disposition_{body.outcome}",
+        resource_type="statement_disposition",
+        resource_id=key,
+    )
+    link_request_resource(
+        s,
+        request,
+        action=f"disposition_{body.outcome}",
+        resource_type="facility_statement",
+        resource_id=statement_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action=f"disposition_{body.outcome}",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    if data["case_id"]:
+        link_request_resource(
+            s,
+            request,
+            action="escalate_recovery",
+            resource_type="recovery_case",
+            resource_id=data["case_id"],
+        )
     return data

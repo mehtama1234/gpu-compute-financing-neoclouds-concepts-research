@@ -2,7 +2,7 @@ from datetime import timedelta, timezone
 import os
 from typing import Literal
 import boto3
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from .schema import RequestModel
 from pydantic import Field, SecretStr, StrictBool
 from sqlalchemy import select, update
@@ -27,6 +27,7 @@ from .deals import find
 from .security.kms_escrow import custodian, seal, unseal
 from .security.bis_screening import Screening, decision
 from .security.screening_list import check_name
+from .security.audit import link_request_resource
 from .notices import disposition_notice
 from .db import utc
 from starlette.concurrency import run_in_threadpool
@@ -69,13 +70,32 @@ class Disposition(RequestModel):
 
 
 @router.post("/{key}/trigger", status_code=201)
-async def trigger(key: str, b: Trigger, s: AsyncSession = Depends(db)):
+async def trigger(
+    key: str,
+    b: Trigger,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
     deal = await find(s, Deal, key)
     case = Case(deal_id=key, trigger=b.trigger, data={})
     s.add(case)
     await s.flush()
     deal.data = {**deal.data, "case_id": case.id}
     s.add(Event(case_id=case.id, data={"action": "opened", "trigger": b.trigger}))
+    link_request_resource(
+        s,
+        request,
+        action="open_recovery",
+        resource_type="deal",
+        resource_id=key,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="trigger",
+        resource_type="recovery_case",
+        resource_id=case.id,
+    )
     return {"case_id": case.id}
 
 
@@ -111,6 +131,7 @@ async def details(key: str, s: AsyncSession = Depends(db)):
 async def record_disposition(
     key: str,
     body: Disposition,
+    request: Request,
     actor: str = Depends(custodian),
     s: AsyncSession = Depends(db),
 ):
@@ -137,6 +158,20 @@ async def record_disposition(
             key: value for key, value in command.items() if key != "synthetic"
         }
         if existing.data.get("command") in (command, legacy_command):
+            link_request_resource(
+                s,
+                request,
+                action="record_disposition",
+                resource_type="recovery_disposition",
+                resource_id=existing.id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action="record_recovery_disposition",
+                resource_type="deal",
+                resource_id=c.deal_id,
+            )
             return existing.data
         raise HTTPException(409, "This recovery disposition is already fixed")
     opening = await s.get(FacilityOpening, c.deal_id)
@@ -195,12 +230,36 @@ async def record_disposition(
             },
         )
     )
+    link_request_resource(
+        s,
+        request,
+        action="record_disposition",
+        resource_type="recovery_disposition",
+        resource_id=row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="close_recovery",
+        resource_type="recovery_case",
+        resource_id=key,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_recovery_disposition",
+        resource_type="deal",
+        resource_id=c.deal_id,
+    )
     return data
 
 
 @router.post("/{key}/approve-escrow")
 async def approve(
-    key: str, actor: str = Depends(custodian), s: AsyncSession = Depends(db)
+    key: str,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
 ):
     c = await find(s, Case, key)
     if c.step != 1:
@@ -210,6 +269,20 @@ async def approve(
         await s.flush()
     except IntegrityError as exc:
         raise HTTPException(409, "Custodian already approved") from exc
+    link_request_resource(
+        s,
+        request,
+        action="approve_escrow",
+        resource_type="recovery_case",
+        resource_id=key,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="approve_escrow",
+        resource_type="deal",
+        resource_id=c.deal_id,
+    )
     return {"approved_by": actor}
 
 
@@ -228,6 +301,7 @@ def kms():
 async def provision(
     deal_id: str,
     b: Credentials,
+    request: Request,
     actor: str = Depends(custodian),
     s: AsyncSession = Depends(db),
 ):
@@ -246,6 +320,20 @@ async def provision(
     )
     s.add(v)
     await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="provision_vault",
+        resource_type="recovery_vault",
+        resource_id=v.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="provision_vault",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
     return {"vault_id": v.id}
 
 
@@ -253,6 +341,7 @@ async def provision(
 async def release(
     key: str,
     vault_id: str,
+    request: Request,
     actor: str = Depends(custodian),
     s: AsyncSession = Depends(db),
 ):
@@ -286,6 +375,27 @@ async def release(
             data={"action": "credential release", "actor": actor, "vault_id": v.id},
         )
     )
+    link_request_resource(
+        s,
+        request,
+        action="release_escrow",
+        resource_type="recovery_case",
+        resource_id=key,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="release_escrow",
+        resource_type="recovery_vault",
+        resource_id=v.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="release_escrow",
+        resource_type="deal",
+        resource_id=c.deal_id,
+    )
     return Response(
         secret,
         media_type="application/octet-stream",
@@ -303,7 +413,11 @@ class Step(RequestModel):
 
 @router.post("/{key}/advance-step")
 async def advance(
-    key: str, b: Step, actor: str = Depends(custodian), s: AsyncSession = Depends(db)
+    key: str,
+    b: Step,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
 ):
     c = await find(s, Case, key)
     if c.step != b.expected_step or c.step >= len(BRANCHES[c.trigger]):
@@ -380,5 +494,19 @@ async def advance(
             case_id=key,
             data={"step": b.expected_step, "actor": actor, "evidence": b.evidence},
         )
+    )
+    link_request_resource(
+        s,
+        request,
+        action="advance_recovery_step",
+        resource_type="recovery_case",
+        resource_id=key,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="advance_recovery_step",
+        resource_type="deal",
+        resource_id=c.deal_id,
     )
     return dict(step=b.expected_step + 1, **data)
