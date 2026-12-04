@@ -19,7 +19,7 @@ Do not use the checked-in verification report as an input to your review. Keep y
 
 The archive contains sealed facility exports, including recorded draw and authorization outcomes. Therefore this procedure is an independent reproduction of dossier integrity, servicing source-row mapping, and component linkage; it is **not** a blind credit-decision replay. A reviewer can see the saved outcomes while inspecting the archive. Passing this packet closes only the dossier-reproduction subgate.
 
-The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json), constrained by [`blind-draw-challenge.schema.json`](../computecredit-os/contracts/blind-draw-challenge.schema.json). It contains the frozen request and synthetic source excerpts, but no calls, exposure result, authorization, reviewer output, or answer key. To preserve a blind exercise, give the reviewer only this JSON file; do not expose the sealed dossier or its verification report until the reviewer has signed or timestamped their own calls, exposure, cited sources, and required actions. After that record is locked, compare the reviewer result with the sealed facility export and inspect all servicing, exception, and recovery transitions. No reviewer has completed either exercise. Keep Stage 0 open until both the dossier-reproduction subgate and the blinded decision-replay gate are independently accepted.
+The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json), constrained by [`blind-draw-challenge.schema.json`](../computecredit-os/contracts/blind-draw-challenge.schema.json). It contains a new fictional Cobalt request and synthetic source excerpts, but no saved call, exposure result, authorization, reviewer output, or answer key. It has no matching saved comparator yet; validating it only proves that the input is complete and explicitly synthetic. Before it can be used as a replay, a separate preparer must record an original result in a controlled workspace and ensure the reviewer cannot read it. Give the reviewer only the challenge JSON, lock their calls, exposure, cited sources, and required actions, then compare with that separately saved result. The local demo workspace permits open seeded walkthrough access and cannot enforce this blind boundary; do not use it to claim a blinded replay. The previously published Aster outcome is not a blind challenge. No reviewer has completed either exercise. Keep Stage 0 open until both the dossier-reproduction subgate and the blinded decision-replay gate are independently accepted.
 
 ## Reproduction procedure
 
@@ -40,17 +40,18 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
 ## Blinded draw replay procedure
 
 1. Before handoff, validate the challenge structure with `python -m packages.reviewer.verify_blind_draw_challenge fixtures/synthetic-blind-draw-challenge-v1.json`. This checks dates, rack/source scope, source excerpts, and synthetic labels; it does not evaluate a decision. Record the output digest.
-2. Give the reviewer only [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json). Do not give the sealed lifecycle dossier, its verification report, prior calls, or any answer key before the reviewer submits.
-3. Ask the reviewer to complete and sign or timestamp a separate copy of this response before revealing any saved outcome:
+2. Have a separate preparer save the original call, exposure, and rationale for this Cobalt challenge in an access-controlled workspace. Verify that the reviewer's identity cannot read the prepared outcome. If that access boundary is unavailable, this case is only a source-interpretation exercise, not a blind replay.
+3. Give the reviewer only [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json). Do not give the sealed lifecycle dossier, its verification report, prior calls, or any answer key before the reviewer submits.
+4. Ask the reviewer to complete and sign or timestamp a separate copy of this response before revealing any saved outcome:
 
    | Rack | Requested cents | Call | Exposure cents | Required action | Cited source titles/excerpts | Rationale |
    |---|---:|---|---:|---|---|---|
-   | A-01 | 125000000 | | | | | |
-   | A-02 | 75000000 | | | | | |
+   | C-01 | 98000000 | | | | | |
+   | C-02 | 64000000 | | | | | |
 
    Also record the total funded and held cents, the policy version used, and any missing or conflicting evidence the reviewer identifies.
-4. Lock the response with a timestamp or approved reviewer attestation and retain its digest. Only then provide the sealed dossier and verification report. Compare the submitted rack calls, exposure, cited evidence, and next actions with the saved decision. Record matches and disagreements separately; do not overwrite the original reviewer response.
-5. Have the same reviewer independently inspect the servicing snapshot replay, exception, recovery links, ABS membership, and oracle evidence in the dossier. Record whether each transition is supported by the included synthetic sources and whether the report's limits were interpreted correctly.
+5. Lock the response with a timestamp or approved reviewer attestation and retain its digest. Only then reveal the separately saved Cobalt result. Compare the submitted rack calls, exposure, cited evidence, and next actions with that result. Record matches and disagreements separately; do not overwrite the original reviewer response.
+6. Have the same reviewer independently inspect the servicing snapshot replay, exception, recovery links, ABS membership, and oracle evidence in the dossier. Record whether each transition is supported by the included synthetic sources and whether the report's limits were interpreted correctly.
 
 If the reviewer has already seen the sealed outcome, label the exercise `NOT_BLINDED` and do not count it toward the blind replay gate. This remains a synthetic software challenge, not a lender replay or partner outcome.
 
