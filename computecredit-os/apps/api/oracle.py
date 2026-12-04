@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from .schema import RequestModel
 from pydantic import Field, PositiveFloat, StrictBool
 from sqlalchemy import select
@@ -192,11 +192,21 @@ async def review_recovery_observation(
 
 @router.post("/recovery-observations", status_code=201)
 async def record_recovery_observation(
-    body: RecoveryObservationInput, s: AsyncSession = Depends(db)
+    body: RecoveryObservationInput,
+    request: Request,
+    s: AsyncSession = Depends(db),
 ):
     disposition = await s.get(RecoveryDisposition, body.disposition_id)
     if disposition is None:
         raise HTTPException(404, "Recovery disposition not found")
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request,
+        "recovery_case",
+        disposition.case_id,
+        "record_observation",
+    )
     disposition_synthetic = disposition.data.get("synthetic")
     if not isinstance(disposition_synthetic, bool):
         raise HTTPException(
@@ -276,7 +286,9 @@ async def record_recovery_observation(
 
 @router.post("/recovery-ticks", status_code=201)
 async def settle_recovery_observations(
-    body: RecoveryWindowInput, s: AsyncSession = Depends(db)
+    body: RecoveryWindowInput,
+    request: Request,
+    s: AsyncSession = Depends(db),
 ):
     if body.day >= datetime.now(timezone.utc).date():
         raise HTTPException(422, "Settlement window must have closed")
@@ -291,6 +303,18 @@ async def settle_recovery_observations(
     )
     if len(observations) != len(body.observation_ids):
         raise HTTPException(404, "One or more recovery observations were not found")
+    from .security.access import require_resource_grant
+
+    for observation in observations:
+        require_resource_grant(
+            request, "recovery_observation", observation.id, "settle"
+        )
+    require_resource_grant(
+        request,
+        "oracle_index",
+        f"resale_ltv/{body.sku}",
+        "publish_recovery_print",
+    )
     synthetic_values = {o.synthetic for o in observations}
     if len(synthetic_values) != 1:
         raise HTTPException(422, "Synthetic and real observations cannot share a print")
@@ -458,7 +482,7 @@ def settle(b):
 
 
 @router.post("/ticks", status_code=201)
-async def tick(b: Window, s: AsyncSession = Depends(db)):
+async def tick(b: Window, request: Request, s: AsyncSession = Depends(db)):
     if not b.synthetic:
         raise HTTPException(
             422,
@@ -466,6 +490,14 @@ async def tick(b: Window, s: AsyncSession = Depends(db)):
         )
     if b.day >= datetime.now(timezone.utc).date():
         raise HTTPException(422, "Settlement window must have closed")
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request,
+        "oracle_index",
+        f"{b.family}/{b.sku}",
+        "publish_synthetic_print",
+    )
     result = settle(b)
     s.add(Print(family=b.family, sku=b.sku, day=b.day.isoformat(), data=result))
     try:

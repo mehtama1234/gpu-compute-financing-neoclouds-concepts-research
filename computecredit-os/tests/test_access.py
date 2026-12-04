@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import time
+from types import SimpleNamespace
 
 import pytest
 import httpx
@@ -21,6 +22,7 @@ from apps.api.security.access import (
     WEBSOCKET_ROLE_POLICIES,
     WorkspaceAccess,
     _resource_grant_requirement,
+    require_resource_grant,
     roles_for_read,
     roles_for_write,
     roles_for_websocket,
@@ -90,6 +92,28 @@ def _claims(role="officer", **overrides):
                     "read_step_in_readiness",
                     "configure_backup_operator",
                     "bind_step_in_policy",
+                    "read_draw_gates",
+                    "evaluate_draw_gate",
+                    "read_alerts",
+                    "read_critical_path",
+                    "configure_critical_path",
+                    "record_invoice",
+                    "record_telemetry",
+                    "stream_radar",
+                ],
+            },
+            {
+                "resource_type": "deal",
+                "resource_id": "demo",
+                "actions": [
+                    "read_draw_gates",
+                    "evaluate_draw_gate",
+                    "read_alerts",
+                    "read_critical_path",
+                    "configure_critical_path",
+                    "record_invoice",
+                    "record_telemetry",
+                    "stream_radar",
                 ],
             },
             {
@@ -111,22 +135,23 @@ def _claims(role="officer", **overrides):
                     "approve_escrow",
                     "release_vault",
                     "advance_step",
+                    "record_observation",
                 ],
             },
             {
                 "resource_type": "oracle_index",
                 "resource_id": "rental_dscr/H100",
-                "actions": ["read", "export"],
+                "actions": ["read", "export", "publish_synthetic_print"],
             },
             {
                 "resource_type": "oracle_index",
                 "resource_id": "resale_ltv/H100",
-                "actions": ["read_recovery_witness"],
+                "actions": ["read_recovery_witness", "publish_recovery_print"],
             },
             {
                 "resource_type": "recovery_observation",
                 "resource_id": "obs-1",
-                "actions": ["read", "review"],
+                "actions": ["read", "review", "settle"],
             },
         ],
     }
@@ -279,6 +304,10 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     def abs_pool_collect():
         return {"ok": True}
 
+    @app.post("/api/v1/portfolio/abs-pools/test/verify")
+    def abs_pool_verify_package():
+        return {"ok": True}
+
     @app.get("/api/v1/deals/test/facility-files/file-1")
     def facility_file():
         return {"ok": True}
@@ -289,6 +318,12 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     @app.get("/api/v1/deals/test/exposure")
     @app.get("/api/v1/deals/test/step-in/readiness")
     def facility_reads():
+        return {"ok": True}
+
+    @app.get("/api/v1/radar/demo/draw-gates")
+    @app.get("/api/v1/radar/demo/alerts")
+    @app.get("/api/v1/radar/demo/critical-path")
+    def radar_reads():
         return {"ok": True}
 
     @app.get("/api/v1/deals/test/facility-files")
@@ -329,6 +364,10 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     @app.post("/api/v1/deals/test/assets")
     @app.post("/api/v1/deals/test/step-in/backup-operator")
     @app.post("/api/v1/deals/test/step-in/bind-policy")
+    @app.post("/api/v1/radar/demo/evaluate-draw-gate")
+    @app.post("/api/v1/radar/demo/critical-path")
+    @app.post("/api/v1/radar/demo/invoices")
+    @app.post("/api/v1/radar/demo/telemetry")
     @app.post("/api/v1/deals/test/draws")
     @app.post("/api/v1/deals/test/draw-evidence")
     @app.post("/api/v1/deals/test/draws/review/hold-plan")
@@ -412,6 +451,14 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "/api/v1/portfolio/abs-pools/test/remittances/investor-package",
                 headers={"X-Workspace-Assertion": assertion},
             ).status_code == abs_package_expected
+        assert client.post(
+            "/api/v1/portfolio/abs-pools/test/verify",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.post(
+            "/api/v1/portfolio/abs-pools/other/verify",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 403
         assert client.get(
             "/api/v1/oracle/indices/rental_dscr/H200/signed-bundle",
             headers={"X-Workspace-Assertion": assertions["settlement"]},
@@ -511,6 +558,27 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
             "/api/v1/deals/other",
             headers={"X-Workspace-Assertion": assertions["officer"]},
         ).status_code == 403
+        for path in (
+            "/api/v1/radar/demo/draw-gates",
+            "/api/v1/radar/demo/alerts",
+            "/api/v1/radar/demo/critical-path",
+        ):
+            assert client.get(
+                path, headers={"X-Workspace-Assertion": assertions["analyst"]}
+            ).status_code == 200
+        assert client.get(
+            "/api/v1/radar/other/alerts",
+            headers={"X-Workspace-Assertion": assertions["analyst"]},
+        ).status_code == 403
+        for path in (
+            "/api/v1/radar/demo/evaluate-draw-gate",
+            "/api/v1/radar/demo/critical-path",
+            "/api/v1/radar/demo/invoices",
+            "/api/v1/radar/demo/telemetry",
+        ):
+            assert client.post(
+                path, headers={"X-Workspace-Assertion": assertions["analyst"]}
+            ).status_code == 200
         assert client.post(
             "/api/v1/deals/test/draws",
             headers={"X-Workspace-Assertion": assertions["analyst"]},
@@ -695,6 +763,12 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                     subprotocols=protocols,
                 ) as websocket:
                     assert websocket.receive_text() == "connected"
+                with pytest.raises(WebSocketDisconnect):
+                    with client.websocket_connect(
+                        "/api/v1/radar/other/stream",
+                        subprotocols=protocols,
+                    ):
+                        pass
             else:
                 with pytest.raises(WebSocketDisconnect):
                     with client.websocket_connect(
@@ -1181,10 +1255,61 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
         ("GET", "/api/v1/deals/d-1/step-in/readiness", ("deal", "d-1", "read_step_in_readiness")),
         ("POST", "/api/v1/deals/d-1/step-in/backup-operator", ("deal", "d-1", "configure_backup_operator")),
         ("POST", "/api/v1/deals/d-1/step-in/bind-policy", ("deal", "d-1", "bind_step_in_policy")),
+        ("GET", "/api/v1/radar/d-1/draw-gates", ("deal", "d-1", "read_draw_gates")),
+        ("HEAD", "/api/v1/radar/d-1/draw-gates", ("deal", "d-1", "read_draw_gates")),
+        ("POST", "/api/v1/radar/d-1/evaluate-draw-gate", ("deal", "d-1", "evaluate_draw_gate")),
+        ("GET", "/api/v1/radar/d-1/alerts", ("deal", "d-1", "read_alerts")),
+        ("HEAD", "/api/v1/radar/d-1/alerts", ("deal", "d-1", "read_alerts")),
+        ("GET", "/api/v1/radar/d-1/critical-path", ("deal", "d-1", "read_critical_path")),
+        ("HEAD", "/api/v1/radar/d-1/critical-path", ("deal", "d-1", "read_critical_path")),
+        ("POST", "/api/v1/radar/d-1/critical-path", ("deal", "d-1", "configure_critical_path")),
+        ("POST", "/api/v1/radar/d-1/invoices", ("deal", "d-1", "record_invoice")),
+        ("POST", "/api/v1/radar/d-1/telemetry", ("deal", "d-1", "record_telemetry")),
+        ("WEBSOCKET", "/api/v1/radar/d-1/stream", ("deal", "d-1", "stream_radar")),
+        ("POST", "/api/v1/portfolio/abs-pools/p-1/verify", ("abs_pool", "p-1", "verify")),
     ],
 )
 def test_resource_grant_inventory_binds_sensitive_lifecycle_routes(method, path, expected):
     assert _resource_grant_requirement(path, method) == expected
+
+
+def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset(
+                {
+                    ("recovery_case", "case-1", "record_observation"),
+                    ("recovery_observation", "obs-1", "settle"),
+                    ("oracle_index", "resale_ltv/H100", "publish_recovery_print"),
+                    ("oracle_index", "rental_dscr/H100", "publish_synthetic_print"),
+                }
+            )
+        )
+    )
+    require_resource_grant(
+        request, "recovery_case", "case-1", "record_observation"
+    )
+    require_resource_grant(request, "recovery_observation", "obs-1", "settle")
+    require_resource_grant(
+        request, "oracle_index", "resale_ltv/H100", "publish_recovery_print"
+    )
+    require_resource_grant(
+        request, "oracle_index", "rental_dscr/H100", "publish_synthetic_print"
+    )
+    with pytest.raises(HTTPException) as exc:
+        require_resource_grant(
+            request, "recovery_case", "case-2", "record_observation"
+        )
+    assert exc.value.status_code == 403
+
+
+def test_body_resolved_resource_grants_remain_optional_outside_production(monkeypatch):
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "development")
+    request = SimpleNamespace(state=SimpleNamespace())
+    require_resource_grant(
+        request, "recovery_case", "case-1", "record_observation"
+    )
 
 
 def test_database_binding_requires_an_empty_database_and_is_immutable():

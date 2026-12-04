@@ -214,6 +214,30 @@ def _resource_grant_requirement(path, method):
         and method == "POST"
     ):
         return "deal", parts[3], "bind_step_in_policy"
+    if parts[:3] == ["api", "v1", "radar"] and len(parts) == 5:
+        action_by_route_method = {
+            ("draw-gates", "GET"): "read_draw_gates",
+            ("draw-gates", "HEAD"): "read_draw_gates",
+            ("evaluate-draw-gate", "POST"): "evaluate_draw_gate",
+            ("alerts", "GET"): "read_alerts",
+            ("alerts", "HEAD"): "read_alerts",
+            ("critical-path", "GET"): "read_critical_path",
+            ("critical-path", "HEAD"): "read_critical_path",
+            ("critical-path", "POST"): "configure_critical_path",
+            ("invoices", "POST"): "record_invoice",
+            ("telemetry", "POST"): "record_telemetry",
+            ("stream", "WEBSOCKET"): "stream_radar",
+        }
+        action = action_by_route_method.get((parts[4], method))
+        if action:
+            return "deal", parts[3], action
+    if (
+        len(parts) == 6
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "verify"
+        and method == "POST"
+    ):
+        return "abs_pool", parts[4], "verify"
     if (
         len(parts) == 6
         and parts[:3] == ["api", "v1", "oracle"]
@@ -435,6 +459,15 @@ def resource_grant_allows(grants, resource_type, resource_id, action):
     return (resource_type, resource_id, action) in grants
 
 
+def require_resource_grant(request, resource_type, resource_id, action):
+    """Enforce an exact grant after resolving resources from request bodies."""
+    if os.getenv("COMPUTECREDIT_MODE") != "production":
+        return
+    grants = getattr(request.state, "resource_grants", frozenset())
+    if not resource_grant_allows(grants, resource_type, resource_id, action):
+        raise HTTPException(403, "A matching resource grant is required")
+
+
 class WorkspaceAccess:
     def __init__(self, app):
         self.app = app
@@ -496,8 +529,9 @@ class WorkspaceAccess:
             allowed = roles_for_websocket(scope["path"])
             if allowed is None or role not in allowed:
                 status = 403
+        resource_method = "WEBSOCKET" if is_socket else method
         resource_requirement = _resource_grant_requirement(
-            scope["path"], method
+            scope["path"], resource_method
         )
         if (
             status == 200

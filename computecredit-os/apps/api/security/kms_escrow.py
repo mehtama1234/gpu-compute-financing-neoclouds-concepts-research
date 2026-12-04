@@ -58,15 +58,38 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "read_step_in_readiness",
             "configure_backup_operator",
             "bind_step_in_policy",
+            "read_draw_gates",
+            "evaluate_draw_gate",
+            "read_alerts",
+            "read_critical_path",
+            "configure_critical_path",
+            "record_invoice",
+            "record_telemetry",
+            "stream_radar",
         }
     ),
     "facility_file": frozenset({"read", "cosign"}),
     "recovery_case": frozenset(
-        {"read", "record_disposition", "approve_escrow", "release_vault", "advance_step"}
+        {
+            "read",
+            "record_disposition",
+            "approve_escrow",
+            "release_vault",
+            "advance_step",
+            "record_observation",
+        }
     ),
     "abs_pool": frozenset({"read", "verify", "collect", "export", "cosign"}),
-    "oracle_index": frozenset({"read", "export", "read_recovery_witness"}),
-    "recovery_observation": frozenset({"read", "review"}),
+    "oracle_index": frozenset(
+        {
+            "read",
+            "export",
+            "read_recovery_witness",
+            "publish_recovery_print",
+            "publish_synthetic_print",
+        }
+    ),
+    "recovery_observation": frozenset({"read", "review", "settle"}),
 }
 
 
