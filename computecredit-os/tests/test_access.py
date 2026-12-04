@@ -1323,6 +1323,29 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
     assert deal_exc.value.detail == exc.value.detail
 
 
+def test_risk_transfer_quote_rejects_missing_deal_grant(monkeypatch):
+    from apps.api import oracle
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    async def fake_find(_session, _model, key):
+        assert key == "deal-1"
+        return SimpleNamespace(id="deal-1", name="Synthetic deal", data={})
+
+    monkeypatch.setattr(oracle, "find", fake_find)
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=frozenset()))
+    body = oracle.Quote(
+        deal_id="deal-1",
+        product="RVI",
+        limit=100,
+        insured_value=120,
+    )
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(oracle.quote(body, request, object()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
 def test_body_resolved_resource_grants_remain_optional_outside_production(monkeypatch):
     monkeypatch.setenv("COMPUTECREDIT_MODE", "development")
     request = SimpleNamespace(state=SimpleNamespace())

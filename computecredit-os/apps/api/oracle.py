@@ -198,7 +198,7 @@ async def record_recovery_observation(
 ):
     disposition = await s.get(RecoveryDisposition, body.disposition_id)
     if disposition is None:
-        raise HTTPException(404, "Recovery disposition not found")
+        raise HTTPException(404, "Resource not found")
     from .security.access import require_resource_grant
 
     require_resource_grant(
@@ -642,7 +642,12 @@ class Quote(RequestModel):
 
 @router.post("/risk-transfer/quote")
 async def quote(b: Quote, request: Request, s: AsyncSession = Depends(db)):
-    d = await find(s, Deal, b.deal_id)
+    try:
+        d = await find(s, Deal, b.deal_id)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(404, "Resource not found") from exc
+        raise
     from .security.access import require_resource_grant
 
     require_resource_grant(
