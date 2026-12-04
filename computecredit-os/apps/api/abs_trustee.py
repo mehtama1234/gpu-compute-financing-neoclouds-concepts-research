@@ -199,7 +199,11 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
                     or not isinstance(src["reference"], str)
                     or not src["reference"]
                     or src["receipt_status"]
-                    not in {"INDEPENDENTLY_VERIFIED", "PAID_VERIFIED"}
+                    not in {
+                        "INDEPENDENTLY_VERIFIED",
+                        "PAID_VERIFIED",
+                        "REVIEWER_ATTESTATION_RECORDED",
+                    }
                 ):
                     raise ValueError(f"Invalid cash source identity at period {idx}")
                 amount = src["amount_cents"]
@@ -423,7 +427,7 @@ async def collect_and_post_remittance(
             if receipt_reviews:
                 review = receipt_reviews[0] or {}
                 if (
-                    review.get("status") != "INDEPENDENTLY_VERIFIED"
+                    review.get("status") != "REVIEWER_ATTESTATION_RECORDED"
                     or type(review.get("amount_cents")) is not int
                     or review.get("amount_cents")
                     != dp.data.get("command", {}).get("proceeds_cents")
@@ -445,12 +449,16 @@ async def collect_and_post_remittance(
                     "receipt_verified_at": review.get("verified_at"),
                 }
                 receipt = _verified_receipt_fields(
-                    reviewed_record, "receipt_status", "officer"
+                    reviewed_record,
+                    "receipt_status",
+                    "officer",
+                    expected_status="REVIEWER_ATTESTATION_RECORDED",
                 )
                 if receipt is None:
                     raise HTTPException(422, "Recovery receipt review is incomplete")
             # Scenario, reported, and legacy-unclassified proceeds are not
-            # trustee cash receipts. Admit only a separately verified status.
+            # trustee cash receipts. Preserve the weaker reviewer-attestation
+            # status in the cash manifest when the cited artifact stays external.
             if (
                 dp.data.get("synthetic") is not False
                 or not receipt

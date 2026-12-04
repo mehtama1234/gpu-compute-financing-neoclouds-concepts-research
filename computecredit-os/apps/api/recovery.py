@@ -191,7 +191,7 @@ async def verify_proceeds_receipt(
         None,
     )
     review_data = {
-        "status": "INDEPENDENTLY_VERIFIED",
+        "status": "REVIEWER_ATTESTATION_RECORDED",
         "receipt_reference": reference,
         "amount_cents": body.amount_cents,
         "source_identity": source_identity,

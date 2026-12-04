@@ -762,7 +762,7 @@ def verify(
             raise ValueError("Recovery receipt review timestamps are invalid") from exc
         require(
             disposition.get("synthetic") is False
-            and review.get("status") == "INDEPENDENTLY_VERIFIED"
+            and review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
             and type(review.get("amount_cents")) is int
             and review.get("amount_cents") == command["proceeds_cents"]
             and isinstance(review.get("receipt_reference"), str)
