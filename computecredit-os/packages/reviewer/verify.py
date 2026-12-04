@@ -501,10 +501,44 @@ def verify(
             trusted_pubkeys=trusted_pubkeys,
         )
 
+    repayment_postings = [
+        event for event in r["servicing"] if event.get("action") == "repay"
+    ]
+    repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
+    if not repayment_statuses:
+        cash_evidence_status = "NO_REPAYMENT_POSTINGS"
+    elif all(status == "POSTED_UNVERIFIED" for status in repayment_statuses):
+        cash_evidence_status = "ALL_REPAYMENT_POSTINGS_UNVERIFIED"
+    elif all(status is None for status in repayment_statuses):
+        cash_evidence_status = "REPAYMENT_RECEIPT_STATUS_UNKNOWN"
+    else:
+        cash_evidence_status = "MIXED_OR_REVIEW_REQUIRED"
+
     return dict(
         facility=r["facility"]["name"],
         draws=len(reviews),
         statements=len(r["statements"]),
+        statement_source_claims=[
+            {
+                "reference": statement["reference"],
+                "status": statement.get("source_status", "LEGACY_STATUS_UNKNOWN"),
+            }
+            for statement in r["statements"]
+        ],
+        statement_evidence_statuses=sorted(
+            {
+                line["disposition"].get(
+                    "evidence_status", "LEGACY_EVIDENCE_STATUS_UNKNOWN"
+                )
+                for statement in r["statements"]
+                for line in statement["lines"]
+                if line.get("disposition")
+            }
+        ),
+        repayment_cash_evidence_status=cash_evidence_status,
+        ledger_balance_interpretation=(
+            "INTERNAL_LEDGER_REPLAY; DOES NOT AUTHENTICATE CASH SETTLEMENT"
+        ),
         collateral_remarks=len(r.get("collateral_remarks", [])),
         draw_gates=len(r.get("draw_gates", [])),
         attestation=attestation_info,
