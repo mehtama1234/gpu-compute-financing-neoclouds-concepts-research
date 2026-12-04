@@ -537,6 +537,11 @@ def verify(
                 and s.get("source_status") != "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
                 "Statement manifest status does not match its evidence",
             )
+            source_snapshot_checks.append({
+                "reference": s["reference"],
+                "status": "NO_CONVERSION_MANIFEST",
+                "scope": "CSV_AND_LEDGER_REPLAYED; SOURCE_SNAPSHOT_NOT_AVAILABLE",
+            })
         else:
             try:
                 manifest = ConversionManifest.model_validate(manifest_data)
