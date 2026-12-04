@@ -22,6 +22,7 @@ _CREDIT_READ = _ANALYST | _OFFICER
 _OFFICER_OR_SETTLEMENT = _OFFICER | _SETTLEMENT
 _ABS_READ = _OFFICER_OR_SETTLEMENT | _COSIGNER
 _FACILITY_FILE_READ = _CREDIT_READ | _COSIGNER
+_ADMIN = frozenset({"admin"})
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 # Every POST route must be assigned deliberately. New writes are denied until
@@ -80,6 +81,7 @@ WRITE_ROLE_POLICIES = {
 # Every API GET route is assigned deliberately. New reads fail closed until
 # their role policy is added and covered by the route-inventory test.
 READ_ROLE_POLICIES = {
+    "/api/v1/security/access-audit": _ADMIN,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _ABS_READ,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
     "/api/v1/attestations/public-keys": _WORKSPACE_READ,

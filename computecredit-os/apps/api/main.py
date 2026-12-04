@@ -30,7 +30,7 @@ from . import (
     step_in_readiness,
     stress_engine,
 )
-from .security import attestation
+from .security import attestation, audit_export
 from .security.access import WorkspaceAccess
 from .security.workspace import bind_database_to_workspace
 from .db import Session
@@ -71,6 +71,7 @@ app.add_middleware(
 for module in (
     abs_trustee,
     attestation,
+    audit_export,
     deals,
     collateral,
     collateral_lifecycle,
