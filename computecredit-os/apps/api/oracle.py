@@ -59,6 +59,7 @@ class RecoveryDataRights(RequestModel):
     grantor: str = Field(min_length=1, max_length=128)
     permission_reference: str = Field(min_length=1, max_length=500)
     permission_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    covers_evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     allowed_uses: list[Literal["retain", "anonymize", "index"]] = Field(
         min_length=1, max_length=3
     )
@@ -82,6 +83,13 @@ def permission_covers_sale_and_publication(
         permission.effective_on <= sale_day <= permission.expires_on
         and permission.effective_on <= publication_day <= permission.expires_on
     )
+
+
+def permission_covers_sale_evidence(
+    permission: RecoveryDataRights, evidence_sha256: str
+) -> bool:
+    """Match a declared permission claim to the exact sale evidence digest."""
+    return permission.covers_evidence_sha256 == evidence_sha256
 
 
 class RecoveryObservationInput(RequestModel):
@@ -113,6 +121,12 @@ class RecoveryObservationInput(RequestModel):
             != self.unit_proceeds_cents
         ):
             raise ValueError("Net proceeds must equal gross proceeds less costs")
+        if self.permission_evidence is not None and not permission_covers_sale_evidence(
+            self.permission_evidence, self.evidence_sha256
+        ):
+            raise ValueError(
+                "Data permission claim must reference this sale-evidence digest"
+            )
         return self
 
 
@@ -311,6 +325,13 @@ async def record_recovery_observation(
     if not body.buyer_independent or not body.share_permission:
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
     permission = body.permission_evidence
+    if permission is not None and not permission_covers_sale_evidence(
+        permission, body.evidence_sha256
+    ):
+        raise HTTPException(
+            422,
+            "Data permission claim must reference this sale-evidence digest",
+        )
     if (
         not body.synthetic
         and (permission is not None or os.getenv("COMPUTECREDIT_MODE") == "production")

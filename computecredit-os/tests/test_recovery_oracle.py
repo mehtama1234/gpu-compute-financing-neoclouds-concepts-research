@@ -9,6 +9,7 @@ from apps.api.oracle import (
     RecoveryDataRights,
     RecoveryObservationInput,
     permission_covers_sale_and_publication,
+    permission_covers_sale_evidence,
 )
 from packages.reviewer.verify_oracle import verify_oracle_bundle, verify_recovery_witness
 
@@ -20,6 +21,7 @@ def test_permission_dates_must_cover_sale_and_publication_days():
         grantor="fictional-grantor",
         permission_reference="synthetic-permission-001",
         permission_sha256="a" * 64,
+        covers_evidence_sha256="b" * 64,
         allowed_uses=["retain", "index"],
         effective_on=date(2024, 1, 1),
         expires_on=date(2025, 1, 3),
@@ -31,6 +33,8 @@ def test_permission_dates_must_cover_sale_and_publication_days():
     assert permission_covers_sale_and_publication(
         permission, sale_day, sale_day
     )
+    assert permission_covers_sale_evidence(permission, "b" * 64)
+    assert not permission_covers_sale_evidence(permission, "c" * 64)
 
 
 def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():
@@ -60,6 +64,26 @@ def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():
     with pytest.raises(ValidationError, match="Net proceeds must equal gross proceeds less costs"):
         RecoveryObservationInput.model_validate(
             {**observation, "unit_costs_cents": 9_999}
+        )
+    permission = {
+        "grantor": "fictional-grantor",
+        "permission_reference": "synthetic-permission-001",
+        "permission_sha256": "b" * 64,
+        "covers_evidence_sha256": "a" * 64,
+        "allowed_uses": ["retain", "index"],
+        "effective_on": "2024-01-01",
+        "expires_on": "2026-12-31",
+    }
+    assert RecoveryObservationInput.model_validate(
+        {**observation, "permission_evidence": permission}
+    ).permission_evidence.covers_evidence_sha256 == "a" * 64
+    with pytest.raises(ValidationError, match="permission claim must reference this sale-evidence digest"):
+        RecoveryObservationInput.model_validate(
+            {
+                **observation,
+                "evidence_sha256": "c" * 64,
+                "permission_evidence": permission,
+            }
         )
 
 @pytest.mark.parametrize("synthetic", [True, False])
@@ -152,6 +176,7 @@ def test_recovery_sale_observations_build_resale_print(
                     "grantor": "fictional-grantor",
                     "permission_reference": "synthetic-permission-001",
                     "permission_sha256": permission_digest,
+                    "covers_evidence_sha256": sale_digest,
                     "allowed_uses": ["retain", "index"],
                     "effective_on": "2024-01-01",
                     "expires_on": "2030-12-31",

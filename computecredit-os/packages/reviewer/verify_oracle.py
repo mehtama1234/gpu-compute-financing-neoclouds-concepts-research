@@ -402,6 +402,10 @@ def verify_recovery_witness(
                 or not permission["permission_reference"]
                 or not isinstance(permission.get("permission_sha256"), str)
                 or not _SHA256.fullmatch(permission["permission_sha256"])
+                or not isinstance(permission.get("covers_evidence_sha256"), str)
+                or not _SHA256.fullmatch(permission["covers_evidence_sha256"])
+                or permission["covers_evidence_sha256"]
+                != data.get("evidence_sha256")
                 or not isinstance(permission.get("allowed_uses"), list)
                 or not {"retain", "index"}.issubset(permission["allowed_uses"])
                 or len(set(permission["allowed_uses"]))
