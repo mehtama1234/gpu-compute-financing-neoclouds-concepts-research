@@ -39,8 +39,9 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
 
 ## Blinded draw replay procedure
 
-1. Give the reviewer only [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json). Do not give the sealed lifecycle dossier, its verification report, prior calls, or any answer key before the reviewer submits.
-2. Ask the reviewer to complete and sign or timestamp a separate copy of this response before revealing any saved outcome:
+1. Before handoff, validate the challenge structure with `python -m packages.reviewer.verify_blind_draw_challenge fixtures/synthetic-blind-draw-challenge-v1.json`. This checks dates, rack/source scope, source excerpts, and synthetic labels; it does not evaluate a decision. Record the output digest.
+2. Give the reviewer only [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json). Do not give the sealed lifecycle dossier, its verification report, prior calls, or any answer key before the reviewer submits.
+3. Ask the reviewer to complete and sign or timestamp a separate copy of this response before revealing any saved outcome:
 
    | Rack | Requested cents | Call | Exposure cents | Required action | Cited source titles/excerpts | Rationale |
    |---|---:|---|---:|---|---|---|
@@ -48,8 +49,8 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
    | A-02 | 75000000 | | | | | |
 
    Also record the total funded and held cents, the policy version used, and any missing or conflicting evidence the reviewer identifies.
-3. Lock the response with a timestamp or approved reviewer attestation and retain its digest. Only then provide the sealed dossier and verification report. Compare the submitted rack calls, exposure, cited evidence, and next actions with the saved decision. Record matches and disagreements separately; do not overwrite the original reviewer response.
-4. Have the same reviewer independently inspect the servicing snapshot replay, exception, recovery links, ABS membership, and oracle evidence in the dossier. Record whether each transition is supported by the included synthetic sources and whether the report's limits were interpreted correctly.
+4. Lock the response with a timestamp or approved reviewer attestation and retain its digest. Only then provide the sealed dossier and verification report. Compare the submitted rack calls, exposure, cited evidence, and next actions with the saved decision. Record matches and disagreements separately; do not overwrite the original reviewer response.
+5. Have the same reviewer independently inspect the servicing snapshot replay, exception, recovery links, ABS membership, and oracle evidence in the dossier. Record whether each transition is supported by the included synthetic sources and whether the report's limits were interpreted correctly.
 
 If the reviewer has already seen the sealed outcome, label the exercise `NOT_BLINDED` and do not count it toward the blind replay gate. This remains a synthetic software challenge, not a lender replay or partner outcome.
 
