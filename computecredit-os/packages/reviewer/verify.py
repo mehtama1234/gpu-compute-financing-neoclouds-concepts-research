@@ -207,7 +207,7 @@ def replay_ledger(record, reviews):
     require(record["balances"] == totals(), "Facility balance differs")
 
 
-def verify_independent_replays(draw):
+def verify_independent_replays(draw, workspace_id=None):
     """Recompute each saved second-officer comparison from the frozen packet."""
     seen = set()
     rack_inputs = {line["rack"]: line for line in draw["racks"]}
@@ -228,6 +228,44 @@ def verify_independent_replays(draw):
             and data.get("original_packet_sha256") == draw["packet_sha256"],
             "Independent replay identity or packet link differs",
         )
+        audit = entry.get("access_audit")
+        if audit is not None:
+            link = audit.get("resource_link") or {}
+            attempt = audit.get("attempt") or {}
+            require(
+                link.get("request_id")
+                and link.get("request_id") == attempt.get("request_id")
+                and link.get("principal") == reviewer
+                and link.get("workspace_id")
+                and (workspace_id is None or link.get("workspace_id") == workspace_id)
+                and link.get("action") == "record_independent_draw_review"
+                and link.get("resource_type") == "draw_replay_review"
+                and link.get("resource_id") == entry["id"]
+                and attempt.get("principal") == reviewer
+                and attempt.get("workspace_id") == link.get("workspace_id")
+                and attempt.get("method") == "POST"
+                and attempt.get("resource")
+                == "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review"
+                and attempt.get("decision") == "ALLOW"
+                and attempt.get("policy_version") == "workspace-access/1"
+                and timestamp(link["occurred_at"]) >= timestamp(attempt["occurred_at"]),
+                "Independent replay access audit attribution differs",
+            )
+            if outcome := audit.get("outcome"):
+                require(
+                    outcome.get("request_id") == link.get("request_id")
+                    and outcome.get("principal") == reviewer
+                    and outcome.get("workspace_id") == link.get("workspace_id")
+                    and outcome.get("method") == "POST"
+                    and outcome.get("resource")
+                    == "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review"
+                    and outcome.get("decision") == "ALLOW"
+                    and outcome.get("policy_version") == "workspace-access/1"
+                    and outcome.get("response_status") == 201
+                    and timestamp(outcome["occurred_at"])
+                    >= timestamp(link["occurred_at"]),
+                    "Independent replay access outcome differs",
+                )
         seen.add(reviewer)
         submitted = data.get("racks", [])
         require(
@@ -416,7 +454,7 @@ def verify(
             ),
             "Rack decision differs",
         )
-        verify_independent_replays(d)
+        verify_independent_replays(d, r.get("workspace_id"))
     replay_ledger(r, reviews)
     receipts = {e["reference"]: e for e in r["servicing"]}
     linked = set()
@@ -648,6 +686,12 @@ def verify(
             for draw in reviews.values()
             for replay in draw.get("independent_replays", [])
             if replay.get("data", {}).get("matches_original") is True
+        ),
+        independent_replays_with_audit_trace=sum(
+            1
+            for draw in reviews.values()
+            for replay in draw.get("independent_replays", [])
+            if replay.get("access_audit") is not None
         ),
         statements=len(r["statements"]),
         statement_source_claims=[

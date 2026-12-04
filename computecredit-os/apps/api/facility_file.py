@@ -16,6 +16,9 @@ from .db import (
     DrawReview,
     DrawReplayReview,
     DrawReplaySession,
+    AccessAuditAttempt,
+    AccessAuditEvent,
+    AccessAuditResourceLink,
     DrawAuthorization,
     Case,
     FacilityFile,
@@ -97,11 +100,67 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
                 if replay.session_id
                 else None
             )
+            audit_link = await s.scalar(
+                select(AccessAuditResourceLink).where(
+                    AccessAuditResourceLink.resource_type == "draw_replay_review",
+                    AccessAuditResourceLink.resource_id == replay.id,
+                    AccessAuditResourceLink.action == "record_independent_draw_review",
+                )
+            )
+            audit_trace = None
+            if audit_link:
+                attempt = await s.get(AccessAuditAttempt, audit_link.request_id)
+                outcome = await s.scalar(
+                    select(AccessAuditEvent).where(
+                        AccessAuditEvent.request_id == audit_link.request_id
+                    )
+                )
+                audit_trace = {
+                    "resource_link": {
+                        "request_id": audit_link.request_id,
+                        "workspace_id": audit_link.workspace_id,
+                        "principal": audit_link.principal,
+                        "action": audit_link.action,
+                        "resource_type": audit_link.resource_type,
+                        "resource_id": audit_link.resource_id,
+                        "occurred_at": audit_link.occurred_at.isoformat(),
+                    },
+                    "attempt": (
+                        {
+                            "request_id": attempt.request_id,
+                            "workspace_id": attempt.workspace_id,
+                            "principal": attempt.principal,
+                            "method": attempt.method,
+                            "resource": attempt.resource,
+                            "decision": attempt.decision,
+                            "policy_version": attempt.policy_version,
+                            "occurred_at": attempt.occurred_at.isoformat(),
+                        }
+                        if attempt
+                        else None
+                    ),
+                    "outcome": (
+                        {
+                            "request_id": outcome.request_id,
+                            "workspace_id": outcome.workspace_id,
+                            "principal": outcome.principal,
+                            "method": outcome.method,
+                            "resource": outcome.resource,
+                            "decision": outcome.decision,
+                            "response_status": outcome.response_status,
+                            "policy_version": outcome.policy_version,
+                            "occurred_at": outcome.occurred_at.isoformat(),
+                        }
+                        if outcome
+                        else None
+                    ),
+                }
             d["independent_replays"].append(
                 {
                     "id": replay.id,
                     "created_at": replay.created_at.isoformat(),
                     "data": replay.data,
+                    "access_audit": audit_trace,
                     "session": (
                         {
                             "id": session.id,
@@ -119,6 +178,7 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         format="computecredit-facility/1",
         sealed_at=utc().isoformat(),
         sealed_by=identity(request),
+        workspace_id=getattr(request.state, "workspace_id", None),
         facility={**deal.data, "id": deal.id, "name": deal.name},
         underwriting=[
             {
