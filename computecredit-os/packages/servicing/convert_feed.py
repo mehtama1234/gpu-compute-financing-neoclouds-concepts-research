@@ -118,7 +118,7 @@ def convert(
     *,
     source_snapshot_path,
     source_snapshot_sha256,
-    authorization_record_sha256=None,
+    authorization_record_path=None,
     statement_reference,
     period_start,
     period_end,
@@ -148,14 +148,16 @@ def convert(
         authorization_sha256 = _required_text(feed, "authorization_sha256", 64)
         if not SHA256.fullmatch(authorization_sha256):
             raise ValueError("authorization_sha256 must be lowercase SHA-256")
-        if authorization_record_sha256 != authorization_sha256:
+        if authorization_record_path is None:
+            raise ValueError("Authorization record file is required for partner feeds")
+        if file_sha256(authorization_record_path) != authorization_sha256:
             raise ValueError("Authorization record file digest does not match the servicing feed")
         manifest_format = PARTNER_MANIFEST_FORMAT
         allowed_feed_keys = {
             "format", "evidence_classification", "authorization_reference", "facility_reference",
             "authorization_sha256", "source_system", "source_snapshot_sha256", "snapshot_at", "records",
         }
-    if classification == "SYNTHETIC_SCENARIO" and authorization_record_sha256 is not None:
+    if classification == "SYNTHETIC_SCENARIO" and authorization_record_path is not None:
         raise ValueError("Synthetic feeds must not be paired with a partner authorization record")
     if set(feed) != allowed_feed_keys:
         raise ValueError("Feed has missing or unsupported top-level fields")
@@ -364,16 +366,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         feed = json.loads(args.feed.read_text(encoding="utf-8"))
-        authorization_record_sha256 = (
-            file_sha256(args.authorization_record)
-            if args.authorization_record is not None
-            else None
-        )
         csv_text, manifest = convert(
             feed,
             source_snapshot_path=args.source_snapshot,
             source_snapshot_sha256=file_sha256(args.source_snapshot),
-            authorization_record_sha256=authorization_record_sha256,
+            authorization_record_path=args.authorization_record,
             statement_reference=args.statement_reference,
             period_start=args.period_start,
             period_end=args.period_end,

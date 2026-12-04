@@ -12,12 +12,12 @@ FEED_PATH = ROOT / "fixtures/synthetic-minimum-servicing-feed.json"
 SOURCE_PATH = ROOT / "fixtures/synthetic-servicer-source.csv"
 
 
-def _convert(feed, authorization_digest=None):
+def _convert(feed, authorization_path=None):
     return convert(
         feed,
         source_snapshot_path=SOURCE_PATH,
         source_snapshot_sha256=hashlib.sha256(SOURCE_PATH.read_bytes()).hexdigest(),
-        authorization_record_sha256=authorization_digest,
+        authorization_record_path=authorization_path,
         statement_reference="TEST-STATEMENT-001",
         period_start="2026-10-01",
         period_end="2026-10-31",
@@ -34,7 +34,7 @@ def test_synthetic_feed_keeps_v1_manifest_without_authorization_digest():
     assert manifest["authorization_sha256"] is None
 
 
-def test_partner_feed_binds_supplied_authorization_artifact_digest():
+def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):
     feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
     feed.pop("scenario_label")
     feed.update(
@@ -45,8 +45,10 @@ def test_partner_feed_binds_supplied_authorization_artifact_digest():
     artifact = b"synthetic approval artifact; not institutional evidence\n"
     digest = hashlib.sha256(artifact).hexdigest()
     feed["authorization_sha256"] = digest
+    authorization_path = tmp_path / "authorization.txt"
+    authorization_path.write_bytes(artifact)
 
-    _, manifest = _convert(feed, authorization_digest=digest)
+    _, manifest = _convert(feed, authorization_path=authorization_path)
 
     assert manifest["format"] == "computecredit-servicing-conversion/2"
     assert manifest["authorization_reference"] == "approval-record-001"
@@ -54,7 +56,7 @@ def test_partner_feed_binds_supplied_authorization_artifact_digest():
     assert any("does not authenticate the grantor" in item for item in manifest["limitations"])
 
 
-def test_partner_feed_rejects_missing_or_mismatched_authorization_artifact():
+def test_partner_feed_rejects_missing_or_mismatched_authorization_artifact(tmp_path):
     feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
     feed.pop("scenario_label")
     feed.update(
@@ -64,10 +66,12 @@ def test_partner_feed_rejects_missing_or_mismatched_authorization_artifact():
         authorization_sha256="a" * 64,
     )
 
-    with pytest.raises(ValueError, match="Authorization record file digest"):
+    with pytest.raises(ValueError, match="Authorization record file is required"):
         _convert(feed)
+    wrong_artifact = tmp_path / "wrong-authorization.txt"
+    wrong_artifact.write_text("different artifact bytes", encoding="utf-8")
     with pytest.raises(ValueError, match="Authorization record file digest"):
-        _convert(feed, authorization_digest="b" * 64)
+        _convert(feed, authorization_path=wrong_artifact)
 
 
 def test_partner_feed_cannot_use_synthetic_format():
