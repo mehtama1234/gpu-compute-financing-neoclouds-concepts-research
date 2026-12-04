@@ -158,6 +158,9 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
             d["independent_replays"].append(
                 {
                     "id": replay.id,
+                    "row_review_id": replay.review_id,
+                    "row_reviewer": replay.reviewer,
+                    "row_session_id": replay.session_id,
                     "created_at": replay.created_at.isoformat(),
                     "data": replay.data,
                     "access_audit": audit_trace,

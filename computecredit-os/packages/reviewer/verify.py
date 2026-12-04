@@ -225,6 +225,9 @@ def verify_independent_replays(draw, workspace_id=None):
         require(
             entry.get("id") and reviewer and reviewer != draw.get("prepared_by")
             and reviewer not in seen and data.get("review_id") == draw["id"]
+            and entry.get("row_review_id", data.get("review_id"))
+            == data.get("review_id")
+            and entry.get("row_reviewer", reviewer) == reviewer
             and data.get("original_packet_sha256") == draw["packet_sha256"],
             "Independent replay identity or packet link differs",
         )
@@ -348,6 +351,8 @@ def verify_independent_replays(draw, workspace_id=None):
             started_at = timestamp(data["session_started_at"])
             require(
                 session and session.get("id") == data["session_id"]
+                and entry.get("row_session_id", data["session_id"])
+                == data["session_id"]
                 and session.get("data", {}).get("review_id") == draw["id"]
                 and session.get("data", {}).get("reviewer") == reviewer
                 and timestamp(session["started_at"]) == started_at
@@ -362,7 +367,8 @@ def verify_independent_replays(draw, workspace_id=None):
             )
         else:
             require(
-                session is None and data.get("session_started_at") is None
+                session is None and entry.get("row_session_id") is None
+                and data.get("session_started_at") is None
                 and data.get("elapsed_seconds") is None,
                 "Unexpected independent replay session data",
             )
