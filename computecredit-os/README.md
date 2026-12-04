@@ -178,7 +178,7 @@ Repeat `--facility-file` for every facility in the ABS pool, `--oracle-bundle` f
 
 The checked-in [Stage 0 reference dossier](fixtures/synthetic-lifecycle-dossier-stage0-v2.zip) contains fictional Aster and Cinder facilities, two synthetic servicing snapshots, a synthetic ABS package and a synthetic H100 oracle bundle. Its [offline verification report](fixtures/synthetic-lifecycle-dossier-stage0-v2-verification.json) shows both statement snapshots and all mapped rows matched. Component tampering and source-snapshot tampering were separately rejected. This single-operator rehearsal is not a blind-review result; its signatures do not establish trusted signer identity, and none of the inputs are lender or market evidence.
 
-The [Stage 0 independent review packet](../platform-north-star/STAGE0-INDEPENDENT-REVIEW-PACKET.md) provides a clean-environment reproduction procedure and an acceptance record template. It intentionally does not treat the checked-in verification report as reviewer input. Stage 0 remains open until a separate reviewer completes the procedure and records an accepted decision.
+The [Stage 0 independent review packet](../platform-north-star/STAGE0-INDEPENDENT-REVIEW-PACKET.md) provides a clean-environment dossier reproduction procedure and an acceptance record template. It intentionally does not treat the checked-in verification report as reviewer input. This verifies archive mechanics but cannot blind a reviewer to the saved draw outcome. The separate blinded decision-replay gate remains open too, so neither procedure alone closes Stage 0.
 
 ### Conflicting source claims
 
