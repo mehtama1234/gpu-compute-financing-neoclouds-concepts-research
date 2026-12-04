@@ -788,6 +788,68 @@ def verify(
             and settled_at <= verified_at <= event_at,
             "Recovery receipt review differs from its disposition or authority fields",
         )
+        access_request_id = review.get("access_request_id")
+        access_audit_status = (
+            "LEGACY_OR_UNATTRIBUTED"
+            if "access_request_id" not in review
+            else "NO_PRODUCTION_REQUEST_ID"
+            if access_request_id is None
+            else "LINKED_TO_PRODUCTION_ACCESS_JOURNAL"
+        )
+        if access_request_id is not None:
+            def audit_timestamp(value):
+                if not isinstance(value, str):
+                    raise ValueError("Recovery access audit timestamp is invalid")
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                return (
+                    parsed.replace(tzinfo=timezone.utc)
+                    if parsed.tzinfo is None
+                    else parsed.astimezone(timezone.utc)
+                )
+
+            audit = review.get("access_audit") or {}
+            link = audit.get("resource_link") or {}
+            attempt = audit.get("attempt") or {}
+            require(
+                isinstance(access_request_id, str)
+                and access_request_id
+                and link.get("request_id") == access_request_id
+                and link.get("workspace_id")
+                and (
+                    r.get("workspace_id") is None
+                    or link.get("workspace_id") == r.get("workspace_id")
+                )
+                and link.get("principal") == review.get("verified_by")
+                and link.get("action") == "verify_proceeds_receipt"
+                and link.get("resource_type") == "recovery_case"
+                and link.get("resource_id") == case["case_id"]
+                and attempt.get("request_id") == access_request_id
+                and attempt.get("principal") == review.get("verified_by")
+                and attempt.get("workspace_id") == link.get("workspace_id")
+                and attempt.get("method") == "POST"
+                and attempt.get("resource")
+                == "/api/v1/recovery/{key}/verify-proceeds-receipt"
+                and attempt.get("decision") == "ALLOW"
+                and attempt.get("policy_version") == "workspace-access/1"
+                and audit_timestamp(link["occurred_at"])
+                >= audit_timestamp(attempt["occurred_at"]),
+                "Recovery receipt access audit attribution differs",
+            )
+            if outcome := audit.get("outcome"):
+                require(
+                    outcome.get("request_id") == access_request_id
+                    and outcome.get("principal") == review.get("verified_by")
+                    and outcome.get("workspace_id") == link.get("workspace_id")
+                    and outcome.get("method") == "POST"
+                    and outcome.get("resource")
+                    == "/api/v1/recovery/{key}/verify-proceeds-receipt"
+                    and outcome.get("decision") == "ALLOW"
+                    and outcome.get("response_status") == 201
+                    and outcome.get("policy_version") == "workspace-access/1"
+                    and audit_timestamp(outcome["occurred_at"])
+                    >= audit_timestamp(link["occurred_at"]),
+                    "Recovery receipt access outcome differs",
+                )
         require(
             review["receipt_reference"] not in seen_recovery_receipt_references,
             "Recovery receipt reference was reused",
@@ -806,7 +868,8 @@ def verify(
             "recorded_by": review["recorded_by"],
             "verified_by": review["verified_by"],
             "verified_at": review["verified_at"],
-            "scope": "REVIEWER_ATTESTED; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL",
+            "access_audit_status": access_audit_status,
+            "scope": "REVIEWER_ATTESTED; APPLICATION_AUDIT_TRACE_NOT_REVIEWER_SIGNATURE; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL",
         })
     require(
         linked == {e["reference"] for e in r["servicing"] if e.get("correction")},

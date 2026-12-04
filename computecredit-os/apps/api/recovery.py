@@ -203,11 +203,20 @@ async def verify_proceeds_receipt(
         "verified_at": reviewed_at.isoformat(),
         "disposition_reference": disposition.reference,
         "disposition_source_sha256": disposition.data["source_sha256"],
+        "access_request_id": getattr(request.state, "request_id", None),
     }
     if existing:
         prior = existing.data.get("receipt_review") or {}
-        comparable = {key: value for key, value in review_data.items() if key != "verified_at"}
-        prior_comparable = {key: value for key, value in prior.items() if key != "verified_at"}
+        comparable = {
+            key: value
+            for key, value in review_data.items()
+            if key not in {"verified_at", "access_request_id"}
+        }
+        prior_comparable = {
+            key: value
+            for key, value in prior.items()
+            if key not in {"verified_at", "access_request_id"}
+        }
         if prior_comparable == comparable:
             link_request_resource(
                 s,

@@ -82,7 +82,79 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         events = await s.scalars(
             select(Event).where(Event.case_id == case.id).order_by(Event.ts, Event.id)
         )
-        c["history"] = [dict(recorded_at=e.ts.isoformat(), **e.data) for e in events]
+        c["history"] = []
+        for event in events:
+            event_data = dict(event.data)
+            review = event_data.get("receipt_review")
+            if (
+                event_data.get("action") == "recovery proceeds receipt reviewed"
+                and isinstance(review, dict)
+                and review.get("access_request_id")
+            ):
+                request_id = review["access_request_id"]
+                audit_link = await s.scalar(
+                    select(AccessAuditResourceLink).where(
+                        AccessAuditResourceLink.request_id == request_id,
+                        AccessAuditResourceLink.action == "verify_proceeds_receipt",
+                        AccessAuditResourceLink.resource_type == "recovery_case",
+                        AccessAuditResourceLink.resource_id == case.id,
+                    )
+                )
+                attempt = await s.get(AccessAuditAttempt, request_id)
+                outcome = await s.scalar(
+                    select(AccessAuditEvent).where(
+                        AccessAuditEvent.request_id == request_id
+                    )
+                )
+                review = dict(review)
+                review["access_audit"] = {
+                    "resource_link": (
+                        {
+                            "request_id": audit_link.request_id,
+                            "workspace_id": audit_link.workspace_id,
+                            "principal": audit_link.principal,
+                            "action": audit_link.action,
+                            "resource_type": audit_link.resource_type,
+                            "resource_id": audit_link.resource_id,
+                            "occurred_at": audit_link.occurred_at.isoformat(),
+                        }
+                        if audit_link
+                        else None
+                    ),
+                    "attempt": (
+                        {
+                            "request_id": attempt.request_id,
+                            "workspace_id": attempt.workspace_id,
+                            "principal": attempt.principal,
+                            "method": attempt.method,
+                            "resource": attempt.resource,
+                            "decision": attempt.decision,
+                            "policy_version": attempt.policy_version,
+                            "occurred_at": attempt.occurred_at.isoformat(),
+                        }
+                        if attempt
+                        else None
+                    ),
+                    "outcome": (
+                        {
+                            "request_id": outcome.request_id,
+                            "workspace_id": outcome.workspace_id,
+                            "principal": outcome.principal,
+                            "method": outcome.method,
+                            "resource": outcome.resource,
+                            "decision": outcome.decision,
+                            "response_status": outcome.response_status,
+                            "policy_version": outcome.policy_version,
+                            "occurred_at": outcome.occurred_at.isoformat(),
+                        }
+                        if outcome
+                        else None
+                    ),
+                }
+                event_data["receipt_review"] = review
+            c["history"].append(
+                {"recorded_at": event.ts.isoformat(), **event_data}
+            )
         cases.append(c)
     draws = []
     for review in await records(DrawReview):
