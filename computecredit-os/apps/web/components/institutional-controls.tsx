@@ -8,6 +8,7 @@ import { Button } from "./ui/button";
 type BreachNotice = {
   id: string;
   reference: string;
+  source_status?: "SYNTHETIC_SIMULATION" | "UNVERIFIED_LEGACY_SOURCE";
   status: "CURE_WINDOW_OPEN" | "CURED" | "ESCALATED_TO_DEFAULT" | "COMPLIANT";
   cure_deadline?: string;
   cure_shortfall_cents: number;
@@ -154,7 +155,6 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                             `/deals/${d.id}/facility-files/${f.id}/cosign`,
                             {
                               role: "collateral_agent",
-                              note: "Verified collateral & ledger replay",
                             },
                           );
                           setCosignStatus((prev) => ({
@@ -174,7 +174,6 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                             `/deals/${d.id}/facility-files/${f.id}/cosign`,
                             {
                               role: "trustee",
-                              note: "Independent trustee quorum attestation",
                             },
                           );
                           setCosignStatus((prev) => ({
@@ -217,6 +216,10 @@ export function InstitutionalControls({ d }: { d: Deal }) {
             Simulate telemetry breach
           </Button>
         </div>
+        <p className="muted">
+          This panel writes synthetic telemetry, cure, and remarketing scenarios.
+          Scenario amounts are not payment receipts or realized recovery proceeds.
+        </p>
         {breaches.length === 0 ? (
           <p className="muted">
             No covenant breach notices active. Trigger a telemetry or revenue
@@ -238,7 +241,10 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                 />
               </div>
               <p className="muted">
-                {b.status} · Shortfall {usd(b.remaining_shortfall_cents)} /{" "}
+                {b.source_status === "SYNTHETIC_SIMULATION"
+                  ? "SYNTHETIC SCENARIO"
+                  : "UNVERIFIED SOURCE"} · {b.status} · Shortfall{" "}
+                {usd(b.remaining_shortfall_cents)} /{" "}
                 {usd(b.cure_shortfall_cents)}
               </p>
               {b.status === "CURE_WINDOW_OPEN" && (
@@ -254,14 +260,15 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                               100,
                               b.remaining_shortfall_cents,
                             ),
-                            evidence: "Wire confirmation verified",
+                            evidence:
+                              "SYNTHETIC SCENARIO: illustrative cure amount; no payment receipt attached",
                           },
                         );
                         await refresh();
                       })
                     }
                   >
-                    Record full cure
+                    Record scenario cure
                   </Button>
                   <Button
                     variant="secondary"
@@ -275,14 +282,15 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                             remarketing_fee_bps: 300,
                             colo_cure_cents: 5_000_000,
                             rvi_payout_cents: 30_000_000,
-                            rationale: "Uncured breach escalated to remarketing",
+                            rationale:
+                              "SYNTHETIC SCENARIO: illustrative uncured breach escalated to remarketing",
                           },
                         );
                         await refresh();
                       })
                     }
                   >
-                    Escalate to default recovery
+                    Escalate scenario to default
                   </Button>
                 </div>
               )}

@@ -270,6 +270,7 @@ async def simulate_breach(
         "id": str(uuid4()),
         "deal_id": deal_id,
         "reference": body.reference,
+        "source_status": "SYNTHETIC_SIMULATION",
         "telemetry_id": telemetry.id,
         "breached": True,
         "opened_at": now.isoformat(),
@@ -335,6 +336,7 @@ async def record_cure_payment(
         "recorded_at": now,
         "cure_payment_cents": body.cure_payment_cents,
         "evidence": body.evidence,
+        "source_status": breach.get("source_status", "UNVERIFIED_LEGACY_SOURCE"),
         "remaining_shortfall_cents_after": remaining_shortfall_cents,
     }
     updated = {
@@ -395,7 +397,11 @@ async def escalate_default(
     case = Case(
         deal_id=deal_id,
         trigger=body.trigger,
-        data={"breach_id": breach_id, "rationale": body.rationale},
+        data={
+            "breach_id": breach_id,
+            "rationale": body.rationale,
+            "source_status": breach.get("source_status", "UNVERIFIED_LEGACY_SOURCE"),
+        },
     )
     s.add(case)
     await s.flush()

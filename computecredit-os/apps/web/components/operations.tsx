@@ -143,6 +143,7 @@ type Case = {
   deal_id: string;
   deadline: string;
   trigger: string;
+  source_status?: "SYNTHETIC_SIMULATION" | "UNVERIFIED_LEGACY_SOURCE";
   step: number;
   steps: string[];
   approvals: string[];
@@ -224,6 +225,11 @@ export function Recovery({ id }: { id: string }) {
       )}
       {c && (
         <>
+          <p className="muted" role="status">
+            {c.source_status === "SYNTHETIC_SIMULATION"
+              ? "SYNTHETIC SCENARIO · This recovery case was generated from simulated covenant inputs; no actual recovery or proceeds are established."
+              : "SOURCE STATUS UNVERIFIED · This case has no recorded source classification."}
+          </p>
           <div className="metrics">
             <Metric
               name="72-hour SLA remaining"
