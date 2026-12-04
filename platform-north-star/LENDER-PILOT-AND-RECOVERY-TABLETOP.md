@@ -151,6 +151,25 @@ Include every approved row in the denominator, including incomplete, excluded, a
 | What result would justify payment or expanded scope? | |
 | Decision date and accountable owner | |
 
+## Proposed deployment control review
+
+Complete with each institution's security, technology, and control owners before using the workflow in that institution's environment. This record captures review and findings; it does not certify that prototype controls are production-ready. Keep detailed security evidence in the approved protected location and reference it here without copying secrets or sensitive configurations.
+
+| Control area | Institution reviewer / role | Evidence reviewed (protected reference) | Finding, limitation, or required change | Status / date |
+|---|---|---|---|---|
+| Identity provisioning, authentication, and account lifecycle | | | | `NOT_REVIEWED` / `IN_REVIEW` / `ACCEPTED` / `REJECTED` |
+| Grant creation, least privilege, expiry, and revocation | | | | |
+| Tenant boundaries and cross-tenant denial tests | | | | |
+| Signing key custody, rotation, revocation, and compromise handling | | | | |
+| Audit coverage, integrity, access, and retention | | | | |
+| Data retention, backup/log treatment, and verified deletion | | | | |
+| Incident response, notification path, and containment authority | | | | |
+| Database roles, service identities, migrations, and privileged access | | | | |
+| Backup scope, encryption, restore procedure, and restore test evidence | | | | |
+| Open findings, accountable owners, and closure evidence | | | | |
+
+An `ACCEPTED` entry requires a named institutional reviewer, dated evidence reference, and recorded scope. Unreviewed areas, unresolved critical findings, or synthetic-only checks remain open gates for that institution. Review acceptance does not transfer decision authority from the lender.
+
 ## Recovery tabletop
 
 Run this with the lender, colocation representative, collateral agent, backup operator, counsel, and insurer when relevant. Use a fictional or explicitly authorized case. The tabletop tests decisions, authority, evidence, and handoffs. It does not establish that a real site can be accessed or assets can be sold.
