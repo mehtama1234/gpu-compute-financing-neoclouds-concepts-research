@@ -25,6 +25,11 @@ from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
+CASH_SOURCE_RECEIPT_STATUSES = {
+    "servicing_repay": frozenset({"INDEPENDENTLY_VERIFIED", "PAID_VERIFIED"}),
+    "recovery_proceeds": frozenset({"REVIEWER_ATTESTATION_RECORDED"}),
+    "rvi_payout": frozenset({"PAID_VERIFIED"}),
+}
 
 
 def _verified_receipt_fields(
@@ -199,11 +204,7 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
                     or not isinstance(src["reference"], str)
                     or not src["reference"]
                     or src["receipt_status"]
-                    not in {
-                        "INDEPENDENTLY_VERIFIED",
-                        "PAID_VERIFIED",
-                        "REVIEWER_ATTESTATION_RECORDED",
-                    }
+                    not in CASH_SOURCE_RECEIPT_STATUSES.get(src["source_type"], ())
                 ):
                     raise ValueError(f"Invalid cash source identity at period {idx}")
                 amount = src["amount_cents"]

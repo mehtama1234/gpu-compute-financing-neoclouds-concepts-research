@@ -9,7 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
-from apps.api.abs_trustee import verify_remittance_chain
+from apps.api.abs_trustee import CASH_SOURCE_RECEIPT_STATUSES, verify_remittance_chain
 from apps.api.draws import canonical
 from apps.api.securitization import verify_abs_pool
 
@@ -47,12 +47,10 @@ def verify_abs_package(
                 key = (src["deal_id"], src["source_type"], src["reference"])
                 if key in seen_receipt_keys:
                     raise ValueError(f"Duplicate cash receipt across periods: {key}")
-                if src.get("receipt_status") not in {
-                    "INDEPENDENTLY_VERIFIED",
-                    "PAID_VERIFIED",
-                    "REVIEWER_ATTESTATION_RECORDED",
-                }:
-                    raise ValueError(f"Cash receipt status is not admissible: {key}")
+                if src.get("receipt_status") not in CASH_SOURCE_RECEIPT_STATUSES.get(
+                    src["source_type"], ()
+                ):
+                    raise ValueError(f"Cash receipt status is not admissible for source type: {key}")
                 seen_receipt_keys.add(key)
                 status = src["receipt_status"]
                 receipt_status_counts[status] = receipt_status_counts.get(status, 0) + 1
