@@ -408,25 +408,25 @@ async def ingest(
         exception_count=sum(r["status"] != "matched" for r in rows),
         deal_id=deal_id,
         reference=body.reference,
-        data=dict(
+        data={
             **values,
-            source_sha256=hashlib.sha256(body.csv_text.encode()).hexdigest(),
-            source_status=(
+            "source_sha256": hashlib.sha256(body.csv_text.encode()).hexdigest(),
+            "source_status": (
                 "CONVERSION_MANIFEST_BOUND_UNVERIFIED"
                 if conversion_manifest is not None
                 else "UPLOADED_UNVERIFIED"
             ),
-            conversion_manifest_status=(
+            "conversion_manifest_status": (
                 "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
                 if conversion_manifest is not None
                 else "NOT_PROVIDED"
             ),
-            conversion_manifest=conversion_manifest,
-            imported_at=utc().isoformat(),
-            imported_by=identity(request),
-            through_sequence=through,
-            lines=rows,
-        ),
+            "conversion_manifest": conversion_manifest,
+            "imported_at": utc().isoformat(),
+            "imported_by": identity(request),
+            "through_sequence": through,
+            "lines": rows,
+        },
     )
     s.add(doc)
     await s.flush()
