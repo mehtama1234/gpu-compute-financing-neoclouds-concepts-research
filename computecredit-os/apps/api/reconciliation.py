@@ -91,6 +91,34 @@ class ConvertedRecord(ConversionModel):
 class ExcludedRecord(ConversionModel):
     transaction_reference: str = Field(min_length=1, max_length=160)
     source_status: str = Field(min_length=1, max_length=100)
+    source_record_reference: str | None = Field(default=None, min_length=1, max_length=500)
+    source_record_sha256: str | None = Field(default=None, pattern=SHA256_PATTERN)
+    rack_reference: str | None = Field(default=None, min_length=1, max_length=100)
+    action: Literal["book", "release", "repay"] | None = None
+    amount_cents: int | None = Field(default=None, strict=True, gt=0, le=9_000_000_000_000_000)
+    currency: Literal["USD"] | None = None
+    effective_at: AwareDatetime | None = None
+    received_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def source_mapping_is_complete_or_legacy(self):
+        fields = (
+            self.source_record_reference, self.source_record_sha256, self.rack_reference,
+            self.action, self.amount_cents, self.currency, self.effective_at, self.received_at,
+        )
+        if any(value is None for value in fields) and any(value is not None for value in fields):
+            raise ValueError("Excluded source row mapping must be complete")
+        return self
+
+    @model_validator(mode="after")
+    def source_mapping_is_complete_or_legacy(self):
+        fields = (
+            self.source_record_reference, self.source_record_sha256, self.rack_reference,
+            self.action, self.amount_cents, self.currency, self.effective_at, self.received_at,
+        )
+        if any(value is None for value in fields) and any(value is not None for value in fields):
+            raise ValueError("Excluded source row mapping must be complete")
+        return self
 
 
 class ConversionManifest(ConversionModel):
@@ -233,7 +261,7 @@ def bind_conversion_manifest(
             or source.amount_cents != line["amount_cents"]
         ):
             raise ValueError(f"Conversion manifest line does not match CSV reference {reference}")
-    return manifest.model_dump(mode="json")
+    return manifest.model_dump(mode="json", exclude_unset=True)
 
 
 def statement_postings(events, start, end, through):

@@ -565,15 +565,38 @@ def verify(
                     file_sha256(snapshot_path) == snapshot_digest,
                     "Servicing source snapshot digest differs",
                 )
+                excluded_records = manifest_data.get("excluded_records", [])
+                excluded_row_fields = {
+                    "source_record_reference", "source_record_sha256", "transaction_reference",
+                    "rack_reference", "action", "amount_cents", "currency", "effective_at",
+                    "received_at", "source_status",
+                }
+                complete_excluded_mapping = all(
+                    excluded_row_fields <= record.keys()
+                    and all(record.get(field) is not None for field in excluded_row_fields)
+                    for record in excluded_records
+                )
+                source_records = [
+                    *manifest_data["included_records"],
+                    *(excluded_records if complete_excluded_mapping else []),
+                ]
                 verify_source_rows(
                     snapshot_path,
-                    manifest_data["included_records"],
-                    require_exact=False,
+                    source_records,
+                    require_exact=complete_excluded_mapping,
                 )
                 source_snapshot_checks.append({
                     "reference": s["reference"],
-                    "status": "SNAPSHOT_AND_INCLUDED_ROWS_MATCHED",
-                    "scope": "EXCLUDED_ROWS_SOURCE_LINKAGE_AND_SOURCE_AUTHORITY_NOT_VERIFIED",
+                    "status": (
+                        "SNAPSHOT_AND_ALL_ROWS_MATCHED"
+                        if complete_excluded_mapping
+                        else "SNAPSHOT_AND_INCLUDED_ROWS_MATCHED"
+                    ),
+                    "scope": (
+                        "SOURCE_AUTHORITY_NOT_VERIFIED"
+                        if complete_excluded_mapping
+                        else "EXCLUDED_ROWS_SOURCE_LINKAGE_AND_SOURCE_AUTHORITY_NOT_VERIFIED"
+                    ),
                 })
             else:
                 source_snapshot_checks.append({

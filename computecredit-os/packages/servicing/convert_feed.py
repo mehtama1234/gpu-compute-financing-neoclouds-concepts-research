@@ -87,6 +87,8 @@ def verify_source_rows(path, records, *, require_exact=True):
     references = [record.get("source_record_reference") for record in records]
     if any(not isinstance(reference, str) for reference in references):
         raise ValueError("Feed records must identify their source records")
+    if len(references) != len(set(references)):
+        raise ValueError("Feed source record references must be unique")
     if (require_exact and set(source_rows) != set(references)) or not set(references) <= set(source_rows):
         raise ValueError("Feed source record references do not match the source snapshot")
     for record in records:
@@ -262,7 +264,11 @@ def convert(
         if source_status in include_statuses:
             included.append(entry)
         else:
-            excluded.append({"transaction_reference": ref, "source_status": source_status})
+            excluded.append({
+                "source_record_reference": source_ref,
+                "source_record_sha256": source_hash,
+                **{column: row[column] for column in SOURCE_COLUMNS if column != "source_record_reference"},
+            })
 
     rows = sorted(included, key=lambda item: item["transaction_reference"])
     output = io.StringIO(newline="")
