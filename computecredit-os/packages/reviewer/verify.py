@@ -23,6 +23,27 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def statement_provenance_binding(statement):
+    manifest = statement.get("conversion_manifest") or {}
+    return {
+        "reference": statement["reference"],
+        "status": statement.get("conversion_manifest_status", "NOT_PROVIDED"),
+        "evidence_classification": manifest.get("evidence_classification"),
+        "source_system": manifest.get("source_system"),
+        "source_snapshot_sha256": manifest.get("source_snapshot_sha256"),
+        "included_source_statuses": manifest.get("included_source_statuses", []),
+        "reported_unverified_receipt_claims": sum(
+            item.get("receipt_status") == "REPORTED_UNVERIFIED"
+            for item in manifest.get("included_records", [])
+        ),
+        "scope": (
+            "CSV_AND_SOURCE_MANIFEST_BINDING_RECOMPUTED; SOURCE_AUTHENTICITY_AND_CASH_UNVERIFIED"
+            if manifest
+            else "CSV_DIGEST_AND_LEDGER_REPLAYED; SOURCE_AUTHENTICITY_AND_CASH_UNVERIFIED"
+        ),
+    }
+
+
 def replay_ledger(record, reviews):
     opening = record["opening"]
     if not opening:
@@ -775,17 +796,7 @@ def verify(
             for statement in r["statements"]
         ],
         statement_provenance_bindings=[
-            {
-                "reference": statement["reference"],
-                "status": statement.get(
-                    "conversion_manifest_status", "NOT_PROVIDED"
-                ),
-                "evidence_classification": (
-                    statement.get("conversion_manifest") or {}
-                ).get("evidence_classification"),
-                "scope": "CSV_BYTES_AND_ROWS_MATCHED; SOURCE_AND_CASH_UNVERIFIED",
-            }
-            for statement in r["statements"]
+            statement_provenance_binding(statement) for statement in r["statements"]
         ],
         statement_evidence_statuses=sorted(
             {
