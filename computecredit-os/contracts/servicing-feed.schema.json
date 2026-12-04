@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://computecredit.local/contracts/servicing-feed/1",
   "title": "ComputeCredit OS minimum servicing intake",
-  "description": "Neutral pilot handoff contract. This schema validates shape, not source authority, cash settlement, or partner approval.",
+  "description": "Neutral pilot handoff contract. Conversion checks source_snapshot_sha256 against a supplied file, but this schema does not prove source authority, cash settlement, or partner approval.",
   "type": "object",
   "additionalProperties": false,
   "required": [

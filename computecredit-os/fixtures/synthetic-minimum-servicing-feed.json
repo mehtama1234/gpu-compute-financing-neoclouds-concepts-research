@@ -4,12 +4,12 @@
   "scenario_label": "Fictional revolving GPU facility: one advance, one repayment",
   "facility_reference": "SYNTHETIC-FAC-001",
   "source_system": "SYNTHETIC-SERVICER",
-  "source_snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "source_snapshot_sha256": "2ffbc4960bbf408633a74282e24f2f9500af9fc5feb881989a3d8375a27db343",
   "snapshot_at": "2026-10-15T18:00:00Z",
   "records": [
     {
       "source_record_reference": "SYNTHETIC-BATCH-2026-10-15/001",
-      "source_record_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_record_sha256": "24933f2f5d6ed84700f5291b7b5ac2226de89274c6031bc9fcbe5d288d2909c7",
       "transaction_reference": "SYNTHETIC-ADVANCE-001",
       "rack_reference": "SYNTHETIC-RACK-01",
       "action": "book",
@@ -22,7 +22,7 @@
     },
     {
       "source_record_reference": "SYNTHETIC-BATCH-2026-10-15/002",
-      "source_record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "source_record_sha256": "11b7b4c07a255088adbed78bdc615b09ecde78fcb077ff5ff7c424de779aa051",
       "transaction_reference": "SYNTHETIC-REPAYMENT-001",
       "rack_reference": "SYNTHETIC-RACK-01",
       "action": "repay",

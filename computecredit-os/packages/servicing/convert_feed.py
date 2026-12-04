@@ -46,7 +46,23 @@ def _csv_identifier(obj, key, maximum):
     return value
 
 
-def convert(feed, *, statement_reference, period_start, period_end, include_statuses):
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def convert(
+    feed,
+    *,
+    source_snapshot_sha256,
+    statement_reference,
+    period_start,
+    period_end,
+    include_statuses,
+):
     """Return (statement_csv, provenance_manifest) for a validated feed envelope."""
     if not isinstance(feed, dict) or feed.get("format") != FORMAT:
         raise ValueError(f"Expected a {FORMAT} feed")
@@ -73,6 +89,8 @@ def convert(feed, *, statement_reference, period_start, period_end, include_stat
     source_digest = _required_text(feed, "source_snapshot_sha256", 64)
     if not SHA256.fullmatch(source_digest):
         raise ValueError("source_snapshot_sha256 must be lowercase SHA-256")
+    if source_snapshot_sha256 != source_digest:
+        raise ValueError("Source snapshot file digest does not match the servicing feed")
     snapshot_at = _date(feed.get("snapshot_at"), "snapshot_at")
     if not isinstance(include_statuses, set) or not include_statuses:
         raise ValueError("Explicitly select one or more source statuses to include")
@@ -243,6 +261,7 @@ def _write_private(path, content):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("feed", type=Path)
+    parser.add_argument("--source-snapshot", type=Path, required=True)
     parser.add_argument("--output-base", type=Path, required=True)
     parser.add_argument("--statement-reference", required=True)
     parser.add_argument("--period-start", required=True)
@@ -256,6 +275,7 @@ def main(argv=None):
         feed = json.loads(args.feed.read_text(encoding="utf-8"))
         csv_text, manifest = convert(
             feed,
+            source_snapshot_sha256=file_sha256(args.source_snapshot),
             statement_reference=args.statement_reference,
             period_start=args.period_start,
             period_end=args.period_end,
