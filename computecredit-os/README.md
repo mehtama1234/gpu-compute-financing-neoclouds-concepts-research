@@ -15,6 +15,8 @@ docker compose exec api python -m apps.api.seed
 
 Open **http://localhost:3000** for the terminal and **http://localhost:8000/docs** for OpenAPI. `/health` is a liveness check; wait for `/health/ready` to return 200 before seeding or routing traffic because it also verifies that the application database is at the current migration head. If the API container is still migrating when the seed command runs, repeat the seed after readiness succeeds. The seed reuses stable deal IDs. `make dev` and `make seed` wrap the Compose commands.
 
+This Compose stack is for a local demo: the API runs migrations and application requests with the same database role, and the services are bound to loopback. Do not use it as the production isolation boundary. Set `NEXT_PUBLIC_API_URL` before building the web image and `WEB_ORIGINS` for browser origins. Production deployments must use separate migration/application database roles, a fresh database and isolated storage per workspace, a trusted identity gateway and TLS ingress. If using Compose for a controlled production trial, inject the role-specific signing keys from the deployment secret manager; do not commit them to `.env` or source control.
+
 ## Local startup
 
 Use Python 3.12, Node 22 and npm. From this directory, create and activate a virtual environment, then run the following commands. On Windows activate with `.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`.
