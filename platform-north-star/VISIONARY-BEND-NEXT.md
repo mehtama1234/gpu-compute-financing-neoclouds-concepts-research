@@ -31,7 +31,7 @@ Unknown or unauthorized evidence must remain visibly unknown. A matching digest 
 
 ## Next proof sequence
 
-1. **Validate the existing replay packet.** Review the [Lender Pilot and Recovery Tabletop](LENDER-PILOT-AND-RECOVERY-TABLETOP.md) intake fields, second-officer instructions, and comparison template with the first institution; add only institution-approved gaps. Keep the current synthetic dossier clearly labeled and use it only to test packet mechanics.
+1. **Validate the existing replay packet.** Review the [Lender Pilot and Recovery Tabletop](LENDER-PILOT-AND-RECOVERY-TABLETOP.md) authorization gate, intake fields, second-officer instructions, and comparison template with the first institution; add only institution-approved gaps. Keep the current synthetic dossier clearly labeled and use it only to test packet mechanics.
 2. **Run two authorized institutional replays.** At each institution, replay a clean draw, a delay, and a waiver from frozen records. Compare against the ordinary workflow for elapsed time, missing evidence, exposure differences, missed exceptions, and officer reproduction. Record negative and incomplete results.
 3. **Shadow one live workflow.** With the lender retaining all authority, observe one decision and reconcile only the minimum servicing feed the lender approves. Measure whether the evidence record survives their actual handoffs.
 4. **Review the production boundary.** Have the institution review identity, access grants, tenant separation, signing-key custody, audit coverage, retention/deletion, incident response, database roles, and backup/restore in the actual proposed deployment.

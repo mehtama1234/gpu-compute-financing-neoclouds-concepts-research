@@ -12,11 +12,35 @@ Use this pack to evaluate whether ComputeCredit OS improves a real GPU credit de
 | Data and security contact | |
 | Pilot start and end dates | |
 | Approved facilities and records | |
-| Permitted use, retention, deletion, and sharing | |
+| Purpose, transfer, access, retention, deletion, reuse, and sharing | |
 | Existing servicing and document systems | |
 | Decision deadline and escalation contact | |
 
 Before receiving records, agree the approved transfer path, access list, retention period, deletion procedure, and whether results can be cited outside the pilot. Use synthetic or redacted records until that agreement is in place.
+
+## Authorization gate before transfer
+
+Complete this gate separately for each institution and each material scope change. It records what the institution approved; it does not itself grant permission or validate an approver's authority. Keep approval documents, signatures, contact details, and confidential references in the institution-approved protected location. Do not put those records in this repository.
+
+| Approval item | Institution-approved value or evidence reference | Status / owner |
+|---|---|---|
+| Institution, business unit, and authorized decision cohort | | |
+| Specific facilities, decision dates, documents, fields, and servicing rows in scope | | |
+| Purpose: historical replay, live shadow, servicing reconciliation, or another named purpose | | |
+| Approved transfer channel, sender, and transfer date/window | | |
+| Approved destination workspace, storage location, and data-residency boundary | | |
+| Named roles allowed to prepare, access, review, export, and administer the records | | |
+| Blinding and reviewer-separation procedure; who may see original calls and when | | |
+| Primary analysis uses allowed by the institution | | |
+| Secondary reuse allowed: product improvement, research, benchmarking, index use, publication, or none; specify each separately | | |
+| Retention end date or event, including backup and log treatment | | |
+| Deletion procedure, accountable owner, and evidence the institution expects | | |
+| Permitted outputs, recipients, citation language, and disclosure restrictions | | |
+| Institution approver roles and protected approval-record references | | |
+| Effective date, expiry/review date, revocation contact, and scope-change procedure | | |
+| Gate result: `NOT_REQUESTED`, `PENDING`, `APPROVED`, `DENIED`, `EXPIRED`, or `SCOPE_CHANGED` | | |
+
+Do not transfer real records while any required scope, purpose, transfer channel, access, retention/deletion, or reuse item is missing, pending, ambiguous, expired, or denied. Treat any new facility, field, recipient, analysis use, deployment location, or output as a scope change until the institution confirms it. An approval for a replay does not imply approval for live shadow, product training, cross-institution aggregation, price-index use, publication, or broader clearinghouse activity.
 
 ## Minimum authorized intake packet
 
