@@ -582,6 +582,10 @@ type Tick = {
   participants: number;
   synthetic?: boolean;
   source_observation_ids?: string[];
+  permission_status?:
+    | "NOT_APPLICABLE_SYNTHETIC"
+    | "REVIEWED_PERMISSION_CLAIM"
+    | "UNVERIFIED_LEGACY_PERMISSION";
 };
 function oracleDataStatus(ticks: Tick[]) {
   if (!ticks.length) return "NO PRINTS";
@@ -590,8 +594,11 @@ function oracleDataStatus(ticks: Tick[]) {
   const labels = new Set(ticks.map((tick) => tick.synthetic));
   if (labels.size > 1) return "MIXED DATA · REVIEW SOURCES";
   if (labels.has(true)) return "SYNTHETIC SCENARIO";
-  if (ticks.every((tick) => !!tick.source_observation_ids?.length))
-    return "REVIEWED RECOVERY OBSERVATIONS";
+  if (ticks.every((tick) => !!tick.source_observation_ids?.length)) {
+    if (ticks.every((tick) => tick.permission_status === "REVIEWED_PERMISSION_CLAIM"))
+      return "OBSERVED RECOVERY · RIGHTS CLAIM REVIEWED";
+    return "OBSERVED RECOVERY · PERMISSION UNVERIFIED";
+  }
   return "UNVERIFIED OBSERVED DATA";
 }
 export function Oracle({ d }: { d: Deal }) {
@@ -648,6 +655,12 @@ export function Oracle({ d }: { d: Deal }) {
           <p>H100 · first observation = 100</p>
           <p>Rental source status: {oracleDataStatus(rental)}</p>
           <p>Resale source status: {oracleDataStatus(resale)}</p>
+          {resale.some((tick) => !!tick.source_observation_ids?.length) && (
+            <p>
+              Rights status reflects a reviewed permission claim, reference, digest,
+              and dates. The underlying legal instrument is not independently inspected.
+            </p>
+          )}
           <Chart rows={rows} keys={["rental", "resale"]} x="day" />
           <p>
             {rental.at(-1)?.participants || 0} rental participants · 3-day VWAP
