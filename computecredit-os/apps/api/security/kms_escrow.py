@@ -31,6 +31,7 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "seal_facility_file",
             "read_draws",
             "create_draw",
+            "start_independent_draw_review",
             "record_independent_draw_review",
             "attach_draw_evidence",
             "create_hold_plan",

@@ -46,6 +46,7 @@ type Evidence = {
   recorded_by?: string;
 };
 type Packet = Summary & {
+  deadline_at?: string | null;
   follow_up?: { parent_review_id: string; deadline: string };
   racks: Rack[];
   evidence: Evidence[];
@@ -58,10 +59,12 @@ type ReplayPacket = {
   reference: string;
   as_of: string;
   policy: string;
+  deadline_at?: string | null;
   source_status: string;
   racks: ReplayInput[];
   evidence: Evidence[];
 };
+type ReplaySession = { started_at: string; deadline_at?: string | null };
 type ReplayResult = {
   id?: string;
   recorded?: boolean;
@@ -75,6 +78,10 @@ type ReplayResult = {
   }[];
   fund_cents?: number;
   hold_cents?: number;
+  session_started_at?: string | null;
+  elapsed_seconds?: number | null;
+  deadline_at?: string | null;
+  completed_before_deadline?: boolean | null;
 };
 const kinds: Record<string, string> = {
   signed_order: "Executed order",
@@ -156,10 +163,12 @@ const REQUIRED_ACTIONS = [
 function IndependentReplay({
   dealId,
   packet,
+  session,
   saved,
 }: {
   dealId: string;
   packet: ReplayPacket;
+  session: ReplaySession | null;
   saved: ReplayResult | null;
 }) {
   const [calls, setCalls] = useState<Record<string, string>>(() =>
@@ -318,12 +327,25 @@ function IndependentReplay({
         <Metric name="Your hold amount" value={dollars(totalCents - fundCents)} />
       </div>
       {error && <p role="alert" className="error">{error}</p>}
+      <p>
+        Server-recorded replay start: {session?.started_at || "not recorded"} ·
+        decision deadline: {packet.deadline_at || "not provided"}
+      </p>
       {result ? (
         <div role="status">
           <h3>{result.matches_original ? "Replay matches" : "Replay differs"}</h3>
           <p>
             Recorded as an independent replay. Agreement is a reproducibility
             measure, not an endorsement of the original credit decision.
+          </p>
+          <p>
+            Server-recorded review time: {result.elapsed_seconds == null
+              ? "not available"
+              : `${result.elapsed_seconds.toFixed(1)} seconds`} · deadline: {result.completed_before_deadline === null || result.completed_before_deadline === undefined
+                ? "not recorded"
+                : result.completed_before_deadline
+                  ? "met"
+                  : "missed"}
           </p>
           {result.differences?.map((item, index) => (
             <p key={index}>{item.rack ? item.rack + ": " : ""}{item.field} differs</p>
@@ -355,11 +377,13 @@ export function DrawReview({
     [packet, setPacket] = useState<Packet | null>(null),
     [selected, setSelected] = useState("");
   const [replayPacket, setReplayPacket] = useState<ReplayPacket | null>(null),
-    [replayResult, setReplayResult] = useState<ReplayResult | null>(null);
+    [replayResult, setReplayResult] = useState<ReplayResult | null>(null),
+    [replaySession, setReplaySession] = useState<ReplaySession | null>(null);
   const [view, setView] = useState<"review" | "draw" | "evidence">("review"),
     [lines, setLines] = useState<DraftLine[]>([blankLine()]);
   const [reference, setReference] = useState(""),
     [asOf, setAsOf] = useState(today),
+    [deadlineAt, setDeadlineAt] = useState(""),
     [kind, setKind] = useState("signed_order");
   const [scope, setScope] = useState({ rack: "", order: "" }),
     [busy, setBusy] = useState(false),
@@ -381,13 +405,20 @@ export function DrawReview({
           try {
             saved = await api(base + "/draws/" + list[0].id);
           } catch {
+            const reviewBase = base + "/draws/" + list[0].id;
+            const own = await api(reviewBase + "/independent-review");
+            let session: ReplaySession | null = null;
+            if (!own.recorded) {
+              session = await api(reviewBase + "/replay-session", {});
+            } else {
+              const priorSession = await api(reviewBase + "/replay-session");
+              session = priorSession.recorded ? priorSession : null;
+            }
             replay = await api(
-              base + "/draws/" + list[0].id + "/replay-packet",
-            );
-            const own = await api(
-              base + "/draws/" + list[0].id + "/independent-review",
+              reviewBase + "/replay-packet",
             );
             ownReplay = own.recorded ? own : null;
+            if (active) setReplaySession(session);
           }
         }
         if (active) {
@@ -433,6 +464,7 @@ export function DrawReview({
     );
     setReference(reuse && packet ? packet.reference : "");
     setAsOf(today());
+    setDeadlineAt("");
     setView("draw");
   }
   function saveDraw(e: FormEvent) {
@@ -441,6 +473,7 @@ export function DrawReview({
       const p: Packet = await api(base + "/draws", {
         reference,
         as_of: asOf,
+        deadline_at: deadlineAt ? new Date(deadlineAt).toISOString() : null,
         racks: lines.map((l) => ({
           rack: l.rack.trim(),
           order: l.order.trim(),
@@ -472,6 +505,7 @@ export function DrawReview({
         <IndependentReplay
           dealId={deal.id}
           packet={replayPacket}
+          session={replaySession}
           saved={replayResult}
         />
       </div>
@@ -531,6 +565,14 @@ export function DrawReview({
                 max={today()}
                 value={asOf}
                 onChange={(e) => setAsOf(e.target.value)}
+              />
+            </label>
+            <label>
+              Decision deadline (optional; use institution's recorded deadline){" "}
+              <input
+                type="datetime-local"
+                value={deadlineAt}
+                onChange={(e) => setDeadlineAt(e.target.value)}
               />
             </label>
           </div>

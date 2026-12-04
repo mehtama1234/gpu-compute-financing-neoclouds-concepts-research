@@ -165,6 +165,7 @@ async def reconsider(
     request_data = DrawRequest(
         reference=parent.data["reference"],
         as_of=utc().date(),
+        deadline_at=plan.data["deadline"],
         racks=[
             {k: r[k] for k in ("rack", "order", "requested_cents")}
             for r in auth["racks"]
