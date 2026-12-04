@@ -135,6 +135,7 @@ async def recovery_observation_review_packet(
         "quantity": observation.quantity,
         "proceeds_cents": observation.proceeds_cents,
         "participant": observation.participant,
+        "recorded_by": observation.data.get("recorded_by"),
         "buyer_independent": observation.data["buyer_independent"],
         "share_permission": observation.data["share_permission"],
         "permission_evidence": observation.data["input"].get("permission_evidence"),
@@ -171,6 +172,9 @@ async def review_recovery_observation(
         raise HTTPException(404, "Recovery observation not found")
     if observation.synthetic:
         raise HTTPException(409, "Synthetic observations do not enter evidence review")
+    recorded_by = observation.data.get("recorded_by")
+    if recorded_by and recorded_by == reviewer:
+        raise HTTPException(409, "Observation submitters cannot review their own observation")
     reviews = list(
         await s.scalars(
             select(RecoveryObservationReview).where(
@@ -349,6 +353,7 @@ async def record_recovery_observation(
             ),
             "evidence_reference": body.evidence_reference,
             "validation_status": "SYNTHETIC_SCENARIO" if body.synthetic else "PENDING_INDEPENDENT_REVIEW",
+            "recorded_by": getattr(request.state, "actor", None),
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         },
     )

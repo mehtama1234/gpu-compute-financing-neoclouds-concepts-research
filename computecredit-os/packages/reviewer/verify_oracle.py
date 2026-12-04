@@ -411,6 +411,7 @@ def verify_recovery_witness(
         raise ValueError("Recovery witness is missing source reviews")
     review_refs = []
     by_observation = {observation_id: [] for observation_id in source_ids}
+    missing_submitter_identity = False
     for review in reviews:
         if not isinstance(review, dict) or review.get("observation_id") not in by_observation:
             raise ValueError("Recovery witness contains an unrelated review")
@@ -418,6 +419,14 @@ def verify_recovery_witness(
         decision = review.get("decision")
         data = review.get("data", {})
         observation_id = review["observation_id"]
+        observation_data = by_id[observation_id].get("data", {})
+        recorded_by = observation_data.get("recorded_by")
+        if recorded_by is None:
+            missing_submitter_identity = True
+        elif not isinstance(recorded_by, str) or not recorded_by:
+            raise ValueError("Recovery observation submitter identity is invalid")
+        elif recorded_by == reviewer:
+            raise ValueError("Recovery observation submitter reviewed their own observation")
         packet_sha256 = observation_packet_sha256(by_id[observation_id])
         if (
             not isinstance(reviewer, str)
@@ -450,6 +459,11 @@ def verify_recovery_witness(
         **verified_bundle,
         "recovery_witness_verified": True,
         "permission_status": permission_status,
+        "reviewer_separation_status": (
+            "REVIEWER_DISTINCT_FROM_SUBMITTER"
+            if not missing_submitter_identity
+            else "UNVERIFIED_LEGACY_SUBMITTER_IDENTITY"
+        ),
         "day": witness["day"],
         "recomputed_value": float(value),
         "observation_count": len(source_ids),
