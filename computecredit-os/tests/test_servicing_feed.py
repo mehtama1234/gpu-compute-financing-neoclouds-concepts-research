@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from apps.api.reconciliation import ConversionManifest
 from packages.servicing.convert_feed import convert
 
 
@@ -32,6 +33,7 @@ def test_synthetic_feed_keeps_v1_manifest_without_authorization_digest():
 
     assert manifest["format"] == "computecredit-servicing-conversion/1"
     assert manifest["authorization_sha256"] is None
+    assert ConversionManifest.model_validate(manifest).authorization_sha256 is None
 
 
 def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):
@@ -54,6 +56,7 @@ def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):
     assert manifest["authorization_reference"] == "approval-record-001"
     assert manifest["authorization_sha256"] == digest
     assert any("does not authenticate the grantor" in item for item in manifest["limitations"])
+    assert ConversionManifest.model_validate(manifest).authorization_sha256 == digest
 
 
 def test_partner_feed_rejects_missing_or_mismatched_authorization_artifact(tmp_path):
