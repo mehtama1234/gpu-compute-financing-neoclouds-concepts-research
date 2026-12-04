@@ -61,14 +61,8 @@ The three body-resolved authorization-ordering changes and their denial-path reg
 
 ## Current checkpoint
 
-The latest remote CI checkpoint is commit `79babdf` and workflow [47322818703](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47322818703), which passed both Python database runs, the synthetic dossier verifier, TypeScript checks, production build, and browser smoke. This run predates five local implementation/evidence commits and this review refresh. None is on the remote branch or has a CI result:
+The graph-scope work is now published on PR #2 at commit `beda3d70`. The first PR workflow [47412975935](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47412975935) failed at FastAPI request startup: a clean environment selected OpenTelemetry API 1.46.0, which is incompatible with FastAPI 0.165.0's telemetry logger call. The application tests reported 59 failures, 151 passes, and 9 skips before later workflow steps were skipped. The working tree pins OpenTelemetry API to 1.45.3, which matches the passing local environment and satisfies FastAPI's declared lower bound; a follow-up CI run is pending.
 
-- `a6e422f` scopes ABS pool graph construction to pool members and shared-host/offtaker peers after checking each `read_exposure` grant.
-- `560e986` applies the same peer-grant preflight and graph scope to facility-file sealing.
-- `2bf2c66` applies the scope to monthly trustee contagion triggers.
-- `5c9fa88` bounds single-facility exposure graph reads to the preflighted authorized set and retains the final relationship check.
-- `8437f9d` verifies that scope against the SQLite-backed credit-controls integration flow.
-
-The latest complete local Python run passed **210 tests**, with **9 PostgreSQL-only tests skipped** and three existing warnings. The test covers the real SQLite graph query; route tests assert denial before graph construction when a related facility grant is absent. A UI review found explicit synthetic, reported-unverified, and receipt-attestation labels in the recovery flow. These are software behavior checks, not production authorization review, tenant isolation, source authentication, settled cash, or institutional outcomes.
+The latest local Python suite passed **210 tests**, with **9 PostgreSQL-only tests skipped** and three existing warnings. It includes a SQLite-backed graph query and route tests that deny an absent peer grant before graph construction. A UI review found explicit synthetic, reported-unverified, and receipt-attestation labels in the recovery flow. These are software behavior checks, not production authorization review, tenant isolation, source authentication, settled cash, or institutional outcomes. The next strategic bend is documented in [VISIONARY-BEND-NEXT.md](VISIONARY-BEND-NEXT.md).
 
 There is still no authorized partner packet, two-institution replay, live shadow, institution-reviewed production-control acceptance, completed partner recovery tabletop, verified permissioned arm's-length sale set, or institution-used oracle print evidenced in this repository. These are external evidence gates, not TODOs that synthetic fixtures can satisfy.

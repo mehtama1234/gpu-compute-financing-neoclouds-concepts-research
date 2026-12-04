@@ -1,0 +1,56 @@
+# The Next Visionary Bend: Earn the Clearinghouse Through Evidence Continuity
+
+**Written:** December 4, 2026  
+**Status:** Strategic hypothesis grounded in repository review; not a partner-backed conclusion.
+
+## The bend
+
+ComputeCredit should stop treating the clearinghouse as the first product to prove. The next product is the evidence continuity layer a lender can use to carry one facility, its GPU inventory, the decision record, and the dollars from underwriting through draw, servicing, intervention, and recovery.
+
+The clearinghouse remains the long-range destination. It becomes credible only after institutions can reproduce decisions and reconcile outcomes from records they were allowed to share. A larger index or ABS surface cannot substitute for that proof.
+
+## Why this is the next move
+
+The repository already contains prototype paths for underwriting, rack-level draw review, servicing reconciliation, recovery, ABS remittance, and offline oracle verification. The [repository review](REPOSITORY-NORTH-STAR-REVIEW.md) maps those paths and their limits. The [end-to-end charter](END-TO-END-COMPUTECREDIT-CHARTER.md) records the latest access-ordering work.
+
+The available evidence is code, fixtures, tests, and CI. Synthetic scenarios exercise software behavior, but there is no authorized partner packet, institutional replay, live shadow, partner recovery exercise, or institution-used oracle print recorded here. That means the next uncertainty is workflow fit and institutional evidence, not whether the prototype can grow another module.
+
+## Product promise to test
+
+> For a lender's material compute-facility decision, produce a dated record that lets a second authorized officer reconstruct what was known, why each rack was held or funded, how exposure changed, and where the resulting cash was posted.
+
+The record should preserve:
+
+- source identity, date, provenance, rights, and evidence status;
+- the decision-time facility and rack state, policy version, requested and authorized cents, unresolved conflicts, and officer rationale;
+- holds, releases, postings, repayments, exceptions, recovery events, and their supporting receipts;
+- separate labels for synthetic scenarios, reported but unverified claims, reviewer attestations, and independently verified evidence;
+- signatures and enough public verification material for an offline reviewer to check integrity without trusting the live service.
+
+Unknown or unauthorized evidence must remain visibly unknown. A matching digest proves byte equality only; it does not prove source authority, permission, settlement, or truth.
+
+## Next proof sequence
+
+1. **Prepare the replay packet.** Define the minimum decision-date file set, data-rights record, second-officer instructions, and comparison template. Keep the current synthetic dossier clearly labeled and use it only to test the packet mechanics.
+2. **Run two authorized institutional replays.** At each institution, replay a clean draw, a delay, and a waiver from frozen records. Compare against the ordinary workflow for elapsed time, missing evidence, exposure differences, missed exceptions, and officer reproduction. Record negative and incomplete results.
+3. **Shadow one live workflow.** With the lender retaining all authority, observe one decision and reconcile only the minimum servicing feed the lender approves. Measure whether the evidence record survives their actual handoffs.
+4. **Review the production boundary.** Have the institution review identity, access grants, tenant separation, signing-key custody, audit coverage, retention/deletion, incident response, database roles, and backup/restore in the actual proposed deployment.
+5. **Only then return to recovery and market data.** Use a partner recovery exercise to test the operational chain. Admit sale observations to an oracle only when provenance, arm's-length status, rights, independent review, and institutional use are documented.
+
+## What to defer
+
+Defer broader risk scores, market-wide price claims, transaction syndication, automated credit recommendations, generalized telemetry, and liquidity ambitions until a lender confirms the workflow and data permissions. Continue quantitative research as research; do not let modeled values appear as observed collateral evidence.
+
+## Falsifiable hypothesis
+
+The core hypothesis is that a portable, evidence-linked facility record can make a real lender's decision easier to reproduce and service without taking decision authority away from the lender.
+
+This hypothesis is weakened or disproved if authorized officers cannot reconstruct the decision from the record, if the record omits important evidence the lender needs, if the ordinary handoff is not measurably improved, if source permissions prevent necessary use, or if the servicing trail cannot reconcile booked amounts to approved cash evidence. A replay or shadow with no benefit is a result to preserve, not a reason to relabel the simulation.
+
+## Next persistent goal
+
+**ComputeCredit OS — Authorized Lender Replay and Shadow.** Prepare and execute the smallest authorized two-institution replay, then a lender-supervised live shadow with minimum servicing evidence and institution-reviewed production controls. Keep synthetic-only progress explicit while partner access is pending. Do not declare success until the replay and shadow are documented from authorized institutional records; keep recovery, oracle use, and repeat payment as subsequent evidence gates.
+
+## Evidence boundary
+
+This vision uses the repository's existing code, tests, and planning documents. It does not establish lender interest, a successful underwriting outcome, adoption, savings, permission to reuse data, an observed sale, or a clearinghouse moat. The [charter's evidence ledger](END-TO-END-COMPUTECREDIT-CHARTER.md) remains the operating record for implementation, CI, partner evidence, and limits.
