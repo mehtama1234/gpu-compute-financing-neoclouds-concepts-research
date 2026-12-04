@@ -19,7 +19,7 @@ Do not use the checked-in verification report as an input to your review. Keep y
 
 The archive contains sealed facility exports, including recorded draw and authorization outcomes. Therefore this procedure is an independent reproduction of dossier integrity, servicing source-row mapping, and component linkage; it is **not** a blind credit-decision replay. A reviewer can see the saved outcomes while inspecting the archive. Passing this packet closes only the dossier-reproduction subgate.
 
-The charter's full Stage 0 gate also requires an independent reviewer to derive the draw calls and each included transition from frozen decision-date source evidence without seeing the original recommendation first. That requires a separate reviewer challenge built from the frozen source packet, with the original decision withheld until the reviewer records their calls. This repository packet does not yet include such a blinded source-only challenge artifact, and no reviewer has completed one. Keep Stage 0 open until both the dossier-reproduction subgate and the blinded decision-replay gate are independently accepted.
+The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json), constrained by [`blind-draw-challenge.schema.json`](../computecredit-os/contracts/blind-draw-challenge.schema.json). It contains the frozen request and synthetic source excerpts, but no calls, exposure result, authorization, reviewer output, or answer key. To preserve a blind exercise, give the reviewer only this JSON file; do not expose the sealed dossier or its verification report until the reviewer has signed or timestamped their own calls, exposure, cited sources, and required actions. After that record is locked, compare the reviewer result with the sealed facility export and inspect all servicing, exception, and recovery transitions. No reviewer has completed either exercise. Keep Stage 0 open until both the dossier-reproduction subgate and the blinded decision-replay gate are independently accepted.
 
 ## Reproduction procedure
 
@@ -36,6 +36,22 @@ The charter's full Stage 0 gate also requires an independent reviewer to derive 
 3. Inspect the report. Confirm that integrity is verified, there are four components and two servicing sources, and both source checks report `SNAPSHOT_AND_ALL_ROWS_MATCHED`. Confirm the report keeps `signer_trust` as `NOT_ESTABLISHED`, `source_authenticity` as `NOT_ESTABLISHED_BY_DOSSIER`, and scope as not institutional evidence. A successful command alone is not acceptance.
 4. Test rejection independently. Make two separate copies of the archive. In the first copy, append a single space to `components/facility-01.json` inside the ZIP. In the second copy, append a line-feed byte to either `sources/servicing-<digest>.csv` entry. Do not update `manifest.json`. Run the verifier against each copy. Each must fail with a digest mismatch. Preserve the exact commands, outputs, and copy hashes with your review record.
 5. Complete the acceptance record below. State any difference from the expected behavior, any interpretation you reject, and whether you recommend accepting the dossier-reproduction subgate. Do not recommend closing full Stage 0 on the basis of this packet alone, and do not represent this exercise as institutional evidence.
+
+## Blinded draw replay procedure
+
+1. Give the reviewer only [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json). Do not give the sealed lifecycle dossier, its verification report, prior calls, or any answer key before the reviewer submits.
+2. Ask the reviewer to complete and sign or timestamp a separate copy of this response before revealing any saved outcome:
+
+   | Rack | Requested cents | Call | Exposure cents | Required action | Cited source titles/excerpts | Rationale |
+   |---|---:|---|---:|---|---|---|
+   | A-01 | 125000000 | | | | | |
+   | A-02 | 75000000 | | | | | |
+
+   Also record the total funded and held cents, the policy version used, and any missing or conflicting evidence the reviewer identifies.
+3. Lock the response with a timestamp or approved reviewer attestation and retain its digest. Only then provide the sealed dossier and verification report. Compare the submitted rack calls, exposure, cited evidence, and next actions with the saved decision. Record matches and disagreements separately; do not overwrite the original reviewer response.
+4. Have the same reviewer independently inspect the servicing snapshot replay, exception, recovery links, ABS membership, and oracle evidence in the dossier. Record whether each transition is supported by the included synthetic sources and whether the report's limits were interpreted correctly.
+
+If the reviewer has already seen the sealed outcome, label the exercise `NOT_BLINDED` and do not count it toward the blind replay gate. This remains a synthetic software challenge, not a lender replay or partner outcome.
 
 ## Acceptance record template
 
