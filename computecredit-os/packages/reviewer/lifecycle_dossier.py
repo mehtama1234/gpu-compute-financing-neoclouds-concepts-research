@@ -265,6 +265,8 @@ def _analyze(
     for package in oracle_bundles:
         report = _component_report("oracle", package, trusted_pubkeys)
         record = package.get("record") or {}
+        if record.get("family") not in {"rental_dscr", "resale_ltv"}:
+            raise ValueError("Oracle component uses an unsupported index family")
         matching_deals = sorted(
             deal_id
             for deal_id, skus in collateral_skus.items()
