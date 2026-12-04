@@ -226,19 +226,27 @@ def parse_statement(raw):
 
 
 def bind_conversion_manifest(
-    manifest, *, statement_reference, period_start, period_end, csv_text, external
+    manifest,
+    *,
+    facility_reference,
+    statement_reference,
+    period_start,
+    period_end,
+    csv_text,
+    external,
 ):
     if manifest is None:
         return None
     if (
-        manifest.statement_reference != statement_reference
+        manifest.facility_reference != facility_reference
+        or manifest.statement_reference != statement_reference
         or manifest.period_start != period_start
         or manifest.period_end != period_end
         or manifest.statement_csv_sha256
         != hashlib.sha256(csv_text.encode()).hexdigest()
     ):
         raise ValueError(
-            "Conversion manifest does not match this statement's reference, period, and CSV bytes"
+            "Conversion manifest does not match this facility, statement, period, and CSV bytes"
         )
     included = {row.transaction_reference: row for row in manifest.included_records}
     excluded_ids = [row.transaction_reference for row in manifest.excluded_records]
@@ -384,6 +392,7 @@ async def ingest(
     try:
         conversion_manifest = bind_conversion_manifest(
             body.conversion_manifest,
+            facility_reference=deal_id,
             statement_reference=body.reference,
             period_start=body.period_start,
             period_end=body.period_end,

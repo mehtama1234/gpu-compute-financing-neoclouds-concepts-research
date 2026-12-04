@@ -33,6 +33,7 @@ def statement_provenance_binding(statement):
         "reference": statement["reference"],
         "status": statement.get("conversion_manifest_status", "NOT_PROVIDED"),
         "evidence_classification": manifest.get("evidence_classification"),
+        "facility_reference": manifest.get("facility_reference"),
         "source_system": manifest.get("source_system"),
         "source_snapshot_sha256": manifest.get("source_snapshot_sha256"),
         "included_source_statuses": manifest.get("included_source_statuses", []),
@@ -554,6 +555,7 @@ def verify(
                 manifest = ConversionManifest.model_validate(manifest_data)
                 bound_manifest = bind_conversion_manifest(
                     manifest,
+                    facility_reference=r["facility"]["id"],
                     statement_reference=s["reference"],
                     period_start=date.fromisoformat(s["period_start"]),
                     period_end=date.fromisoformat(s["period_end"]),
