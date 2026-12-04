@@ -2,10 +2,11 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
+import os
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from .schema import RequestModel
-from pydantic import Field, PositiveFloat, StrictBool
+from pydantic import Field, PositiveFloat, StrictBool, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +55,25 @@ class Window(RequestModel):
     synthetic: StrictBool
 
 
+class RecoveryDataRights(RequestModel):
+    grantor: str = Field(min_length=1, max_length=128)
+    permission_reference: str = Field(min_length=1, max_length=500)
+    permission_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    allowed_uses: list[Literal["retain", "anonymize", "index"]] = Field(
+        min_length=1, max_length=3
+    )
+    effective_on: date
+    expires_on: date
+
+    @model_validator(mode="after")
+    def validate_permission_period(self):
+        if self.effective_on > self.expires_on or len(set(self.allowed_uses)) != len(
+            self.allowed_uses
+        ):
+            raise ValueError("Invalid data-rights scope or permission period")
+        return self
+
+
 class RecoveryObservationInput(RequestModel):
     disposition_id: str
     sku: str = Field(min_length=1, max_length=50)
@@ -65,6 +85,7 @@ class RecoveryObservationInput(RequestModel):
     share_permission: bool
     evidence_reference: str = Field(min_length=1, max_length=500)
     evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    permission_evidence: RecoveryDataRights | None = None
     synthetic: StrictBool = True
 
 
@@ -116,6 +137,8 @@ async def recovery_observation_review_packet(
         "participant": observation.participant,
         "buyer_independent": observation.data["buyer_independent"],
         "share_permission": observation.data["share_permission"],
+        "permission_evidence": observation.data["input"].get("permission_evidence"),
+        "permission_status": observation.data.get("permission_status"),
         "evidence_reference": observation.data["input"]["evidence_reference"],
         "evidence_sha256": observation.data["evidence_sha256"],
         "synthetic": observation.synthetic,
@@ -234,6 +257,18 @@ async def record_recovery_observation(
         raise HTTPException(422, "Observation classification must match its recovery disposition")
     if not body.buyer_independent or not body.share_permission:
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
+    permission = body.permission_evidence
+    if not body.synthetic and os.getenv("COMPUTECREDIT_MODE") == "production":
+        if permission is None or not {"retain", "index"}.issubset(
+            permission.allowed_uses
+        ):
+            raise HTTPException(
+                422,
+                "Production observed sales require permission evidence for retention and index use",
+            )
+        today = datetime.now(timezone.utc).date()
+        if permission.effective_on > today or permission.expires_on < today:
+            raise HTTPException(422, "Data permission is not active for current index use")
     if body.sale_day > datetime.now(timezone.utc).date():
         raise HTTPException(422, "Sale date cannot be in the future")
     if len(set(body.serials)) != len(body.serials):
@@ -305,6 +340,13 @@ async def record_recovery_observation(
             "evidence_sha256": body.evidence_sha256,
             "buyer_independent": body.buyer_independent,
             "share_permission": body.share_permission,
+            "permission_status": (
+                "NOT_APPLICABLE_SYNTHETIC"
+                if body.synthetic
+                else "REPORTED_PERMISSION_CLAIM"
+                if permission is not None
+                else "UNVERIFIED_LEGACY_PERMISSION"
+            ),
             "evidence_reference": body.evidence_reference,
             "validation_status": "SYNTHETIC_SCENARIO" if body.synthetic else "PENDING_INDEPENDENT_REVIEW",
             "recorded_at": datetime.now(timezone.utc).isoformat(),
@@ -423,6 +465,23 @@ async def settle_recovery_observations(
             raise HTTPException(422, "Observation SKU or sale date is outside this settlement window")
         if not observation.data.get("buyer_independent") or not observation.data.get("share_permission"):
             raise HTTPException(422, "Observation is missing required eligibility evidence")
+        permission = observation.data.get("input", {}).get("permission_evidence")
+        if permission is None:
+            if not observation.synthetic and os.getenv("COMPUTECREDIT_MODE") == "production":
+                raise HTTPException(409, "Observed sale lacks structured data-rights evidence")
+        else:
+            allowed_uses = permission.get("allowed_uses", [])
+            if not {"retain", "index"}.issubset(allowed_uses):
+                raise HTTPException(422, "Permission does not cover retention and index use")
+            effective_on = date.fromisoformat(permission["effective_on"])
+            expires_on = date.fromisoformat(permission["expires_on"])
+            if (
+                effective_on > body.day
+                or expires_on < body.day
+                or effective_on > datetime.now(timezone.utc).date()
+                or expires_on < datetime.now(timezone.utc).date()
+            ):
+                raise HTTPException(422, "Data permission is not active for index publication")
         if observation.participant in seen_participants:
             raise HTTPException(422, "Only one observation per participant is allowed in a window")
         seen_participants.add(observation.participant)
@@ -448,6 +507,17 @@ async def settle_recovery_observations(
     result = settle(window)
     result["synthetic"] = observations[0].synthetic
     result["source_observation_ids"] = sorted(body.observation_ids)
+    result["permission_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "REVIEWED_PERMISSION_CLAIM"
+        if all(
+            observation.data.get("input", {}).get("permission_evidence")
+            and observation.data.get("permission_status") == "REPORTED_PERMISSION_CLAIM"
+            for observation in observations
+        )
+        else "UNVERIFIED_LEGACY_PERMISSION"
+    )
     result["source_reviews"] = (
         []
         if observations[0].synthetic

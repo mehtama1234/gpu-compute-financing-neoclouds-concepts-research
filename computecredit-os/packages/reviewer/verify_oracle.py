@@ -28,7 +28,19 @@ def _validate_recovery_provenance(tick: dict, idx: int) -> None:
     if tick["synthetic"]:
         if reviews != []:
             raise ValueError(f"Oracle tick {idx} synthetic recovery print contains review evidence")
+        if tick.get("permission_status") not in (
+            None,
+            "NOT_APPLICABLE_SYNTHETIC",
+        ):
+            raise ValueError(f"Oracle tick {idx} has invalid synthetic permission status")
         return
+    permission_status = tick.get("permission_status")
+    if permission_status not in (
+        None,
+        "REVIEWED_PERMISSION_CLAIM",
+        "UNVERIFIED_LEGACY_PERMISSION",
+    ):
+        raise ValueError(f"Oracle tick {idx} has invalid permission status")
     if not isinstance(tick.get("source_reconciliation_sha256"), str) or not _SHA256.fullmatch(
         tick["source_reconciliation_sha256"]
     ):
@@ -124,6 +136,20 @@ def verify_oracle_bundle(
         expected, attestation, trusted_pubkeys=trusted_pubkeys
     )
     statuses = [tick.get("synthetic") for tick in ticks]
+    observed_recovery_ticks = [
+        tick
+        for tick in ticks
+        if tick.get("synthetic") is False and "source_observation_ids" in tick
+    ]
+    if not observed_recovery_ticks:
+        permission_status = "NOT_APPLICABLE"
+    elif all(
+        tick.get("permission_status") == "REVIEWED_PERMISSION_CLAIM"
+        for tick in observed_recovery_ticks
+    ):
+        permission_status = "REVIEWED_PERMISSION_CLAIM"
+    else:
+        permission_status = "UNVERIFIED_LEGACY_PERMISSION"
     if not ticks:
         data_status = "NO_TICKS"
     elif any(status is None for status in statuses):
@@ -143,6 +169,7 @@ def verify_oracle_bundle(
         "sku": record["sku"],
         "tick_count": len(ticks),
         "data_status": data_status,
+        "permission_status": permission_status,
         "sha256": expected,
         "attestation": att_result,
     }
@@ -199,6 +226,14 @@ def verify_recovery_witness(
         raise ValueError("Recovery witness tick digest mismatch")
     if tick.get("synthetic") is not False:
         raise ValueError("Recovery witness can verify only real-evidence prints")
+    permission_status = tick.get(
+        "permission_status", "UNVERIFIED_LEGACY_PERMISSION"
+    )
+    if permission_status not in (
+        "REVIEWED_PERMISSION_CLAIM",
+        "UNVERIFIED_LEGACY_PERMISSION",
+    ):
+        raise ValueError("Recovery witness has an invalid permission status")
 
     disposition_by_id = {
         item.get("id"): item for item in dispositions if isinstance(item, dict)
@@ -242,6 +277,7 @@ def verify_recovery_witness(
     for observation in selected:
         data = observation.get("data", {})
         evidence_input = data.get("input", {})
+        permission = evidence_input.get("permission_evidence")
         serials = observation.get("serials")
         observation_day = date.fromisoformat(observation["sale_day"])
         if (
@@ -256,6 +292,31 @@ def verify_recovery_witness(
             or len(serials) != len(set(serials))
         ):
             raise ValueError("Recovery witness contains an ineligible sale observation")
+        if permission_status == "REVIEWED_PERMISSION_CLAIM":
+            if (
+                data.get("permission_status") != "REPORTED_PERMISSION_CLAIM"
+                or not isinstance(permission, dict)
+                or not isinstance(permission.get("grantor"), str)
+                or not permission["grantor"]
+                or not isinstance(permission.get("permission_reference"), str)
+                or not permission["permission_reference"]
+                or not isinstance(permission.get("permission_sha256"), str)
+                or not _SHA256.fullmatch(permission["permission_sha256"])
+                or not isinstance(permission.get("allowed_uses"), list)
+                or not {"retain", "index"}.issubset(permission["allowed_uses"])
+                or len(set(permission["allowed_uses"]))
+                != len(permission["allowed_uses"])
+                or not set(permission["allowed_uses"]).issubset(
+                    {"retain", "anonymize", "index"}
+                )
+                or not isinstance(permission.get("effective_on"), str)
+                or not isinstance(permission.get("expires_on"), str)
+            ):
+                raise ValueError("Recovery witness lacks structured permission evidence")
+            effective_on = date.fromisoformat(permission["effective_on"])
+            expires_on = date.fromisoformat(permission["expires_on"])
+            if effective_on > expires_on or effective_on > sale_day or expires_on < sale_day:
+                raise ValueError("Recovery witness permission was not active on print day")
         participant = observation.get("participant")
         quantity = observation.get("quantity")
         proceeds_cents = observation.get("proceeds_cents")
@@ -367,6 +428,7 @@ def verify_recovery_witness(
     return {
         **verified_bundle,
         "recovery_witness_verified": True,
+        "permission_status": permission_status,
         "day": witness["day"],
         "recomputed_value": float(value),
         "observation_count": len(source_ids),
