@@ -102,6 +102,21 @@ def _claims(role="officer", **overrides):
                     "advance_step",
                 ],
             },
+            {
+                "resource_type": "oracle_index",
+                "resource_id": "rental_dscr/H100",
+                "actions": ["read", "export"],
+            },
+            {
+                "resource_type": "oracle_index",
+                "resource_id": "resale_ltv/H100",
+                "actions": ["read_recovery_witness"],
+            },
+            {
+                "resource_type": "recovery_observation",
+                "resource_id": "obs-1",
+                "actions": ["read", "review"],
+            },
         ],
     }
     claims.update(overrides)
@@ -221,8 +236,23 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
         return {"ok": True}
 
     @app.get("/api/v1/oracle/indices/rental_dscr/H100/signed-bundle")
+    @app.get("/api/v1/oracle/indices/rental_dscr/H200/signed-bundle")
     @app.get("/api/v1/portfolio/abs-pools/test/remittances/investor-package")
     def signed_export():
+        return {"ok": True}
+
+    @app.get("/api/v1/oracle/indices/rental_dscr/H100")
+    @app.get("/api/v1/oracle/indices/resale_ltv/H100/recovery-witness/day")
+    def oracle_index_read():
+        return {"ok": True}
+
+    @app.get("/api/v1/oracle/recovery-observations/obs-1")
+    @app.get("/api/v1/oracle/recovery-observations/obs-2")
+    def observation_read():
+        return {"ok": True}
+
+    @app.post("/api/v1/oracle/recovery-observations/obs-1/review")
+    def observation_review():
         return {"ok": True}
 
     @app.get("/api/v1/portfolio/abs-pools/test")
@@ -357,6 +387,30 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
                 "/api/v1/portfolio/abs-pools/test/remittances/investor-package",
                 headers={"X-Workspace-Assertion": assertion},
             ).status_code == abs_package_expected
+        assert client.get(
+            "/api/v1/oracle/indices/rental_dscr/H200/signed-bundle",
+            headers={"X-Workspace-Assertion": assertions["settlement"]},
+        ).status_code == 403
+        assert client.get(
+            "/api/v1/oracle/indices/rental_dscr/H100",
+            headers={"X-Workspace-Assertion": assertions["settlement"]},
+        ).status_code == 200
+        assert client.get(
+            "/api/v1/oracle/indices/resale_ltv/H100/recovery-witness/day",
+            headers={"X-Workspace-Assertion": assertions["settlement"]},
+        ).status_code == 200
+        assert client.get(
+            "/api/v1/oracle/recovery-observations/obs-1",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
+        assert client.get(
+            "/api/v1/oracle/recovery-observations/obs-2",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/oracle/recovery-observations/obs-1/review",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 200
         specialist = _workspace_assertion(
             private_key, _claims("collateral_agent")
         )
@@ -1054,6 +1108,11 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
         ("POST", "/api/v1/recovery/c-1/approve-escrow", ("recovery_case", "c-1", "approve_escrow")),
         ("POST", "/api/v1/recovery/c-1/release/v-1", ("recovery_case", "c-1", "release_vault")),
         ("POST", "/api/v1/recovery/c-1/advance-step", ("recovery_case", "c-1", "advance_step")),
+        ("GET", "/api/v1/oracle/indices/rental_dscr/H100", ("oracle_index", "rental_dscr/H100", "read")),
+        ("GET", "/api/v1/oracle/indices/rental_dscr/H100/signed-bundle", ("oracle_index", "rental_dscr/H100", "export")),
+        ("GET", "/api/v1/oracle/indices/resale_ltv/H100/recovery-witness/day", ("oracle_index", "resale_ltv/H100", "read_recovery_witness")),
+        ("GET", "/api/v1/oracle/recovery-observations/o-1", ("recovery_observation", "o-1", "read")),
+        ("POST", "/api/v1/oracle/recovery-observations/o-1/review", ("recovery_observation", "o-1", "review")),
     ],
 )
 def test_resource_grant_inventory_binds_sensitive_lifecycle_routes(method, path, expected):

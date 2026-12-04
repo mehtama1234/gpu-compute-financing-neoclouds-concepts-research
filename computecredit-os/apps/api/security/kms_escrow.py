@@ -54,6 +54,8 @@ WORKSPACE_RESOURCE_ACTIONS = {
         {"read", "record_disposition", "approve_escrow", "release_vault", "advance_step"}
     ),
     "abs_pool": frozenset({"read", "verify", "collect", "export", "cosign"}),
+    "oracle_index": frozenset({"read", "export", "read_recovery_witness"}),
+    "recovery_observation": frozenset({"read", "review"}),
 }
 
 

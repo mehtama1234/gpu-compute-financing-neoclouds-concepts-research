@@ -173,6 +173,45 @@ def _resource_grant_requirement(path, method):
     parts = path.strip("/").split("/")
     if (
         len(parts) == 6
+        and parts[:3] == ["api", "v1", "oracle"]
+        and parts[3] == "indices"
+        and method in {"GET", "HEAD"}
+    ):
+        return "oracle_index", f"{parts[4]}/{parts[5]}", "read"
+    if (
+        len(parts) == 7
+        and parts[:3] == ["api", "v1", "oracle"]
+        and parts[3] == "indices"
+        and parts[6] == "signed-bundle"
+        and method in {"GET", "HEAD"}
+    ):
+        return "oracle_index", f"{parts[4]}/{parts[5]}", "export"
+    if (
+        len(parts) == 8
+        and parts[:3] == ["api", "v1", "oracle"]
+        and parts[3:4] == ["indices"]
+        and parts[4] == "resale_ltv"
+        and parts[6] == "recovery-witness"
+        and method in {"GET", "HEAD"}
+    ):
+        return "oracle_index", f"{parts[4]}/{parts[5]}", "read_recovery_witness"
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "oracle"]
+        and parts[3] == "recovery-observations"
+        and method in {"GET", "HEAD"}
+    ):
+        return "recovery_observation", parts[4], "read"
+    if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "oracle"]
+        and parts[3] == "recovery-observations"
+        and parts[5] == "review"
+        and method == "POST"
+    ):
+        return "recovery_observation", parts[4], "review"
+    if (
+        len(parts) == 6
         and parts[:3] == ["api", "v1", "deals"]
         and parts[4:6] == ["covenants", "breaches"]
         and method in {"GET", "HEAD"}
