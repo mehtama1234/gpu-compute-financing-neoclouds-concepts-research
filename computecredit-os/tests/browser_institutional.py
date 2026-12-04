@@ -16,6 +16,7 @@ def exercise_institutional_workflows(page, web, backend):
     file_id = seal.json()["id"]
 
     page.goto(f"{web}/deals/{deal_id}")
+    expect(page.get_by_label("Active deal")).to_have_value(deal_id)
     page.get_by_role("link", name="Radar").click()
     expect(page.get_by_label("Active deal")).to_have_value(deal_id)
     pending = page.get_by_text("Status: PENDING_COSIGN", exact=False)
