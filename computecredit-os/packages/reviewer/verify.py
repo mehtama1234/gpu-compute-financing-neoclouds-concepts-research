@@ -670,28 +670,43 @@ def verify(
         signature_status = "CRYPTOGRAPHICALLY_VALID; KEY_TRUST_UNCHECKED"
     else:
         signature_status = "CRYPTOGRAPHICALLY_VALID; KEY_MATCHED_CALLER_TRUST_SET"
+    independent_replay_count = sum(
+        len(draw.get("independent_replays", [])) for draw in reviews.values()
+    )
+    replay_audit_trace_count = sum(
+        1
+        for draw in reviews.values()
+        for replay in draw.get("independent_replays", [])
+        if replay.get("access_audit") is not None
+    )
+    if independent_replay_count == 0:
+        replay_audit_coverage = "NO_INDEPENDENT_REPLAYS"
+    elif replay_audit_trace_count == independent_replay_count:
+        replay_audit_coverage = "ALL_LINKED_TO_APPLICATION_AUDIT"
+    elif replay_audit_trace_count == 0:
+        replay_audit_coverage = "NO_AUDIT_ATTRIBUTION"
+    else:
+        replay_audit_coverage = "PARTIAL_AUDIT_ATTRIBUTION"
 
     return dict(
         facility=r["facility"]["name"],
+        workspace_id=r.get("workspace_id"),
         record_integrity_status="DIGEST_AND_REPLAY_VERIFIED",
         signature_status=signature_status,
         signer_authority_status="NOT_ESTABLISHED_BY_SIGNATURE",
         source_authenticity_status="NOT_VERIFIED_BY_THIS_TOOL",
         draws=len(reviews),
-        independent_replays=sum(
-            len(draw.get("independent_replays", [])) for draw in reviews.values()
-        ),
+        independent_replays=independent_replay_count,
         independent_replay_matches=sum(
             1
             for draw in reviews.values()
             for replay in draw.get("independent_replays", [])
             if replay.get("data", {}).get("matches_original") is True
         ),
-        independent_replays_with_audit_trace=sum(
-            1
-            for draw in reviews.values()
-            for replay in draw.get("independent_replays", [])
-            if replay.get("access_audit") is not None
+        independent_replays_with_audit_trace=replay_audit_trace_count,
+        independent_replay_audit_coverage=replay_audit_coverage,
+        independent_replay_audit_interpretation=(
+            "APPLICATION_AUDIT_RECORD; NOT A REVIEWER SIGNATURE"
         ),
         statements=len(r["statements"]),
         statement_source_claims=[
