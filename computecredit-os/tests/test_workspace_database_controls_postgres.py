@@ -1,0 +1,142 @@
+import asyncio
+import os
+import uuid
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.engine import make_url
+
+from apps.api.security.workspace import validate_production_database_role
+
+
+@pytest.mark.parametrize(
+    "capability",
+    [None, "superuser", "bypassrls", "database_create", "schema_create", "owns_table"],
+    ids=[
+        "least-privilege",
+        "superuser",
+        "bypassrls",
+        "database-create",
+        "schema-create",
+        "owns-table",
+    ],
+)
+def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
+    database_url = os.environ.get("TEST_DATABASE_URL", "")
+    if not database_url.startswith("postgresql"):
+        pytest.skip("Live role check requires the PostgreSQL CI test database")
+
+    role_name = "cc_guard_" + uuid.uuid4().hex[:16]
+    table_name = "cc_guard_" + uuid.uuid4().hex[:16]
+    password = "cc" + uuid.uuid4().hex
+    admin_engine = create_async_engine(database_url)
+
+    async def exercise():
+        role_created = False
+        role_engine = None
+        database_name = None
+        schema_name = None
+        try:
+            async with admin_engine.begin() as connection:
+                database_name = await connection.scalar(
+                    text("SELECT current_database()")
+                )
+                schema_name = await connection.scalar(
+                    text("SELECT current_schema()")
+                )
+                await connection.execute(
+                    text(f'CREATE ROLE "{role_name}" LOGIN PASSWORD \'{password}\'')
+                )
+                role_created = True
+                await connection.execute(
+                    text(
+                        f'GRANT CONNECT ON DATABASE "{database_name}" TO "{role_name}"'
+                    )
+                )
+                await connection.execute(
+                    text(f'GRANT USAGE ON SCHEMA "{schema_name}" TO "{role_name}"')
+                )
+                if capability == "superuser":
+                    await connection.execute(
+                        text(f'ALTER ROLE "{role_name}" SUPERUSER')
+                    )
+                elif capability == "bypassrls":
+                    await connection.execute(
+                        text(f'ALTER ROLE "{role_name}" BYPASSRLS')
+                    )
+                elif capability == "database_create":
+                    await connection.execute(
+                        text(
+                            f'GRANT CREATE ON DATABASE "{database_name}" TO "{role_name}"'
+                        )
+                    )
+                elif capability == "schema_create":
+                    await connection.execute(
+                        text(
+                            f'GRANT CREATE ON SCHEMA "{schema_name}" TO "{role_name}"'
+                        )
+                    )
+                elif capability == "owns_table":
+                    await connection.execute(
+                        text(
+                            f'GRANT CREATE ON SCHEMA "{schema_name}" TO "{role_name}"'
+                        )
+                    )
+                    await connection.execute(
+                        text(f'CREATE TABLE "{table_name}" (id integer)')
+                    )
+                    await connection.execute(
+                        text(f'ALTER TABLE "{table_name}" OWNER TO "{role_name}"')
+                    )
+                    await connection.execute(
+                        text(
+                            f'REVOKE CREATE ON SCHEMA "{schema_name}" FROM "{role_name}"'
+                        )
+                    )
+
+            role_url = make_url(database_url).set(
+                username=role_name,
+                password=password,
+            )
+            role_engine = create_async_engine(role_url)
+            session_factory = async_sessionmaker(role_engine, expire_on_commit=False)
+            if capability is None:
+                assert (
+                    await validate_production_database_role(
+                        session_factory=session_factory
+                    )
+                    is None
+                )
+            else:
+                with pytest.raises(RuntimeError, match="database role is privileged"):
+                    await validate_production_database_role(
+                        session_factory=session_factory
+                    )
+        finally:
+            if role_engine is not None:
+                await role_engine.dispose()
+            if role_created:
+                async with admin_engine.begin() as connection:
+                    if capability == "owns_table" and table_name:
+                        await connection.execute(
+                            text(f'DROP TABLE IF EXISTS "{table_name}"')
+                        )
+                    if database_name:
+                        await connection.execute(
+                            text(
+                                f'REVOKE CONNECT ON DATABASE "{database_name}" FROM "{role_name}"'
+                            )
+                        )
+                    if schema_name:
+                        await connection.execute(
+                            text(
+                                f'REVOKE USAGE, CREATE ON SCHEMA "{schema_name}" FROM "{role_name}"'
+                            )
+                        )
+                    await connection.execute(text(f'DROP ROLE "{role_name}"'))
+
+    try:
+        asyncio.run(exercise())
+    finally:
+        asyncio.run(admin_engine.dispose())
