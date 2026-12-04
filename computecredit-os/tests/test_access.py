@@ -79,6 +79,17 @@ def _claims(role="officer", **overrides):
                     "read_breaches",
                     "record_cure",
                     "escalate_default",
+                    "read_deal",
+                    "read_red_flags",
+                    "ingest_documents",
+                    "simulate_structure",
+                    "read_collateral_remarks",
+                    "record_collateral_remark",
+                    "read_exposure",
+                    "add_assets",
+                    "read_step_in_readiness",
+                    "configure_backup_operator",
+                    "bind_step_in_policy",
                 ],
             },
             {
@@ -272,6 +283,14 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     def facility_file():
         return {"ok": True}
 
+    @app.get("/api/v1/deals/test")
+    @app.get("/api/v1/deals/test/red-flags")
+    @app.get("/api/v1/deals/test/collateral-remarks")
+    @app.get("/api/v1/deals/test/exposure")
+    @app.get("/api/v1/deals/test/step-in/readiness")
+    def facility_reads():
+        return {"ok": True}
+
     @app.get("/api/v1/deals/test/facility-files")
     def facility_files():
         return []
@@ -304,6 +323,12 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
 
     @app.post("/api/v1/deals/test/statements")
     @app.post("/api/v1/deals/test/statements/id/disposition")
+    @app.post("/api/v1/deals/test/ingest-documents")
+    @app.post("/api/v1/deals/test/simulate-structure")
+    @app.post("/api/v1/deals/test/collateral-remarks")
+    @app.post("/api/v1/deals/test/assets")
+    @app.post("/api/v1/deals/test/step-in/backup-operator")
+    @app.post("/api/v1/deals/test/step-in/bind-policy")
     @app.post("/api/v1/deals/test/draws")
     @app.post("/api/v1/deals/test/draw-evidence")
     @app.post("/api/v1/deals/test/draws/review/hold-plan")
@@ -472,6 +497,20 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
             "/api/v1/deals/test/statements",
             headers={"X-Workspace-Assertion": assertions["officer"]},
         ).status_code == 200
+        for path in (
+            "/api/v1/deals/test",
+            "/api/v1/deals/test/red-flags",
+            "/api/v1/deals/test/collateral-remarks",
+            "/api/v1/deals/test/exposure",
+            "/api/v1/deals/test/step-in/readiness",
+        ):
+            assert client.get(
+                path, headers={"X-Workspace-Assertion": assertions["officer"]}
+            ).status_code == 200
+        assert client.get(
+            "/api/v1/deals/other",
+            headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 403
         assert client.post(
             "/api/v1/deals/test/draws",
             headers={"X-Workspace-Assertion": assertions["analyst"]},
@@ -480,6 +519,22 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
             "/api/v1/deals/test/draw-evidence",
             headers={"X-Workspace-Assertion": assertions["analyst"]},
         ).status_code == 200
+        for path in (
+            "/api/v1/deals/test/ingest-documents",
+            "/api/v1/deals/test/simulate-structure",
+            "/api/v1/deals/test/assets",
+        ):
+            assert client.post(
+                path, headers={"X-Workspace-Assertion": assertions["analyst"]}
+            ).status_code == 200
+        for path in (
+            "/api/v1/deals/test/collateral-remarks",
+            "/api/v1/deals/test/step-in/backup-operator",
+            "/api/v1/deals/test/step-in/bind-policy",
+        ):
+            assert client.post(
+                path, headers={"X-Workspace-Assertion": assertions["officer"]}
+            ).status_code == 200
         assert client.post(
             "/api/v1/deals/test/draws/review/hold-plan",
             headers={"X-Workspace-Assertion": assertions["officer"]},
@@ -1113,6 +1168,19 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
         ("GET", "/api/v1/oracle/indices/resale_ltv/H100/recovery-witness/day", ("oracle_index", "resale_ltv/H100", "read_recovery_witness")),
         ("GET", "/api/v1/oracle/recovery-observations/o-1", ("recovery_observation", "o-1", "read")),
         ("POST", "/api/v1/oracle/recovery-observations/o-1/review", ("recovery_observation", "o-1", "review")),
+        ("GET", "/api/v1/deals/d-1", ("deal", "d-1", "read_deal")),
+        ("GET", "/api/v1/deals/d-1/red-flags", ("deal", "d-1", "read_red_flags")),
+        ("HEAD", "/api/v1/deals/d-1/red-flags", ("deal", "d-1", "read_red_flags")),
+        ("POST", "/api/v1/deals/d-1/ingest-documents", ("deal", "d-1", "ingest_documents")),
+        ("POST", "/api/v1/deals/d-1/simulate-structure", ("deal", "d-1", "simulate_structure")),
+        ("GET", "/api/v1/deals/d-1/collateral-remarks", ("deal", "d-1", "read_collateral_remarks")),
+        ("HEAD", "/api/v1/deals/d-1/collateral-remarks", ("deal", "d-1", "read_collateral_remarks")),
+        ("POST", "/api/v1/deals/d-1/collateral-remarks", ("deal", "d-1", "record_collateral_remark")),
+        ("GET", "/api/v1/deals/d-1/exposure", ("deal", "d-1", "read_exposure")),
+        ("POST", "/api/v1/deals/d-1/assets", ("deal", "d-1", "add_assets")),
+        ("GET", "/api/v1/deals/d-1/step-in/readiness", ("deal", "d-1", "read_step_in_readiness")),
+        ("POST", "/api/v1/deals/d-1/step-in/backup-operator", ("deal", "d-1", "configure_backup_operator")),
+        ("POST", "/api/v1/deals/d-1/step-in/bind-policy", ("deal", "d-1", "bind_step_in_policy")),
     ],
 )
 def test_resource_grant_inventory_binds_sensitive_lifecycle_routes(method, path, expected):

@@ -172,6 +172,49 @@ def _resource_template(path, scope):
 def _resource_grant_requirement(path, method):
     parts = path.strip("/").split("/")
     if (
+        len(parts) == 4
+        and parts[:3] == ["api", "v1", "deals"]
+        and method in {"GET", "HEAD"}
+    ):
+        return "deal", parts[3], "read_deal"
+    if len(parts) == 5 and parts[:3] == ["api", "v1", "deals"]:
+        action_by_route_method = {
+            ("red-flags", "GET"): "read_red_flags",
+            ("red-flags", "HEAD"): "read_red_flags",
+            ("ingest-documents", "POST"): "ingest_documents",
+            ("simulate-structure", "POST"): "simulate_structure",
+            ("collateral-remarks", "GET"): "read_collateral_remarks",
+            ("collateral-remarks", "HEAD"): "read_collateral_remarks",
+            ("collateral-remarks", "POST"): "record_collateral_remark",
+            ("exposure", "GET"): "read_exposure",
+            ("exposure", "HEAD"): "read_exposure",
+            ("assets", "POST"): "add_assets",
+        }
+        action = action_by_route_method.get((parts[4], method))
+        if action:
+            return "deal", parts[3], action
+    if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4:6] == ["step-in", "readiness"]
+        and method in {"GET", "HEAD"}
+    ):
+        return "deal", parts[3], "read_step_in_readiness"
+    if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4:6] == ["step-in", "backup-operator"]
+        and method == "POST"
+    ):
+        return "deal", parts[3], "configure_backup_operator"
+    if (
+        len(parts) == 6
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4:6] == ["step-in", "bind-policy"]
+        and method == "POST"
+    ):
+        return "deal", parts[3], "bind_step_in_policy"
+    if (
         len(parts) == 6
         and parts[:3] == ["api", "v1", "oracle"]
         and parts[3] == "indices"
