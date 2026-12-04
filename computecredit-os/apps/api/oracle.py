@@ -497,6 +497,7 @@ async def settle_recovery_observations(
         resource_type="oracle_index",
         resource_id=f"resale_ltv/{body.sku}",
     )
+    linked_case_ids = set()
     for observation in observations:
         link_request_resource(
             s,
@@ -505,13 +506,16 @@ async def settle_recovery_observations(
             resource_type="recovery_observation",
             resource_id=observation.id,
         )
-        link_request_resource(
-            s,
-            request,
-            action="publish_recovery_print",
-            resource_type="recovery_case",
-            resource_id=dispositions[observation.disposition_id].case_id,
-        )
+        case_id = dispositions[observation.disposition_id].case_id
+        if case_id not in linked_case_ids:
+            link_request_resource(
+                s,
+                request,
+                action="publish_recovery_print",
+                resource_type="recovery_case",
+                resource_id=case_id,
+            )
+            linked_case_ids.add(case_id)
     return result
 
 
