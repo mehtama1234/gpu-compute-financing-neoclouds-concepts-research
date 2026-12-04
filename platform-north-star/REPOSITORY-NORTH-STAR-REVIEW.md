@@ -1,0 +1,56 @@
+# ComputeCredit OS repository review and persistent plan
+
+**Reviewed:** December 4, 2026  
+**Repository:** `gpu-compute-financing-neoclouds-concepts-research`  
+**Working branch:** `feat/institutional-workflow-verification`  
+**Evidence boundary:** Repository code, tests, fixtures, architecture documents, and recorded CI only. No partner data or institutional outcome was available for this review.
+
+## North star
+
+Build a lender's decision record that carries the same facility, order, rack, evidence, and dollars from underwriting through draw, servicing, intervention, and recovery. A second officer should be able to reconstruct what was known at the decision date, reproduce the rack calls and exposure, and see what happened to the funded amount. Only after that workflow earns institutional trust should permissioned recovery observations become a clearinghouse signal.
+
+The product is complete only after repeat institutional use or payment, institution-reviewed production controls, a completed partner recovery exercise, and institution-used permissioned oracle evidence that can be verified offline. Green CI and synthetic scenarios are engineering evidence, not substitutes for those gates.
+
+## Repository assessment
+
+The codebase is a broad, unusually connected prototype rather than a narrow demo. The main implemented surfaces include:
+
+| Pilot stage | Repository surface | What repository evidence establishes |
+| --- | --- | --- |
+| Underwrite and draw | `computecredit-os/apps/api/deals.py`, `draws.py`, `holds.py`, `facility.py`, policy packages, facility files | Deterministic decisions, hold/release records, source links, signed snapshots, and independent replay mechanics are exercised by repository tests and CI. They do not authenticate a lender's source documents or establish reviewer independence. |
+| Service and reconcile | `servicing.py`, `reconciliation.py`, `packages/servicing/`, fixture feeds | Append-only postings, statement comparison, declared row mappings, status dispositions, and offline byte checks are implemented. Receipt/source claims remain unverified without authorized source and settlement evidence. |
+| Intervene and recover | `radar.py`, `covenant_breach.py`, `recovery.py`, `step_in_readiness.py`, recovery tabletop docs | Prototype triggers, cure/default records, disposition workflow, and synthetic tabletop logic exist. A completed partner tabletop and real recovery are not evidenced. |
+| Collateral and oracle | `collateral_lifecycle.py`, `oracle.py`, `packages/oracle/`, `packages/reviewer/verify_oracle.py` | Collateral marks, observation workflow, permission-artifact digest checks, settlement windows, and offline verification exist. Byte equality does not establish permission authority, arm's-length independence, market representativeness, or institutional use. |
+| ABS and investor evidence | `securitization.py`, `abs_trustee.py`, `packages/reviewer/verify_abs.py` | Waterfall and package verification mechanics are exercised with modeled inputs. Cash receipt text or matching bytes do not prove cash settlement or trustee authority. |
+| Access and signing | `apps/api/security/`, migrations, access-control tests, production-control review | Workspace authentication seams, exact resource grants, signatures, co-signing, audit links, and PostgreSQL runtime checks are present. They are not a complete institution-reviewed production boundary; isolation, identity lifecycle, key custody, grants, audit operations, and deployment configuration need owner review. |
+| Workflow and evidence | `platform-north-star/END-TO-END-COMPUTECREDIT-CHARTER.md`, synthetic dossier and independent-review packet | Stage 0 has a reproducible fictional lifecycle dossier and source-only draw challenge. The repo records that separate review and blinded replay are still open. |
+
+The dominant product gap is therefore **external proof and workflow fit**, not another broad module. The dominant technical gap is making the record operationally safe and useful at the seams where lender source evidence, servicing cash, access decisions, and disposition authority enter. Resist expanding into syndication, generalized telemetry, or price-index breadth until a pilot owner confirms those flows matter.
+
+## Immediate code-review finding
+
+The collateral remark POST has both a deal-level write grant in middleware and a body-resolved grant for `oracle_index:read`. The endpoint previously acquired the deal lock before checking the oracle grant. A caller missing the index grant could therefore cause lock contention before receiving the hidden-resource response. The endpoint now checks the exact `resale_ltv/{sku}` grant first. The handler still checks that the deal exists and that the requested resale print is locked before continuing. This is an authorization-ordering correction; it does not change grant policy or confer production approval.
+
+## Evidence gates and execution order
+
+1. **Internal reproducibility:** Preserve synthetic labels and dated snapshots; keep the dossier and blind-review instructions usable by an independent reviewer. Record any reviewer challenge, tampering, or interpretation as a separate result. No synthetic result advances a partner gate.
+2. **Authorized historical replay:** Obtain approvals and frozen decision-date records from two institutions. Replay a clean draw, a delay, and a waiver at each institution. Measure the ordinary process and blinded second-officer reproduction, including incomplete files, exposure differences, elapsed time, missed exceptions, and evidence burden.
+3. **Live shadow and minimum servicing:** Shadow a lender decision without taking its authority. Import only the servicing fields needed for statement reconciliation; agree status mappings and cash-evidence rules with that institution. Confirm a second use or payment before adding breadth.
+4. **Recovery operations:** Run the tabletop with named lender, site, collateral agent, backup operator, and relevant counsel/insurer. Record authority, access, power, custody, notices, sale, costs, cash posting, owners, and unresolved blockers. Keep tabletop outcomes distinct from actual recoveries.
+5. **Permissioned observations:** Accept arm's-length sale records only with serial/quantity provenance, net proceeds, counterparty independence review, and current explicit reuse/retention rights. Have an independent party verify the signed print offline and document the institution decision that used it.
+6. **Production controls:** Before institution deployment, document and review identity provisioning/revocation, resource grants, tenant isolation, signing-key custody and rotation, audit coverage, retention/deletion, incident response, database/storage roles, backup, and restore paths. Treat current guards as prototype controls until the institution signs off on its actual environment.
+
+## Persistent operating rules
+
+- Keep a single evidence ledger in the end-to-end charter. Each increment names its exact commit, local checks, CI run, and scope limits.
+- Keep the sequence narrow: close an observed end-to-end gap before adding adjacent product surface.
+- Use clearly labeled synthetic cases while authorized partner evidence is unavailable. Preserve evidence status across APIs, exports, reports, and UI; never describe a simulation as an observed outcome.
+- Report code behavior, CI behavior, source authenticity, cash settlement, institutional authority, and customer outcomes as separate claims.
+- Do not ingest partner records until transfer purpose, scope, access, retention, deletion, and any reuse are approved and documented.
+- Keep the lender responsible for credit decisions, waivers, legal conclusions, and cash movement.
+
+## Current checkpoint
+
+The previous branch head `de3d69f` has successful CI run [47316507215](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47316507215). That run includes Python suites, the synthetic dossier verifier, TypeScript checks, production build, and browser smoke. It does not include the current uncommitted authorization-ordering correction. The charter records the latest receipt-claim preservation work and its CI run [47316099516](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47316099516).
+
+At this checkpoint, there is no authorized partner packet, two-institution replay, live shadow, institution-reviewed production-control acceptance, completed partner recovery tabletop, verified permissioned arm's-length sale set, or institution-used oracle print evidenced in this repository. These are external evidence gates, not TODOs that synthetic fixtures can satisfy.

@@ -119,13 +119,6 @@ async def create_remark(
     request: Request,
     s: AsyncSession = Depends(db),
 ):
-    await lock_deal(s, deal_id)
-    if body.oracle_family != "resale_ltv":
-        raise HTTPException(
-            422,
-            "Collateral re-marks require a locked resale_ltv oracle print; rental_dscr cannot mark collateral LTV.",
-        )
-    deal = await find(s, Deal, deal_id)
     from .security.access import require_resource_grant
 
     require_resource_grant(
@@ -135,6 +128,13 @@ async def create_remark(
         "read",
         hide_existence=True,
     )
+    await lock_deal(s, deal_id)
+    if body.oracle_family != "resale_ltv":
+        raise HTTPException(
+            422,
+            "Collateral re-marks require a locked resale_ltv oracle print; rental_dscr cannot mark collateral LTV.",
+        )
+    deal = await find(s, Deal, deal_id)
     tick = await s.scalar(
         select(Print).where(
             Print.family == "resale_ltv",
