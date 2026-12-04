@@ -1,13 +1,16 @@
 import hashlib
 import json
 from pathlib import Path
+import zipfile
 
 import pytest
 
 from apps.api.reconciliation import ConversionManifest
+from apps.api.draws import canonical
 from packages.reviewer.verify import (
     check_authorization_artifacts,
     check_servicing_receipt_artifacts,
+    verify,
 )
 from packages.servicing.convert_feed import convert, verify_source_rows
 
@@ -173,3 +176,42 @@ def test_offline_verifier_rejects_unreferenced_or_changed_servicing_receipt(tmp_
         check_servicing_receipt_artifacts(statements, {"b" * 64: path})
     with pytest.raises(ValueError, match="Servicing receipt artifact digest differs"):
         check_servicing_receipt_artifacts(statements, {"a" * 64: path})
+
+
+def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path):
+    dossier_path = ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v2.zip"
+    with zipfile.ZipFile(dossier_path) as archive:
+        package = json.loads(archive.read("components/facility-01.json"))
+    statement = package["record"]["statements"][0]
+    manifest = statement["conversion_manifest"]
+    repayment = next(
+        row for row in manifest["included_records"] if row["action"] == "repay"
+    )
+    artifact = b"synthetic servicing repayment receipt; not settlement evidence\n"
+    digest = hashlib.sha256(artifact).hexdigest()
+    repayment["receipt_status"] = "REPORTED_UNVERIFIED"
+    repayment["receipt_evidence"] = {
+        "evidence_reference": "SYNTHETIC-RECEIPT-001",
+        "artifact_sha256": digest,
+        "source": "SYNTHETIC-BANK-STATEMENT",
+        "related_transaction_reference": repayment["transaction_reference"],
+        "source_payment_reference": "SYNTHETIC-PAYMENT-001",
+        "amount_cents": repayment["amount_cents"],
+        "currency": "USD",
+        "settled_at": "2026-12-04T00:00:00Z",
+    }
+    package.pop("attestation", None)
+    package.pop("attestations", None)
+    package.pop("quorum_status", None)
+    package["sha256"] = hashlib.sha256(canonical(package["record"])).hexdigest()
+    receipt_path = tmp_path / "synthetic-receipt.txt"
+    receipt_path.write_bytes(artifact)
+
+    report = verify(package, servicing_receipt_artifacts={digest: receipt_path})
+
+    check = report["statement_receipt_artifact_checks"][0]
+    assert check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+    assert check["transaction_reference"] == repayment["transaction_reference"]
+    assert check["scope"] == (
+        "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED"
+    )
