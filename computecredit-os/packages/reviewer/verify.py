@@ -353,6 +353,10 @@ def verify_independent_replays(draw, workspace_id=None):
                 session and session.get("id") == data["session_id"]
                 and entry.get("row_session_id", data["session_id"])
                 == data["session_id"]
+                and session.get("row_review_id", session["data"].get("review_id"))
+                == draw["id"]
+                and session.get("row_reviewer", session["data"].get("reviewer"))
+                == reviewer
                 and session.get("data", {}).get("review_id") == draw["id"]
                 and session.get("data", {}).get("reviewer") == reviewer
                 and timestamp(session["started_at"]) == started_at

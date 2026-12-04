@@ -167,6 +167,8 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
                     "session": (
                         {
                             "id": session.id,
+                            "row_review_id": session.review_id,
+                            "row_reviewer": session.reviewer,
                             "created_at": session.created_at.isoformat(),
                             "started_at": session.started_at.isoformat(),
                             "data": session.data,
