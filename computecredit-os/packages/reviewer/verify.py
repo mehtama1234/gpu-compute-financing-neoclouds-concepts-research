@@ -313,7 +313,14 @@ def verify_independent_replays(draw, workspace_id=None):
             original = rack_inputs[rack]
             require(actual.get("call") in {"FUND", "HOLD"},
                     "Independent replay contains an invalid rack call")
-            citations = set(actual.get("cited_evidence_ids", []))
+            cited_ids = actual.get("cited_evidence_ids", [])
+            require(
+                isinstance(cited_ids, list)
+                and all(isinstance(item, str) for item in cited_ids)
+                and len(cited_ids) == len(set(cited_ids)),
+                "Independent replay citations must be unique source IDs",
+            )
+            citations = set(cited_ids)
             valid_citations = evidence_by_rack.get(rack, set())
             require(
                 citations.issubset(valid_citations)

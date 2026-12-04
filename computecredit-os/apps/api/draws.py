@@ -42,6 +42,12 @@ class ReplayRack(RequestModel):
     required_actions: list[str] = Field(default_factory=list, max_length=50)
     cited_evidence_ids: list[str] = Field(default_factory=list, max_length=200)
 
+    @model_validator(mode="after")
+    def unique_citations(self):
+        if len(self.cited_evidence_ids) != len(set(self.cited_evidence_ids)):
+            raise ValueError("Each evidence source may be cited only once per rack")
+        return self
+
 
 class IndependentReplay(RequestModel):
     racks: list[ReplayRack] = Field(min_length=1, max_length=100)
