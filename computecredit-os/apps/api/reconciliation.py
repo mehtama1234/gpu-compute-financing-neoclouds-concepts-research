@@ -5,11 +5,16 @@ import hashlib
 import io
 import re
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field, StringConstraints, model_validator
-from typing import Annotated
+from pydantic import (
+    AwareDatetime,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
@@ -32,6 +37,110 @@ from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/deals/{deal_id}")
 HEADERS = ["reference", "rack", "action", "amount_cents"]
+SHA256_PATTERN = r"^[0-9a-f]{64}$"
+
+
+class ConversionModel(RequestModel):
+    model_config = ConfigDict(
+        extra="forbid", allow_inf_nan=False, str_strip_whitespace=False
+    )
+
+
+class ReceiptClaim(ConversionModel):
+    evidence_reference: str = Field(min_length=1, max_length=500)
+    artifact_sha256: str = Field(pattern=SHA256_PATTERN)
+    source: str = Field(min_length=1, max_length=160)
+    related_transaction_reference: str = Field(min_length=1, max_length=160)
+    source_payment_reference: str = Field(min_length=1, max_length=160)
+    amount_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    currency: Literal["USD"]
+    settled_at: AwareDatetime
+
+
+class ConvertedRecord(ConversionModel):
+    source_record_reference: str = Field(min_length=1, max_length=500)
+    source_record_sha256: str = Field(pattern=SHA256_PATTERN)
+    transaction_reference: str = Field(min_length=1, max_length=160)
+    rack_reference: str = Field(min_length=1, max_length=100)
+    action: Literal["book", "release", "repay"]
+    amount_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    currency: Literal["USD"]
+    effective_at: AwareDatetime
+    received_at: AwareDatetime
+    source_status: str = Field(min_length=1, max_length=100)
+    receipt_status: Literal["NOT_PROVIDED", "REPORTED_UNVERIFIED"]
+    receipt_evidence: ReceiptClaim | None
+
+    @model_validator(mode="after")
+    def receipt_consistent(self):
+        if self.receipt_evidence is None:
+            if self.receipt_status != "NOT_PROVIDED":
+                raise ValueError("Receipt status must match the absent receipt evidence")
+        elif (
+            self.receipt_status != "REPORTED_UNVERIFIED"
+            or self.action != "repay"
+            or self.receipt_evidence.related_transaction_reference
+            != self.transaction_reference
+            or self.receipt_evidence.amount_cents != self.amount_cents
+            or self.receipt_evidence.currency != self.currency
+        ):
+            raise ValueError("Receipt evidence must match its unverified repayment")
+        return self
+
+
+class ExcludedRecord(ConversionModel):
+    transaction_reference: str = Field(min_length=1, max_length=160)
+    source_status: str = Field(min_length=1, max_length=100)
+
+
+class ConversionManifest(ConversionModel):
+    format: Literal["computecredit-servicing-conversion/1"]
+    evidence_classification: Literal["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
+    scenario_label: str | None
+    authorization_reference: str | None
+    facility_reference: str = Field(min_length=1, max_length=128)
+    source_system: str = Field(min_length=1, max_length=160)
+    source_snapshot_sha256: str = Field(pattern=SHA256_PATTERN)
+    snapshot_at: AwareDatetime
+    statement_reference: str = Field(min_length=1, max_length=160)
+    period_start: date
+    period_end: date
+    included_source_statuses: list[str] = Field(min_length=1)
+    included_records: list[ConvertedRecord] = Field(max_length=5000)
+    excluded_records: list[ExcludedRecord] = Field(max_length=5000)
+    statement_csv_sha256: str = Field(pattern=SHA256_PATTERN)
+    limitations: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def declarations_and_period(self):
+        if self.period_end < self.period_start:
+            raise ValueError("Manifest period end precedes its start")
+        if self.evidence_classification == "SYNTHETIC_SCENARIO":
+            if not self.scenario_label or self.authorization_reference is not None:
+                raise ValueError("Synthetic manifests require only a scenario label")
+        elif not self.authorization_reference or self.scenario_label is not None:
+            raise ValueError("Partner manifests require only an authorization reference")
+        statuses = self.included_source_statuses
+        if (
+            not statuses
+            or any(not status.strip() for status in statuses)
+            or len(statuses) != len(set(statuses))
+        ):
+            raise ValueError("Included source statuses must be unique and non-empty")
+        if any(record.source_status not in statuses for record in self.included_records):
+            raise ValueError("Included record status is absent from the status allowlist")
+        if any(record.source_status in statuses for record in self.excluded_records):
+            raise ValueError("Excluded record status appears in the status allowlist")
+        if any(
+            record.received_at > self.snapshot_at
+            or (
+                record.receipt_evidence is not None
+                and record.receipt_evidence.settled_at > self.snapshot_at
+            )
+            for record in self.included_records
+        ):
+            raise ValueError("Manifest records postdate the declared source snapshot")
+        return self
 
 
 class Statement(RequestModel):
@@ -41,6 +150,7 @@ class Statement(RequestModel):
     csv_text: Annotated[
         str, StringConstraints(strip_whitespace=False, min_length=1, max_length=500000)
     ]
+    conversion_manifest: ConversionManifest | None = None
 
     @model_validator(mode="after")
     def dates(self):
@@ -89,6 +199,43 @@ def parse_statement(raw):
     except (ValueError, csv.Error) as exc:
         raise HTTPException(422, str(exc)) from exc
     return result
+
+
+def bind_conversion_manifest(manifest, body, external):
+    if manifest is None:
+        return None
+    if (
+        manifest.statement_reference != body.reference
+        or manifest.period_start != body.period_start
+        or manifest.period_end != body.period_end
+        or manifest.statement_csv_sha256
+        != hashlib.sha256(body.csv_text.encode()).hexdigest()
+    ):
+        raise HTTPException(
+            422,
+            "Conversion manifest does not match this statement's reference, period, and CSV bytes",
+        )
+    included = {row.transaction_reference: row for row in manifest.included_records}
+    excluded_ids = [row.transaction_reference for row in manifest.excluded_records]
+    if (
+        len(included) != len(manifest.included_records)
+        or len(excluded_ids) != len(set(excluded_ids))
+        or set(included).intersection(excluded_ids)
+        or set(included) != set(external)
+    ):
+        raise HTTPException(422, "Conversion manifest rows do not match the imported statement")
+    for reference, source in included.items():
+        line = external[reference]
+        if (
+            source.rack_reference != line["rack"]
+            or source.action != line["action"]
+            or source.amount_cents != line["amount_cents"]
+        ):
+            raise HTTPException(
+                422,
+                f"Conversion manifest line does not match CSV reference {reference}",
+            )
+    return manifest.model_dump(mode="json")
 
 
 def statement_postings(events, start, end, through):
@@ -194,7 +341,7 @@ async def ingest(
         )
     )
     if existing:
-        if all(existing.data[k] == v for k, v in values.items()):
+        if all(existing.data.get(k) == v for k, v in values.items()):
             link_request_resource(
                 s,
                 request,
@@ -212,6 +359,9 @@ async def ingest(
             return {"id": existing.id}
         raise HTTPException(409, "Use a distinct reference for a revised statement")
     ext = parse_statement(body.csv_text)
+    conversion_manifest = bind_conversion_manifest(
+        body.conversion_manifest, body, ext
+    )
     postings = await s.scalars(
         select(ServicingEvent).where(ServicingEvent.deal_id == deal_id)
     )
@@ -231,7 +381,17 @@ async def ingest(
         data=dict(
             **values,
             source_sha256=hashlib.sha256(body.csv_text.encode()).hexdigest(),
-            source_status="UPLOADED_UNVERIFIED",
+            source_status=(
+                "CONVERSION_MANIFEST_BOUND_UNVERIFIED"
+                if conversion_manifest is not None
+                else "UPLOADED_UNVERIFIED"
+            ),
+            conversion_manifest_status=(
+                "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
+                if conversion_manifest is not None
+                else "NOT_PROVIDED"
+            ),
+            conversion_manifest=conversion_manifest,
             imported_at=utc().isoformat(),
             imported_by=identity(request),
             through_sequence=through,

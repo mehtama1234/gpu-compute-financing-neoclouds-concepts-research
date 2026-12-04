@@ -45,6 +45,20 @@ type Statement = {
   imported_at: string;
   imported_by: string;
   csv_text: string;
+  conversion_manifest_status?: string;
+  conversion_manifest?: {
+    evidence_classification: string;
+    facility_reference: string;
+    source_system: string;
+    source_snapshot_sha256: string;
+    included_source_statuses: string[];
+    included_records: Array<{
+      transaction_reference: string;
+      source_status: string;
+      receipt_status: string;
+    }>;
+    limitations: string[];
+  } | null;
   lines: Line[];
 };
 type FileInfo = { id: string; sealed_at: string; sha256: string };
@@ -69,6 +83,7 @@ export default function FacilityRecord({
     [current, setCurrent] = useState(""),
     [selected, setSelected] = useState("");
   const [csv, setCsv] = useState(""),
+    [manifestText, setManifestText] = useState(""),
     [problem, setProblem] = useState(""),
     [busy, setBusy] = useState(false),
     [outcome, setOutcome] = useState("explained");
@@ -100,11 +115,25 @@ export default function FacilityRecord({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     void run(async () => {
+      const rawManifest = String(f.get("conversion_manifest") ?? "").trim();
+      let conversionManifest: Record<string, unknown> | undefined;
+      if (rawManifest) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(rawManifest);
+        } catch {
+          throw Error("Conversion manifest must be valid JSON");
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw Error("Conversion manifest must be a JSON object");
+        conversionManifest = parsed as Record<string, unknown>;
+      }
       const r = await api(base + "/statements", {
         reference: f.get("reference"),
         period_start: f.get("start"),
         period_end: f.get("end"),
         csv_text: csv,
+        ...(conversionManifest ? { conversion_manifest: conversionManifest } : {}),
       });
       await load();
       setCurrent(r.id);
@@ -190,6 +219,21 @@ export default function FacilityRecord({
               onChange={(e) => setCsv(e.target.value)}
             />
           </label>
+          <label>
+            Optional converter provenance manifest
+            <textarea
+              name="conversion_manifest"
+              value={manifestText}
+              rows={4}
+              maxLength={2000000}
+              onChange={(e) => setManifestText(e.target.value)}
+            />
+          </label>
+          <p>
+            Paste the offline converter's manifest JSON to bind its status and
+            source references to this CSV. The match does not authenticate the
+            source or verify cash settlement.
+          </p>
           <button disabled={busy}>Compare statement</button>
         </form>
       </details>
@@ -229,6 +273,30 @@ export default function FacilityRecord({
             </p>
             <code>{statement.source_sha256}</code>
             <pre>{statement.csv_text}</pre>
+            {statement.conversion_manifest && (
+              <>
+                <h3>Conversion provenance</h3>
+                <p>
+                  {statement.conversion_manifest_status ?? "MANIFEST STATUS UNKNOWN"} ·{" "}
+                  {statement.conversion_manifest.evidence_classification} ·{" "}
+                  {statement.conversion_manifest.source_system} · source snapshot{" "}
+                  <code>{statement.conversion_manifest.source_snapshot_sha256}</code>
+                </p>
+                <p>
+                  Selected source statuses: {statement.conversion_manifest.included_source_statuses.join(", ") || "none"}.
+                  Receipt evidence remains reported and unverified.
+                </p>
+                <ul>
+                  {statement.conversion_manifest.limitations.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <details>
+                  <summary>Full conversion manifest</summary>
+                  <pre>{JSON.stringify(statement.conversion_manifest, null, 2)}</pre>
+                </details>
+              </>
+            )}
           </details>
           <table>
             <caption>Reconciled statement lines</caption>
