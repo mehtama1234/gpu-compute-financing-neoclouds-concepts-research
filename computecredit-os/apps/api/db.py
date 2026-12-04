@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -194,7 +195,7 @@ class RecoverySaleObservation(Linked):
     participant = Column(String(128), nullable=False)
     sale_day = Column(Date, nullable=False)
     quantity = Column(Integer, nullable=False)
-    proceeds_cents = Column(Integer, nullable=False)
+    proceeds_cents = Column(BigInteger, nullable=False)
     synthetic = Column(Boolean, nullable=False)
     __table_args__ = (UniqueConstraint("disposition_id", "sku"),)
 
