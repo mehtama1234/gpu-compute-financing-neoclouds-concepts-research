@@ -1204,7 +1204,7 @@ def verify(
     return result
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
     parser.add_argument(
@@ -1228,7 +1228,7 @@ if __name__ == "__main__":
         metavar="SHA256=PATH",
         help="Supply reported repayment receipt bytes for digest comparison; this does not verify source or settlement.",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     snapshots = {}
     for value in args.servicing_source:
         digest, separator, path = value.partition("=")
@@ -1264,3 +1264,8 @@ if __name__ == "__main__":
             indent=2,
         )
     )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

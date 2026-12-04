@@ -10,7 +10,7 @@ from apps.api.draws import canonical
 from packages.reviewer.verify import (
     check_authorization_artifacts,
     check_servicing_receipt_artifacts,
-    verify,
+    main as verify_main,
 )
 from packages.servicing.convert_feed import convert, verify_source_rows
 
@@ -178,7 +178,7 @@ def test_offline_verifier_rejects_unreferenced_or_changed_servicing_receipt(tmp_
         check_servicing_receipt_artifacts(statements, {"a" * 64: path})
 
 
-def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path):
+def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path, capsys):
     dossier_path = ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v2.zip"
     with zipfile.ZipFile(dossier_path) as archive:
         package = json.loads(archive.read("components/facility-01.json"))
@@ -204,10 +204,15 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path)
     package.pop("attestations", None)
     package.pop("quorum_status", None)
     package["sha256"] = hashlib.sha256(canonical(package["record"])).hexdigest()
+    package_path = tmp_path / "facility.json"
+    package_path.write_text(json.dumps(package), encoding="utf-8")
     receipt_path = tmp_path / "synthetic-receipt.txt"
     receipt_path.write_bytes(artifact)
 
-    report = verify(package, servicing_receipt_artifacts={digest: receipt_path})
+    assert verify_main(
+        [str(package_path), "--receipt-record", f"{digest}={receipt_path}"]
+    ) == 0
+    report = json.loads(capsys.readouterr().out)
 
     check = report["statement_receipt_artifact_checks"][0]
     assert check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
