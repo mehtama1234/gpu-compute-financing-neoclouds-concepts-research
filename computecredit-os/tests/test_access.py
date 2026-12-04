@@ -1566,25 +1566,40 @@ def test_deal_exposure_requires_grants_for_related_facilities(monkeypatch):
 
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
 
+    async def fake_graph(_session):
+        raise AssertionError("peer exposure graph built before related grants")
+
+    async def fake_related_deals(_session, deal_id):
+        assert deal_id == "deal-1"
+        return {"deal-1", "deal-2"}
+
     async def fake_find(_session, _model, key):
         return SimpleNamespace(id=key)
 
-    async def fake_graph(_session):
-        return {
-            "shared_colocation_hosts": [
-                {"host": "synthetic-host", "deal_ids": ["deal-1", "deal-2"]}
-            ],
-            "shared_offtakers": [],
-            "contagion_alerts": [],
-        }
-
     monkeypatch.setattr(portfolio, "find", fake_find)
+    monkeypatch.setattr(portfolio, "related_exposure_deal_ids", fake_related_deals)
     monkeypatch.setattr(portfolio, "build_exposure_graph", fake_graph)
     request = SimpleNamespace(
         state=SimpleNamespace(
             resource_grants=frozenset({("deal", "deal-1", "read_exposure")})
         )
     )
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(portfolio.deal_exposure("deal-1", request, object()))
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+
+
+def test_deal_exposure_requires_grant_for_target_before_lookup(monkeypatch):
+    from apps.api import portfolio
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    async def unexpected_find(*args):
+        raise AssertionError("unauthorized request looked up the target deal")
+
+    monkeypatch.setattr(portfolio, "find", unexpected_find)
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=frozenset()))
     with pytest.raises(HTTPException) as denied:
         asyncio.run(portfolio.deal_exposure("deal-1", request, object()))
     assert denied.value.status_code == 404

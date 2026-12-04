@@ -175,6 +175,70 @@ async def build_exposure_graph(s: AsyncSession) -> dict:
     )
 
 
+async def related_exposure_deal_ids(s: AsyncSession, deal_id: str) -> set[str]:
+    """Resolve only facilities sharing the requested deal's host or offtaker."""
+    asset_host = Asset.data["colocation_host"].as_string()
+    colo_host = Colo.data["provider"].as_string()
+    asset_offtaker = Asset.data["offtaker"].as_string()
+    contract_offtaker = Offtake.data["offtaker"].as_string()
+
+    hosts = {
+        value
+        for value in await s.scalars(
+            select(asset_host).where(Asset.deal_id == deal_id)
+        )
+        if value
+    }
+    hosts.update(
+        value
+        for value in await s.scalars(
+            select(colo_host).where(Colo.deal_id == deal_id)
+        )
+        if value
+    )
+    offtakers = {
+        value
+        for value in await s.scalars(
+            select(asset_offtaker).where(Asset.deal_id == deal_id)
+        )
+        if value
+    }
+    offtakers.update(
+        value
+        for value in await s.scalars(
+            select(contract_offtaker).where(Offtake.deal_id == deal_id)
+        )
+        if value
+    )
+
+    related = {deal_id}
+    if hosts:
+        related.update(
+            await s.scalars(
+                select(Asset.deal_id).where(asset_host.in_(hosts))
+            )
+        )
+        related.update(
+            await s.scalars(
+                select(Colo.deal_id).where(colo_host.in_(hosts))
+            )
+        )
+    if offtakers:
+        related.update(
+            await s.scalars(
+                select(Asset.deal_id).where(asset_offtaker.in_(offtakers))
+            )
+        )
+        related.update(
+            await s.scalars(
+                select(Offtake.deal_id).where(
+                    contract_offtaker.in_(offtakers)
+                )
+            )
+        )
+    return related
+
+
 @router.get("/portfolio/exposure-graph")
 async def portfolio_exposure(request: Request, s: AsyncSession = Depends(db)):
     from .security.access import require_resource_grant
@@ -191,12 +255,22 @@ async def portfolio_exposure(request: Request, s: AsyncSession = Depends(db)):
 async def deal_exposure(
     deal_id: str, request: Request, s: AsyncSession = Depends(db)
 ):
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request, "deal", deal_id, "read_exposure", hide_existence=True
+    )
     try:
         await find(s, Deal, deal_id)
     except HTTPException as exc:
         if exc.status_code == 404:
             raise HTTPException(404, "Resource not found") from exc
         raise
+    related_deals = await related_exposure_deal_ids(s, deal_id)
+    for related_id in sorted(related_deals):
+        require_resource_grant(
+            request, "deal", related_id, "read_exposure", hide_existence=True
+        )
     graph = await build_exposure_graph(s)
     result = dict(
         deal_id=deal_id,
@@ -212,8 +286,6 @@ async def deal_exposure(
             if deal_id in a["exposed_deals"] or deal_id in a["source_deals"]
         ],
     )
-    from .security.access import require_resource_grant
-
     related_deals = {deal_id}
     for category in ("shared_colocation_hosts", "shared_offtakers"):
         for row in result[category]:

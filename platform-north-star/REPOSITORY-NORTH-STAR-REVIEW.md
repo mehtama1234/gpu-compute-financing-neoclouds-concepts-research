@@ -37,6 +37,8 @@ The same scan moved recovery-print grants ahead of loading observations and the 
 
 ABS pool creation now checks the exact include grant for every requested deal ID before reading any deal rows. The existing ungranted-member test now asserts that no deal lookup happens. This preserves the existing per-member and related-exposure rules while failing closed earlier.
 
+Single-facility exposure previously built the full cross-facility graph before checking grants for every peer returned by the graph. It now checks the target grant first, resolves only shared-host/offtaker peer IDs, checks those grants, and only then builds the full graph. It rechecks the final result before returning to cover relationship changes between preflight and graph construction. Before peer authorization, the preflight reads only the requested facility's relationship values and matching facility IDs; it does not load peers' full asset, telemetry, or recovery records.
+
 The three body-resolved authorization-ordering changes and their denial-path regressions are in `fd171c4`. Local Python verification passed 205 tests with 9 PostgreSQL-only skips. CI run [47318992583](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47318992583) passed the full Python/database, synthetic dossier, typecheck, production build, and browser-smoke workflow. The PostgreSQL CI path validates the shared endpoint integration; this is not production authorization review.
 
 ## Evidence gates and execution order
