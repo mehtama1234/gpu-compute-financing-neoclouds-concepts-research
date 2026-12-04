@@ -701,6 +701,24 @@ def test_production_api_fails_closed_when_access_attempt_cannot_be_recorded(
                 }
             ]
         },
+        {
+            "resource_grants": [
+                {
+                    "resource_type": "facility_file",
+                    "resource_id": " file-1",
+                    "actions": ["read"],
+                }
+            ]
+        },
+        {
+            "resource_grants": [
+                {
+                    "resource_type": "facility_file",
+                    "resource_id": "file-1",
+                    "actions": ["read", "read"],
+                }
+            ]
+        },
     ],
 )
 def test_workspace_assertion_rejects_invalid_claims(monkeypatch, overrides):
