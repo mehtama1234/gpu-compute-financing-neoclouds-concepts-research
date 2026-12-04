@@ -108,6 +108,8 @@ The lender retains the credit decision and all required approvals. Record whethe
 
 Run this with the lender, colocation representative, collateral agent, backup operator, counsel, and insurer when relevant. Use a fictional or explicitly authorized case. The tabletop tests decisions, authority, evidence, and handoffs. It does not establish that a real site can be accessed or assets can be sold.
 
+For a repo-only walkthrough before partner participation, see the [synthetic recovery tabletop rehearsal](SYNTHETIC-RECOVERY-TABLETOP-REHEARSAL.md). It is explicitly a fictional facilitator aid and does not count as an exercise or recovery outcome.
+
 | Exercise role | Participant | Authority and contact path |
 |---|---|---|
 | Lender incident lead | | |
