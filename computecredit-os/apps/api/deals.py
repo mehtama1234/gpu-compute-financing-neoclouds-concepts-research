@@ -3,7 +3,7 @@ from io import BytesIO
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from .schema import RequestModel
 from pydantic import Field, PositiveFloat
 from pypdf import PdfReader
@@ -43,8 +43,15 @@ async def create(body: DealInput, s: AsyncSession = Depends(db)):
 
 
 @router.get("/deals")
-async def deals(s: AsyncSession = Depends(db)):
-    return [view(d) for d in await s.scalars(select(Deal).order_by(Deal.name))]
+async def deals(request: Request, s: AsyncSession = Depends(db)):
+    from .security.access import require_resource_grant
+
+    rows = list(await s.scalars(select(Deal).order_by(Deal.name)))
+    for row in rows:
+        require_resource_grant(
+            request, "deal", row.id, "read_deal", hide_existence=True
+        )
+    return [view(d) for d in rows]
 
 
 @router.get("/deals/{key}")
