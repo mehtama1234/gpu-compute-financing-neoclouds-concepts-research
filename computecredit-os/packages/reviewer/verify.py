@@ -58,6 +58,43 @@ def statement_provenance_binding(statement):
     return binding
 
 
+def check_authorization_artifacts(statements, supplied_authorizations=None):
+    supplied = supplied_authorizations or {}
+    known_digests = {
+        manifest.get("authorization_sha256")
+        for statement in statements
+        if (manifest := statement.get("conversion_manifest"))
+        and manifest.get("authorization_sha256")
+    }
+    require(
+        set(supplied) <= known_digests,
+        "A supplied authorization artifact is not referenced by this facility file",
+    )
+    checks = []
+    for statement in statements:
+        manifest = statement.get("conversion_manifest") or {}
+        digest = manifest.get("authorization_sha256")
+        if not digest:
+            continue
+        status = "AUTHORIZATION_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            require(
+                file_sha256(supplied[digest]) == digest,
+                "Authorization artifact digest differs",
+            )
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "reference": statement["reference"],
+                "authorization_reference": manifest.get("authorization_reference"),
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED",
+            }
+        )
+    return checks
+
+
 def replay_ledger(record, reviews):
     opening = record["opening"]
     if not opening:
@@ -534,6 +571,9 @@ def verify(
     source_snapshot_checks = []
     supplied_snapshots = servicing_source_snapshots or {}
     supplied_authorizations = authorization_artifacts or {}
+    authorization_artifact_checks = check_authorization_artifacts(
+        r["statements"], supplied_authorizations
+    )
     known_snapshot_digests = {
         (statement.get("conversion_manifest") or {}).get("source_snapshot_sha256")
         for statement in r["statements"]
@@ -543,17 +583,6 @@ def verify(
         set(supplied_snapshots) <= known_snapshot_digests,
         "A supplied servicing source snapshot is not referenced by this facility file",
     )
-    known_authorization_digests = {
-        manifest.get("authorization_sha256")
-        for statement in r["statements"]
-        if (manifest := statement.get("conversion_manifest"))
-        and manifest.get("authorization_sha256")
-    }
-    require(
-        set(supplied_authorizations) <= known_authorization_digests,
-        "A supplied authorization artifact is not referenced by this facility file",
-    )
-    authorization_artifact_checks = []
     for s in r["statements"]:
         require(
             hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
@@ -561,25 +590,6 @@ def verify(
         )
         external = parse_statement(s["csv_text"])
         manifest_data = s.get("conversion_manifest")
-        authorization_digest = (manifest_data or {}).get("authorization_sha256")
-        if authorization_digest:
-            authorization_status = "AUTHORIZATION_ARTIFACT_NOT_SUPPLIED"
-            if authorization_digest in supplied_authorizations:
-                require(
-                    file_sha256(supplied_authorizations[authorization_digest])
-                    == authorization_digest,
-                    "Authorization artifact digest differs",
-                )
-                authorization_status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
-            authorization_artifact_checks.append(
-                {
-                    "reference": s["reference"],
-                    "authorization_reference": manifest_data.get("authorization_reference"),
-                    "sha256": authorization_digest,
-                    "status": authorization_status,
-                    "scope": "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED",
-                }
-            )
         if manifest_data is None:
             require(
                 s.get("conversion_manifest_status") in (None, "NOT_PROVIDED")

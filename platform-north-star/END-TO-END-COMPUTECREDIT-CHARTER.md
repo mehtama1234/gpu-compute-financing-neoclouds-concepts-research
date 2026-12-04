@@ -232,6 +232,10 @@ The source-only challenge now has `packages.reviewer.verify_blind_draw_challenge
 
 The preparer/reviewer utility now checks that the preparer response precedes answer-key creation, that the reviewer response claims a later timestamp, that calls map to integer-cent exposure, and that cited source indices belong to the corresponding rack. It rejects answer keys with group/other permissions, requires the recorded answer-key digest when comparing, and writes comparison reports mode `0600`. These are local consistency and filesystem safeguards, not authenticated timestamps, identity proof, or protection from the same OS user or administrator. The synthetic mechanics run returned `matches: true` and `difference_count: 0`; the answer key and report remained in `/tmp`. No test suite was run locally.
 
+### Offline authorization artifact checks — December 4, 2026
+
+The facility verifier's authorization-artifact path is now factored into a directly exercised helper. It rejects a supplied digest that no statement references, rejects artifact bytes whose hash differs from the recorded digest, distinguishes a missing artifact from a byte match, and labels matches `ARTIFACT_DIGEST_MATCHED_UNVERIFIED`. The report scope explicitly says grantor authority and approved scope are not verified. Six focused feed/verifier checks and the full 178-test Python suite pass locally. These checks make offline traceability reproducible; they do not make an approval legally or operationally valid.
+
 Commit `a54bb15` passed PR workflow [47294071894](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47294071894), including both Python suites, TypeScript typecheck, production build, and Chromium smoke. This confirms repository integration, not independent reviewer identity, a blinded human replay, or institutional evidence.
 
 ### Partner servicing authorization artifact binding — December 4, 2026

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from apps.api.reconciliation import ConversionManifest
+from packages.reviewer.verify import check_authorization_artifacts
 from packages.servicing.convert_feed import convert
 
 
@@ -88,3 +89,44 @@ def test_partner_feed_cannot_use_synthetic_format():
 
     with pytest.raises(ValueError, match="Partner feeds must use"):
         _convert(feed)
+
+
+def test_offline_verifier_checks_artifact_bytes_and_reports_limited_scope(tmp_path):
+    artifact = b"synthetic approval artifact; not institutional evidence\n"
+    digest = hashlib.sha256(artifact).hexdigest()
+    statements = [
+        {
+            "reference": "PARTNER-STATEMENT-001",
+            "conversion_manifest": {
+                "authorization_reference": "approval-record-001",
+                "authorization_sha256": digest,
+            },
+        }
+    ]
+    path = tmp_path / "authorization.txt"
+    path.write_bytes(artifact)
+
+    missing = check_authorization_artifacts(statements)
+    matched = check_authorization_artifacts(statements, {digest: path})
+
+    assert missing[0]["status"] == "AUTHORIZATION_ARTIFACT_NOT_SUPPLIED"
+    assert matched[0]["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+    assert matched[0]["scope"] == (
+        "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
+    )
+
+
+def test_offline_verifier_rejects_unreferenced_or_changed_authorization_artifact(tmp_path):
+    statements = [
+        {
+            "reference": "PARTNER-STATEMENT-001",
+            "conversion_manifest": {"authorization_sha256": "a" * 64},
+        }
+    ]
+    path = tmp_path / "authorization.txt"
+    path.write_text("not the matching bytes", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not referenced by this facility file"):
+        check_authorization_artifacts(statements, {"b" * 64: path})
+    with pytest.raises(ValueError, match="Authorization artifact digest differs"):
+        check_authorization_artifacts(statements, {"a" * 64: path})
