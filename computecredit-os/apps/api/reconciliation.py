@@ -231,6 +231,7 @@ async def ingest(
         data=dict(
             **values,
             source_sha256=hashlib.sha256(body.csv_text.encode()).hexdigest(),
+            source_status="UPLOADED_UNVERIFIED",
             imported_at=utc().isoformat(),
             imported_by=identity(request),
             through_sequence=through,
@@ -340,6 +341,7 @@ async def dispose(
     data = dict(
         **command,
         officer=actor,
+        evidence_status="OFFICER_REPORTED_UNVERIFIED",
         recorded_at=utc().isoformat(),
         affected_cents=line["affected_cents"],
         case_id=None,
@@ -396,6 +398,7 @@ async def dispose(
             resource_id=f"{deal_id}:{receipt['reference']}",
         )
         data.update(
+            ledger_posting_status=receipt.get("receipt_status", "POSTED_UNVERIFIED"),
             receipt_reference=receipt["reference"],
             receipt_sequence=receipt["sequence"],
             available_before_cents=receipt["facility_before"]["available_cents"],
@@ -418,7 +421,13 @@ async def dispose(
                 source_sha256=statement.data["source_sha256"],
                 **{
                     k: data[k]
-                    for k in ("officer", "evidence", "rationale", "affected_cents")
+                    for k in (
+                        "officer",
+                        "evidence",
+                        "evidence_status",
+                        "rationale",
+                        "affected_cents",
+                    )
                 },
             ),
             "collateral_at_escalation": [

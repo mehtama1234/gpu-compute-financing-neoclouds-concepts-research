@@ -23,12 +23,14 @@ type Line = {
   disposition: {
     outcome: string;
     evidence: string;
+    evidence_status?: string;
     rationale: string;
     case_id: string | null;
     officer: string;
     confirmation_text?: string;
     receipt_reference?: string;
     receipt_sequence?: number;
+    ledger_posting_status?: string;
     available_before_cents?: number;
     available_after_cents?: number;
   } | null;
@@ -37,6 +39,7 @@ type Statement = {
   id: string;
   reference: string;
   source_sha256: string;
+  source_status?: string;
   period_start: string;
   period_end: string;
   imported_at: string;
@@ -220,7 +223,9 @@ export default function FacilityRecord({
           <details>
             <summary>Statement source</summary>
             <p>
-              {statement.imported_at} · {statement.imported_by}
+              {statement.source_status ?? "SOURCE STATUS UNKNOWN"} · CSV supplied by{" "}
+              {statement.imported_by} at {statement.imported_at}. Its digest records
+              the imported bytes; source authenticity is not independently verified.
             </p>
             <code>{statement.source_sha256}</code>
             <pre>{statement.csv_text}</pre>
@@ -287,15 +292,21 @@ export default function FacilityRecord({
               {line.disposition ? (
                 <>
                   <p>
-                    {line.disposition.officer} · {line.disposition.rationale} ·{" "}
-                    {line.disposition.evidence}
+                    {line.disposition.officer} ·{" "}
+                    {line.disposition.evidence_status ?? "EVIDENCE STATUS UNKNOWN"} ·{" "}
+                    {line.disposition.rationale} · {line.disposition.evidence}
                   </p>
                   {line.disposition.outcome === "corrected" && (
-                    <div aria-label="Repayment correction receipt">
+                    <div aria-label="Repayment ledger correction posting">
                       <p>
-                        Corrective repayment {usd(line.affected_cents)} ·
-                        receipt {line.disposition.receipt_sequence} ·{" "}
+                        Ledger adjustment {usd(line.affected_cents)} ·{" "}
+                        {line.disposition.ledger_posting_status ?? "POSTED STATUS UNKNOWN"} · ledger record{" "}
+                        {line.disposition.receipt_sequence} ·{" "}
                         {line.disposition.receipt_reference}
+                      </p>
+                      <p>
+                        This adjusts the servicing ledger from officer-reported
+                        confirmation text; cash settlement is not verified.
                       </p>
                       <p>
                         Available capacity{" "}
@@ -328,7 +339,7 @@ export default function FacilityRecord({
                           line.statement!.amount_cents >
                             line.ledger.amount_cents && (
                             <option value="corrected">
-                              Post confirmed repayment difference
+                              Post confirmed repayment difference (cash unverified)
                             </option>
                           )}
                         <option value="escalated">Escalate to recovery</option>
@@ -344,7 +355,7 @@ export default function FacilityRecord({
                             : "Repaid principal retires capacity under this facility."}
                         </p>
                         <label>
-                          Cash confirmation text
+                          Cash confirmation text (officer-reported; not receipt verification)
                           <textarea
                             required
                             name="confirmation"
@@ -376,13 +387,17 @@ export default function FacilityRecord({
                       Supporting evidence reference
                       <input required maxLength={1000} name="evidence" />
                     </label>
+                    <p className="muted">
+                      Evidence references and officer statements are retained as
+                      assertions; the application does not authenticate them.
+                    </p>
                     <label>
                       Officer rationale
                       <textarea required maxLength={2000} name="rationale" />
                     </label>
                     <button disabled={busy}>
                       {outcome === "corrected"
-                        ? "Post corrective repayment"
+                        ? "Post corrective repayment (cash unverified)"
                         : "Record disposition"}
                     </button>
                   </form>
