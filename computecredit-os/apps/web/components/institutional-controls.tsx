@@ -116,20 +116,28 @@ export function InstitutionalControls({ d }: { d: Deal }) {
     <div className="grid" style={{ marginTop: 16 }}>
       <div className="panel">
         <div className="row between">
-          <h2>4-Eyes Ed25519 co-signing quorum</h2>
-          <Pill value={keys.length >= 3 ? "PASS" : "WARNING"} />
+          <h2>Prototype Ed25519 co-signing quorum</h2>
+          <span className="pill WARN">
+            {keys.length >= 3
+              ? "CONFIGURED · NOT REVIEWED"
+              : "KEYS INSUFFICIENT"}
+          </span>
         </div>
         {error && <p className="error">{error}</p>}
         <p className="muted">
-          Active role keys:{" "}
+          Configured role keys:{" "}
           {keys.length > 0
             ? keys.map((k) => `${k.role ?? "signer"} (${k.key_id})`).join(" · ")
             : "Loading keys..."}
         </p>
+        <p className="muted">
+          Key count and a cryptographic quorum do not establish institutional key
+          custody, signer authority, distinct human identities, or control review.
+        </p>
         {files.length === 0 ? (
           <p className="muted">
-            Seal a facility file first to execute a 2-of-3 Ed25519 credit
-            committee / trustee co-signing ceremony.
+            Seal a facility file first to exercise this prototype 2-of-3 Ed25519
+            credit committee / trustee signing quorum.
           </p>
         ) : (
           files.slice(0, 3).map((f) => {
