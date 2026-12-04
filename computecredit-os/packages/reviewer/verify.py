@@ -131,6 +131,12 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
                 "statement_reference": statement["reference"],
                 "transaction_reference": record.get("transaction_reference"),
                 "evidence_reference": evidence.get("evidence_reference"),
+                "evidence_classification": (
+                    (statement.get("conversion_manifest") or {}).get(
+                        "evidence_classification"
+                    )
+                ),
+                "claim_status": record.get("receipt_status"),
                 "sha256": digest,
                 "status": status,
                 "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED",

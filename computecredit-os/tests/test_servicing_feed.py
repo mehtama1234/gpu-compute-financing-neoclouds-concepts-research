@@ -217,6 +217,8 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
     check = report["statement_receipt_artifact_checks"][0]
     assert check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
     assert check["transaction_reference"] == repayment["transaction_reference"]
+    assert check["evidence_classification"] == "SYNTHETIC_SCENARIO"
+    assert check["claim_status"] == "REPORTED_UNVERIFIED"
     assert check["scope"] == (
         "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED"
     )
