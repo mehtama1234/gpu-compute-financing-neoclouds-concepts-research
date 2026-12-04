@@ -753,11 +753,17 @@ def verify(
             settled_at = datetime.fromisoformat(review["settled_at"].replace("Z", "+00:00"))
             verified_at = datetime.fromisoformat(review["verified_at"].replace("Z", "+00:00"))
             event_at = datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00"))
+            if settled_at.tzinfo is None or verified_at.tzinfo is None:
+                raise ValueError("settlement and reviewer timestamps must include a timezone")
+            settled_at = settled_at.astimezone(timezone.utc)
+            verified_at = verified_at.astimezone(timezone.utc)
             # SQLite may serialize the database event timestamp without an
             # offset; the service stores it in UTC, so normalize before compare.
-            settled_at = settled_at.replace(tzinfo=timezone.utc) if settled_at.tzinfo is None else settled_at.astimezone(timezone.utc)
-            verified_at = verified_at.replace(tzinfo=timezone.utc) if verified_at.tzinfo is None else verified_at.astimezone(timezone.utc)
-            event_at = event_at.replace(tzinfo=timezone.utc) if event_at.tzinfo is None else event_at.astimezone(timezone.utc)
+            event_at = (
+                event_at.replace(tzinfo=timezone.utc)
+                if event_at.tzinfo is None
+                else event_at.astimezone(timezone.utc)
+            )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Recovery receipt review timestamps are invalid") from exc
         require(
@@ -779,9 +785,6 @@ def verify(
             and review.get("verified_by") != disposition.get("officer")
             and review.get("disposition_reference") == disposition["reference"]
             and review.get("disposition_source_sha256") == disposition["source_sha256"]
-            and settled_at.tzinfo is not None
-            and verified_at.tzinfo is not None
-            and event_at.tzinfo is not None
             and settled_at <= verified_at <= event_at,
             "Recovery receipt review differs from its disposition or authority fields",
         )
