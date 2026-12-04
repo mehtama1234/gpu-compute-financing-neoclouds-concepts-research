@@ -31,6 +31,8 @@ The dominant product gap is therefore **external proof and workflow fit**, not a
 
 The collateral remark POST has both a deal-level write grant in middleware and a body-resolved grant for `oracle_index:read`. The endpoint previously acquired the deal lock before checking the oracle grant. A caller missing the index grant could therefore cause lock contention before receiving the hidden-resource response. The endpoint now checks the exact `resale_ltv/{sku}` grant first. The handler still checks that the deal exists and that the requested resale print is locked before continuing. This is an authorization-ordering correction; it does not change grant policy or confer production approval.
 
+The follow-up scan found the recovery observation POST similarly began SQLite's immediate write transaction or acquired a PostgreSQL row lock before checking the grant on its parent recovery case. The route now resolves the immutable disposition's parent case ID without a write lock, checks the exact case grant, and only then enters the existing serialized write path. After acquiring the lock it confirms the parent ID is unchanged. Regression coverage asserts that an unauthorized request receives the same hidden 404 without attempting SQLite's write lock. This is a prototype request-ordering safeguard, not an institutional access-control review.
+
 ## Evidence gates and execution order
 
 1. **Internal reproducibility:** Preserve synthetic labels and dated snapshots; keep the dossier and blind-review instructions usable by an independent reviewer. Record any reviewer challenge, tampering, or interpretation as a separate result. No synthetic result advances a partner gate.

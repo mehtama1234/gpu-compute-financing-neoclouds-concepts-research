@@ -1352,6 +1352,78 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
     assert deal_exc.value.detail == exc.value.detail
 
 
+def test_collateral_remark_checks_oracle_grant_before_deal_lock(monkeypatch):
+    from apps.api import collateral_lifecycle
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=frozenset()))
+    body = collateral_lifecycle.RemarkRequest(
+        reference="remark-1",
+        sku="H100",
+        oracle_day="2026-12-04",
+        unit_count=1,
+    )
+    lock_attempts = []
+
+    async def unexpected_lock(*args):
+        lock_attempts.append(args)
+        raise AssertionError("unauthorized oracle access reached the deal lock")
+
+    monkeypatch.setattr(collateral_lifecycle, "lock_deal", unexpected_lock)
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(
+            collateral_lifecycle.create_remark(
+                "deal-1", body, request, s=object()
+            )
+        )
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Resource not found"
+    assert lock_attempts == []
+
+
+def test_recovery_observation_checks_case_grant_before_sqlite_write_lock(monkeypatch):
+    from apps.api import oracle
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    request = SimpleNamespace(state=SimpleNamespace(resource_grants=frozenset()))
+    body = oracle.RecoveryObservationInput(
+        disposition_id="disposition-1",
+        sku="H100",
+        sale_day="2026-12-03",
+        serials=["GPU-1"],
+        participant="synthetic-participant-001",
+        unit_proceeds_cents=100,
+        buyer_independent=True,
+        share_permission=True,
+        evidence_reference="synthetic-sale-receipt",
+        evidence_sha256="a" * 64,
+        synthetic=True,
+    )
+
+    class FakeSession:
+        def __init__(self):
+            self.executed = []
+
+        def get_bind(self):
+            return SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
+        async def scalar(self, statement):
+            return "case-1"
+
+        async def execute(self, statement):
+            self.executed.append(statement)
+
+    session = FakeSession()
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(oracle.record_recovery_observation(body, request, session))
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Resource not found"
+    assert session.executed == []
+
+
 def test_abs_pool_creation_requires_grants_for_every_deal(monkeypatch):
     from apps.api import securitization
     from apps.api.db import Deal, FacilityOpening

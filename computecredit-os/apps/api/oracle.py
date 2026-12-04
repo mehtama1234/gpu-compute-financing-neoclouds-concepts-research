@@ -291,6 +291,23 @@ async def record_recovery_observation(
     request: Request,
     s: AsyncSession = Depends(db),
 ):
+    from .security.access import require_resource_grant
+
+    case_id = await s.scalar(
+        select(RecoveryDisposition.case_id).where(
+            RecoveryDisposition.id == body.disposition_id
+        )
+    )
+    if case_id is None:
+        raise HTTPException(404, "Resource not found")
+    require_resource_grant(
+        request,
+        "recovery_case",
+        case_id,
+        "record_observation",
+        hide_existence=True,
+    )
+
     dialect = s.get_bind().dialect.name
     if dialect == "sqlite":
         await s.execute(text("BEGIN IMMEDIATE"))
@@ -305,15 +322,8 @@ async def record_recovery_observation(
         disposition = await s.get(RecoveryDisposition, body.disposition_id)
     if disposition is None:
         raise HTTPException(404, "Resource not found")
-    from .security.access import require_resource_grant
-
-    require_resource_grant(
-        request,
-        "recovery_case",
-        disposition.case_id,
-        "record_observation",
-        hide_existence=True,
-    )
+    if disposition.case_id != case_id:
+        raise HTTPException(409, "Recovery disposition parent changed during authorization")
     disposition_synthetic = disposition.data.get("synthetic")
     if not isinstance(disposition_synthetic, bool):
         raise HTTPException(
