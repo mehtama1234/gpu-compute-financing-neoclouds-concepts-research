@@ -112,6 +112,37 @@ Choose **Re-evaluate these racks** after new evidence arrives. The decision uses
 An independent officer can replay a saved decision through `GET /api/v1/deals/{deal_id}/draws/{review_id}/replay-packet`, which returns the frozen request and cited sources without the original calls or exposure. In production, first request `POST /api/v1/deals/{deal_id}/draws/{review_id}/replay-session`; the server records the principal's first session time. Then submit rack calls, failed-check names, citations and integer-cent exposure to `POST /api/v1/deals/{deal_id}/draws/{review_id}/independent-review`. The result records server elapsed time and whether it preceded the supplied decision deadline. Enter only an institution-recorded deadline; if it is unknown, leave it blank. The application labels the deadline as operator-supplied and unverified. In production, non-preparers' draw history and detail stay redacted. `GET` on the `independent-review` and `replay-session` paths returns only that principal's records. Local demo access remains open for seeded walkthrough compatibility. The saved comparison is append-only. Evidence marked synthetic stays labeled; an unmarked source is still unverified. This records a prototype replay, not a lender outcome. The feature does not measure ordinary-process baseline or whole-process analyst time; capture those separately in the pilot scorecard.
 
 The API exposes `POST /api/v1/deals/{id}/draw-evidence`, `GET|POST /api/v1/deals/{id}/draws` and `GET /api/v1/deals/{id}/draws/{review_id}`. API amounts are integer USD cents.
+
+### Portable offline blind-review rehearsal
+
+The checked-in Cobalt challenge is a source-only synthetic input with no original calls or exposure outputs. Validate it with:
+
+```sh
+python -m packages.reviewer.verify_blind_draw_challenge fixtures/synthetic-blind-draw-challenge-v1.json
+```
+
+For a synthetic mechanics rehearsal, create a preparer response that follows [`contracts/blind-draw-response.schema.json`](contracts/blind-draw-response.schema.json), then create the private answer key in a protected directory:
+
+```sh
+python -m packages.reviewer.blind_draw_review prepare \
+  fixtures/synthetic-blind-draw-challenge-v1.json \
+  --preparer-response /protected/preparer-response.json \
+  --answer-key /protected/answer-key.json
+```
+
+The prepare summary prints the answer-key digest without printing its contents. Send only the source challenge to the reviewer, who returns a response with role `INDEPENDENT_REVIEWER`, a different pseudonymous reference, rack calls, required actions and source indices. Keep that response separate from the key. A designated comparator checks the reviewer response against the challenge and private key:
+
+```sh
+python -m packages.reviewer.blind_draw_review compare \
+  fixtures/synthetic-blind-draw-challenge-v1.json \
+  --answer-key /protected/answer-key.json \
+  --answer-key-sha256 <digest-from-prepare-summary> \
+  --reviewer-response /protected/reviewer-response.json \
+  --report /protected/comparison.json
+```
+
+The key and report are created exclusively with mode `0600`; the comparator rejects challenge changes, changed key bytes, out-of-scope rack citations, wrong roles, repeated respondent references, and invalid response timing. The identity labels and response timestamps are declarations, not authenticated identity or time. This is a synthetic offline rehearsal only; it does not establish an independent reviewer, lender replay, or institutional outcome.
+
 ### Facility authorization
 
 In **Draw review → Facility authorization**, Aster opens with a $5 million draw sublimit, $3 million outstanding and $500,000 in existing reservations. That leaves $1.5 million available. Recording the proposed $1.25 million A-01 reservation leaves $250,000. The $750,000 A-02 eligibility hold consumes no capacity.
