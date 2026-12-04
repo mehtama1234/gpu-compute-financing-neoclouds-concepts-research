@@ -8,9 +8,9 @@ This strategy reconciles the current repository, the north-star vision, the prod
 
 The entry product is a lender's decision and evidence system for equipment-backed GPU facilities. Its core object is a dated, append-only facility record connecting borrower, contracts, rack serials, requested dollars, evidence, policy checks, approvals, servicing events, exceptions, recovery actions, and realized proceeds.
 
-The first buyer is a private-credit or equipment-finance team that regularly reviews GPU deployment draws, waivers, and servicing exceptions. The working user is the analyst or credit officer. Borrowers, trustees, collateral agents, counsel, backup operators, insurers, rating agencies, and investors enter through scoped workflows only when a live transaction requires them.
+The initial buyer hypothesis is a private-credit or equipment-finance team that regularly reviews GPU deployment draws, waivers, and servicing exceptions. The likely working users are analysts and credit officers; validate both roles in discovery. Borrowers, trustees, collateral agents, counsel, backup operators, insurers, rating agencies, and investors should enter through scoped workflows only when an authorized transaction requires them.
 
-The immediate customer promise is narrower than the endgame: explain which racks qualify, what remains held, why, what evidence would change the decision, and how the decision affects capacity. Every output must be dated, attributable, replayable, and reviewable by another officer.
+The proposed value is narrower than the endgame: explain which racks qualify, what remains held, why, what evidence would change the decision, and how the decision affects capacity. Test this with lenders; do not present it as a demonstrated customer outcome. Every output must be dated, attributable, replayable, and reviewable by another officer.
 
 ## What the repository supports today
 
@@ -80,7 +80,7 @@ All target numbers in existing vision documents, including time-to-diligence, bo
 ## Execution backlog
 
 1. Complete review and merge of the institutional workflow verification PR after maintainer approval.
-2. Conduct the 30-day lender discovery and historical replay with two institutions. Capture the north-star metric and baseline workflow costs.
+2. Conduct lender discovery and historical replay with two institutions after they authorize the workflow and records. Capture the north-star metric and ordinary-process baseline costs; set timing from partner access and review capacity, not an arbitrary calendar target.
 3. Fix the pilot's highest-friction evidence intake and export paths. Agree the first supported servicing integration with a lender.
 4. Before a two-institution pilot, validate isolated per-workspace deployments end to end: separate database credentials, backup/restore, object storage, assertion audience/workspace binding, and cross-workspace ID denial. The prototype currently has deployment-level database binding, not row-level isolation. If the product moves to a shared database or multi-workspace process, add workspace IDs and database-enforced row filtering before that deployment.
 5. Run a partner recovery tabletop and record operational timing, handoffs, and unresolved dependencies.
