@@ -137,7 +137,7 @@
       </div>
       <div class="card">
         <span class="badge lim-waiting">Phase 2 · Servicing and Intervention</span>
-        <h3>Closing Lock-In &amp; Live Radar (Modules 3 &amp; 4)</h3>
+        <h3>Servicing &amp; Monitoring (Modules 3 &amp; 4)</h3>
         <p>Integrate only the minimum approved servicing feed and authenticated operational evidence needed by a named pilot workflow.</p>
         <ul class="clean">
           <li>Track required site-access, notice, custody, and operator dependencies</li>
@@ -151,9 +151,9 @@
         <h3>Network Oracle &amp; Risk-Transfer Hub (Module 5)</h3>
         <p>Consider bounded benchmarks only after permissioned, arm's-length observations can be independently reviewed and a lender uses a print in a real decision.</p>
         <ul class="clean">
-          <li>First-print-locked, 10%-capped dual indices (Rental vs. Resale)</li>
-          <li>One-click RVI, Compute Default Protection &amp; EDP placement</li>
-          <li>Cross-lender UCC-1 serial graph blocking double-pledging</li>
+          <li>Explore first-print and concentration controls for separate rental and resale indices</li>
+          <li>Model RVI, compute default protection, and EDP workflows when terms and counterparties are available</li>
+          <li>Investigate serial-level lien checks only with authorized cross-lender data</li>
         </ul>
         <div class="metric-box"><strong>Evidence gate:</strong> Research and scenario work identify index risk; they do not show that this system eliminates it.</div>
       </div>
@@ -187,34 +187,34 @@ const PRODUCTS = [
   },
   {
     badge: "lim-waiting", limit: "waiting_or_movement",
-    title: "3. Live Credit Radar & Schedule Telemetry",
-    desc: "Tracks pre-RFS critical-path waiting and post-RFS utilization against the ~70% cash breakeven cliff.",
+    title: "3. Credit Monitoring & Schedule Evidence",
+    desc: "Records deployment evidence and modeled utilization against explicit thresholds; authenticated live telemetry integration is not established.",
     bullets: [
-      "Monitors Substation -> Liquid Cooling -> OEM -> Burn-in vs offtake cancellation cutoffs",
-      "Tracks live utilization, EBITDA-to-interest coverage & hybrid own/rent TCO",
-      "Fires 7 early-warning alerts (2-mo days-to-pay drift, <12-mo runway, colo utility arrears, UCC-1 drift)"
+      "Can track substation, cooling, OEM, and burn-in milestones against documented cutoffs",
+      "Keeps operator-entered utilization and modeled coverage distinct from authenticated telemetry",
+      "Makes alert thresholds explicit and reviewable before operational use"
     ],
     lab: "Lab 03 & 05: 69.79% breakeven (55% vs 85% = $672,768/mo swing); 45-day substation slip breaches 150-day cutoff (+$1.57M burn)."
   },
   {
     badge: "lim-feedback", limit: "feedback_or_delay",
-    title: "4. 72-Hour Default & Step-In Orchestrator (Recovery OS)",
-    desc: "Neutralizes the missing Section 1110 bankruptcy fast track by keeping clusters energized in place.",
+    title: "4. Recovery & Step-In Readiness (Recovery OS)",
+    desc: "Organizes recovery dependencies; software cannot create legal authority, ensure site access, or guarantee continuity.",
     bullets: [
-      "Pre-wires tri-party Landlord Waivers (2-day notice, 120-day removal) & 30-day Backup Operators",
-      "Orders petition-date appraisals (Timbers § 361 adequate protection) & maps overlapping lender exposure",
-      "Automates 10-day UCC Art. 9 notices, NIST SP 800-88 wiping, 2.25-hr DCGM tests & BIS export screening"
+      "Tracks site-access, notice, custody, and backup-operator dependencies",
+      "Records appraisal, exposure, and collateral-source references for human review",
+      "Requires counsel and operator review for notices, data handling, export screening, and execution"
     ],
     lab: "Lab 04: 15-mo Chapter 11 stay (Core Scientific precedent) slashes net recovery 88.0% -> 56.6%, adding $9.41M in delay-driven loss."
   },
   {
     badge: "lim-info", limit: "information",
-    title: "5. Settlement-Grade Compute Oracle & Risk Hub",
-    desc: "Separates rental cash-flow (DSCR) and hardware resale (LTV) benchmarks with anti-manipulation rules.",
+    title: "5. Permissioned Compute Oracle & Risk Hub",
+    desc: "A future capability for separate rental cash-flow and hardware resale benchmarks, dependent on permissioned and independently reviewable observations.",
     bullets: [
-      "Enforces first-print locking (eliminating 83.1% Ornn revisions & -10.77% restatements)",
-      "10% per-participant caps & multi-day VWAP windows block thin-market settlement gaming",
-      "Connects verified deals to independent RVI, Compute Default Protection & All-Risk EDP capacity"
+      "Can model first-print locking and source-revision controls; this does not establish resistance to market manipulation",
+      "Can evaluate participant caps and multi-day windows against synthetic or authorized data",
+      "Represents RVI, compute default protection, and EDP workflows without implying available coverage"
     ],
     lab: "Lab 08: $480 loss-making trade lifts uncapped 1-hr index 5.71% vs 2.0% under a 10% participant share cap."
   }
