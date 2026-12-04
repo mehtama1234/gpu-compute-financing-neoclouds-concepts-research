@@ -30,9 +30,9 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
     role_name = "cc_guard_" + uuid.uuid4().hex[:16]
     table_name = "cc_guard_" + uuid.uuid4().hex[:16]
     password = "cc" + uuid.uuid4().hex
-    admin_engine = create_async_engine(database_url)
 
     async def exercise():
+        admin_engine = create_async_engine(database_url)
         role_created = False
         role_engine = None
         database_name = None
@@ -128,6 +128,11 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                                 f'REVOKE CONNECT ON DATABASE "{database_name}" FROM "{role_name}"'
                             )
                         )
+                        await connection.execute(
+                            text(
+                                f'REVOKE CREATE ON DATABASE "{database_name}" FROM "{role_name}"'
+                            )
+                        )
                     if schema_name:
                         await connection.execute(
                             text(
@@ -135,8 +140,6 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                             )
                         )
                     await connection.execute(text(f'DROP ROLE "{role_name}"'))
+            await admin_engine.dispose()
 
-    try:
-        asyncio.run(exercise())
-    finally:
-        asyncio.run(admin_engine.dispose())
+    asyncio.run(exercise())
