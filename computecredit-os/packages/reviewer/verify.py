@@ -275,6 +275,8 @@ def verify_independent_replays(draw):
             "Independent replay comparison outcome differs",
         )
         submitted_at = timestamp(data["submitted_at"])
+        recorded_at = timestamp(entry["created_at"])
+        require(recorded_at >= submitted_at, "Independent replay record predates submission")
         require(
             data.get("deadline_at") == draw.get("deadline_at")
             and data.get("deadline_source_status")
@@ -298,7 +300,9 @@ def verify_independent_replays(draw):
                 and session.get("data", {}).get("review_id") == draw["id"]
                 and session.get("data", {}).get("reviewer") == reviewer
                 and timestamp(session["started_at"]) == started_at
+                and timestamp(session["created_at"]) == started_at
                 and timestamp(session["data"]["started_at"]) == started_at
+                and session["data"].get("deadline_at") == draw.get("deadline_at")
                 and session["data"].get("timing_source")
                 == "server_timestamp_on_first_session_request"
                 and data.get("elapsed_seconds")
