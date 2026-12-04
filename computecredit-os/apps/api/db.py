@@ -68,6 +68,14 @@ class DrawReview(Linked):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
 
 
+class DrawReplayReview(Linked):
+    __tablename__ = "draw_replay_reviews"
+    review_id = Column(ForeignKey("draw_reviews.id"), nullable=False, index=True)
+    reviewer = Column(String(128), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("review_id", "reviewer"),)
+
+
 class FacilityStatement(Linked):
     __tablename__ = "facility_statements"
     reference = Column(String(160), nullable=False)

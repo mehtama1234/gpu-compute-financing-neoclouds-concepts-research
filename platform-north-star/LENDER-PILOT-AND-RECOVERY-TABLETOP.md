@@ -38,6 +38,8 @@ For each replay, record the ordinary-process decision before the independent rev
 
 A replay is reproducible only when the second reviewer reaches the same rack-level calls, dollar exposure, and required action from the dated evidence packet. Record citation gaps separately from a changed credit call or amount.
 
+The prototype API supports a blinded draw replay: issue the reviewer the `replay-packet` endpoint for the frozen draw, then record their calls through `independent-review`. It hides original calls from a non-preparer until that reviewer submits and saves a comparison tied to the original packet hash. Use the packet's source classification to keep synthetic fixtures separate from unverified claims. The API does not record reviewer start time, ordinary-process baseline, or deadline attainment; enter those from the institution's approved process records below. Do not count this API capability as a completed partner replay.
+
 ## Pilot measures
 
 Record baseline and pilot values using the same start and end points. Include every material review in scope, including incomplete files and holds.

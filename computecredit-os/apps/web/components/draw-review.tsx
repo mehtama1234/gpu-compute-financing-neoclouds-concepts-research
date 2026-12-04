@@ -42,7 +42,8 @@ type Evidence = {
   text: string;
   excerpt: string;
   source_sha256: string;
-  recorded_by: string;
+  synthetic?: boolean;
+  recorded_by?: string;
 };
 type Packet = Summary & {
   follow_up?: { parent_review_id: string; deadline: string };
@@ -50,6 +51,31 @@ type Packet = Summary & {
   evidence: Evidence[];
 };
 type DraftLine = { rack: string; order: string; amount: string };
+type ReplayInput = { rack: string; order: string; requested_cents: number };
+type ReplayPacket = {
+  review_id: string;
+  deal_id: string;
+  reference: string;
+  as_of: string;
+  policy: string;
+  source_status: string;
+  racks: ReplayInput[];
+  evidence: Evidence[];
+};
+type ReplayResult = {
+  id?: string;
+  recorded?: boolean;
+  matches_original?: boolean;
+  differences?: { rack?: string; field: string }[];
+  racks?: {
+    rack: string;
+    call: string;
+    required_actions: string[];
+    cited_evidence_ids: string[];
+  }[];
+  fund_cents?: number;
+  hold_cents?: number;
+};
 const kinds: Record<string, string> = {
   signed_order: "Executed order",
   signed_extension: "Executed extension",
@@ -92,8 +118,8 @@ function Source({ doc }: { doc: Evidence }) {
         {kinds[doc.kind]} · {doc.rack} · {doc.order}
       </p>
       <p>
-        Issued {doc.issued_on} · Available {doc.available_on} · Recorded by{" "}
-        {doc.recorded_by}
+        Issued {doc.issued_on} · Available {doc.available_on}
+        {doc.recorded_by ? " · Recorded by " + doc.recorded_by : ""}
       </p>
       <pre>
         {doc.text.slice(0, start)}
@@ -117,6 +143,206 @@ function exportPacket(packet: Packet) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const REQUIRED_ACTIONS = [
+  "Governing order",
+  "Shipment",
+  "Customer acceptance",
+  "Milestone sequence",
+  "Delivery cutoff",
+  "Unconfirmed past milestone",
+  "Conflicting evidence",
+];
+
+function IndependentReplay({
+  dealId,
+  packet,
+  saved,
+}: {
+  dealId: string;
+  packet: ReplayPacket;
+  saved: ReplayResult | null;
+}) {
+  const [calls, setCalls] = useState<Record<string, string>>(() =>
+    Object.fromEntries((saved?.racks || []).map((row) => [row.rack, row.call])),
+  );
+  const [actions, setActions] = useState<Record<string, string[]>>(() =>
+    Object.fromEntries(
+      (saved?.racks || []).map((row) => [row.rack, row.required_actions]),
+    ),
+  );
+  const [citations, setCitations] = useState<Record<string, string[]>>(() =>
+    Object.fromEntries(
+      (saved?.racks || []).map((row) => [row.rack, row.cited_evidence_ids]),
+    ),
+  );
+  const [result, setResult] = useState<ReplayResult | null>(saved);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const base = "/deals/" + dealId + "/draws/" + packet.review_id;
+  const sourceStatusLabels: Record<string, string> = {
+    synthetic_fixture: "Synthetic fixture",
+    mixed_synthetic_and_unverified: "Mixed synthetic and unverified sources",
+    provenance_unverified: "Source provenance unverified",
+    no_source_evidence: "No source evidence in packet",
+  };
+  const sourceStatus =
+    sourceStatusLabels[packet.source_status] || packet.source_status;
+  const fundCents = packet.racks.reduce(
+    (sum, rack) => sum + (calls[rack.rack] === "FUND" ? rack.requested_cents : 0),
+    0,
+  );
+  const totalCents = packet.racks.reduce(
+    (sum, rack) => sum + rack.requested_cents,
+    0,
+  );
+  const complete = packet.racks.every(
+    (rack) =>
+      !!calls[rack.rack] &&
+      (!packet.evidence.some((doc) => doc.rack === rack.rack) ||
+        (citations[rack.rack] || []).length > 0),
+  );
+  async function submit() {
+    setBusy(true);
+    setError("");
+    try {
+      const response: ReplayResult = await api(base + "/independent-review", {
+        racks: packet.racks.map((rack) => ({
+          rack: rack.rack,
+          call: calls[rack.rack],
+          required_actions: actions[rack.rack] || [],
+          cited_evidence_ids: citations[rack.rack] || [],
+        })),
+        fund_cents: fundCents,
+        hold_cents: totalCents - fundCents,
+      });
+      setResult(response);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="panel">
+      <h2>Independent draw replay</h2>
+      <p>
+        Frozen packet · {packet.reference} · decision date {packet.as_of} ·{" "}
+        {sourceStatus}
+      </p>
+      <p>
+        Review each rack from the dated sources. Record your call, required
+        actions, and supporting citations before the system compares your result.
+        A source not marked synthetic is not thereby verified.
+      </p>
+      {packet.racks.map((rack) => {
+        const documents = packet.evidence.filter((doc) => doc.rack === rack.rack);
+        return (
+          <fieldset className="panel" key={rack.rack}>
+            <legend>
+              {rack.rack} · {rack.order} · requested {dollars(rack.requested_cents)}
+            </legend>
+            <label>
+              Your call{" "}
+              <select
+                value={calls[rack.rack] || ""}
+                disabled={!!result || busy}
+                onChange={(event) =>
+                  setCalls({ ...calls, [rack.rack]: event.target.value })
+                }
+              >
+                <option value="">Choose FUND or HOLD</option>
+                <option value="FUND">FUND</option>
+                <option value="HOLD">HOLD</option>
+              </select>
+            </label>
+            <p>Open checks and required actions</p>
+            <div className="row">
+              {REQUIRED_ACTIONS.map((action) => (
+                <label key={action}>
+                  <input
+                    type="checkbox"
+                    disabled={!!result || busy}
+                    checked={(actions[rack.rack] || []).includes(action)}
+                    onChange={(event) => {
+                      const current = actions[rack.rack] || [];
+                      setActions({
+                        ...actions,
+                        [rack.rack]: event.target.checked
+                          ? [...current, action]
+                          : current.filter((item) => item !== action),
+                      });
+                    }}
+                  />{" "}
+                  {action}
+                </label>
+              ))}
+            </div>
+            {documents.length > 0 && (
+              <div>
+                <p>Supporting source passages</p>
+                {documents.map((doc) => (
+                  <div className="source" key={doc.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        disabled={!!result || busy}
+                        checked={(citations[rack.rack] || []).includes(doc.id)}
+                        onChange={(event) => {
+                          const current = citations[rack.rack] || [];
+                          setCitations({
+                            ...citations,
+                            [rack.rack]: event.target.checked
+                              ? [...current, doc.id]
+                              : current.filter((item) => item !== doc.id),
+                          });
+                        }}
+                      />{" "}
+                      {doc.title} · {doc.issuer} · {doc.issued_on} · available {doc.available_on}
+                    </label>
+                    <blockquote>{doc.excerpt}</blockquote>
+                    <small>{doc.synthetic ? "Synthetic source" : "Unverified source"}</small>
+                    <details>
+                      <summary>Inspect full recorded source text</summary>
+                      <pre>{doc.text}</pre>
+                      <small>SHA-256 <code>{doc.source_sha256}</code></small>
+                    </details>
+                  </div>
+                ))}
+              </div>
+            )}
+          </fieldset>
+        );
+      })}
+      <div className="metrics">
+        <Metric name="Your fund amount" value={dollars(fundCents)} />
+        <Metric name="Your hold amount" value={dollars(totalCents - fundCents)} />
+      </div>
+      {error && <p role="alert" className="error">{error}</p>}
+      {result ? (
+        <div role="status">
+          <h3>{result.matches_original ? "Replay matches" : "Replay differs"}</h3>
+          <p>
+            Recorded as an independent replay. Agreement is a reproducibility
+            measure, not an endorsement of the original credit decision.
+          </p>
+          {result.differences?.map((item, index) => (
+            <p key={index}>{item.rack ? item.rack + ": " : ""}{item.field} differs</p>
+          ))}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="button primary"
+          disabled={!complete || busy}
+          onClick={() => void submit()}
+        >
+          {busy ? "Saving replay…" : "Submit independent replay"}
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function DrawReview({
   deal,
   ledgerRevision,
@@ -128,6 +354,8 @@ export function DrawReview({
   const [history, setHistory] = useState<Summary[]>([]),
     [packet, setPacket] = useState<Packet | null>(null),
     [selected, setSelected] = useState("");
+  const [replayPacket, setReplayPacket] = useState<ReplayPacket | null>(null),
+    [replayResult, setReplayResult] = useState<ReplayResult | null>(null);
   const [view, setView] = useState<"review" | "draw" | "evidence">("review"),
     [lines, setLines] = useState<DraftLine[]>([blankLine()]);
   const [reference, setReference] = useState(""),
@@ -146,12 +374,29 @@ export function DrawReview({
     (async () => {
       try {
         const list: Summary[] = await api(base + "/draws");
-        const saved = list.length
-          ? await api(base + "/draws/" + list[0].id)
-          : null;
+        let saved: Packet | null = null;
+        let replay: ReplayPacket | null = null;
+        let ownReplay: ReplayResult | null = null;
+        if (list.length) {
+          try {
+            saved = await api(base + "/draws/" + list[0].id);
+          } catch {
+            replay = await api(
+              base + "/draws/" + list[0].id + "/replay-packet",
+            );
+            const own = await api(
+              base + "/draws/" + list[0].id + "/independent-review",
+            );
+            ownReplay = own.recorded ? own : null;
+          }
+        }
         if (active) {
           setHistory(list);
           if (saved) show(saved);
+          if (replay) {
+            setReplayPacket(replay);
+            setReplayResult(ownReplay);
+          }
         }
       } catch (e) {
         if (active) setError(String(e));
@@ -219,6 +464,18 @@ export function DrawReview({
       setView("review");
       setNotice("Evidence saved. Prepare a new review to apply it.");
     });
+  }
+  if (replayPacket) {
+    return (
+      <div className="draw-workspace">
+        <p>{deal.name} · USD</p>
+        <IndependentReplay
+          dealId={deal.id}
+          packet={replayPacket}
+          saved={replayResult}
+        />
+      </div>
+    );
   }
   return (
     <div className="draw-workspace">

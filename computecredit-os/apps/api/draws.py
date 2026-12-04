@@ -5,12 +5,14 @@ import hashlib
 import json
 from uuid import NAMESPACE_URL, uuid5
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import Field, model_validator
 from sqlalchemy import select, tuple_
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
-from .db import Deal, DrawEvidence, DrawReview, db, utc
+from .db import Deal, DrawEvidence, DrawReplayReview, DrawReview, db, utc
 from .deals import find
 from packages.draw_policy.review import DrawRequest, EvidenceInput, evaluate
+from .schema import RequestModel
 from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/deals/{deal_id}")
@@ -24,6 +26,25 @@ SUMMARY = (
     "prepared_by",
     "packet_sha256",
 )
+
+
+class ReplayRack(RequestModel):
+    rack: str = Field(min_length=1, max_length=100)
+    call: str = Field(pattern="^(FUND|HOLD)$")
+    required_actions: list[str] = Field(default_factory=list, max_length=50)
+    cited_evidence_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class IndependentReplay(RequestModel):
+    racks: list[ReplayRack] = Field(min_length=1, max_length=100)
+    fund_cents: int = Field(ge=0, le=9_000_000_000_000_000)
+    hold_cents: int = Field(ge=0, le=9_000_000_000_000_000)
+
+    @model_validator(mode="after")
+    def unique_racks(self):
+        if len({item.rack.casefold() for item in self.racks}) != len(self.racks):
+            raise ValueError("Each rack may appear once in the independent replay")
+        return self
 
 
 def canonical(value):
@@ -58,6 +79,8 @@ def source(row):
 
 async def save_source(session, deal_id, body, actor):
     data = body.model_dump(mode="json")
+    if not body.synthetic:
+        data.pop("synthetic", None)
     start = data["text"].index(data["excerpt"])
     data.update(
         source_sha256=hashlib.sha256(data["text"].encode()).hexdigest(),
@@ -156,20 +179,39 @@ async def create(
 
 
 @router.get("/draws")
-async def history(deal_id: str, s: AsyncSession = Depends(db)):
+async def history(
+    deal_id: str, request: Request, s: AsyncSession = Depends(db)
+):
     await find(s, Deal, deal_id)
     rows = await s.scalars(
         select(DrawReview)
         .where(DrawReview.deal_id == deal_id)
         .order_by(DrawReview.created_at.desc(), DrawReview.id)
     )
-    return [summary(row) for row in rows]
+    rows = list(rows)
+    actor = getattr(request.state, "actor", "local analyst")
+    result = []
+    for row in rows:
+        item = summary(row)
+        if actor != row.data.get("prepared_by"):
+            for field in ("fund_cents", "hold_cents", "prepared_by", "packet_sha256"):
+                item.pop(field, None)
+        result.append(item)
+    return result
 
 
 @router.get("/draws/{review_id}")
-async def detail(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
+async def detail(
+    deal_id: str,
+    review_id: str,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
     row = await s.get(DrawReview, review_id)
     if row is None or row.deal_id != deal_id:
+        raise HTTPException(404, "Draw review not found for this deal")
+    actor = getattr(request.state, "actor", "local analyst")
+    if actor != row.data.get("prepared_by"):
         raise HTTPException(404, "Draw review not found for this deal")
     ids = row.data["evidence_ids"]
     refs = {
@@ -181,3 +223,187 @@ async def detail(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
         )
     }
     return {**summary(row), **row.data, "evidence": [refs[i] for i in ids]}
+
+
+@router.get("/draws/{review_id}/replay-packet")
+async def replay_packet(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
+    """Return frozen inputs and sources without disclosing the original call."""
+    row = await s.get(DrawReview, review_id)
+    if row is None or row.deal_id != deal_id:
+        raise HTTPException(404, "Draw review not found for this deal")
+    ids = row.data["evidence_ids"]
+    refs = {
+        item.id: source(item)
+        for item in await s.scalars(
+            select(DrawEvidence).where(
+                DrawEvidence.deal_id == deal_id, DrawEvidence.id.in_(ids)
+            )
+        )
+    }
+    racks = [
+        {key: item[key] for key in ("rack", "order", "requested_cents")}
+        for item in row.data["racks"]
+    ]
+    synthetic_flags = [refs[item_id].get("synthetic", False) for item_id in ids]
+    if not synthetic_flags:
+        source_status = "no_source_evidence"
+    elif all(synthetic_flags):
+        source_status = "synthetic_fixture"
+    elif any(synthetic_flags):
+        source_status = "mixed_synthetic_and_unverified"
+    else:
+        source_status = "provenance_unverified"
+    return {
+        "review_id": review_id,
+        "deal_id": deal_id,
+        "reference": row.data["reference"],
+        "as_of": row.data["as_of"],
+        "policy": row.data["policy"],
+        "source_status": source_status,
+        "racks": racks,
+        "evidence": [
+            {key: value for key, value in refs[item_id].items() if key != "recorded_by"}
+            for item_id in ids
+        ],
+        "instruction": "Submit an independent rack call, exposure, required actions, and cited evidence before comparing with the original decision. A source not marked synthetic is not thereby authenticated or verified.",
+    }
+
+
+@router.post("/draws/{review_id}/independent-review", status_code=201)
+async def record_independent_review(
+    deal_id: str,
+    review_id: str,
+    body: IndependentReplay,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    row = await s.get(DrawReview, review_id)
+    if row is None or row.deal_id != deal_id:
+        raise HTTPException(404, "Draw review not found for this deal")
+    reviewer = getattr(request.state, "actor", "local reviewer")
+    if reviewer == row.data.get("prepared_by"):
+        raise HTTPException(409, "The original preparer cannot submit the independent replay")
+    previous = await s.scalar(
+        select(DrawReplayReview).where(
+            DrawReplayReview.review_id == review_id,
+            DrawReplayReview.reviewer == reviewer,
+        )
+    )
+    if previous:
+        raise HTTPException(409, "This reviewer has already submitted a replay")
+
+    expected = {item["rack"]: item for item in row.data["racks"]}
+    submitted = {item.rack: item.model_dump() for item in body.racks}
+    if set(expected) != set(submitted):
+        raise HTTPException(422, "Submit exactly one call for every rack in the frozen packet")
+    frozen_sources = list(
+        await s.scalars(
+            select(DrawEvidence).where(
+                DrawEvidence.deal_id == deal_id,
+                DrawEvidence.id.in_(row.data["evidence_ids"]),
+            )
+        )
+    )
+    source_ids_by_rack = {}
+    for source_row in frozen_sources:
+        source_ids_by_rack.setdefault(source_row.rack, set()).add(source_row.id)
+    for rack, item in submitted.items():
+        citations = set(item["cited_evidence_ids"])
+        rack_source_ids = source_ids_by_rack.get(rack, set())
+        if not citations.issubset(rack_source_ids):
+            raise HTTPException(
+                422, "Citations must come from that rack in the frozen decision packet"
+            )
+        if rack_source_ids and not citations:
+            raise HTTPException(
+                422, "Cite at least one frozen source for each rack with supporting evidence"
+            )
+
+    expected_fund = sum(
+        item["requested_cents"] for item in expected.values() if item["call"] == "FUND"
+    )
+    expected_total = sum(item["requested_cents"] for item in expected.values())
+    expected_hold = expected_total - expected_fund
+    expected_actions = {
+        rack: sorted(
+            check["name"] for check in item["checks"] if not check["passed"]
+        )
+        for rack, item in expected.items()
+    }
+    differences = []
+    for rack, actual in submitted.items():
+        if actual["call"] != expected[rack]["call"]:
+            differences.append({"rack": rack, "field": "call"})
+        if sorted(actual["required_actions"]) != expected_actions[rack]:
+            differences.append({"rack": rack, "field": "required_actions"})
+    if body.fund_cents != expected_fund:
+        differences.append({"field": "fund_cents"})
+    if body.hold_cents != expected_hold:
+        differences.append({"field": "hold_cents"})
+
+    data = {
+        "review_id": review_id,
+        "reviewer": reviewer,
+        "submitted_at": utc().isoformat(),
+        "racks": [submitted[rack] for rack in expected],
+        "fund_cents": body.fund_cents,
+        "hold_cents": body.hold_cents,
+        "matches_original": not differences,
+        "differences": differences,
+        "original_packet_sha256": row.data["packet_sha256"],
+    }
+    record_id = stable_id(DrawReplayReview, deal_id, data)
+    s.add(
+        DrawReplayReview(
+            id=record_id,
+            deal_id=deal_id,
+            review_id=review_id,
+            reviewer=reviewer,
+            data=data,
+            created_at=utc(),
+        )
+    )
+    await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="record_independent_draw_review",
+        resource_type="draw_replay_review",
+        resource_id=record_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_independent_draw_review",
+        resource_type="draw_review",
+        resource_id=review_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_independent_draw_review",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    return {"id": record_id, **data}
+
+
+@router.get("/draws/{review_id}/independent-review")
+async def own_independent_review(
+    deal_id: str,
+    review_id: str,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    """Let a reviewer retrieve only their own previously submitted replay."""
+    row = await s.get(DrawReview, review_id)
+    if row is None or row.deal_id != deal_id:
+        raise HTTPException(404, "Draw review not found for this deal")
+    reviewer = getattr(request.state, "actor", "local reviewer")
+    saved = await s.scalar(
+        select(DrawReplayReview).where(
+            DrawReplayReview.review_id == review_id,
+            DrawReplayReview.reviewer == reviewer,
+        )
+    )
+    return {"recorded": False} if saved is None else {"id": saved.id, **saved.data}

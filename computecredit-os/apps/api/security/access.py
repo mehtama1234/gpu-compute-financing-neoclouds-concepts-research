@@ -46,6 +46,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/opening-release": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/redecision": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review": _OFFICER,
     "/api/v1/deals/{deal_id}/facility-opening": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
@@ -88,6 +89,8 @@ READ_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/covenants/breaches": _OFFICER,
     "/api/v1/deals/{deal_id}/draws": _WORKSPACE_READ,
     "/api/v1/deals/{deal_id}/draws/{review_id}": _WORKSPACE_READ,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/replay-packet": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review": _OFFICER,
     "/api/v1/radar/{deal_id}/draw-gates": _CREDIT_READ,
     "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/hold-outcome": _OFFICER,
@@ -335,6 +338,17 @@ def _resource_grant_requirement(path, method):
         and method in {"GET", "HEAD"}
     ):
         return "deal", parts[3], "read_draws"
+    if (
+        len(parts) == 7
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "draws"
+    ):
+        if parts[5] and parts[6] == "replay-packet" and method in {"GET", "HEAD"}:
+            return "deal", parts[3], "read_draws"
+        if parts[5] and parts[6] == "independent-review" and method in {"GET", "HEAD"}:
+            return "deal", parts[3], "read_draws"
+        if parts[5] and parts[6] == "independent-review" and method == "POST":
+            return "deal", parts[3], "record_independent_draw_review"
     if (
         len(parts) == 7
         and parts[:3] == ["api", "v1", "deals"]

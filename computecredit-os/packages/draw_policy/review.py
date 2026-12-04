@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StrictBool, StringConstraints, model_validator
 from apps.api.schema import RequestModel
 
 LEGACY_POLICY = "rack-draw/1"
@@ -36,6 +36,7 @@ class EvidenceInput(RequestModel):
     text: Annotated[
         str, StringConstraints(strip_whitespace=False, min_length=1, max_length=60000)
     ]
+    synthetic: StrictBool = False
     excerpt: Annotated[
         str, StringConstraints(strip_whitespace=False, min_length=1, max_length=4000)
     ]

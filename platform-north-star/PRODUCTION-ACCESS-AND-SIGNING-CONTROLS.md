@@ -48,7 +48,7 @@ Use an institutional identity provider with OIDC and MFA, or an equivalent enter
 
 Represent grants explicitly with a principal, institution/workspace, role, resource scope, allowed actions, validity period, and grant source. The current token subject is only an attribution identity; it is not proof of a live role grant. Accepted resource/action scopes include:
 
-- `deal`: exact actions for deal/red-flag reads, document intake and structure scenarios, collateral remarks and assets, exposure, draw review/evidence, facility opening, statements, covenant actions, radar reads/writes/streams, risk-transfer quote context, inclusion in an ABS pool, step-in configuration, and opening a recovery case.
+- `deal`: exact actions for deal/red-flag reads, document intake and structure scenarios, collateral remarks and assets, exposure, draw review/evidence and independent replay submission, facility opening, statements, covenant actions, radar reads/writes/streams, risk-transfer quote context, inclusion in an ABS pool, step-in configuration, and opening a recovery case.
 - `facility_file`: `read` or `cosign` for one sealed file.
 - `abs_pool`: `read`, `verify`, `collect`, `export`, or `cosign` for one pool.
 - `recovery_case`: `read`, `record_disposition`, `approve_escrow`, `release_vault`, `advance_step`, or `record_observation` for one case.
