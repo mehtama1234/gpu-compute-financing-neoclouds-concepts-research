@@ -2,6 +2,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import secrets
 import time
 from types import SimpleNamespace
@@ -1204,6 +1205,24 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
     for path in WEBSOCKET_ROLE_POLICIES:
         assert roles_for_websocket(path) is not None
     assert roles_for_websocket("/api/v1/unregistered/stream") is None
+
+
+def test_every_parameterized_api_read_and_write_route_requires_a_resource_grant():
+    from apps.api.main import app
+
+    for path, operations in app.openapi()["paths"].items():
+        if not path.startswith("/api/v1/") or "{" not in path:
+            continue
+        concrete_path = re.sub(
+            r"\{[^{}]+\}",
+            lambda match: "inventory-" + match.group(0)[1:-1],
+            path,
+        )
+        for method in ("get", "post"):
+            if method in operations:
+                assert _resource_grant_requirement(
+                    concrete_path, method.upper()
+                ) is not None, (method.upper(), path)
 
 
 @pytest.mark.parametrize(
