@@ -45,6 +45,9 @@ def test_production_database_role_accepts_unprivileged_postgresql_role():
         {
             "is_superuser": False,
             "bypasses_row_security": False,
+            "can_create_databases": False,
+            "can_manage_roles": False,
+            "can_replicate": False,
             "can_create_database_objects": False,
             "can_create_schema_objects": False,
             "owns_application_objects": False,
@@ -65,6 +68,9 @@ def test_production_database_role_accepts_unprivileged_postgresql_role():
     [
         "is_superuser",
         "bypasses_row_security",
+        "can_create_databases",
+        "can_manage_roles",
+        "can_replicate",
         "can_create_database_objects",
         "can_create_schema_objects",
         "owns_application_objects",
@@ -74,6 +80,9 @@ def test_production_database_role_rejects_each_privileged_capability(privilege):
     privileges = {
         "is_superuser": False,
         "bypasses_row_security": False,
+        "can_create_databases": False,
+        "can_manage_roles": False,
+        "can_replicate": False,
         "can_create_database_objects": False,
         "can_create_schema_objects": False,
         "owns_application_objects": False,

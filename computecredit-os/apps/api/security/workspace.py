@@ -60,6 +60,9 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 """
                 SELECT r.rolsuper AS is_superuser,
                        r.rolbypassrls AS bypasses_row_security,
+                       r.rolcreatedb AS can_create_databases,
+                       r.rolcreaterole AS can_manage_roles,
+                       r.rolreplication AS can_replicate,
                        has_database_privilege(current_user, current_database(), 'CREATE')
                            AS can_create_database_objects,
                        has_schema_privilege(current_user, current_schema(), 'CREATE')
@@ -81,5 +84,6 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
         if any(privileges.values()):
             raise RuntimeError(
                 "Production application database role is privileged; use a non-owner "
-                "runtime role without superuser, BYPASSRLS, CREATE, or object ownership"
+                "runtime role without superuser, BYPASSRLS, CREATEDB, CREATEROLE, "
+                "REPLICATION, CREATE, or application-object ownership"
             )

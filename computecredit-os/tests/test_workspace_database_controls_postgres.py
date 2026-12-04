@@ -12,11 +12,24 @@ from apps.api.security.workspace import validate_production_database_role
 
 @pytest.mark.parametrize(
     "capability",
-    [None, "superuser", "bypassrls", "database_create", "schema_create", "owns_table"],
+    [
+        None,
+        "superuser",
+        "bypassrls",
+        "createdb",
+        "createrole",
+        "replication",
+        "database_create",
+        "schema_create",
+        "owns_table",
+    ],
     ids=[
         "least-privilege",
         "superuser",
         "bypassrls",
+        "createdb",
+        "createrole",
+        "replication",
         "database-create",
         "schema-create",
         "owns-table",
@@ -64,6 +77,18 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 elif capability == "bypassrls":
                     await connection.execute(
                         text(f'ALTER ROLE "{role_name}" BYPASSRLS')
+                    )
+                elif capability == "createdb":
+                    await connection.execute(
+                        text(f'ALTER ROLE "{role_name}" CREATEDB')
+                    )
+                elif capability == "createrole":
+                    await connection.execute(
+                        text(f'ALTER ROLE "{role_name}" CREATEROLE')
+                    )
+                elif capability == "replication":
+                    await connection.execute(
+                        text(f'ALTER ROLE "{role_name}" REPLICATION')
                     )
                 elif capability == "database_create":
                     await connection.execute(
