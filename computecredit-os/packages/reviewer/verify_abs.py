@@ -12,6 +12,45 @@ from pathlib import Path
 from apps.api.abs_trustee import CASH_SOURCE_RECEIPT_STATUSES, verify_remittance_chain
 from apps.api.draws import canonical
 from apps.api.securitization import verify_abs_pool
+from packages.servicing.convert_feed import file_sha256
+
+
+def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dict]:
+    supplied = supplied_artifacts or {}
+    referenced = []
+    for remit in pkg.get("record", {}).get("remittances", []):
+        for source in remit.get("cash_sources") or []:
+            digest = source.get("evidence_sha256")
+            if isinstance(digest, str):
+                referenced.append((remit.get("period_index"), source, digest))
+    known_digests = {
+        digest
+        for _, _, digest in referenced
+        if len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)
+    }
+    if set(supplied) - known_digests:
+        raise ValueError("A supplied cash receipt is not referenced by this package")
+    checks = []
+    for period_index, source, digest in referenced:
+        if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+            continue
+        status = "CASH_RECEIPT_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            if file_sha256(supplied[digest]) != digest:
+                raise ValueError("Cash receipt artifact digest differs")
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "period_index": period_index,
+                "deal_id": source.get("deal_id"),
+                "source_type": source.get("source_type"),
+                "reference": source.get("reference"),
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_VERIFIED",
+            }
+        )
+    return checks
 
 
 def verify_abs_package(
@@ -19,6 +58,7 @@ def verify_abs_package(
     trusted_pubkeys: set[str] | None = None,
     require_quorum: bool = False,
     required_roles: set[str] | None = None,
+    cash_receipt_artifacts: dict[str, object] | None = None,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
@@ -61,6 +101,9 @@ def verify_abs_package(
                 )
 
     chain_check = verify_remittance_chain(record["pool"], record["remittances"])
+    receipt_artifact_checks = check_cash_receipt_artifacts(
+        pkg, cash_receipt_artifacts
+    )
     attestation_info = None
     verified_attestations = []
     quorum_info = None
@@ -105,7 +148,7 @@ def verify_abs_package(
             trusted_pubkeys=trusted_pubkeys,
         )
 
-    return dict(
+    result = dict(
         verified=verification_complete,
         integrity_verified=integrity_verified,
         signature_verified=signature_verified,
@@ -126,6 +169,9 @@ def verify_abs_package(
         quorum_status=pkg.get("quorum_status"),
         quorum=quorum_info,
     )
+    if receipt_artifact_checks:
+        result["cash_receipt_artifact_checks"] = receipt_artifact_checks
+    return result
 
 
 if __name__ == "__main__":
@@ -140,6 +186,13 @@ if __name__ == "__main__":
         "--require-quorum",
         action="store_true",
         help="Require a trusted multi-signer quorum",
+    )
+    parser.add_argument(
+        "--cash-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Optionally compare private cash receipt bytes with receipt digests in the package",
     )
     args = parser.parse_args()
     trusted_pubkeys = None
@@ -157,12 +210,21 @@ if __name__ == "__main__":
         trusted_pubkeys = {
             item if isinstance(item, str) else item["public_key_hex"] for item in keys
         }
+    cash_receipt_artifacts = {}
+    for value in args.cash_receipt:
+        digest, separator, path = value.partition("=")
+        if not separator or not path:
+            parser.error("--cash-receipt must use SHA256=PATH")
+        if digest in cash_receipt_artifacts:
+            parser.error("Each cash-receipt digest may be supplied only once")
+        cash_receipt_artifacts[digest] = Path(path)
     print(
         json.dumps(
             verify_abs_package(
                 json.loads(args.package.read_text(encoding="utf-8")),
                 trusted_pubkeys=trusted_pubkeys,
                 require_quorum=args.require_quorum,
+                cash_receipt_artifacts=cash_receipt_artifacts,
             ),
             indent=2,
         )
