@@ -95,6 +95,50 @@ def check_authorization_artifacts(statements, supplied_authorizations=None):
     return checks
 
 
+def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
+    supplied = supplied_receipts or {}
+    referenced = []
+    for statement in statements:
+        manifest = statement.get("conversion_manifest") or {}
+        for record in manifest.get("included_records", []):
+            if not isinstance(record, dict):
+                continue
+            evidence = record.get("receipt_evidence")
+            if (
+                record.get("receipt_status") != "REPORTED_UNVERIFIED"
+                or not isinstance(evidence, dict)
+            ):
+                continue
+            digest = evidence.get("artifact_sha256")
+            if isinstance(digest, str) and SOURCE_SHA256.fullmatch(digest):
+                referenced.append((statement, record, evidence, digest))
+    known_digests = {digest for _, _, _, digest in referenced}
+    require(
+        set(supplied) <= known_digests,
+        "A supplied servicing receipt artifact is not referenced by this facility file",
+    )
+    checks = []
+    for statement, record, evidence, digest in referenced:
+        status = "RECEIPT_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            require(
+                file_sha256(supplied[digest]) == digest,
+                "Servicing receipt artifact digest differs",
+            )
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "statement_reference": statement["reference"],
+                "transaction_reference": record.get("transaction_reference"),
+                "evidence_reference": evidence.get("evidence_reference"),
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED",
+            }
+        )
+    return checks
+
+
 def replay_ledger(record, reviews):
     opening = record["opening"]
     if not opening:
@@ -470,6 +514,7 @@ def verify(
     required_roles=None,
     servicing_source_snapshots=None,
     authorization_artifacts=None,
+    servicing_receipt_artifacts=None,
 ):
     r = file["record"]
     require(
@@ -573,6 +618,9 @@ def verify(
     supplied_authorizations = authorization_artifacts or {}
     authorization_artifact_checks = check_authorization_artifacts(
         r["statements"], supplied_authorizations
+    )
+    servicing_receipt_artifact_checks = check_servicing_receipt_artifacts(
+        r["statements"], servicing_receipt_artifacts
     )
     known_snapshot_digests = {
         (statement.get("conversion_manifest") or {}).get("source_snapshot_sha256")
@@ -1151,6 +1199,8 @@ def verify(
     )
     if authorization_artifact_checks:
         result["statement_authorization_artifact_checks"] = authorization_artifact_checks
+    if servicing_receipt_artifact_checks:
+        result["statement_receipt_artifact_checks"] = servicing_receipt_artifact_checks
     return result
 
 
@@ -1171,6 +1221,13 @@ if __name__ == "__main__":
         metavar="SHA256=PATH",
         help="Supply an authorization artifact for digest verification; this does not validate authority or scope.",
     )
+    parser.add_argument(
+        "--receipt-record",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply reported repayment receipt bytes for digest comparison; this does not verify source or settlement.",
+    )
     args = parser.parse_args()
     snapshots = {}
     for value in args.servicing_source:
@@ -1188,12 +1245,21 @@ if __name__ == "__main__":
         if digest in authorizations:
             parser.error("Each authorization digest may be supplied only once")
         authorizations[digest] = Path(path)
+    receipt_artifacts = {}
+    for value in args.receipt_record:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--receipt-record must use SHA256=PATH")
+        if digest in receipt_artifacts:
+            parser.error("Each receipt digest may be supplied only once")
+        receipt_artifacts[digest] = Path(path)
     print(
         json.dumps(
             verify(
                 json.loads(args.file.read_text(encoding="utf-8")),
                 servicing_source_snapshots=snapshots,
                 authorization_artifacts=authorizations,
+                servicing_receipt_artifacts=receipt_artifacts,
             ),
             indent=2,
         )

@@ -5,7 +5,10 @@ from pathlib import Path
 import pytest
 
 from apps.api.reconciliation import ConversionManifest
-from packages.reviewer.verify import check_authorization_artifacts
+from packages.reviewer.verify import (
+    check_authorization_artifacts,
+    check_servicing_receipt_artifacts,
+)
 from packages.servicing.convert_feed import convert, verify_source_rows
 
 
@@ -131,3 +134,42 @@ def test_offline_verifier_rejects_unreferenced_or_changed_authorization_artifact
         check_authorization_artifacts(statements, {"b" * 64: path})
     with pytest.raises(ValueError, match="Authorization artifact digest differs"):
         check_authorization_artifacts(statements, {"a" * 64: path})
+
+
+def test_offline_verifier_checks_reported_servicing_receipt_bytes(tmp_path):
+    feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
+    artifact = b"synthetic repayment receipt; not evidence of settled cash\n"
+    digest = hashlib.sha256(artifact).hexdigest()
+    feed["records"][1]["receipt_evidence"]["artifact_sha256"] = digest
+    _, manifest = _convert(feed)
+    statements = [
+        {
+            "reference": "SYNTHETIC-STATEMENT-001",
+            "conversion_manifest": manifest,
+        }
+    ]
+    path = tmp_path / "receipt.txt"
+    path.write_bytes(artifact)
+
+    missing = check_servicing_receipt_artifacts(statements)
+    matched = check_servicing_receipt_artifacts(statements, {digest: path})
+
+    assert missing[0]["status"] == "RECEIPT_ARTIFACT_NOT_SUPPLIED"
+    assert matched[0]["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+    assert matched[0]["scope"] == (
+        "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED"
+    )
+
+
+def test_offline_verifier_rejects_unreferenced_or_changed_servicing_receipt(tmp_path):
+    feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
+    feed["records"][1]["receipt_evidence"]["artifact_sha256"] = "a" * 64
+    _, manifest = _convert(feed)
+    statements = [{"reference": "SYNTHETIC-STATEMENT-001", "conversion_manifest": manifest}]
+    path = tmp_path / "receipt.txt"
+    path.write_text("different bytes", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not referenced by this facility file"):
+        check_servicing_receipt_artifacts(statements, {"b" * 64: path})
+    with pytest.raises(ValueError, match="Servicing receipt artifact digest differs"):
+        check_servicing_receipt_artifacts(statements, {"a" * 64: path})
