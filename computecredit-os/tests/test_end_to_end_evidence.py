@@ -34,6 +34,10 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None, *
         "incident_response_review",
         "database_roles_review",
         "backup_restore_review",
+        "authorized_shadow_packet",
+        "second_officer_replay",
+        "servicing_reconciliation",
+        "repeat_facility_or_payment",
     } and institution is None:
         institution = "institution:test"
     if category in {
@@ -219,6 +223,8 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     assert "production_review_institution_reference" in production[
         "missing_coverage_requirements"
     ]
+    shadow = next(gate for gate in report["gates"] if gate["gate_id"] == "live_shadow_and_repeat_use")
+    assert "live_shadow_institution_reference" in shadow["missing_coverage_requirements"]
 
 
 def test_every_gate_must_appear_exactly_once():
@@ -277,6 +283,29 @@ def test_declared_gate_stays_unverified_and_goal_never_auto_completes():
         and not gate["missing_evidence_categories"]
         for gate in report["gates"]
     )
+
+
+def test_live_shadow_gate_requires_one_institution_across_all_evidence():
+    raw = register_with_declared_acceptance()
+    shadow = next(gate for gate in raw["gates"] if gate["gate_id"] == "live_shadow_and_repeat_use")
+    shadow_items = [
+        item
+        for item in shadow["evidence"]
+        if item["category"] in {
+            "authorized_shadow_packet",
+            "second_officer_replay",
+            "servicing_reconciliation",
+            "repeat_facility_or_payment",
+            "institution_acceptance",
+        }
+    ]
+    assert len({item["institution_ref"] for item in shadow_items}) == 1
+    shadow_items[2]["institution_ref"] = "institution:other"
+    with pytest.raises(
+        ValidationError,
+        match="all_live_shadow_evidence_must_target_one_institution",
+    ):
+        EvidenceRegister.model_validate(raw)
 
 
 def test_historical_replay_acceptance_requires_every_scenario_at_both_institutions():

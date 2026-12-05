@@ -6,6 +6,8 @@ Each gate acceptance declaration must identify three separate participants: the 
 
 Permissioned-oracle evidence must include both sale and institution-decision dates and rights for retention, index use, and credit-decision use; permission must cover both dated events as well as gate acceptance and register update dates.
 
+The live-shadow evidence chain must bind its authorized packet, second-officer replay, servicing reconciliation, repeat-use record, and institutional acceptance to one institution.
+
 ## Purpose
 
 Build the trusted operating record that lets an institutional lender follow the same compute facility, contract, rack, and dollar from underwriting through draw, servicing, intervention, and recovery. The first product is not a market index: it is a credit decision another officer can reproduce from dated evidence before a funding deadline. The long-range ambition is a permissioned clearing layer for financing and valuing compute infrastructure, earned through reliable workflow use and independently reviewable outcomes.

@@ -108,6 +108,13 @@ EvidenceCategory = Literal[
     "institution_decision_use",
     "repeat_workflow_or_payment",
 ]
+LIVE_SHADOW_CATEGORIES = {
+    "authorized_shadow_packet",
+    "second_officer_replay",
+    "servicing_reconciliation",
+    "repeat_facility_or_payment",
+    "institution_acceptance",
+}
 ReplayScenario = Literal["clean_draw", "delay", "waiver"]
 RecoveryPartyRole = Literal[
     "lender",
@@ -246,6 +253,10 @@ class EvidenceArtifact(ProtectedArtifact):
             "database_roles_review",
             "backup_restore_review",
             "institution_decision_use",
+            "authorized_shadow_packet",
+            "second_officer_replay",
+            "servicing_reconciliation",
+            "repeat_facility_or_payment",
         }
         scenario_scoped = {
             "clean_draw_delay_waiver_replays",
@@ -375,6 +386,7 @@ class GateRecord(BaseModel):
                     + ", ".join(sorted(missing))
                 )
             coverage_gaps = missing_historical_coverage(self)
+            coverage_gaps.extend(missing_live_shadow_coverage(self))
             coverage_gaps.extend(missing_recovery_coverage(self))
             coverage_gaps.extend(missing_production_coverage(self))
             coverage_gaps.extend(
@@ -437,6 +449,7 @@ def summarize(register: EvidenceRegister):
                 "missing_evidence_categories": missing,
                 "missing_coverage_requirements": (
                     missing_historical_coverage(record)
+                    + missing_live_shadow_coverage(record)
                     + missing_recovery_coverage(record)
                     + missing_production_coverage(record)
                     + missing_oracle_coverage(record, as_of=register.updated_on)
@@ -460,6 +473,29 @@ def summarize(register: EvidenceRegister):
         "scope": "PROTECTED_REFERENCES_AND_OPERATOR_DECLARATIONS_ONLY; SOURCE_AUTHORITY_AND_HUMAN_ACCEPTANCE_NOT_AUTHENTICATED",
         "human_review_required": True,
     }
+
+
+def missing_live_shadow_coverage(record: GateRecord):
+    if record.gate_id != "live_shadow_and_repeat_use":
+        return []
+    institutions = {
+        item.institution_ref
+        for item in record.evidence
+        if item.category in LIVE_SHADOW_CATEGORIES and item.institution_ref
+    }
+    if not institutions:
+        return ["live_shadow_institution_reference"]
+    missing = []
+    if len(institutions) > 1:
+        missing.append("all_live_shadow_evidence_must_target_one_institution")
+    for institution in sorted(institutions):
+        for category in sorted(LIVE_SHADOW_CATEGORIES):
+            if not any(
+                item.category == category and item.institution_ref == institution
+                for item in record.evidence
+            ):
+                missing.append(f"{category}:{institution}")
+    return missing
 
 
 def missing_historical_coverage(record: GateRecord):
