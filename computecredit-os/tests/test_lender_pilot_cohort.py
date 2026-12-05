@@ -30,6 +30,21 @@ def test_cohort_requires_two_institutions_and_pools_all_reviews():
     assert report["reproducibility_rate"] == pytest.approx(1 / 3)
     assert report["institutional_acceptance"] is False
     assert report["classification"] == "SYNTHETIC_SCENARIO"
+    for institution_ref in ("institution:synthetic-01", "institution:synthetic-02"):
+        coverage = report["scenario_replay_coverage_by_institution"][institution_ref]
+        assert coverage["clean_draw"]["all_reviews_reproduced_before_deadline"] is True
+        assert coverage["delay"]["all_reviews_attempted"] is False
+        assert coverage["waiver"]["all_reviews_attempted"] is True
+        assert coverage["waiver"]["all_reviews_reproduced_before_deadline"] is False
+    assert report["cohort_scenario_replay_coverage"]["clean_draw"][
+        "all_institutions_reproduced_every_review"
+    ] is True
+    assert report["cohort_scenario_replay_coverage"]["delay"][
+        "institutions_with_attempted_replay_count"
+    ] == 0
+    assert report["cohort_scenario_replay_coverage"]["waiver"][
+        "institutions_with_reproduced_replay_count"
+    ] == 0
     elapsed = report["pooled_metric_summaries"]["elapsed_review_seconds"]
     assert elapsed == {
         "baseline": {"observed_count": 6, "median": 10800},

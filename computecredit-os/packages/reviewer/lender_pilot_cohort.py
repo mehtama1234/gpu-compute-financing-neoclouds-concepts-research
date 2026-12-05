@@ -14,6 +14,25 @@ from packages.reviewer.lender_pilot_measurement import (
 )
 
 FORMAT = "computecredit-lender-pilot-cohort/1"
+REVIEW_TYPES = ("clean_draw", "delay", "waiver")
+
+
+def _scenario_replay_coverage(study):
+    coverage = {}
+    for review_type in REVIEW_TYPES:
+        reviews = [review for review in study.reviews if review.review_type == review_type]
+        attempted = [review for review in reviews if review.reproduction.attempted]
+        reproduced = [
+            review for review in reviews if review.reproduction.reproduced_before_deadline
+        ]
+        coverage[review_type] = {
+            "review_count": len(reviews),
+            "attempted_count": len(attempted),
+            "reproduced_before_deadline_count": len(reproduced),
+            "all_reviews_attempted": len(attempted) == len(reviews),
+            "all_reviews_reproduced_before_deadline": len(reproduced) == len(reviews),
+        }
+    return coverage
 
 
 def summarize_cohort(studies: list[PilotMeasurement]):
@@ -65,6 +84,33 @@ def summarize_cohort(studies: list[PilotMeasurement]):
         }
         metrics[name] = summary
 
+    institution_scenario_coverage = {
+        study.institution_ref: _scenario_replay_coverage(study) for study in studies
+    }
+    cohort_scenario_coverage = {}
+    for review_type in REVIEW_TYPES:
+        institution_reports = [
+            coverage[review_type]
+            for coverage in institution_scenario_coverage.values()
+        ]
+        cohort_scenario_coverage[review_type] = {
+            "institution_count": len(institution_reports),
+            "institutions_with_attempted_replay_count": sum(
+                report["attempted_count"] > 0 for report in institution_reports
+            ),
+            "institutions_with_reproduced_replay_count": sum(
+                report["reproduced_before_deadline_count"] > 0
+                for report in institution_reports
+            ),
+            "all_institutions_attempted_every_review": all(
+                report["all_reviews_attempted"] for report in institution_reports
+            ),
+            "all_institutions_reproduced_every_review": all(
+                report["all_reviews_reproduced_before_deadline"]
+                for report in institution_reports
+            ),
+        }
+
     return {
         "format": FORMAT,
         "classification": next(iter(classifications)),
@@ -79,6 +125,8 @@ def summarize_cohort(studies: list[PilotMeasurement]):
         "reproduced_before_deadline_count": reproduced,
         "reproducibility_rate": reproduced / denominator,
         "institution_reports": [summarize(study) for study in studies],
+        "scenario_replay_coverage_by_institution": institution_scenario_coverage,
+        "cohort_scenario_replay_coverage": cohort_scenario_coverage,
         "pooled_metric_summaries": metrics,
         "scope": "DECLARED_STUDY_PACKETS_ONLY; NO_SOURCE_AUTHENTICATION_OR_ACCEPTANCE",
         "institutional_acceptance": False,
