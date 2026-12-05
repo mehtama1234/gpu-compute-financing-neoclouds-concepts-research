@@ -7,10 +7,17 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
+import time
 
 import pytest
 
 from packages.reviewer.blind_draw_review import prepare, compare
+from packages.reviewer.blind_draw_review import (
+    DrawResponse,
+    load_pinned_trust_bundle,
+    sign_response,
+    verify_response_signature,
+)
 from packages.reviewer.verify_blind_draw_challenge import validate as validate_challenge
 
 
@@ -105,6 +112,235 @@ def test_challenge_validator_rejects_outcome_fields_and_non_synthetic_sources(tm
         validate_challenge(non_synthetic)
 
 
+def test_response_signature_binds_decision_role_and_pinned_reference(tmp_path):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PrivateFormat, NoEncryption, PublicFormat
+
+    unsigned = tmp_path / "unsigned.json"
+    _response(
+        unsigned,
+        role="INDEPENDENT_REVIEWER",
+        respondent="reviewer-key-02",
+        calls={"C-01": "FUND", "C-02": "HOLD"},
+        locked_at=datetime.now(timezone.utc),
+    )
+    key = Ed25519PrivateKey.generate()
+    private_path = tmp_path / "reviewer.key"
+    private_path.write_text(
+        key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex(),
+        encoding="ascii",
+    )
+    signed_path = tmp_path / "signed.json"
+    signed = sign_response(unsigned, private_path, signed_path)
+    public = key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    preparer_key = Ed25519PrivateKey.generate()
+    preparer_public = preparer_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    bundle = {
+        "format": "computecredit-blind-draw-trust/1",
+        "keys": [
+            {
+                "respondent_role": "PREPARER",
+                "respondent_reference": "preparer-key-01",
+                "key_id": hashlib.sha256(bytes.fromhex(preparer_public)).hexdigest()[:16],
+                "public_key_hex": preparer_public,
+                "status": "active",
+            },
+            {
+                "respondent_role": "INDEPENDENT_REVIEWER",
+                "respondent_reference": "reviewer-key-02",
+                "key_id": signed["attestation_key_id"],
+                "public_key_hex": public,
+                "status": "active",
+            },
+        ],
+    }
+    response = DrawResponse.model_validate(json.loads(signed_path.read_text(encoding="utf-8")))
+    assert verify_response_signature(response, bundle)["verified"] is True
+
+    altered = json.loads(signed_path.read_text(encoding="utf-8"))
+    altered["racks"][0]["rationale"] = "Changed after signing"
+    with pytest.raises(ValueError, match="Invalid Ed25519 response attestation"):
+        verify_response_signature(DrawResponse.model_validate(altered), bundle)
+
+    wrong_reference = dict(bundle)
+    wrong_reference["keys"] = [dict(item) for item in bundle["keys"]]
+    wrong_reference["keys"][1]["respondent_reference"] = "other-reviewer"
+    with pytest.raises(ValueError, match="does not match its pinned trust entry"):
+        verify_response_signature(response, wrong_reference)
+
+
+def test_signed_responses_flow_through_pinned_prepare_and_compare(tmp_path):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PrivateFormat, NoEncryption, PublicFormat
+
+    now = datetime.now(timezone.utc)
+    entries = []
+    paths = {}
+    for role, reference in (
+        ("PREPARER", "preparer-key-01"),
+        ("INDEPENDENT_REVIEWER", "reviewer-key-02"),
+    ):
+        private = Ed25519PrivateKey.generate()
+        private_path = tmp_path / f"{reference}.key"
+        private_path.write_text(
+            private.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex(),
+            encoding="ascii",
+        )
+        public = private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        entries.append({
+            "respondent_role": role,
+            "respondent_reference": reference,
+            "key_id": hashlib.sha256(bytes.fromhex(public)).hexdigest()[:16],
+            "public_key_hex": public,
+            "status": "active",
+        })
+        paths[role] = (private_path, reference)
+
+    trust_path = tmp_path / "trust.json"
+    trust_path.write_text(json.dumps({"format": "computecredit-blind-draw-trust/1", "keys": entries}), encoding="utf-8")
+    trust_sha = hashlib.sha256(trust_path.read_bytes()).hexdigest()
+    signed_paths = {}
+    role = "PREPARER"
+    calls = {"C-01": "FUND", "C-02": "HOLD"}
+    locked_at = now - timedelta(seconds=3)
+    unsigned = tmp_path / f"{role}.unsigned.json"
+    _response(unsigned, role=role, respondent=paths[role][1], calls=calls, locked_at=locked_at)
+    signed = tmp_path / f"{role}.signed.json"
+    sign_response(unsigned, paths[role][0], signed)
+    signed_paths[role] = signed
+
+    answer_key = tmp_path / "answer-key.json"
+    prepared = prepare(
+        CHALLENGE, signed_paths["PREPARER"], answer_key, trust_path, trust_sha
+    )
+
+    role = "INDEPENDENT_REVIEWER"
+    calls = {"C-01": "HOLD", "C-02": "HOLD"}
+    locked_at = datetime.now(timezone.utc)
+    time.sleep(0.01)
+    unsigned = tmp_path / f"{role}.unsigned.json"
+    _response(unsigned, role=role, respondent=paths[role][1], calls=calls, locked_at=locked_at)
+    signed = tmp_path / f"{role}.signed.json"
+    sign_response(unsigned, paths[role][0], signed)
+    signed_paths[role] = signed
+    report = tmp_path / "report.json"
+    compared = compare(
+        CHALLENGE,
+        answer_key,
+        prepared["answer_key_sha256"],
+        signed_paths["INDEPENDENT_REVIEWER"],
+        report,
+        trust_path,
+        trust_sha,
+    )
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    assert compared["matches"] is False
+    assert payload["signatures"]["preparer"]["verified"] is True
+    assert payload["signatures"]["reviewer"]["verified"] is True
+    assert payload["signatures"]["identity_scope"].startswith("PINNED_KEY_REFERENCE_ONLY")
+    assert {item["field"] for item in payload["differences"]} >= {"call", "rationale"}
+
+    modified = json.loads(signed_paths["INDEPENDENT_REVIEWER"].read_text(encoding="utf-8"))
+    modified["racks"][0]["rationale"] = "A substituted rationale"
+    signed_paths["INDEPENDENT_REVIEWER"].write_text(json.dumps(modified), encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid Ed25519 response attestation"):
+        compare(
+            CHALLENGE,
+            answer_key,
+            prepared["answer_key_sha256"],
+            signed_paths["INDEPENDENT_REVIEWER"],
+            tmp_path / "tampered-report.json",
+            trust_path,
+            trust_sha,
+        )
+
+
+def test_cli_builds_role_keys_and_signs_a_response(tmp_path):
+    generated = {}
+    for role, reference in (
+        ("PREPARER", "cli-preparer"),
+        ("INDEPENDENT_REVIEWER", "cli-reviewer"),
+    ):
+        private_path = tmp_path / f"{reference}.key"
+        public_path = tmp_path / f"{reference}.json"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "packages.reviewer.blind_draw_review",
+                "keygen",
+                "--role",
+                role,
+                "--respondent-reference",
+                reference,
+                "--private-key",
+                str(private_path),
+                "--public-entry",
+                str(public_path),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        assert stat.S_IMODE(private_path.stat().st_mode) == 0o600
+        generated[role] = (private_path, public_path)
+
+    bundle_path = tmp_path / "trust.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "packages.reviewer.blind_draw_review",
+            "trust-bundle",
+            "--preparer-public",
+            str(generated["PREPARER"][1]),
+            "--reviewer-public",
+            str(generated["INDEPENDENT_REVIEWER"][1]),
+            "--output",
+            str(bundle_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    trust_sha = json.loads(result.stdout)["trust_bundle_sha256"]
+    trust_bundle, _ = load_pinned_trust_bundle(bundle_path, trust_sha)
+
+    unsigned = tmp_path / "reviewer.json"
+    _response(
+        unsigned,
+        role="INDEPENDENT_REVIEWER",
+        respondent="cli-reviewer",
+        calls={"C-01": "HOLD", "C-02": "HOLD"},
+        locked_at=datetime.now(timezone.utc),
+    )
+    signed = tmp_path / "reviewer-signed.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "packages.reviewer.blind_draw_review",
+            "sign",
+            str(unsigned),
+            "--private-key",
+            str(generated["INDEPENDENT_REVIEWER"][0]),
+            "--output",
+            str(signed),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    response = DrawResponse.model_validate(json.loads(signed.read_text(encoding="utf-8")))
+    assert verify_response_signature(response, trust_bundle)["role"] == "INDEPENDENT_REVIEWER"
+
+
 def test_cli_runs_a_portable_blinded_exchange_and_keeps_outputs_private(tmp_path):
     challenge = _challenge()
     assert challenge["evidence_classification"] == "SYNTHETIC_SCENARIO"
@@ -131,6 +367,7 @@ def test_cli_runs_a_portable_blinded_exchange_and_keeps_outputs_private(tmp_path
             str(preparer),
             "--answer-key",
             str(answer_key),
+            "--allow-unsigned-synthetic",
         ],
         cwd=ROOT,
         capture_output=True,
@@ -168,6 +405,7 @@ def test_cli_runs_a_portable_blinded_exchange_and_keeps_outputs_private(tmp_path
             str(reviewer),
             "--report",
             str(report),
+            "--allow-unsigned-synthetic",
         ],
         cwd=ROOT,
         capture_output=True,
@@ -178,12 +416,14 @@ def test_cli_runs_a_portable_blinded_exchange_and_keeps_outputs_private(tmp_path
     result = json.loads(compared_process.stdout)
     stored_report = json.loads(report.read_text(encoding="utf-8"))
     assert result["matches"] is False
-    assert result["difference_count"] == 2
+    assert result["difference_count"] == 4
     assert stored_report["evidence_classification"] == "SYNTHETIC_SCENARIO"
-    assert stored_report["differences"] == [
-        {"rack": "C-01", "field": "call"},
-        {"rack": "C-01", "field": "exposure_cents"},
-    ]
+    assert {tuple(sorted(item.items())) for item in stored_report["differences"]} == {
+        tuple(sorted({"rack": "C-01", "field": "call"}.items())),
+        tuple(sorted({"rack": "C-01", "field": "exposure_cents"}.items())),
+        tuple(sorted({"rack": "C-01", "field": "rationale"}.items())),
+        tuple(sorted({"rack": "C-02", "field": "rationale"}.items())),
+    }
     assert stored_report["reviewer_fund_cents"] == 0
     assert stat.S_IMODE(report.stat().st_mode) == 0o600
 

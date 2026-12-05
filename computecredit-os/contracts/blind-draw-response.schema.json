@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://computecredit.local/contracts/blind-draw-response/1",
   "title": "ComputeCredit OS synthetic blind-draw response",
-  "description": "Private preparer or reviewer response bound to the SHA-256 of a source-only challenge. Respondent identity and locked_at are declarations unless separately authenticated.",
+  "description": "Private preparer or reviewer response bound to the SHA-256 of a source-only challenge. Ed25519 signatures can be checked against an externally pinned key bundle; this does not prove human identity or reviewer independence.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "evidence_classification", "challenge_sha256", "respondent_reference", "respondent_role", "locked_at", "policy", "racks"],
@@ -14,6 +14,19 @@
     "respondent_role": { "enum": ["PREPARER", "INDEPENDENT_REVIEWER"] },
     "locked_at": { "type": "string", "format": "date-time" },
     "policy": { "const": "rack-draw/2" },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "public_key_hex", "signer_role", "signed_digest", "signature_hex"],
+      "properties": {
+        "algorithm": { "const": "Ed25519" },
+        "key_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "public_key_hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "signer_role": { "enum": ["PREPARER", "INDEPENDENT_REVIEWER"] },
+        "signed_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "signature_hex": { "type": "string", "pattern": "^[0-9a-f]{128}$" }
+      }
+    },
     "racks": {
       "type": "array",
       "minItems": 1,
