@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import Header, HTTPException, Request
-from sqlalchemy import delete
+from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 from ..db import CustodianAssertionUse, Session
 
@@ -350,11 +350,16 @@ async def custodian(
         try:
             async with Session() as session:
                 async with session.begin():
-                    await session.execute(
-                        delete(CustodianAssertionUse).where(
-                            CustodianAssertionUse.expires_at <= now
+                    if session.get_bind().dialect.name == "postgresql":
+                        await session.execute(
+                            text("SELECT public.expire_custodian_assertion_uses()")
                         )
-                    )
+                    else:
+                        await session.execute(
+                            delete(CustodianAssertionUse).where(
+                                CustodianAssertionUse.expires_at <= now
+                            )
+                        )
                     session.add(
                         CustodianAssertionUse(
                             jti=jti,

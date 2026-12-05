@@ -49,9 +49,10 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "workspace_access_attempts",
     "workspace_access_resource_links",
     "workspace_access_idempotency",
+    "custodian_assertion_uses",
 )
 READ_ONLY_RUNTIME_TABLES = ("alembic_version",)
-DELETE_CLEANUP_RUNTIME_TABLES = ("custodian_assertion_uses",)
+REQUIRED_CLEANUP_FUNCTION = "expire_custodian_assertion_uses"
 
 
 async def bind_database_to_workspace(workspace_id: str, *, session_factory=Session) -> None:
@@ -106,16 +107,12 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
         append_only = ", ".join(f"'{name}'" for name in APPEND_ONLY_RUNTIME_TABLES)
         read_only = ", ".join(f"'{name}'" for name in READ_ONLY_RUNTIME_TABLES)
         mutable = ", ".join(f"'{name}'" for name in MUTABLE_RUNTIME_TABLES)
-        delete_cleanup = ", ".join(
-            f"'{name}'" for name in DELETE_CLEANUP_RUNTIME_TABLES
-        )
         classified = ", ".join(
             f"'{name}'"
             for name in (
                 *MUTABLE_RUNTIME_TABLES,
                 *APPEND_ONLY_RUNTIME_TABLES,
                 *READ_ONLY_RUNTIME_TABLES,
-                *DELETE_CLEANUP_RUNTIME_TABLES,
             )
         )
         result = await session.execute(
@@ -137,6 +134,13 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                            WHERE n.nspname = current_schema()
                              AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
                              AND pg_has_role(current_user, c.relowner, 'MEMBER')
+                       ) OR EXISTS (
+                           SELECT 1
+                           FROM pg_proc p
+                           JOIN pg_namespace n ON n.oid = p.pronamespace
+                           WHERE n.nspname = current_schema()
+                             AND p.proname = '{REQUIRED_CLEANUP_FUNCTION}'
+                             AND pg_has_role(current_user, p.proowner, 'MEMBER')
                        ) AS owns_application_objects,
                        EXISTS (
                            SELECT 1
@@ -150,9 +154,6 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                                      (c.relname IN ({append_only})
                                          AND has_table_privilege(current_user, c.oid, 'INSERT'))
                                      OR c.relname IN ({read_only})
-                                     OR (c.relname IN ({delete_cleanup})
-                                         AND has_table_privilege(current_user, c.oid, 'INSERT')
-                                         AND has_table_privilege(current_user, c.oid, 'DELETE'))
                                      OR (c.relname IN ({mutable})
                                          AND has_table_privilege(current_user, c.oid, 'INSERT')
                                          AND has_table_privilege(current_user, c.oid, 'UPDATE')
@@ -207,13 +208,20 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                                          OR has_table_privilege(current_user, c.oid, 'DELETE')
                                      )
                                  )
-                                 OR (
-                                     c.relname IN ({delete_cleanup})
-                                     AND has_table_privilege(current_user, c.oid, 'UPDATE')
-                                 )
                                  OR c.relname NOT IN ({classified})
                              )
                        ) AS has_unneeded_table_privileges,
+                       NOT COALESCE(
+                           has_function_privilege(
+                               current_user,
+                               to_regprocedure(format(
+                                   '%I.%I()', current_schema(),
+                                   '{REQUIRED_CLEANUP_FUNCTION}'
+                               )),
+                               'EXECUTE'
+                           ),
+                           false
+                       ) AS missing_required_cleanup_function_privilege,
                        EXISTS (
                            SELECT 1
                            FROM pg_class c
@@ -239,5 +247,5 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 "REPLICATION, CREATE, or application-object ownership, and grant only "
                 "mutable-table DML, SELECT/INSERT on append-only evidence tables, "
                 "SELECT only on read-only version metadata, narrowly scoped cleanup "
-                "writes, and the documented sequence privileges"
+                "function execution, and the documented sequence privileges"
             )

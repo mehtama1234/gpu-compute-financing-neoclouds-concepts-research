@@ -1,6 +1,7 @@
 import asyncio
 import os
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import text
@@ -33,6 +34,8 @@ from tools.production_database_role_probe import probe as probe_database_role
         "mutable_immutable_business_table",
         "missing_read_only_table_privilege",
         "mutable_read_only_table",
+        "missing_cleanup_function_privilege",
+        "direct_cleanup_table_delete",
         "unneeded_table_privilege",
         "missing_sequence_privilege",
     ],
@@ -53,6 +56,8 @@ from tools.production_database_role_probe import probe as probe_database_role
         "mutable-immutable-business-table",
         "missing-read-only-table-privilege",
         "mutable-read-only-table",
+        "missing-cleanup-function-privilege",
+        "direct-cleanup-table-delete",
         "unneeded-table-privilege",
         "missing-sequence-privilege",
     ],
@@ -129,8 +134,8 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 )
                 await connection.execute(
                     text(
-                        f'REVOKE UPDATE ON '
-                        f'"{schema_name}"."custodian_assertion_uses" '
+                        f'GRANT EXECUTE ON FUNCTION '
+                        f'"{schema_name}".expire_custodian_assertion_uses() '
                         f'FROM "{role_name}"'
                     )
                 )
@@ -165,6 +170,22 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     await connection.execute(
                         text(
                             f'GRANT DELETE ON "{schema_name}"."draw_reviews" '
+                            f'TO "{role_name}"'
+                        )
+                    )
+                elif capability == "missing_cleanup_function_privilege":
+                    await connection.execute(
+                        text(
+                            f'REVOKE EXECUTE ON FUNCTION '
+                            f'"{schema_name}".expire_custodian_assertion_uses() '
+                            f'FROM "{role_name}"'
+                        )
+                    )
+                elif capability == "direct_cleanup_table_delete":
+                    await connection.execute(
+                        text(
+                            f'GRANT DELETE ON '
+                            f'"{schema_name}"."custodian_assertion_uses" '
                             f'TO "{role_name}"'
                         )
                     )
@@ -273,6 +294,44 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     )
                     is None
                 )
+                async with session_factory() as session:
+                    transaction = await session.begin()
+                    expired_jti = "cleanup_expired_" + uuid.uuid4().hex
+                    active_jti = "cleanup_active_" + uuid.uuid4().hex
+                    await session.execute(
+                        text(
+                            "INSERT INTO custodian_assertion_uses "
+                            "(jti, subject, expires_at) VALUES "
+                            "(:expired, 'synthetic-test', :expired_at), "
+                            "(:active, 'synthetic-test', :active_at)"
+                        ),
+                        {
+                            "expired": expired_jti,
+                            "active": active_jti,
+                            "expired_at": datetime.now(timezone.utc) - timedelta(days=1),
+                            "active_at": datetime.now(timezone.utc) + timedelta(days=1),
+                        },
+                    )
+                    await session.execute(
+                        text("SELECT public.expire_custodian_assertion_uses()")
+                    )
+                    expired_exists = await session.scalar(
+                        text(
+                            "SELECT EXISTS(SELECT 1 FROM custodian_assertion_uses "
+                            "WHERE jti = :jti)"
+                        ),
+                        {"jti": expired_jti},
+                    )
+                    active_exists = await session.scalar(
+                        text(
+                            "SELECT EXISTS(SELECT 1 FROM custodian_assertion_uses "
+                            "WHERE jti = :jti)"
+                        ),
+                        {"jti": active_jti},
+                    )
+                    await transaction.rollback()
+                    assert not expired_exists
+                    assert active_exists
                 probe_report = await probe_database_role(
                     role_url.render_as_string(hide_password=False)
                 )
@@ -316,6 +375,12 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                         await connection.execute(
                             text(
                                 f'REVOKE ALL PRIVILEGES ON ALL SEQUENCES '
+                                f'IN SCHEMA "{schema_name}" FROM "{role_name}"'
+                            )
+                        )
+                        await connection.execute(
+                            text(
+                                f'REVOKE ALL PRIVILEGES ON ALL FUNCTIONS '
                                 f'IN SCHEMA "{schema_name}" FROM "{role_name}"'
                             )
                         )
