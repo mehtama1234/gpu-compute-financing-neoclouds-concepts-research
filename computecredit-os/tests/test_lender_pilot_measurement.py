@@ -23,6 +23,7 @@ def packet():
                     "analyst_seconds": 1800,
                     "false_holds": 0,
                     "missed_exceptions": 1 if index == 2 else 0,
+                    "reviewer_citation_gaps": 1,
                     "funding_condition_changes": 1,
                     "borrower_evidence_requests": 2,
                     "borrower_resubmissions": 1,
@@ -33,6 +34,7 @@ def packet():
                     "analyst_seconds": 1200,
                     "false_holds": 0,
                     "missed_exceptions": 0,
+                    "reviewer_citation_gaps": 0,
                     "funding_condition_changes": 1,
                     "borrower_evidence_requests": 1,
                     "borrower_resubmissions": 0,
@@ -70,6 +72,7 @@ def test_summary_includes_incomplete_reviews_and_reports_metric_coverage():
     assert elapsed == {
         "baseline": {"observed_count": 3, "median": 700},
         "pilot": {"observed_count": 3, "median": 500},
+        "paired_pilot_minus_baseline": {"observed_count": 3, "median": -200},
     }
     assert report["institutional_acceptance"] is False
     assert report["classification"] == "SYNTHETIC_SCENARIO"
@@ -83,6 +86,12 @@ def test_missing_metric_is_not_counted_as_zero():
         "observed_count": 2,
         "median": 1200,
     }
+    assert report["metric_summaries"]["analyst_seconds"][
+        "paired_pilot_minus_baseline"
+    ] == {"observed_count": 2, "median": -600}
+    assert report["metric_summaries"]["reviewer_citation_gaps"][
+        "paired_pilot_minus_baseline"
+    ] == {"observed_count": 3, "median": -1}
 
 
 def test_authorized_study_requires_protected_authorization_reference():

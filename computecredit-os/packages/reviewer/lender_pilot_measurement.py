@@ -63,6 +63,7 @@ class Measures(BaseModel):
     analyst_seconds: StrictInt | None = Field(default=None, ge=0, le=31_536_000)
     false_holds: StrictInt | None = Field(default=None, ge=0, le=10_000)
     missed_exceptions: StrictInt | None = Field(default=None, ge=0, le=10_000)
+    reviewer_citation_gaps: StrictInt | None = Field(default=None, ge=0, le=10_000)
     funding_condition_changes: StrictInt | None = Field(default=None, ge=0, le=10_000)
     borrower_evidence_requests: StrictInt | None = Field(default=None, ge=0, le=10_000)
     borrower_resubmissions: StrictInt | None = Field(default=None, ge=0, le=10_000)
@@ -254,6 +255,16 @@ def summarize(packet: PilotMeasurement):
                 "observed_count": len(observed),
                 "median": statistics.median(observed) if observed else None,
             }
+        paired_deltas = [
+            getattr(record.pilot, name) - getattr(record.baseline, name)
+            for record in records
+            if getattr(record.pilot, name) is not None
+            and getattr(record.baseline, name) is not None
+        ]
+        summary["paired_pilot_minus_baseline"] = {
+            "observed_count": len(paired_deltas),
+            "median": statistics.median(paired_deltas) if paired_deltas else None,
+        }
         result["metric_summaries"][name] = summary
     return result
 
