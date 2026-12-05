@@ -1,5 +1,7 @@
 import os
 import re
+from datetime import datetime, timedelta
+import hashlib
 from pathlib import Path
 from urllib.request import urlopen
 import json
@@ -320,6 +322,7 @@ with sync_playwright() as p:
         ).raise_for_status()
     page.reload()
     page.get_by_role("heading", name="Record recovery disposition").wait_for()
+    page.get_by_label("Synthetic scenario (default)").uncheck()
     page.get_by_label("Custodian credential or gateway assertion").fill("browser-one")
     page.get_by_label("Disposition reference").fill("BROWSER-RECOVERY-1")
     page.get_by_label("Proceeds USD").fill("1000")
@@ -331,8 +334,53 @@ with sync_playwright() as p:
     page.reload()
     page.get_by_text("Recorded recovery disposition", exact=True).wait_for()
     page.get_by_text("Facility availability", exact=False).wait_for()
+    receipt_bytes = b"browser synthetic recovery receipt; not cash settlement evidence\n"
+    receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+    page.get_by_label("Receipt reference").fill("BROWSER-RECOVERY-RECEIPT-1")
+    page.get_by_label("Settlement source identity").fill("SYNTHETIC-TEST-SOURCE")
+    page.get_by_label("Settlement source authority").fill("SYNTHETIC-TEST-FIXTURE")
+    page.get_by_label("Receipt artifact SHA-256").fill(receipt_digest)
+    page.get_by_label("Settled at").fill(
+        (datetime.now().astimezone() - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
+    )
+    page.get_by_label("Custodian credential or gateway assertion").fill("browser-two")
+    page.get_by_role("button", name="Record independent receipt review").click()
+    page.get_by_text("SECOND-PERSON RECEIPT REVIEW RECORDED", exact=False).wait_for()
+
+    other_deal = next(item for item in deals if item["id"] != deal["id"])
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        recovery_pool = backend.post(
+            "/api/v1/portfolio/abs-pools",
+            json={
+                "reference": "BROWSER-RECOVERY-RECEIPT-ABS",
+                "deal_ids": [deal["id"], other_deal["id"]],
+                "super_senior_pct": 25.0,
+                "mezzanine_pct": 55.0,
+                "equity_pct": 20.0,
+                "rvi_floor_pct": 25.0,
+                "stress_loss_pct": 80.0,
+            },
+        )
+        recovery_pool.raise_for_status()
+    page.goto(web + "/deals/" + deal["id"])
+    page.get_by_role("button", name="Collect ledger remittance").click()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        remittances = backend.get(
+            f"/api/v1/portfolio/abs-pools/{recovery_pool.json()['id']}/remittances"
+        )
+        remittances.raise_for_status()
+    recovery_sources = [
+        source
+        for remittance in remittances.json()
+        for source in remittance.get("cash_sources", [])
+        if source.get("reference") == "BROWSER-RECOVERY-RECEIPT-1"
+    ]
+    assert len(recovery_sources) == 1
+    assert recovery_sources[0]["amount_cents"] == 100_000
+    assert recovery_sources[0]["evidence_sha256"] == receipt_digest
+    assert recovery_sources[0]["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
     print(
-        "PASS synthetic recovery disposition, serial association and capacity impact",
+        "PASS synthetic recovery disposition, receipt review, and ABS collection",
         flush=True,
     )
     second = browser.new_context()
