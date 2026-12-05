@@ -1,8 +1,12 @@
 import json
+import hashlib
+import os
+import pytest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+from tools.create_production_review_packet import create_packet
 from tools.production_preflight import evaluate, main, read_env_file
 
 
@@ -16,8 +20,8 @@ def _valid_environment():
     return {
         "COMPUTECREDIT_MODE": "production",
         "COMPUTECREDIT_WORKSPACE_ID": "northstar-workspace",
-        "APPLICATION_DATABASE_URL": "postgresql+asyncpg://app:secret@db/credit",
-        "MIGRATION_DATABASE_URL": "postgresql+asyncpg://migrator:secret@db/credit",
+        "APPLICATION_DATABASE_URL": "postgresql+asyncpg://app:private-db-password@db/credit",
+        "MIGRATION_DATABASE_URL": "postgresql+asyncpg://migrator:private-db-password@db/credit",
         "IDENTITY_ASSERTION_ISSUER": "https://identity.example.test",
         "IDENTITY_ASSERTION_PUBLIC_KEYS": json.dumps({"gateway-kid": identity_key}),
         "CUSTODIANS": "{}",
@@ -81,3 +85,32 @@ def test_cli_reports_only_configuration_summary_and_nonzero_for_missing_env(tmp_
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "CONFIGURATION_BLOCKED"
     assert report["scope"].endswith("NOT_PRODUCTION_ACCEPTANCE")
+
+
+def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path):
+    output = tmp_path / "review-packet"
+    packet = create_packet(output, env=_valid_environment())
+
+    assert packet["review_status"] == "DRAFT_AWAITING_INSTITUTION_REVIEW"
+    assert packet["claims_allowed"] is False
+    assert packet["preflight_status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
+    assert os.stat(output).st_mode & 0o777 == 0o700
+    checklist = json.loads((output / "review-checklist.json").read_text())
+    assert len(checklist["gates"]) == 8
+    assert {gate["status"] for gate in checklist["gates"]} == {"OPEN"}
+    assert all(gate["evidence_reference"] is None for gate in checklist["gates"])
+
+    manifest = json.loads((output / "MANIFEST.json").read_text())
+    for name, expected in manifest["files"].items():
+        contents = (output / name).read_bytes()
+        assert len(contents) == expected["bytes"]
+        assert hashlib.sha256(contents).hexdigest() == expected["sha256"]
+        assert b"private-db-password" not in contents
+        assert all(
+            key.encode() not in contents
+            for key in _valid_environment()
+            if key.startswith("ATTESTATION_PRIVATE_KEY_")
+        )
+
+    with pytest.raises(FileExistsError):
+        create_packet(output, env=_valid_environment())
