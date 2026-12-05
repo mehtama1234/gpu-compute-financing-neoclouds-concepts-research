@@ -239,6 +239,7 @@ class EvidenceArtifact(ProtectedArtifact):
     )
     authorization_effective_on: date | None = None
     authorization_valid_until: date | None = None
+    authorized_scenarios: list[ReplayScenario] | None = None
 
     @model_validator(mode="after")
     def required_coverage_fields(self):
@@ -276,7 +277,18 @@ class EvidenceArtifact(ProtectedArtifact):
                 raise ValueError("authorization effective date follows its expiry")
             if not self.authorization_effective_on <= self.captured_on <= self.authorization_valid_until:
                 raise ValueError("authorization evidence capture is outside its declared effective period")
-        elif self.authorization_effective_on is not None or self.authorization_valid_until is not None:
+            if not self.authorized_scenarios:
+                raise ValueError("institution authorization evidence requires authorized replay scenarios")
+            if len(self.authorized_scenarios) != len(set(self.authorized_scenarios)):
+                raise ValueError("authorized replay scenarios cannot be duplicated")
+        elif any(
+            value is not None
+            for value in (
+                self.authorization_effective_on,
+                self.authorization_valid_until,
+                self.authorized_scenarios,
+            )
+        ):
             raise ValueError("authorization period fields are only valid on institution authorization evidence")
         if self.scenario is not None and self.category not in scenario_scoped:
             raise ValueError("scenario is only valid on replay evidence")
@@ -562,7 +574,11 @@ def missing_historical_coverage(record: GateRecord):
         missing.append("at_least_two_distinct_institution_authorizations")
     for institution in institutions:
         authorization_windows = [
-            (item.authorization_effective_on, item.authorization_valid_until)
+            (
+                item.authorization_effective_on,
+                item.authorization_valid_until,
+                set(item.authorized_scenarios or []),
+            )
             for item in authorizations
             if item.institution_ref == institution
         ]
@@ -579,9 +595,28 @@ def missing_historical_coverage(record: GateRecord):
         for item in record.evidence:
             if item.institution_ref != institution or item.category not in scoped_categories:
                 continue
-            if not any(start <= item.captured_on <= end for start, end in authorization_windows):
+            if item.category in {"clean_draw_delay_waiver_replays", "second_officer_replay_results"}:
+                scoped_windows = [
+                    (start, end)
+                    for start, end, scenarios in authorization_windows
+                    if item.scenario in scenarios
+                ]
+                if not scoped_windows:
+                    missing.append(
+                        f"authorization_does_not_cover_scenario:{institution}:{item.scenario}"
+                    )
+                    continue
+                authorized = any(start <= item.captured_on <= end for start, end in scoped_windows)
+            else:
+                authorized = any(
+                    start <= item.captured_on <= end
+                    for start, end, _scenarios in authorization_windows
+                )
+            if not authorized:
                 missing.append(f"authorization_not_active_for_{item.category}:{institution}")
         for scenario in ("clean_draw", "delay", "waiver"):
+            if not any(scenario in scenarios for _start, _end, scenarios in authorization_windows):
+                missing.append(f"authorization_scenario:{institution}:{scenario}")
             for category in (
                 "clean_draw_delay_waiver_replays",
                 "second_officer_replay_results",

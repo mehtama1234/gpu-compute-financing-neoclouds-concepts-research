@@ -63,6 +63,7 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None, *
         result.update(
             authorization_effective_on="2026-12-01",
             authorization_valid_until="2026-12-31",
+            authorized_scenarios=["clean_draw", "delay", "waiver"],
         )
     result.update(extras)
     return result
@@ -380,6 +381,23 @@ def test_historical_replay_rejects_evidence_for_unauthorized_institution():
     with pytest.raises(
         ValidationError,
         match="institution_evidence_without_authorization:institution:gamma",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_historical_replay_scenarios_must_be_in_institution_authorization_scope():
+    raw = register_with_declared_acceptance()
+    historical = next(gate for gate in raw["gates"] if gate["gate_id"] == "historical_lender_replay")
+    authorization = next(
+        item
+        for item in historical["evidence"]
+        if item["category"] == "institution_authorizations"
+        and item["institution_ref"] == "institution:alpha"
+    )
+    authorization["authorized_scenarios"] = ["clean_draw"]
+    with pytest.raises(
+        ValidationError,
+        match="authorization_does_not_cover_scenario:institution:alpha:delay",
     ):
         EvidenceRegister.model_validate(raw)
 
