@@ -347,13 +347,13 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Record independent receipt review").click()
     page.get_by_text("SECOND-PERSON RECEIPT REVIEW RECORDED", exact=False).wait_for()
 
-    other_deal = next(item for item in deals if item["id"] != deal["id"])
+    other_deal = next(item for item in deals if item["id"] != aster["id"])
     with httpx.Client(base_url=api, timeout=15) as backend:
         recovery_pool = backend.post(
             "/api/v1/portfolio/abs-pools",
             json={
                 "reference": "BROWSER-RECOVERY-RECEIPT-ABS",
-                "deal_ids": [deal["id"], other_deal["id"]],
+                "deal_ids": [aster["id"], other_deal["id"]],
                 "super_senior_pct": 25.0,
                 "mezzanine_pct": 55.0,
                 "equity_pct": 20.0,
