@@ -26,6 +26,8 @@ from tools.production_database_role_probe import probe as probe_database_role
         "missing_table_dml",
         "missing_append_only_table_privilege",
         "mutable_append_only_table",
+        "missing_read_only_table_privilege",
+        "mutable_read_only_table",
         "unneeded_table_privilege",
         "missing_sequence_privilege",
     ],
@@ -42,6 +44,8 @@ from tools.production_database_role_probe import probe as probe_database_role
         "missing-table-dml",
         "missing-append-only-table-privilege",
         "mutable-append-only-table",
+        "missing-read-only-table-privilege",
+        "mutable-read-only-table",
         "unneeded-table-privilege",
         "missing-sequence-privilege",
     ],
@@ -61,6 +65,7 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
         role_engine = None
         database_name = None
         schema_name = None
+        created_version_table = False
         try:
             async with admin_engine.begin() as connection:
                 database_name = await connection.scalar(
@@ -69,6 +74,18 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 schema_name = await connection.scalar(
                     text("SELECT current_schema()")
                 )
+                alembic_version = await connection.scalar(
+                    text("SELECT to_regclass(:relation)"),
+                    {"relation": f'{schema_name}.alembic_version'},
+                )
+                if alembic_version is None:
+                    await connection.execute(
+                        text(
+                            f'CREATE TABLE "{schema_name}"."alembic_version" '
+                            '(version_num VARCHAR(32) PRIMARY KEY)'
+                        )
+                    )
+                    created_version_table = True
                 await connection.execute(
                     text(f'CREATE ROLE "{role_name}" LOGIN PASSWORD \'{password}\'')
                 )
@@ -100,6 +117,12 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 )
                 await connection.execute(
                     text(
+                        f'REVOKE INSERT, UPDATE, DELETE ON '
+                        f'"{schema_name}"."alembic_version" FROM "{role_name}"'
+                    )
+                )
+                await connection.execute(
+                    text(
                         f'GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES '
                         f'IN SCHEMA "{schema_name}" TO "{role_name}"'
                     )
@@ -125,6 +148,24 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                             f'TO "{role_name}"'
                         )
                     )
+                elif capability in {
+                    "missing_read_only_table_privilege",
+                    "mutable_read_only_table",
+                }:
+                    if capability == "missing_read_only_table_privilege":
+                        await connection.execute(
+                            text(
+                                f'REVOKE SELECT ON "{schema_name}"."alembic_version" '
+                                f'FROM "{role_name}"'
+                            )
+                        )
+                    else:
+                        await connection.execute(
+                            text(
+                                f'GRANT INSERT ON "{schema_name}"."alembic_version" '
+                                f'TO "{role_name}"'
+                            )
+                        )
                 elif capability == "unneeded_table_privilege":
                     await connection.execute(
                         text(
@@ -254,6 +295,10 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                             )
                         )
                     await connection.execute(text(f'DROP ROLE "{role_name}"'))
+                    if created_version_table and schema_name:
+                        await connection.execute(
+                            text(f'DROP TABLE "{schema_name}"."alembic_version"')
+                        )
             await admin_engine.dispose()
 
     asyncio.run(exercise())

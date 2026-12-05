@@ -508,3 +508,7 @@ The internal reproducibility gate now requires its Stage 0 report, independent d
 ### Bind live shadow evidence to one facility — December 5, 2026
 
 The live-shadow gate now binds its authorized shadow packet, second-officer replay, servicing reconciliation, repeat-use record, and institution acceptance to both the same institution and the same facility. This enforces facility continuity through the customer-facing proof chain instead of permitting unrelated facilities to be combined under one institution. The facility identifier is a declared reference and does not authenticate the records or prove actual institutional use.
+
+### Restrict runtime migration metadata writes — December 5, 2026
+
+The production startup guard now requires the application role to read `alembic_version` but rejects `INSERT`, `UPDATE`, and `DELETE` on it; schema migration remains the separate migration role's responsibility. Regression cases cover missing read access and an excess write grant. This strengthens the code-level role boundary but does not prove an institution provisioned or reviewed its deployed roles.

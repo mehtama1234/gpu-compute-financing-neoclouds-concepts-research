@@ -5,6 +5,16 @@ from sqlalchemy.exc import IntegrityError
 
 from ..db import Base, Session, WorkspaceDatabaseBinding
 
+APPEND_ONLY_RUNTIME_TABLES = (
+    "workspace_database_binding",
+    "workspace_access_audit",
+    "workspace_access_attempts",
+    "workspace_access_resource_links",
+    "workspace_access_idempotency",
+)
+READ_ONLY_RUNTIME_TABLES = ("alembic_version",)
+
+
 async def bind_database_to_workspace(workspace_id: str, *, session_factory=Session) -> None:
     """Create the immutable binding once, then fail closed on workspace mismatch."""
     workspace_id = (workspace_id or "").strip()
@@ -54,9 +64,14 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
         bind = session.get_bind()
         if bind.dialect.name != "postgresql":
             raise RuntimeError("Production application database must use PostgreSQL")
+        append_only = ", ".join(f"'{name}'" for name in APPEND_ONLY_RUNTIME_TABLES)
+        read_only = ", ".join(f"'{name}'" for name in READ_ONLY_RUNTIME_TABLES)
+        restricted = ", ".join(
+            f"'{name}'" for name in (*APPEND_ONLY_RUNTIME_TABLES, *READ_ONLY_RUNTIME_TABLES)
+        )
         result = await session.execute(
             text(
-                """
+                f"""
                 SELECT r.rolsuper AS is_superuser,
                        r.rolbypassrls AS bypasses_row_security,
                        r.rolcreatedb AS can_create_databases,
@@ -82,17 +97,13 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                              AND c.relkind IN ('r', 'p')
                              AND NOT (
                                  has_table_privilege(current_user, c.oid, 'SELECT')
-                                 AND has_table_privilege(current_user, c.oid, 'INSERT')
                                  AND (
-                                     c.relname IN (
-                                         'workspace_database_binding',
-                                         'workspace_access_audit',
-                                         'workspace_access_attempts',
-                                         'workspace_access_resource_links',
-                                         'workspace_access_idempotency'
-                                     )
-                                     OR (
-                                         has_table_privilege(current_user, c.oid, 'UPDATE')
+                                     (c.relname IN ({append_only})
+                                         AND has_table_privilege(current_user, c.oid, 'INSERT'))
+                                     OR c.relname IN ({read_only})
+                                     OR (c.relname NOT IN ({restricted})
+                                         AND has_table_privilege(current_user, c.oid, 'INSERT')
+                                         AND has_table_privilege(current_user, c.oid, 'UPDATE')
                                          AND has_table_privilege(current_user, c.oid, 'DELETE')
                                      )
                                  )
@@ -104,13 +115,7 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                            JOIN pg_namespace n ON n.oid = c.relnamespace
                            WHERE n.nspname = current_schema()
                              AND c.relkind IN ('r', 'p')
-                             AND c.relname IN (
-                                 'workspace_database_binding',
-                                 'workspace_access_audit',
-                                 'workspace_access_attempts',
-                                 'workspace_access_resource_links',
-                                 'workspace_access_idempotency'
-                             )
+                             AND c.relname IN ({append_only})
                              AND NOT (
                                  has_table_privilege(current_user, c.oid, 'SELECT')
                                  AND has_table_privilege(current_user, c.oid, 'INSERT')
@@ -122,20 +127,31 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                            JOIN pg_namespace n ON n.oid = c.relnamespace
                            WHERE n.nspname = current_schema()
                              AND c.relkind IN ('r', 'p')
+                             AND c.relname IN ({read_only})
+                             AND NOT has_table_privilege(current_user, c.oid, 'SELECT')
+                       ) AS missing_required_read_only_table_privileges,
+                       EXISTS (
+                           SELECT 1
+                           FROM pg_class c
+                           JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE n.nspname = current_schema()
+                             AND c.relkind IN ('r', 'p')
                              AND (
                                  has_table_privilege(current_user, c.oid, 'TRUNCATE')
                                  OR has_table_privilege(current_user, c.oid, 'REFERENCES')
                                  OR has_table_privilege(current_user, c.oid, 'TRIGGER')
                                  OR (
-                                     c.relname IN (
-                                         'workspace_database_binding',
-                                         'workspace_access_audit',
-                                         'workspace_access_attempts',
-                                         'workspace_access_resource_links',
-                                         'workspace_access_idempotency'
-                                     )
+                                     c.relname IN ({append_only})
                                      AND (
                                          has_table_privilege(current_user, c.oid, 'UPDATE')
+                                         OR has_table_privilege(current_user, c.oid, 'DELETE')
+                                     )
+                                 )
+                                 OR (
+                                     c.relname IN ({read_only})
+                                     AND (
+                                         has_table_privilege(current_user, c.oid, 'INSERT')
+                                         OR has_table_privilege(current_user, c.oid, 'UPDATE')
                                          OR has_table_privilege(current_user, c.oid, 'DELETE')
                                      )
                                  )
@@ -164,6 +180,7 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 "Production application database role is privileged; use a non-owner "
                 "runtime role without superuser, BYPASSRLS, CREATEDB, CREATEROLE, "
                 "REPLICATION, CREATE, or application-object ownership, and grant only "
-                "mutable-table DML plus SELECT/INSERT on append-only control tables, "
-                "and the documented sequence privileges"
+                "mutable-table DML, SELECT/INSERT on append-only control tables, "
+                "SELECT only on read-only version metadata, and the documented "
+                "sequence privileges"
             )
