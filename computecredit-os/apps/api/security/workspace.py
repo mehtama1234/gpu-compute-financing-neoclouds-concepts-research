@@ -20,6 +20,7 @@ MUTABLE_RUNTIME_TABLES = (
 )
 APPEND_ONLY_RUNTIME_TABLES = (
     "compute_index_ticks",
+    "attestation_cosignatures",
     "recovery_audit",
     "escrow_approvals",
     "draw_evidence",
@@ -236,7 +237,7 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 "Production application database role is privileged; use a non-owner "
                 "runtime role without superuser, BYPASSRLS, CREATEDB, CREATEROLE, "
                 "REPLICATION, CREATE, or application-object ownership, and grant only "
-                "mutable-table DML, SELECT/INSERT on append-only control tables, "
+                "mutable-table DML, SELECT/INSERT on append-only evidence tables, "
                 "SELECT only on read-only version metadata, narrowly scoped cleanup "
                 "writes, and the documented sequence privileges"
             )

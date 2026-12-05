@@ -282,6 +282,39 @@ def test_servicing_events_are_immutable(client):
             client.portal.call(attempt, statement)
 
 
+def test_attestation_cosignatures_are_immutable(client):
+    from uuid import uuid4
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    target_id = str(uuid4())
+
+    async def exercise():
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            await conn.execute(
+                text(
+                    "INSERT INTO attestation_cosignatures "
+                    "(target_type, target_id, digest, signer_role, seq, attestation_json) "
+                    "VALUES ('facility_file', :target_id, :digest, 'reviewer', 1, '{}')"
+                ),
+                {"target_id": target_id, "digest": "a" * 64},
+            )
+            for statement in [
+                "UPDATE attestation_cosignatures SET attestation_json='{}' "
+                "WHERE target_id=:target_id",
+                "DELETE FROM attestation_cosignatures WHERE target_id=:target_id",
+            ]:
+                savepoint = await conn.begin_nested()
+                with pytest.raises(DBAPIError):
+                    await conn.execute(text(statement), {"target_id": target_id})
+                await savepoint.rollback()
+            await transaction.rollback()
+
+    client.portal.call(exercise)
+
+
 def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
     from datetime import datetime, timedelta, timezone
     from hashlib import sha256
