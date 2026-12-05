@@ -6,7 +6,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from tools.create_production_review_packet import create_packet
+from tools.create_production_review_packet import REPOSITORY_ROOT, create_packet
 from tools.production_preflight import evaluate, main, read_env_file
 
 
@@ -99,6 +99,10 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert len(checklist["gates"]) == 8
     assert {gate["status"] for gate in checklist["gates"]} == {"OPEN"}
     assert all(gate["evidence_reference"] is None for gate in checklist["gates"])
+    drill_copy = output / "backup-restore-drill.md"
+    source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
+    assert drill_copy.read_bytes() == source_drill.read_bytes()
+    assert "not evidence that a backup exists" in drill_copy.read_text()
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
     for name, expected in manifest["files"].items():

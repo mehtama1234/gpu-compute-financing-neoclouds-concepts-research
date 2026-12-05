@@ -34,8 +34,9 @@ CHECKLIST = (
 PACKET_README = """# ComputeCredit production control review packet
 
 This packet contains a repository-generated static configuration report and a
-digest-pinned API access policy inventory. It contains no database URLs, keys,
-tokens, partner records, or confidential evidence.
+digest-pinned API access policy inventory, plus the repository's backup/restore
+drill procedure. It contains no database URLs, keys, tokens, partner records,
+or confidential evidence.
 
 ## Review boundaries
 
@@ -49,7 +50,8 @@ their author, reviewer, source, or acceptance.
 ## Operator steps
 
 1. Inspect `preflight.json` and `api-access-policy-inventory.json` against the
-   intended deployment design.
+   intended deployment design. Use `backup-restore-drill.md` to prepare the
+   institution-specific backup and restore exercise.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
@@ -159,16 +161,20 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "preflight_sha256": _sha256(preflight_raw),
         "api_access_inventory_sha256": _sha256(inventory_raw),
         "checklist_sha256": _sha256(checklist_raw),
-        "scope": "REPOSITORY_CONFIGURATION_AND_ROUTE_INVENTORY_ONLY; NO_INSTITUTIONAL_ACCEPTANCE",
+        "scope": "REPOSITORY_CONFIGURATION_ROUTE_INVENTORY_AND_REVIEW_PROCEDURE_ONLY; NO_DEPLOYMENT_EVIDENCE_OR_INSTITUTIONAL_ACCEPTANCE",
     }
     packet_raw = (json.dumps(packet, indent=2, sort_keys=True) + "\n").encode()
     readme_raw = PACKET_README.encode()
+    backup_restore_raw = (
+        REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
+    ).read_bytes()
     files = {
         "preflight.json": preflight_raw,
         "api-access-policy-inventory.json": inventory_raw,
         "review-checklist.json": checklist_raw,
         "packet.json": packet_raw,
         "README.md": readme_raw,
+        "backup-restore-drill.md": backup_restore_raw,
     }
     manifest = {
         "format": "computecredit-production-review-packet-manifest/1",
