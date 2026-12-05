@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.engine import make_url
 
 from apps.api.security.workspace import validate_production_database_role
+from tools.production_database_role_probe import probe as probe_database_role
 
 
 @pytest.mark.parametrize(
@@ -172,11 +173,15 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     )
                     is None
                 )
+                probe_report = await probe_database_role(str(role_url))
+                assert probe_report["status"] == "PASS", probe_report
             else:
                 with pytest.raises(RuntimeError, match="database role is privileged"):
                     await validate_production_database_role(
                         session_factory=session_factory
                     )
+                probe_report = await probe_database_role(str(role_url))
+                assert probe_report["status"] == "FAIL", probe_report
         finally:
             if role_engine is not None:
                 await role_engine.dispose()
