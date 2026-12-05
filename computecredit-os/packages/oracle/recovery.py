@@ -85,6 +85,7 @@ def has_permissioned_review_provenance(tick):
         or not isinstance(max_share, (int, float))
         or isinstance(max_share, bool)
         or not math.isfinite(max_share)
+        or max_share <= 0
         or max_share > 10.0001
         or not isinstance(tick.get("source_reconciliation_sha256"), str)
         or not _SHA256.fullmatch(tick["source_reconciliation_sha256"])

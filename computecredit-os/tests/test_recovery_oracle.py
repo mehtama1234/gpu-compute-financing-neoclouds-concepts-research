@@ -12,6 +12,7 @@ from apps.api.oracle import (
     permission_covers_sale_and_publication,
     permission_covers_sale_evidence,
 )
+from packages.oracle.recovery import has_permissioned_review_provenance
 from packages.reviewer.verify_oracle import (
     cross_reconcile_recovery_witness_facilities,
     is_real_recovery_disposition,
@@ -43,6 +44,45 @@ def test_permission_dates_must_cover_sale_and_publication_days():
     )
     assert permission_covers_sale_evidence(permission, "b" * 64)
     assert not permission_covers_sale_evidence(permission, "c" * 64)
+
+
+def test_permissioned_oracle_provenance_rejects_nonpositive_share():
+    observation_digest = "a" * 64
+    tick = {
+        "synthetic": False,
+        "locked": True,
+        "permission_status": "REVIEWED_PERMISSION_CLAIM",
+        "manifest": "b" * 64,
+        "value": 50_000,
+        "volume": 100,
+        "participants": 10,
+        "max_share_pct": 10,
+        "source_reconciliation_sha256": "c" * 64,
+        "source_observation_ids": ["observation-1"],
+        "source_reviews": [
+            {
+                "observation_id": "observation-1",
+                "review_id": "review-1",
+                "reviewer": "reviewer-1",
+                "decision": "accept",
+                "evidence_reference": "evidence-1",
+                "observation_sha256": observation_digest,
+            },
+            {
+                "observation_id": "observation-1",
+                "review_id": "review-2",
+                "reviewer": "reviewer-2",
+                "decision": "accept",
+                "evidence_reference": "evidence-1",
+                "observation_sha256": observation_digest,
+            },
+        ],
+    }
+    assert has_permissioned_review_provenance(tick)
+    for invalid_share in (0, -0.1, float("nan")):
+        malformed = deepcopy(tick)
+        malformed["max_share_pct"] = invalid_share
+        assert not has_permissioned_review_provenance(malformed)
 
 
 def test_offline_permission_window_covers_sale_and_print_dates():
