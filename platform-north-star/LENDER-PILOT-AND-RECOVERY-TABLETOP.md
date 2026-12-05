@@ -216,6 +216,8 @@ For a repo-only walkthrough before partner participation, see the [synthetic rec
 
 Record the first dependency that prevents the next lawful and operational step. Assign an owner and due date. Close the tabletop with the participants' agreement on escalation contacts, evidence sources, and what cannot yet be demonstrated.
 
+For a machine-checkable record, use [`computecredit-recovery-tabletop/1`](../computecredit-os/contracts/recovery-tabletop.schema.json) and validate it from `computecredit-os/` with `python -m packages.reviewer.recovery_tabletop PACKET.json`. The packet uses pseudonymous participant IDs and protected evidence references with SHA-256 digests; keep source documents in the institution-approved location. Include an authority reference for each participant, explicit sender and receiving participant for every handoff, a receiver acknowledgement, required gate outcomes, and independent closure evidence for each closed blocker. A structural pass only reports `READY_FOR_HUMAN_REVIEW`; it never authenticates authority or proves an institution accepted the exercise. Synthetic packets always remain `SYNTHETIC_ONLY`.
+
 ## Sharing and outcome permissions
 
 Complete this section before retaining or reusing any real recovery or sale observation.
