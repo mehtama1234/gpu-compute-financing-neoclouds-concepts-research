@@ -59,6 +59,11 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None, *
         result["institution_ref"] = institution
     if scenario:
         result["scenario"] = scenario
+    if category == "institution_authorizations":
+        result.update(
+            authorization_effective_on="2026-12-01",
+            authorization_valid_until="2026-12-31",
+        )
     result.update(extras)
     return result
 
@@ -338,6 +343,38 @@ def test_historical_replay_acceptance_requires_every_scenario_at_both_institutio
         )
     ]
     with pytest.raises(ValidationError, match="required scoped evidence coverage"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_historical_replay_evidence_must_fall_inside_authorization_window():
+    raw = register_with_declared_acceptance()
+    historical = next(gate for gate in raw["gates"] if gate["gate_id"] == "historical_lender_replay")
+    authorization = next(
+        item
+        for item in historical["evidence"]
+        if item["category"] == "institution_authorizations"
+        and item["institution_ref"] == "institution:alpha"
+    )
+    authorization.update(
+        captured_on="2026-12-02",
+        authorization_effective_on="2026-12-01",
+        authorization_valid_until="2026-12-03",
+    )
+    with pytest.raises(
+        ValidationError,
+        match="authorization_not_active_for_clean_draw_delay_waiver_replays:institution:alpha",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_institution_authorization_requires_a_valid_capture_window():
+    raw = register_with_declared_acceptance()
+    historical = next(gate for gate in raw["gates"] if gate["gate_id"] == "historical_lender_replay")
+    authorization = next(
+        item for item in historical["evidence"] if item["category"] == "institution_authorizations"
+    )
+    authorization.pop("authorization_valid_until")
+    with pytest.raises(ValidationError, match="requires an effective period"):
         EvidenceRegister.model_validate(raw)
 
 
