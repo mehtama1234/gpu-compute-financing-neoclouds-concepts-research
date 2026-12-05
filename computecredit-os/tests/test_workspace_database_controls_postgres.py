@@ -173,14 +173,18 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     )
                     is None
                 )
-                probe_report = await probe_database_role(str(role_url))
+                probe_report = await probe_database_role(
+                    role_url.render_as_string(hide_password=False)
+                )
                 assert probe_report["status"] == "PASS", probe_report
             else:
                 with pytest.raises(RuntimeError, match="database role is privileged"):
                     await validate_production_database_role(
                         session_factory=session_factory
                     )
-                probe_report = await probe_database_role(str(role_url))
+                probe_report = await probe_database_role(
+                    role_url.render_as_string(hide_password=False)
+                )
                 assert probe_report["status"] == "FAIL", probe_report
         finally:
             if role_engine is not None:
