@@ -63,7 +63,8 @@ their author, reviewer, source, or acceptance.
    it runs the same read-only catalog privilege guard as application startup.
    A deployment owner may also authorize
    `python tools/production_signing_key_probe.py --env-file PATH` to verify
-   `GetPublicKey` and `Sign` capability for each configured role key. This
+   `GetPublicKey` and `Sign` capability and distinct public keys for each
+   configured role. This
    creates normal KMS audit events; the disposable signatures are verified
    locally and discarded. Do not run it without approval for that account,
    workload identity, and review window.

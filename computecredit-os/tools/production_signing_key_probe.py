@@ -18,7 +18,7 @@ import re
 import secrets
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from cryptography.hazmat.primitives.serialization import load_der_public_key
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_der_public_key
 
 from tools.production_preflight import read_env_file
 
@@ -41,7 +41,7 @@ def _base(status: str, *, detail: str, checks: dict | None = None) -> dict:
     }
 
 
-def _validate_key(client, key_arn: str, message: bytes) -> None:
+def _validate_key(client, key_arn: str, message: bytes) -> str:
     key = client.get_public_key(KeyId=key_arn)
     if (
         key.get("KeyId") != key_arn
@@ -53,6 +53,7 @@ def _validate_key(client, key_arn: str, message: bytes) -> None:
     public_key = load_der_public_key(key["PublicKey"])
     if not isinstance(public_key, Ed25519PublicKey):
         raise ValueError("KMS public key is not Ed25519")
+    public_bytes = public_key.public_bytes(Encoding.Raw, PublicFormat.Raw)
     signed = client.sign(
         KeyId=key_arn,
         Message=message,
@@ -62,6 +63,7 @@ def _validate_key(client, key_arn: str, message: bytes) -> None:
     if signed.get("KeyId") not in (None, key_arn):
         raise ValueError("KMS signing response references a different key")
     public_key.verify(signed["Signature"], message)
+    return sha256(public_bytes).hexdigest()
 
 
 def probe(env: dict[str, str], *, client_factory=None) -> dict:
@@ -84,12 +86,15 @@ def probe(env: dict[str, str], *, client_factory=None) -> dict:
 
     clients = {}
     checks = {}
+    public_key_fingerprints = {}
     for role, (key_arn, region) in key_arns.items():
         try:
             if region not in clients:
                 clients[region] = client_factory(region)
             client = clients[region]
-            _validate_key(client, key_arn, secrets.token_bytes(32))
+            public_key_fingerprints[role] = _validate_key(
+                client, key_arn, secrets.token_bytes(32)
+            )
             checks[role.lower()] = {
                 "status": "PASS",
                 "key_reference_sha256": sha256(key_arn.encode("utf-8")).hexdigest(),
@@ -101,6 +106,15 @@ def probe(env: dict[str, str], *, client_factory=None) -> dict:
                 "key_reference_sha256": sha256(key_arn.encode("utf-8")).hexdigest(),
                 "detail": "key lookup, signing, or local signature verification failed",
             }
+    fingerprints_by_role = {}
+    for role, fingerprint in public_key_fingerprints.items():
+        fingerprints_by_role.setdefault(fingerprint, []).append(role)
+    for duplicate_roles in fingerprints_by_role.values():
+        if len(duplicate_roles) > 1:
+            for role in duplicate_roles:
+                check = checks[role.lower()]
+                check["status"] = "FAIL"
+                check["detail"] = "configured signing roles returned a duplicate public key"
     failed = any(item["status"] != "PASS" for item in checks.values())
     return _base(
         "FAIL" if failed else "PASS",
