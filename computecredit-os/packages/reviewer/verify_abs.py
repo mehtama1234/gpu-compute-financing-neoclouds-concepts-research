@@ -138,6 +138,12 @@ def cross_reconcile_cash_sources(
                                     ),
                                     None,
                                 ),
+                                "_receipt_review_count": sum(
+                                    1
+                                    for event in case.get("history", [])
+                                    if event.get("action")
+                                    == "recovery proceeds receipt reviewed"
+                                ),
                                 "_receipt_disposition_sha256": next(
                                     (
                                         (event.get("receipt_review") or {}).get(
@@ -209,6 +215,11 @@ def cross_reconcile_cash_sources(
                                     source_type, match
                                 ):
                                     status = "RECEIPT_REFERENCE_MISMATCH"
+                                elif (
+                                    source_type == "recovery_proceeds"
+                                    and match.get("_receipt_review_count") != 1
+                                ):
+                                    status = "FACILITY_RECEIPT_REVIEW_COUNT_MISMATCH"
                                 elif (
                                     source_type == "recovery_proceeds"
                                     and match.get("_receipt_disposition_sha256")

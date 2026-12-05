@@ -318,6 +318,23 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
         "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1,
     }
 
+    duplicate_review = [{"record": dict(facilities[0]["record"])}]
+    duplicate_review[0]["record"]["recovery"] = [
+        dict(facilities[0]["record"]["recovery"][0])
+    ]
+    duplicate_review[0]["record"]["recovery"][0]["history"] = [
+        dict(event) for event in facilities[0]["record"]["recovery"][0]["history"]
+    ]
+    duplicate_review[0]["record"]["recovery"][0]["history"].append(
+        dict(duplicate_review[0]["record"]["recovery"][0]["history"][0])
+    )
+    assert cross_reconcile_cash_sources(abs_record, duplicate_review)[
+        "status_counts"
+    ] == {
+        "FACILITY_RECEIPT_REVIEW_COUNT_MISMATCH": 1,
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1,
+    }
+
 
 def test_cross_reconcile_cash_sources_rejects_receipt_status_escalation():
     digest = "d" * 64
