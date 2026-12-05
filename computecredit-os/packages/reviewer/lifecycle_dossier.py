@@ -15,6 +15,7 @@ import tempfile
 import zipfile
 
 from apps.api.draws import canonical
+from packages.reviewer.verify_blind_draw_challenge import BlindDrawChallenge
 from packages.reviewer.verify import verify as verify_facility
 from packages.reviewer.verify_abs import verify_abs_package
 from packages.reviewer.verify_oracle import verify_oracle_bundle
@@ -29,6 +30,23 @@ MAX_SERVICING_SOURCES = 50
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 COMPONENT_PATH = re.compile(r"^components/(facility|abs|oracle)-[0-9]{2}\.json$")
 SOURCE_PATH = re.compile(r"^sources/servicing-([0-9a-f]{64})\.csv$")
+DECISION_REPLAY_PATH = re.compile(r"^decision-replays/blind-draw-[0-9]{2}\.zip$")
+MAX_DECISION_REPLAYS = 20
+MAX_DECISION_REPLAY_BYTES = 16 * 1024 * 1024
+DECISION_SOURCE_FIELDS = (
+    "rack",
+    "order",
+    "kind",
+    "title",
+    "issuer",
+    "issued_on",
+    "available_on",
+    "fact_date",
+    "milestone",
+    "text",
+    "synthetic",
+    "excerpt",
+)
 
 
 def _read_json(path: Path) -> tuple[bytes, dict]:
@@ -149,6 +167,176 @@ def _servicing_source_entries(digests: set[str]) -> list[dict]:
         }
         for digest in sorted(digests)
     ]
+
+
+def _decision_replay_analysis(
+    facilities: list[dict],
+    replay_paths: list[Path],
+    trust_bundle_sha256: str | None,
+) -> tuple[list[dict], list[dict], list[dict], dict[str, bytes]]:
+    if not replay_paths:
+        return [], [], [], {}
+    if not trust_bundle_sha256:
+        raise ValueError(
+            "Signed decision replays require --decision-replay-trust-bundle-sha256"
+        )
+    if len(replay_paths) > MAX_DECISION_REPLAYS:
+        raise ValueError(f"A dossier can include at most {MAX_DECISION_REPLAYS} decision replays")
+
+    facility_by_id = {}
+    for package in facilities:
+        record = package.get("record") or {}
+        facility = record.get("facility") or {}
+        facility_id = facility.get("id")
+        if isinstance(facility_id, str):
+            facility_by_id[facility_id] = record
+
+    try:
+        from packages.reviewer.blind_draw_dossier import verify_dossier as verify_draw_dossier
+
+        replay_items = []
+        for path in replay_paths:
+            raw = path.read_bytes()
+            if len(raw) > MAX_DECISION_REPLAY_BYTES:
+                raise ValueError("A signed decision replay exceeds the 16 MiB size limit")
+            verification = verify_draw_dossier(path, trust_bundle_sha256)
+            with zipfile.ZipFile(path) as archive:
+                challenge_raw = archive.read("challenge.json")
+                answer_key = json.loads(archive.read("answer-key.json").decode("utf-8"))
+            challenge = BlindDrawChallenge.model_validate(
+                json.loads(challenge_raw.decode("utf-8"))
+            )
+            if not isinstance(answer_key, dict) or not isinstance(
+                answer_key.get("preparer_response"), dict
+            ):
+                raise ValueError("Signed decision replay has no preparer decision record")
+            facility_id = challenge.facility_reference
+            if not facility_id or facility_id not in facility_by_id:
+                raise ValueError(
+                    "Every decision replay must name an exact facility ID "
+                    "included in the lifecycle dossier"
+                )
+            facility_record = facility_by_id[facility_id]
+            matching_draws = [
+                draw
+                for draw in facility_record.get("draws", [])
+                if draw.get("reference") == challenge.draw_request.reference
+            ]
+            if len(matching_draws) != 1:
+                raise ValueError(
+                    "Decision replay must identify one exact draw already recorded on the linked facility"
+                )
+            stored_draw = matching_draws[0]
+            if (
+                stored_draw.get("as_of") != challenge.draw_request.as_of.isoformat()
+                or stored_draw.get("policy") != challenge.draw_request.policy
+            ):
+                raise ValueError("Decision replay date or policy differs from the facility draw")
+            challenge_sources = [item.model_dump(mode="json") for item in challenge.sources]
+            stored_sources = [
+                {field: item.get(field) for field in DECISION_SOURCE_FIELDS}
+                for item in stored_draw.get("evidence", [])
+            ]
+            if challenge_sources != stored_sources:
+                raise ValueError(
+                    "Decision replay sources must exactly match the recorded facility draw evidence"
+                )
+            stored_racks = {
+                (item.get("rack"), item.get("order")): item
+                for item in stored_draw.get("racks", [])
+            }
+            requested_racks = {
+                (line.rack, line.order): line for line in challenge.draw_request.racks
+            }
+            if set(stored_racks) != set(requested_racks):
+                raise ValueError("Decision replay racks differ from the recorded facility draw")
+            preparer_rows = {
+                (item.get("rack"), item.get("order")): item
+                for item in answer_key["preparer_response"].get("racks", [])
+            }
+            if set(preparer_rows) != set(stored_racks):
+                raise ValueError("Signed preparer response does not cover the recorded facility draw")
+            for pair, recorded in stored_racks.items():
+                request = requested_racks[pair]
+                response = preparer_rows[pair]
+                if (
+                    request.requested_cents != recorded.get("requested_cents")
+                    or response.get("call") != recorded.get("call")
+                    or response.get("exposure_cents")
+                    != (
+                        recorded["requested_cents"]
+                        if recorded.get("call") == "FUND"
+                        else 0
+                    )
+                ):
+                    raise ValueError(
+                        "Signed preparer call or exposure differs from the recorded facility draw"
+                    )
+                expected_actions = sorted(
+                    check.get("name")
+                    for check in recorded.get("checks", [])
+                    if not check.get("passed")
+                )
+                if response.get("required_actions") != expected_actions:
+                    raise ValueError(
+                        "Signed preparer actions differ from the recorded facility draw"
+                    )
+                allowed_evidence_ids = {
+                    evidence_id
+                    for check in recorded.get("checks", [])
+                    for evidence_id in check.get("evidence_ids", [])
+                }
+                cited_evidence_ids = {
+                    stored_draw["evidence"][index].get("id")
+                    for index in response.get("cited_source_indices", [])
+                }
+                if not cited_evidence_ids.issubset(allowed_evidence_ids):
+                    raise ValueError(
+                        "Signed preparer citations differ from the recorded facility draw evidence"
+                    )
+            replay_items.append(
+                (hashlib.sha256(raw).hexdigest(), raw, path, challenge, verification)
+            )
+    except (OSError, zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Signed decision replay dossier is malformed") from exc
+
+    replay_items.sort(key=lambda item: item[0])
+    if len({item[0] for item in replay_items}) != len(replay_items):
+        raise ValueError("Duplicate signed decision replay archives are not allowed")
+    entries = []
+    reports = []
+    links = []
+    replay_bytes = {}
+    for index, (digest, raw, _, challenge, verification) in enumerate(replay_items, start=1):
+        archive_path = f"decision-replays/blind-draw-{index:02d}.zip"
+        entry = {
+            "path": archive_path,
+            "sha256": digest,
+            "facility_reference": challenge.facility_reference,
+            "challenge_reference": challenge.draw_request.reference,
+            "challenge_sha256": verification["challenge_sha256"],
+            "evidence_status": EVIDENCE_STATUS,
+        }
+        entries.append(entry)
+        replay_bytes[digest] = raw
+        links.append(
+            {
+                "kind": "facility_decision_replay",
+                "deal_id": challenge.facility_reference,
+                "challenge_reference": challenge.draw_request.reference,
+                "challenge_sha256": verification["challenge_sha256"],
+                "source_count": verification["source_count"],
+                "replay_sha256": digest,
+            }
+        )
+        reports.append(
+            {
+                "kind": "blind_draw_replay",
+                "facility_reference": challenge.facility_reference,
+                "verification": verification,
+            }
+        )
+    return entries, reports, links, replay_bytes
 
 
 def _analyze(
@@ -390,6 +578,8 @@ def create_dossier(
     output: Path,
     trusted_pubkeys: set[str] | None = None,
     trust_bundle: dict | None = None,
+    decision_replay_paths: list[Path] | None = None,
+    decision_replay_trust_bundle_sha256: str | None = None,
 ) -> dict:
     inputs = []
     for kind, paths in (
@@ -438,6 +628,26 @@ def create_dossier(
         servicing_sources,
         trust_bundle,
     )
+    decision_replay_entries, decision_replay_reports, decision_replay_links, replay_bytes = (
+        _decision_replay_analysis(
+            facilities,
+            decision_replay_paths or [],
+            decision_replay_trust_bundle_sha256,
+        )
+    )
+    if decision_replay_entries:
+        core["decision_replays"] = decision_replay_entries
+        core["links"] = sorted(
+            [*core["links"], *decision_replay_links], key=lambda item: canonical(item)
+        )
+        reports.extend(decision_replay_reports)
+    total_input_bytes = (
+        sum(len(raw) for _, raw, _ in inputs)
+        + sum(len(raw) for raw, _ in source_data.values())
+        + sum(len(raw) for raw in replay_bytes.values())
+    )
+    if total_input_bytes > MAX_DOSSIER_BYTES:
+        raise ValueError(f"Dossier inputs exceed {MAX_DOSSIER_BYTES} bytes")
 
     entries = []
     counts = {"facility": 0, "abs": 0, "oracle": 0}
@@ -470,6 +680,12 @@ def create_dossier(
                 entry["path"],
                 source_data[entry["sha256"]][0],
             )
+        for entry in decision_replay_entries:
+            _write_zip_entry(
+                archive,
+                entry["path"],
+                replay_bytes[entry["sha256"]],
+            )
     return {
         "format": FORMAT,
         "evidence_status": EVIDENCE_STATUS,
@@ -477,11 +693,20 @@ def create_dossier(
         "output": str(output),
         "component_count": len(entries),
         "servicing_source_count": len(source_entries),
+        "decision_replay_count": len(decision_replay_entries),
+        "decision_replay_trust": (
+            "PINNED_KEY_REFERENCE_ONLY" if decision_replay_entries else "NOT_INCLUDED"
+        ),
         "servicing_sources": source_entries,
         "components": entries,
         "verification": reports,
         "scope": (
             "UNSIGNED_ENVELOPE; COMPONENT_SOURCE_AUTHORITY_AND_INSTITUTIONAL_USE_NOT_ESTABLISHED"
+            + (
+                "; SIGNED_SYNTHETIC_DRAW_REPLAY_LINKED_TO_FACILITY_EVIDENCE"
+                if decision_replay_entries
+                else ""
+            )
         ),
     }
 
@@ -497,6 +722,7 @@ def verify_dossier(
     path: Path,
     trusted_pubkeys: set[str] | None = None,
     trust_bundle: dict | None = None,
+    decision_replay_trust_bundle_sha256: str | None = None,
 ) -> dict:
     with zipfile.ZipFile(path) as archive:
         infos = archive.infolist()
@@ -504,7 +730,7 @@ def verify_dossier(
         if len(names) != len(set(names)):
             raise ValueError("Dossier contains duplicate archive paths")
         if (
-            len(infos) > MAX_COMPONENTS + MAX_SERVICING_SOURCES + 1
+            len(infos) > MAX_COMPONENTS + MAX_SERVICING_SOURCES + MAX_DECISION_REPLAYS + 1
             or sum(info.file_size for info in infos) > MAX_DOSSIER_BYTES
         ):
             raise ValueError("Dossier exceeds component count or size limits")
@@ -528,6 +754,7 @@ def verify_dossier(
             raise ValueError("Dossier manifest digest differs")
         components = manifest.get("components")
         servicing_source_entries = manifest.get("servicing_sources")
+        decision_replay_entries = manifest.get("decision_replays", [])
         if (
             not isinstance(components, list)
             or not components
@@ -540,21 +767,39 @@ def verify_dossier(
             or len(servicing_source_entries) > MAX_SERVICING_SOURCES
         ):
             raise ValueError("Dossier servicing source list is invalid")
+        if (
+            not isinstance(decision_replay_entries, list)
+            or len(decision_replay_entries) > MAX_DECISION_REPLAYS
+        ):
+            raise ValueError("Dossier decision replay list is invalid")
         if any(not isinstance(item, dict) for item in components):
             raise ValueError("Dossier component list contains an invalid entry")
         if any(not isinstance(item, dict) for item in servicing_source_entries):
             raise ValueError("Dossier servicing source list contains an invalid entry")
+        if any(not isinstance(item, dict) for item in decision_replay_entries):
+            raise ValueError("Dossier decision replay list contains an invalid entry")
         component_paths = [item.get("path") for item in components]
         if any(not isinstance(name, str) for name in component_paths):
             raise ValueError("Dossier component path is invalid")
         servicing_source_paths = [item.get("path") for item in servicing_source_entries]
         if any(not isinstance(name, str) for name in servicing_source_paths):
             raise ValueError("Dossier servicing source path is invalid")
-        expected_paths = {"manifest.json", *component_paths, *servicing_source_paths}
+        decision_replay_paths = [item.get("path") for item in decision_replay_entries]
+        if any(not isinstance(name, str) for name in decision_replay_paths):
+            raise ValueError("Dossier decision replay path is invalid")
+        expected_paths = {
+            "manifest.json",
+            *component_paths,
+            *servicing_source_paths,
+            *decision_replay_paths,
+        }
         if (
             len(component_paths) != len(set(component_paths))
             or len(servicing_source_paths) != len(set(servicing_source_paths))
+            or len(decision_replay_paths) != len(set(decision_replay_paths))
             or set(component_paths) & set(servicing_source_paths)
+            or set(component_paths) & set(decision_replay_paths)
+            or set(servicing_source_paths) & set(decision_replay_paths)
             or set(names) != expected_paths
         ):
             raise ValueError("Dossier archive entries differ from its manifest")
@@ -632,6 +877,51 @@ def verify_dossier(
                 source_paths,
                 trust_bundle,
             )
+            stored_replay_paths = []
+            for index, item in enumerate(decision_replay_entries, start=1):
+                replay_path = item.get("path")
+                replay_digest = item.get("sha256")
+                if (
+                    not isinstance(replay_path, str)
+                    or not DECISION_REPLAY_PATH.fullmatch(replay_path)
+                    or item.get("evidence_status") != EVIDENCE_STATUS
+                    or not isinstance(replay_digest, str)
+                    or not SHA256.fullmatch(replay_digest)
+                ):
+                    raise ValueError("Dossier decision replay entry is invalid")
+                info = archive.getinfo(replay_path)
+                if info.file_size > MAX_DECISION_REPLAY_BYTES:
+                    raise ValueError("Dossier decision replay exceeds the size limit")
+                replay_raw = archive.read(replay_path)
+                if hashlib.sha256(replay_raw).hexdigest() != replay_digest:
+                    raise ValueError(
+                        f"Dossier decision replay digest differs: {replay_path}"
+                    )
+                replay_file = temp_root / f"decision-replay-{index:02d}.zip"
+                replay_file.write_bytes(replay_raw)
+                stored_replay_paths.append(replay_file)
+
+            if stored_replay_paths:
+                (
+                    replay_entries,
+                    replay_reports,
+                    replay_links,
+                    _,
+                ) = _decision_replay_analysis(
+                    values["facility"],
+                    stored_replay_paths,
+                    decision_replay_trust_bundle_sha256,
+                )
+                if replay_entries != decision_replay_entries:
+                    raise ValueError(
+                        "Dossier decision replay manifest differs from verified archives"
+                    )
+                rebuilt["decision_replays"] = replay_entries
+                rebuilt["links"] = sorted(
+                    [*rebuilt["links"], *replay_links],
+                    key=lambda item: canonical(item),
+                )
+                reports.extend(replay_reports)
 
         if _servicing_source_entries(set(source_paths)) != servicing_source_entries:
             raise ValueError(
@@ -652,6 +942,12 @@ def verify_dossier(
             "dossier_sha256": digest,
             "component_count": len(components),
             "servicing_source_count": len(servicing_source_entries),
+            "decision_replay_count": len(decision_replay_entries),
+            "decision_replay_trust": (
+                "PINNED_KEY_REFERENCE_ONLY"
+                if decision_replay_entries
+                else "NOT_INCLUDED"
+            ),
             "servicing_sources": servicing_source_entries,
             "components": components,
             "verification": reports,
@@ -667,6 +963,11 @@ def verify_dossier(
             "scope": (
                 "COMPONENTS_AND_SERVICING_SOURCE_SNAPSHOTS_REPLAYED; "
                 "NOT_INSTITUTIONAL_EVIDENCE"
+                + (
+                    "; SIGNED_SYNTHETIC_DRAW_REPLAY_LINKED_TO_FACILITY_EVIDENCE"
+                    if decision_replay_entries
+                    else ""
+                )
             ),
         }
 
@@ -691,11 +992,14 @@ def main() -> None:
     create.add_argument("--trusted-public-keys", type=Path)
     create.add_argument("--trust-bundle", type=Path)
     create.add_argument("--trust-bundle-sha256")
+    create.add_argument("--decision-replay", action="append", type=Path)
+    create.add_argument("--decision-replay-trust-bundle-sha256")
     verify = subparsers.add_parser("verify", help="verify a lifecycle dossier offline")
     verify.add_argument("dossier", type=Path)
     verify.add_argument("--trusted-public-keys", type=Path)
     verify.add_argument("--trust-bundle", type=Path)
     verify.add_argument("--trust-bundle-sha256")
+    verify.add_argument("--decision-replay-trust-bundle-sha256")
     args = parser.parse_args()
     keys = _trusted_keys(args.trusted_public_keys)
     if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
@@ -717,9 +1021,16 @@ def main() -> None:
             args.output,
             keys,
             trust_bundle,
+            args.decision_replay,
+            args.decision_replay_trust_bundle_sha256,
         )
     else:
-        result = verify_dossier(args.dossier, keys, trust_bundle)
+        result = verify_dossier(
+            args.dossier,
+            keys,
+            trust_bundle,
+            args.decision_replay_trust_bundle_sha256,
+        )
     if trust_digest:
         result["trust_bundle_sha256"] = trust_digest
         result["signer_trust"] = "PINNED_TRUST_BUNDLE_CHECKED"

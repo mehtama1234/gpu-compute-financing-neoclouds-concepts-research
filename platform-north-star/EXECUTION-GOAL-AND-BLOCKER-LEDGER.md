@@ -19,14 +19,14 @@ This is the finish line. Repository milestones, synthetic journeys, passing CI, 
 ## Repository progress that is already available
 
 - The platform links underwriting, draw authorization, servicing, reconciliation, covenant response, recovery, ABS cashflow, and oracle workflows in synthetic tests and exports.
-- The Stage 0 lifecycle dossier verifies frozen servicing source snapshots and row mappings, component links, and tamper rejection. Its limits are explicit: hashes and signatures do not prove source authority, settled cash, human identity, or institutional use.
-- The independent draw replay now has signed response support, a role/reference-bound Ed25519 trust bundle pinned by digest, and a portable dossier that checks source-record digests and reruns comparison offline. This is still synthetic engineering evidence.
+- The Stage 0 lifecycle dossier verifies frozen servicing source snapshots and row mappings, component links, and tamper rejection. It can now embed a signed draw replay only when the exact facility ID, saved draw reference/date/policy, rack requests, preparer calls/exposure/actions/citations, and source excerpts match the included facility file. The verifier checks the separately pinned replay trust bundle and replays the comparison. Its limits remain explicit: hashes and signatures do not prove source authority, settled cash, human identity, reviewer independence, or institutional use.
+- The independent draw replay has signed response support, a role/reference-bound Ed25519 trust bundle pinned by digest, and a portable dossier that checks source-record digests and reruns comparison offline. The full lifecycle archive can embed this replay and match it to the exact saved draw in a facility file before carrying its links through servicing, recovery, ABS, and oracle components. The linked journey passes 234 local tests (9 PostgreSQL-only skips); full CI for this increment remains pending. This is still synthetic engineering evidence.
 - Commits `fc88852` and `4a459e9` are on `feat/institutional-workflow-verification`. Full CI run `47474236136` passed on `4a459e9`; local Python suite passed 233 tests with 9 PostgreSQL-only skips.
 - Operator materials are in `STAGE0-INDEPENDENT-REVIEW-PACKET.md`, `LENDER-PILOT-AND-RECOVERY-TABLETOP.md`, and `PRODUCTION-ACCESS-AND-SIGNING-CONTROLS.md`.
 
 ## Work that continues without partner access
 
-1. Unify the signed independent draw replay with the full synthetic lifecycle dossier so the same challenge, facility, servicing, recovery, ABS, and oracle lineage can be independently reproduced in one portable record.
+1. Have an independent operator reproduce the now-linked draw-to-servicing/recovery/ABS/oracle dossier from a clean checkout, including the signed replay, trust pin, source checks, and tamper cases; keep the reviewer record outside the source checkout unless publication is authorized.
 2. Keep closing repository-side cash and evidence semantics: preserve source snapshots, row-level mappings, statement exceptions, receipt status, and integer-cent postings through offline replay; make unsupported or mismatched cash unable to appear as verified settlement.
 3. Turn the institution-specific production review into runnable deployment checks and a concrete evidence packet, while preserving the boundary between code tests and institutional acceptance.
 4. Maintain clean-checkout commands and full SQLite/PostgreSQL/web CI for each meaningful increment. Record results here only after the workflow actually passes.

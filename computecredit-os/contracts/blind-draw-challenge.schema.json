@@ -10,6 +10,7 @@
     "format": { "const": "computecredit-blind-draw-challenge/1" },
     "evidence_classification": { "const": "SYNTHETIC_SCENARIO" },
     "scenario_label": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "facility_reference": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Optional exact deal ID used to link a signed replay challenge to an included facility lifecycle record." },
     "draw_request": {
       "type": "object",
       "additionalProperties": false,

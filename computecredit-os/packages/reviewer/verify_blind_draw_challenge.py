@@ -32,6 +32,7 @@ class BlindDrawChallenge(RequestModel):
     format: Literal["computecredit-blind-draw-challenge/1"]
     evidence_classification: Literal["SYNTHETIC_SCENARIO"]
     scenario_label: str = Field(min_length=1, max_length=160)
+    facility_reference: str | None = Field(default=None, min_length=1, max_length=160)
     draw_request: ChallengeRequest
     sources: list[EvidenceInput] = Field(min_length=1, max_length=500)
 
@@ -62,6 +63,7 @@ def validate(path: Path) -> dict:
         "format": FORMAT,
         "evidence_classification": challenge.evidence_classification,
         "challenge_sha256": hashlib.sha256(raw).hexdigest(),
+        "facility_reference": challenge.facility_reference,
         "rack_count": len(challenge.draw_request.racks),
         "source_count": len(challenge.sources),
         "outcome_fields_present": False,

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import zlib
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 from packages.reviewer.blind_draw_review import (
@@ -74,6 +75,7 @@ def create_dossier(
         "format": FORMAT,
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "facility_reference": challenge.get("facility_reference"),
         "policy": challenge["draw_request"]["policy"],
         "challenge_sha256": _digest(components["challenge.json"]),
         "source_record_sha256": source_digests,
@@ -103,6 +105,8 @@ def create_dossier(
 
 
 def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
+    if archive_path.stat().st_size > MAX_ARCHIVE_BYTES:
+        raise ValueError("Replay dossier exceeds the 16 MiB size limit")
     archive_bytes = archive_path.read_bytes()
     if len(archive_bytes) > MAX_ARCHIVE_BYTES:
         raise ValueError("Replay dossier exceeds the 16 MiB size limit")
@@ -118,7 +122,14 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
             if sum(item.file_size for item in infos) > MAX_ARCHIVE_BYTES:
                 raise ValueError("Replay dossier uncompressed size exceeds the limit")
             members = {item.filename: archive.read(item) for item in infos}
-    except (OSError, EOFError, BadZipFile) as exc:
+    except (
+        OSError,
+        EOFError,
+        BadZipFile,
+        RuntimeError,
+        NotImplementedError,
+        zlib.error,
+    ) as exc:
         raise ValueError("Replay dossier is not a readable ZIP archive") from exc
     try:
         manifest = json.loads(members["manifest.json"].decode("utf-8"))
@@ -128,9 +139,13 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
         raise ValueError("Unsupported blind-draw replay dossier format")
     if manifest.get("evidence_classification") != "SYNTHETIC_SCENARIO":
         raise ValueError("Replay dossier must remain explicitly synthetic")
-    if set(manifest) != {
+    manifest_fields = {
         "format", "evidence_classification", "created_at", "policy",
         "challenge_sha256", "source_record_sha256", "components_sha256", "scope",
+    }
+    if set(manifest) not in {
+        frozenset(manifest_fields),
+        frozenset(manifest_fields | {"facility_reference"}),
     }:
         raise ValueError("Replay dossier manifest has missing or unsupported fields")
     digests = manifest["components_sha256"]
@@ -155,6 +170,8 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
         raise ValueError("Replay dossier challenge and answer key must be JSON objects")
     if challenge.get("draw_request", {}).get("policy") != manifest["policy"]:
         raise ValueError("Replay dossier policy does not match the challenge")
+    if challenge.get("facility_reference") != manifest["facility_reference"]:
+        raise ValueError("Replay dossier facility reference does not match the challenge")
     actual_sources = [
         hashlib.sha256(_canonical_json(source)).hexdigest()
         for source in challenge.get("sources", [])
@@ -195,6 +212,8 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
         "signatures_verified": True,
         "trusted_key_attribution": "PINNED_KEY_REFERENCE_ONLY",
         "reviewer_independence": "NOT_ESTABLISHED",
+        "reviewer_matches_preparer": recorded["matches"],
+        "difference_count": len(recorded["differences"]),
         "institutional_evidence": False,
     }
 
