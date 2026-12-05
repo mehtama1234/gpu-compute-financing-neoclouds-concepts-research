@@ -1130,6 +1130,63 @@ def test_production_api_fails_closed_when_access_attempt_cannot_be_recorded(
     assert dispatched is False
 
 
+def test_production_api_does_not_acknowledge_success_without_durable_outcome(
+    monkeypatch,
+):
+    from apps.api.security import access as access_module
+
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(private_key, _claims("analyst"))
+    dispatched = False
+
+    class AuditTransaction:
+        def __init__(self, fail):
+            self.fail = fail
+
+        async def __aenter__(self):
+            if self.fail:
+                raise RuntimeError("audit database unavailable")
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        def add(self, _record):
+            pass
+
+    class AuditSession:
+        calls = 0
+
+        @classmethod
+        def begin(cls):
+            cls.calls += 1
+            return AuditTransaction(fail=cls.calls == 2)
+
+    monkeypatch.setattr(access_module, "Session", AuditSession)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.get("/api/v1/deals")
+    def deals():
+        nonlocal dispatched
+        dispatched = True
+        return {"result": "completed"}
+
+    with TestClient(app) as test_client:
+        response = test_client.get(
+            "/api/v1/deals",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+
+    assert dispatched is True
+    assert response.status_code == 503
+    assert response.headers["x-request-id"]
+    assert response.json() == {
+        "detail": "Access audit outcome could not be recorded; request result is indeterminate. Check operation state before retrying.",
+        "request_id": response.headers["x-request-id"],
+    }
+
+
 @pytest.mark.parametrize(
     "overrides",
     [

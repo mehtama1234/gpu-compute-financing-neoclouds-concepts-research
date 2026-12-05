@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import tempfile
 from uuid import uuid4
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
@@ -25,6 +26,8 @@ _ABS_READ = _OFFICER_OR_SETTLEMENT | _COSIGNER
 _FACILITY_FILE_READ = _CREDIT_READ | _COSIGNER
 _ADMIN = frozenset({"admin"})
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_AUDIT_RESPONSE_SPOOL_THRESHOLD = 1024 * 1024
+_AUDIT_RESPONSE_MAX_BYTES = 64 * 1024 * 1024
 
 # Every POST route must be assigned deliberately. New writes are denied until
 # their role is added here and covered by the route-inventory test.
@@ -840,9 +843,47 @@ class WorkspaceAccess:
         response_status = None
         socket_close_code = None
         outcome_decision = None
+        outcome_persist_attempted = False
+        outcome_persist_failed = False
+        response_messages = []
+        response_bytes = 0
+        response_too_large = False
+        response_buffer = tempfile.SpooledTemporaryFile(
+            max_size=_AUDIT_RESPONSE_SPOOL_THRESHOLD, mode="w+b"
+        )
+
+        async def persist_outcome() -> bool:
+            nonlocal outcome_persist_attempted, outcome_persist_failed
+            if outcome_persist_attempted:
+                return not outcome_persist_failed
+            outcome_persist_attempted = True
+            try:
+                async with Session.begin() as session:
+                    session.add(
+                        AccessAuditEvent(
+                            request_id=request_id,
+                            principal=actor,
+                            workspace_id=workspace_id or None,
+                            method=(scope.get("method") or "WEBSOCKET")[:16],
+                            resource=_resource_template(scope["path"], scope),
+                            decision=outcome_decision,
+                            response_status=response_status,
+                            socket_close_code=socket_close_code,
+                            policy_version="workspace-access/1",
+                        )
+                    )
+                return True
+            except Exception:
+                outcome_persist_failed = True
+                _logger.exception(
+                    "workspace access audit persistence failed request_id=%s",
+                    request_id,
+                )
+                return False
 
         async def audited_send(message):
             nonlocal response_status, socket_close_code, outcome_decision
+            nonlocal response_bytes, response_too_large
             if message["type"] == "http.response.start":
                 response_status = message["status"]
                 if response_status in {401, 403, 404}:
@@ -852,8 +893,28 @@ class WorkspaceAccess:
                     *message.get("headers", []),
                     (b"x-request-id", request_id.encode("ascii")),
                 ]
+                response_messages.append(("message", message))
+                return
             elif message["type"] == "websocket.close":
                 socket_close_code = message.get("code", 1000)
+                if not await persist_outcome():
+                    socket_close_code = 1013
+                    message = {**message, "code": socket_close_code}
+            elif message["type"] == "http.response.body":
+                body = message.get("body", b"")
+                if response_bytes + len(body) > _AUDIT_RESPONSE_MAX_BYTES:
+                    response_too_large = True
+                    return
+                offset = response_buffer.tell()
+                response_buffer.write(body)
+                response_bytes += len(body)
+                response_messages.append(
+                    ("body", offset, len(body), message.get("more_body", False))
+                )
+                return
+            elif message["type"].startswith("http.response."):
+                response_messages.append(("message", message))
+                return
             await send(message)
 
         decision = "ALLOW" if status == 200 else "DENY"
@@ -893,7 +954,9 @@ class WorkspaceAccess:
                 else:
                     await JSONResponse(
                         {
-                            "detail": "Workspace access required"
+                            "detail": "Workspace access audit unavailable"
+                            if audit_failed
+                            else "Workspace access required"
                             if status == 401
                             else "Role cannot perform this operation"
                         },
@@ -901,24 +964,62 @@ class WorkspaceAccess:
                     )(scope, receive, audited_send)
             else:
                 await self.app(scope, receive, audited_send)
-        finally:
-            try:
-                async with Session.begin() as session:
-                    session.add(
-                        AccessAuditEvent(
-                            request_id=request_id,
-                            principal=actor,
-                            workspace_id=workspace_id or None,
-                            method=(scope.get("method") or "WEBSOCKET")[:16],
-                            resource=_resource_template(scope["path"], scope),
-                            decision=outcome_decision,
-                            response_status=response_status,
-                            socket_close_code=socket_close_code,
-                            policy_version="workspace-access/1",
-                        )
+            if not is_socket and response_status is not None:
+                if response_too_large:
+                    response_status = 503
+                    body = (
+                        b'{"detail":"Response exceeds the access-audit buffering limit; '
+                        b'request result is indeterminate. Check operation state before retrying.",'
+                        b'"request_id":"' + request_id.encode("ascii") + b'"}'
                     )
-            except Exception:
-                _logger.exception(
-                    "workspace access audit persistence failed request_id=%s",
-                    request_id,
-                )
+                    response_messages = []
+                    response_buffer.seek(0)
+                    if not await persist_outcome():
+                        body = (
+                            b'{"detail":"Access audit outcome could not be recorded; '
+                            b'request result is indeterminate. Check operation state before retrying.",'
+                            b'"request_id":"' + request_id.encode("ascii") + b'"}'
+                        )
+                elif not await persist_outcome():
+                    response_status = 503
+                    body = (
+                        b'{"detail":"Access audit outcome could not be recorded; '
+                        b'request result is indeterminate. Check operation state before retrying.",'
+                        b'"request_id":"' + request_id.encode("ascii") + b'"}'
+                    )
+                    response_messages = []
+                else:
+                    body = None
+                if body is not None:
+                    await send(
+                        {
+                            "type": "http.response.start",
+                            "status": 503,
+                            "headers": [
+                                (b"content-type", b"application/json"),
+                                (b"content-length", str(len(body)).encode("ascii")),
+                                (b"x-request-id", request_id.encode("ascii")),
+                            ],
+                        }
+                    )
+                    await send(
+                        {"type": "http.response.body", "body": body, "more_body": False}
+                    )
+                else:
+                    for item in response_messages:
+                        if item[0] == "message":
+                            await send(item[1])
+                        else:
+                            _, offset, length, more_body = item
+                            response_buffer.seek(offset)
+                            await send(
+                                {
+                                    "type": "http.response.body",
+                                    "body": response_buffer.read(length),
+                                    "more_body": more_body,
+                                }
+                            )
+        finally:
+            if not outcome_persist_attempted:
+                await persist_outcome()
+            response_buffer.close()
