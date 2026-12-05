@@ -490,7 +490,7 @@ async def record_independent_review(
     submitted = {item.rack: item.model_dump() for item in body.racks}
     if set(expected) != set(submitted):
         raise HTTPException(422, "Submit exactly one call for every rack in the frozen packet")
-    frozen_sources = list(
+    frozen_source_rows = list(
         await s.scalars(
             select(DrawEvidence).where(
                 DrawEvidence.deal_id == deal_id,
@@ -498,6 +498,12 @@ async def record_independent_review(
             )
         )
     )
+    frozen_sources_by_id = {item.id: item for item in frozen_source_rows}
+    if set(frozen_sources_by_id) != set(row.data["evidence_ids"]):
+        raise HTTPException(409, "Frozen evidence set is incomplete")
+    frozen_sources = [
+        frozen_sources_by_id[evidence_id] for evidence_id in row.data["evidence_ids"]
+    ]
     packet_viewed_at = None
     review_packet_sha256 = None
     if production_workspace:
@@ -514,6 +520,7 @@ async def record_independent_review(
                 AccessAuditResourceLink.resource_type == "draw_replay_packet",
                 AccessAuditResourceLink.resource_id
                 == f"{review_id}:{review_packet_sha256}",
+                AccessAuditResourceLink.occurred_at >= replay_session.started_at,
             )
             .order_by(AccessAuditResourceLink.occurred_at, AccessAuditResourceLink.request_id)
         )
