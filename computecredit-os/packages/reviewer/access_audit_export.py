@@ -1,0 +1,238 @@
+"""Validate the structure and completeness of saved access-audit export pages.
+
+This checks pagination continuity and cross-record consistency. It cannot
+authenticate the API origin or prove that records were not omitted before
+capture; retain authenticated source and collection evidence separately.
+"""
+
+import argparse
+from datetime import datetime
+import json
+from pathlib import Path
+import sys
+
+
+def _timestamp(value, field):
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be an ISO timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{field} must be an ISO timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{field} must include a timezone")
+    return parsed
+
+
+def _cursor(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != {"before", "before_request_id"}:
+        raise ValueError("cursor must contain before and before_request_id")
+    request_id = value["before_request_id"]
+    if not isinstance(request_id, str) or not request_id:
+        raise ValueError("cursor request ID is invalid")
+    return (_timestamp(value["before"], "cursor timestamp"), request_id)
+
+
+def verify_pages(pages, *, expected_workspace_id=None):
+    errors = []
+    if not isinstance(pages, list) or not pages:
+        return {
+            "format": "computecredit-access-audit-export-verification/1",
+            "status": "INVALID",
+            "errors": ["export must contain at least one page"],
+            "page_count": 0,
+            "record_count": 0,
+            "incomplete_outcome_count": 0,
+            "workspace_id": None,
+            "source_authenticity": "NOT_ESTABLISHED",
+            "institutional_acceptance": False,
+        }
+
+    request_ids = set()
+    workspace_id = expected_workspace_id
+    incomplete_outcomes = 0
+    expected_cursor = None
+    ended = False
+    for page_number, page in enumerate(pages, start=1):
+        prefix = f"page {page_number}"
+        if ended:
+            errors.append(f"{prefix} appears after the terminal page")
+        if not isinstance(page, dict) or not isinstance(page.get("records"), list):
+            errors.append(f"{prefix} must contain a records array")
+            continue
+        if "cursor" not in page or "next_cursor" not in page:
+            errors.append(f"{prefix} must include cursor and next_cursor fields")
+            continue
+        try:
+            current_cursor = _cursor(page.get("cursor"))
+            next_cursor = _cursor(page.get("next_cursor"))
+        except ValueError as exc:
+            errors.append(f"{prefix}: {exc}")
+            continue
+        if current_cursor != expected_cursor:
+            errors.append(f"{prefix} cursor does not continue the previous page")
+        records = page["records"]
+        if len(records) > 200:
+            errors.append(f"{prefix} exceeds the maximum page size")
+        previous_key = None
+        page_keys = []
+        for record_number, record in enumerate(records, start=1):
+            record_prefix = f"{prefix} record {record_number}"
+            if not isinstance(record, dict):
+                errors.append(f"{record_prefix} must be an object")
+                continue
+            request_id = record.get("request_id")
+            if not isinstance(request_id, str) or not request_id:
+                errors.append(f"{record_prefix} has an invalid request ID")
+                continue
+            if request_id in request_ids:
+                errors.append(f"{record_prefix} duplicates a request ID")
+            request_ids.add(request_id)
+            try:
+                attempted = _timestamp(record.get("attempted_at"), "attempted_at")
+                record_key = (attempted, request_id)
+            except ValueError as exc:
+                errors.append(f"{record_prefix}: {exc}")
+                continue
+            if previous_key is not None and not previous_key > record_key:
+                errors.append(f"{prefix} records are not strictly ordered newest first")
+            if current_cursor is not None and not record_key < current_cursor:
+                errors.append(f"{record_prefix} is not older than its requested cursor")
+            previous_key = record_key
+            page_keys.append(record_key)
+
+            row_workspace = record.get("workspace_id")
+            if not isinstance(row_workspace, str) or not row_workspace:
+                errors.append(f"{record_prefix} has no workspace reference")
+            elif workspace_id is None:
+                workspace_id = row_workspace
+            elif row_workspace != workspace_id:
+                errors.append(f"{record_prefix} belongs to a different workspace")
+            if record.get("decision") not in {"ALLOW", "DENY"}:
+                errors.append(f"{record_prefix} has an invalid attempt decision")
+
+            response_status = record.get("response_status")
+            socket_close_code = record.get("socket_close_code")
+            completed_value = record.get("completed_at")
+            outcome_decision = record.get("outcome_decision")
+            if (
+                response_status is None
+                and socket_close_code is None
+                and completed_value is None
+                and outcome_decision is None
+            ):
+                incomplete_outcomes += 1
+            elif completed_value is None or outcome_decision not in {"ALLOW", "DENY"}:
+                errors.append(f"{record_prefix} has a partial outcome event")
+            else:
+                is_http_outcome = (
+                    isinstance(response_status, int)
+                    and not isinstance(response_status, bool)
+                    and 100 <= response_status <= 599
+                    and socket_close_code is None
+                )
+                is_websocket_outcome = (
+                    response_status is None
+                    and isinstance(socket_close_code, int)
+                    and not isinstance(socket_close_code, bool)
+                    and socket_close_code > 0
+                )
+                if not (is_http_outcome or is_websocket_outcome):
+                    errors.append(f"{record_prefix} has an invalid HTTP/WebSocket outcome")
+                try:
+                    completed = _timestamp(completed_value, "completed_at")
+                    if completed < attempted:
+                        errors.append(f"{record_prefix} outcome predates its attempt")
+                except ValueError as exc:
+                    errors.append(f"{record_prefix}: {exc}")
+
+            links = record.get("resource_links")
+            if not isinstance(links, list):
+                errors.append(f"{record_prefix} resource_links must be an array")
+                continue
+            link_keys = set()
+            for link in links:
+                if not isinstance(link, dict):
+                    errors.append(f"{record_prefix} contains an invalid resource link")
+                    continue
+                key = (link.get("action"), link.get("resource_type"), link.get("resource_id"))
+                if not all(isinstance(value, str) and value for value in key):
+                    errors.append(f"{record_prefix} contains an incomplete resource link")
+                if key in link_keys:
+                    errors.append(f"{record_prefix} contains a duplicate resource link")
+                link_keys.add(key)
+                if link.get("workspace_id") != row_workspace:
+                    errors.append(f"{record_prefix} resource link workspace differs")
+                if link.get("principal") != record.get("principal"):
+                    errors.append(f"{record_prefix} resource link principal differs")
+                try:
+                    linked_at = _timestamp(link.get("occurred_at"), "resource link occurred_at")
+                    if linked_at < attempted:
+                        errors.append(f"{record_prefix} resource link predates its attempt")
+                    if completed_value is not None and linked_at > _timestamp(completed_value, "completed_at"):
+                        errors.append(f"{record_prefix} resource link follows its outcome")
+                except ValueError as exc:
+                    errors.append(f"{record_prefix}: {exc}")
+
+        if next_cursor is not None:
+            if not page_keys:
+                errors.append(f"{prefix} has a continuation cursor but no records")
+            elif next_cursor != page_keys[-1]:
+                errors.append(f"{prefix} continuation cursor does not match its last record")
+            expected_cursor = next_cursor
+        else:
+            expected_cursor = None
+            ended = True
+
+    if not ended:
+        errors.append("export ends before the terminal page")
+    complete = ended and not errors
+    if not complete:
+        status = "INVALID"
+    elif incomplete_outcomes:
+        status = "STRUCTURE_VALID_WITH_OPEN_OUTCOMES"
+    else:
+        status = "STRUCTURE_VALID"
+    return {
+        "format": "computecredit-access-audit-export-verification/1",
+        "status": status,
+        "page_count": len(pages),
+        "record_count": len(request_ids),
+        "incomplete_outcome_count": incomplete_outcomes,
+        "outcome_coverage": "COMPLETE" if incomplete_outcomes == 0 else "INCOMPLETE",
+        "workspace_id": workspace_id,
+        "errors": errors,
+        "source_authenticity": "NOT_ESTABLISHED",
+        "export_omission_detection": "NOT_ESTABLISHED",
+        "institutional_acceptance": False,
+        "scope": "PAGINATION_AND_CROSS_RECORD_STRUCTURE_ONLY; DOES_NOT_AUTHENTICATE_SOURCE_OR_PROVE_NO_OMISSION",
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pages", type=Path, help="JSON object with a pages array captured from the audit endpoint")
+    parser.add_argument("--workspace-id", help="expected configured workspace reference")
+    args = parser.parse_args(argv)
+    try:
+        document = json.loads(args.pages.read_text(encoding="utf-8"))
+        if not isinstance(document, dict) or set(document) != {"pages"}:
+            raise ValueError("input must be a JSON object containing only a pages array")
+        report = verify_pages(document["pages"], expected_workspace_id=args.workspace_id)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        report = {
+            "format": "computecredit-access-audit-export-verification/1",
+            "status": "INVALID",
+            "errors": [str(exc)],
+            "record_count": 0,
+            "source_authenticity": "NOT_ESTABLISHED",
+            "institutional_acceptance": False,
+        }
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if report["status"] == "STRUCTURE_VALID" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

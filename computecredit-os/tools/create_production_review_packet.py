@@ -34,8 +34,8 @@ CHECKLIST = (
 PACKET_README = """# ComputeCredit production control review packet
 
 This packet contains a repository-generated static configuration report and a
-digest-pinned API access policy inventory, plus the repository's backup/restore
-and incident/retention/deletion procedures. It contains no database URLs, keys,
+digest-pinned API access policy inventory, plus the repository's backup/restore,
+audit-export review, and incident/retention/deletion procedures. It contains no database URLs, keys,
 tokens, partner records, or confidential evidence.
 
 ## Review boundaries
@@ -53,6 +53,9 @@ their author, reviewer, source, or acceptance.
    intended deployment design. Use `backup-restore-drill.md` and
    `incident-retention-deletion-playbook.md` to prepare the corresponding
    institution-specific control reviews and exercises.
+   `access-audit-export-review.md` explains how to capture contiguous pages
+   and run the offline audit structure verifier; the result does not authenticate
+   the source or prove that the export omitted nothing.
    Separately, an authorized operator can run
    `python tools/production_database_role_probe.py --env-file PATH` from the
    application checkout against the deployment's runtime database URL. Retain
@@ -185,6 +188,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         / "platform-north-star"
         / "INCIDENT-RETENTION-DELETION-PLAYBOOK.md"
     ).read_bytes()
+    access_audit_review_raw = (
+        REPOSITORY_ROOT / "platform-north-star" / "ACCESS-AUDIT-EXPORT-REVIEW.md"
+    ).read_bytes()
     files = {
         "preflight.json": preflight_raw,
         "api-access-policy-inventory.json": inventory_raw,
@@ -193,6 +199,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "README.md": readme_raw,
         "backup-restore-drill.md": backup_restore_raw,
         "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
+        "access-audit-export-review.md": access_audit_review_raw,
     }
     manifest = {
         "format": "computecredit-production-review-packet-manifest/1",

@@ -1,0 +1,41 @@
+# Access-audit export review
+
+## Purpose and boundary
+
+The production API exposes a workspace-admin-only, paginated access-audit export at `GET /api/v1/security/access-audit`. Each page includes its input `cursor`, `records`, and `next_cursor`. Records join an access attempt to its response outcome when present and carry request-to-resource links from business transactions.
+
+This offline verifier checks the captured page sequence and record structure. It can detect a missing continuation page, a disconnected/reordered cursor, duplicate request IDs, workspace mixing, malformed or partial outcomes, chronology errors, and request/resource attribution mismatches. It cannot authenticate the endpoint or operator, prove the API returned every database row, detect deletion before export, establish an independently controlled collection time, or validate the truth of a business event. Keep those source and custody questions in the institution-controlled review record.
+
+Do not put real exported audit pages in this repository or CI. Retain them only in the institution's approved restricted evidence store.
+
+## Capture and verify
+
+1. Use the institution-approved identity and API client to request the first page with the intended `limit` (maximum 200) and no cursor. Record the deployment/workspace reference, collector, collection time, approved query window, API version, and evidence-store reference outside this repository.
+2. Save each returned page in order in a JSON object shaped as `{"pages": [PAGE_1, PAGE_2]}`. When a page has a non-null `next_cursor`, use both `before` and `before_request_id` from that object to request the next page. Confirm that the next response's `cursor` exactly corresponds to the prior page's `next_cursor`. Continue until `next_cursor` is null. Do not silently drop failed, repeated, or empty requests; preserve the issue in the review record.
+3. In a clean checkout, run:
+
+   ```sh
+   python -m packages.reviewer.access_audit_export /protected/access-audit-export.json \
+     --workspace-id EXPECTED_WORKSPACE_REFERENCE \
+     > /protected/access-audit-review.json
+   ```
+
+   A zero exit status means the supplied page structure is contiguous and complete according to its cursor chain, all included requests have outcomes, and cross-record checks passed. `STRUCTURE_VALID_WITH_OPEN_OUTCOMES` is a finding: one or more attempts lack an outcome, so the command exits nonzero. `INVALID` indicates a broken export sequence or inconsistency. Keep the raw export and report together in the approved restricted evidence store.
+4. Have the institution's independent reviewer compare the report to the capture record, inspect any open outcomes, and record scope, limitations, findings, and acceptance in the institution's controlled system. Do not turn a structurally valid report into an authenticity or completeness claim.
+
+## Review record template
+
+| Field | Value or opaque evidence reference |
+|---|---|
+| Deployment/workspace and approved query scope | |
+| Collector and authorized identity reference | |
+| First/last page capture timestamps | |
+| Raw page export evidence reference and retention expiry | |
+| Verifier revision and report evidence reference | |
+| Page/record count and outcome coverage | |
+| Missing outcomes, failed requests, or collection gaps | |
+| Source authenticity and omission limitations acknowledged | |
+| Independent reviewer, date, findings, and acceptance reference | |
+| Institution control-owner decision and date | |
+
+A completed local report remains operator-supplied diagnostic evidence until a named institution reviewer accepts the collection and interpretation. It does not close the institution's audit-delivery, retention, or production-control gate by itself.

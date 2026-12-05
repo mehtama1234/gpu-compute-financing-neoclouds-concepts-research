@@ -41,4 +41,7 @@ def test_access_audit_export_marks_reserved_requests_without_exporting_digest():
 
     assert result["records"][0]["idempotency_reserved"] is True
     assert "key_digest" not in result["records"][0]
+    assert result["cursor"] is None
+    assert result["next_cursor"] is None
+    assert result["records"][0]["outcome_decision"] is None
     assert response.headers["cache-control"] == "no-store"

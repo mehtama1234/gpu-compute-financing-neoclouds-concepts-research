@@ -1,6 +1,6 @@
 """Read-only, workspace-scoped export of access audit records."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import and_, or_, select
@@ -15,6 +15,11 @@ from ..db import (
 )
 
 router = APIRouter(prefix="/security")
+
+
+def _utc_timestamp(value: datetime) -> datetime:
+    """Preserve UTC semantics when SQLite returns a naive stored timestamp."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 @router.get("/access-audit")
@@ -93,11 +98,12 @@ async def access_audit(
         ):
             links_by_request.setdefault(row.request_id, []).append(
                 {
+                    "workspace_id": row.workspace_id,
                     "action": row.action,
                     "resource_type": row.resource_type,
                     "resource_id": row.resource_id,
                     "principal": row.principal,
-                    "occurred_at": row.occurred_at,
+                    "occurred_at": _utc_timestamp(row.occurred_at),
                 }
             )
         reserved_request_ids = set(
@@ -121,10 +127,11 @@ async def access_audit(
                 "resource": attempt.resource,
                 "decision": attempt.decision,
                 "policy_version": attempt.policy_version,
-                "attempted_at": attempt.occurred_at,
+                "attempted_at": _utc_timestamp(attempt.occurred_at),
                 "response_status": event.response_status if event else None,
                 "socket_close_code": event.socket_close_code if event else None,
-                "completed_at": event.occurred_at if event else None,
+                "outcome_decision": event.decision if event else None,
+                "completed_at": _utc_timestamp(event.occurred_at) if event else None,
                 # Export presence only; the key digest is never operator data.
                 "idempotency_reserved": attempt.request_id in reserved_request_ids,
                 "resource_links": links_by_request.get(attempt.request_id, []),
@@ -134,7 +141,15 @@ async def access_audit(
     if has_more and attempts:
         last = attempts[-1]
         next_cursor = {
-            "before": last.occurred_at,
+            "before": _utc_timestamp(last.occurred_at),
             "before_request_id": last.request_id,
         }
-    return {"records": records, "next_cursor": next_cursor}
+    return {
+        "cursor": (
+            {"before": _utc_timestamp(before), "before_request_id": before_request_id}
+            if before is not None
+            else None
+        ),
+        "records": records,
+        "next_cursor": next_cursor,
+    }

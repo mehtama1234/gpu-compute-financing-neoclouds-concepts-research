@@ -163,6 +163,10 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     )
     assert lifecycle_copy.read_bytes() == source_lifecycle.read_bytes()
     assert "does not declare an incident response team" in lifecycle_copy.read_text()
+    audit_copy = output / "access-audit-export-review.md"
+    source_audit = REPOSITORY_ROOT / "platform-north-star" / "ACCESS-AUDIT-EXPORT-REVIEW.md"
+    assert audit_copy.read_bytes() == source_audit.read_bytes()
+    assert "cannot authenticate the endpoint" in audit_copy.read_text()
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
     for name, expected in manifest["files"].items():
