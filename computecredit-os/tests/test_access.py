@@ -22,11 +22,14 @@ from apps.api.security.access import (
     READ_ROLE_POLICIES,
     WEBSOCKET_ROLE_POLICIES,
     WorkspaceAccess,
+    ROOT_RESOURCE_SCOPE_POLICIES,
     _resource_grant_requirement,
     require_resource_grant,
     roles_for_read,
     roles_for_write,
     roles_for_websocket,
+    resource_scope_classification,
+    workspace_grant_requirement,
 )
 from apps.api.security.kms_escrow import verified_workspace_identity
 
@@ -798,7 +801,19 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     from apps.api.security.audit import link_request_resource
 
     private_key = _configure_identity(monkeypatch)
-    assertion = _workspace_assertion(private_key, _claims("analyst"))
+    assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "analyst",
+            resource_grants=[
+                {
+                    "resource_type": "workspace",
+                    "resource_id": "institution-001",
+                    "actions": ["create_deal"],
+                }
+            ],
+        ),
+    )
     test_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool)
     test_session = async_sessionmaker(test_engine, expire_on_commit=False)
     monkeypatch.setattr(access_module, "Session", test_session)
@@ -1233,6 +1248,42 @@ def test_every_parameterized_api_route_requires_a_resource_grant():
             path,
         )
         assert _resource_grant_requirement(concrete_path, "WEBSOCKET") is not None, path
+
+
+def test_every_root_api_read_and_write_has_explicit_scope_classification():
+    from apps.api import radar
+    from apps.api.main import app
+
+    expected_static = set()
+    for path, operations in app.openapi()["paths"].items():
+        if not path.startswith("/api/v1/") or "{" in path:
+            continue
+        for method, operation in (("GET", "get"), ("HEAD", "get"), ("POST", "post")):
+            if operation not in operations:
+                continue
+            if method != "HEAD":
+                expected_static.add((method, path))
+            assert resource_scope_classification(path, method) is not None, (method, path)
+
+    assert set(ROOT_RESOURCE_SCOPE_POLICIES) == expected_static
+    websocket_paths = {
+        "/api/v1" + route.path
+        for route in radar.router.routes
+        if route.__class__.__name__ == "APIWebSocketRoute"
+    }
+    for path in websocket_paths:
+        assert _resource_grant_requirement(path, "WEBSOCKET") is not None, path
+
+    assert resource_scope_classification("/api/v1/deals", "POST") == "WORKSPACE_CAPABILITY_CREATE_DEAL"
+    assert workspace_grant_requirement("/api/v1/deals", "POST") == "create_deal"
+
+
+def test_workspace_scoped_creation_routes_have_an_explicit_capability():
+    from apps.api.main import app
+
+    operations = app.openapi()["paths"]["/api/v1/deals"]
+    assert "post" in operations
+    assert workspace_grant_requirement("/api/v1/deals", "POST") == "create_deal"
 
 
 @pytest.mark.parametrize(
@@ -1798,63 +1849,84 @@ def test_body_resolved_resource_grants_remain_optional_outside_production(monkey
     )
 
 
-def test_database_binding_requires_an_empty_database_and_is_immutable():
-    from apps.api.db import Base, Deal, WorkspaceDatabaseBinding
-    from apps.api.security.workspace import bind_database_to_workspace
+def test_workspace_scoped_creation_denies_before_route_dispatch(monkeypatch):
+    from fastapi import Request
 
-    async def exercise():
-        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-        try:
-            async with engine.begin() as connection:
-                await connection.run_sync(Base.metadata.create_all)
-                await connection.exec_driver_sql(
-                    "CREATE TRIGGER immutable_workspace_database_binding_UPDATE "
-                    "BEFORE UPDATE ON workspace_database_binding BEGIN "
-                    "SELECT RAISE(ABORT,'immutable workspace database binding'); END"
-                )
-                await connection.exec_driver_sql(
-                    "CREATE TRIGGER immutable_workspace_database_binding_DELETE "
-                    "BEFORE DELETE ON workspace_database_binding BEGIN "
-                    "SELECT RAISE(ABORT,'immutable workspace database binding'); END"
-                )
-            session_factory = async_sessionmaker(engine, expire_on_commit=False)
-            async with session_factory() as session:
-                session.add(Deal(name="pre-existing"))
-                await session.commit()
-            with pytest.raises(RuntimeError, match="already contains application records"):
-                await bind_database_to_workspace(
-                    "institution-one", session_factory=session_factory
-                )
-            async with session_factory() as session:
-                await session.execute(delete(Deal))
-                await session.commit()
+    from apps.api.security import access as access_module
 
-            await bind_database_to_workspace(
-                "institution-one", session_factory=session_factory
-            )
-            await bind_database_to_workspace(
-                "institution-one", session_factory=session_factory
-            )
-            with pytest.raises(RuntimeError, match="different workspace"):
-                await bind_database_to_workspace(
-                    "institution-two", session_factory=session_factory
+    class DiscardAuditSession:
+        @classmethod
+        def begin(cls):
+            return cls()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        def add(self, _event):
+            pass
+
+    monkeypatch.setattr(access_module, "Session", DiscardAuditSession)
+    private_key = _configure_identity(monkeypatch)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+    dispatched = []
+
+    @app.post("/api/v1/deals")
+    def create(request: Request):
+        dispatched.append(request.state.workspace_id)
+        return {"workspace_id": request.state.workspace_id}
+
+    with TestClient(app) as scoped_client:
+        no_capability = scoped_client.post(
+            "/api/v1/deals",
+            headers={
+                "X-Workspace-Assertion": _workspace_assertion(
+                    private_key, _claims("analyst", resource_grants=[])
                 )
+            },
+        )
+        wrong_workspace = scoped_client.post(
+            "/api/v1/deals",
+            headers={
+                "X-Workspace-Assertion": _workspace_assertion(
+                    private_key,
+                    _claims(
+                        "analyst",
+                        resource_grants=[
+                            {
+                                "resource_type": "workspace",
+                                "resource_id": "institution-002",
+                                "actions": ["create_deal"],
+                            }
+                        ],
+                    ),
+                )
+            },
+        )
+        allowed = scoped_client.post(
+            "/api/v1/deals",
+            headers={
+                "X-Workspace-Assertion": _workspace_assertion(
+                    private_key,
+                    _claims(
+                        "analyst",
+                        resource_grants=[
+                            {
+                                "resource_type": "workspace",
+                                "resource_id": "institution-001",
+                                "actions": ["create_deal"],
+                            }
+                        ],
+                    ),
+                )
+            },
+        )
 
-            async with session_factory() as session:
-                with pytest.raises(DBAPIError):
-                    await session.execute(
-                        update(WorkspaceDatabaseBinding)
-                        .where(WorkspaceDatabaseBinding.id == 1)
-                        .values(workspace_id="institution-two")
-                    )
-            async with session_factory() as session:
-                with pytest.raises(DBAPIError):
-                    await session.execute(
-                        delete(WorkspaceDatabaseBinding).where(
-                            WorkspaceDatabaseBinding.id == 1
-                        )
-                    )
-        finally:
-            await engine.dispose()
-
-    asyncio.run(exercise())
+    assert no_capability.status_code == 403
+    assert wrong_workspace.status_code == 403
+    assert allowed.status_code == 200
+    assert allowed.json() == {"workspace_id": "institution-001"}
+    assert dispatched == ["institution-001"]

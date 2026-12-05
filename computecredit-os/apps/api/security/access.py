@@ -123,6 +123,35 @@ WEBSOCKET_ROLE_POLICIES = {
     "/api/v1/radar/{key}/stream": _CREDIT_READ,
 }
 
+# Workspace-scoped capabilities authorize creation of objects that do not yet
+# have an object ID to grant against. Keep this explicit beside route policy.
+WORKSPACE_GRANT_REQUIREMENTS = {
+    ("POST", "/api/v1/deals"): "create_deal",
+}
+
+# Explicit classifications for root routes where the resource is supplied by
+# the body, is a collection, or does not identify a persisted business object.
+# Parameterized object routes are classified by _resource_grant_requirement.
+ROOT_RESOURCE_SCOPE_POLICIES = {
+    ("GET", "/api/v1/attestations/public-keys"): "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
+    ("GET", "/api/v1/security/access-audit"): "WORKSPACE_ADMIN_AUDIT_EXPORT",
+    ("GET", "/api/v1/deals"): "FILTERED_DEAL_COLLECTION",
+    ("POST", "/api/v1/deals"): "WORKSPACE_CAPABILITY_CREATE_DEAL",
+    ("POST", "/api/v1/collateral/residual-bands"): "ROLE_SCOPED_GLOBAL_CALCULATION",
+    ("POST", "/api/v1/collateral/stress-test"): "ROLE_SCOPED_GLOBAL_CALCULATION",
+    ("POST", "/api/v1/collateral/size-rvi"): "ROLE_SCOPED_GLOBAL_CALCULATION",
+    ("GET", "/api/v1/portfolio/exposure-graph"): "ALL_DEAL_EXPOSURE_GRANTS",
+    ("POST", "/api/v1/oracle/recovery-observations"): "BODY_RECOVERY_CASE_GRANT",
+    ("POST", "/api/v1/oracle/recovery-ticks"): "BODY_OBSERVATION_AND_INDEX_GRANTS",
+    ("POST", "/api/v1/oracle/ticks"): "BODY_ORACLE_INDEX_GRANT",
+    ("POST", "/api/v1/oracle/risk-transfer/quote"): "BODY_DEAL_GRANT",
+    ("GET", "/api/v1/portfolio/abs-pools"): "FILTERED_ABS_POOL_COLLECTION",
+    ("POST", "/api/v1/portfolio/abs-pools"): "BODY_MEMBER_AND_PEER_DEAL_GRANTS",
+    ("GET", "/api/v1/portfolio/stress-test/presets"): "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    ("POST", "/api/v1/portfolio/stress-test"): "ALL_PORTFOLIO_OBJECT_GRANTS",
+    ("GET", "/api/v1/health"): "PUBLIC_HEALTH_CHECK",
+}
+
 
 def _matches_template(template, path):
     template_parts = template.strip("/").split("/")
@@ -158,6 +187,18 @@ def roles_for_websocket(path):
         if _matches_template(template, path)
     ]
     return matches[0] if len(matches) == 1 else None
+
+
+def workspace_grant_requirement(path, method):
+    return WORKSPACE_GRANT_REQUIREMENTS.get((method, path))
+
+
+def resource_scope_classification(path, method):
+    if method == "HEAD":
+        method = "GET"
+    if _resource_grant_requirement(path, method) is not None:
+        return "EXACT_PATH_RESOURCE_GRANT"
+    return ROOT_RESOURCE_SCOPE_POLICIES.get((method, path))
 
 
 def _resource_template(path, scope):
@@ -572,6 +613,16 @@ class WorkspaceAccess:
             if allowed is None or role not in allowed:
                 status = 403
         resource_method = "WEBSOCKET" if is_socket else method
+        workspace_action = workspace_grant_requirement(scope["path"], resource_method)
+        workspace_id = os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
+        if (
+            status == 200
+            and workspace_action is not None
+            and not resource_grant_allows(
+                resource_grants, "workspace", workspace_id, workspace_action
+            )
+        ):
+            status = 403
         resource_requirement = _resource_grant_requirement(
             scope["path"], resource_method
         )
@@ -584,7 +635,6 @@ class WorkspaceAccess:
         state = scope.setdefault("state", {})
         request_id = str(uuid4())
         state["request_id"] = request_id
-        workspace_id = os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
         if status == 200:
             state["actor"] = actor
             state["role"] = role
@@ -593,11 +643,14 @@ class WorkspaceAccess:
 
         response_status = None
         socket_close_code = None
+        outcome_decision = None
 
         async def audited_send(message):
-            nonlocal response_status, socket_close_code
+            nonlocal response_status, socket_close_code, outcome_decision
             if message["type"] == "http.response.start":
                 response_status = message["status"]
+                if response_status in {401, 403}:
+                    outcome_decision = "DENY"
                 message = dict(message)
                 message["headers"] = [
                     *message.get("headers", []),
@@ -608,6 +661,7 @@ class WorkspaceAccess:
             await send(message)
 
         decision = "ALLOW" if status == 200 else "DENY"
+        outcome_decision = decision
         audit_failed = False
         try:
             async with Session.begin() as session:
@@ -661,7 +715,7 @@ class WorkspaceAccess:
                             workspace_id=workspace_id or None,
                             method=(scope.get("method") or "WEBSOCKET")[:16],
                             resource=_resource_template(scope["path"], scope),
-                            decision=decision,
+                            decision=outcome_decision,
                             response_status=response_status,
                             socket_close_code=socket_close_code,
                             policy_version="workspace-access/1",

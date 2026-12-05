@@ -25,6 +25,7 @@ WORKSPACE_ROLES = {
     "admin",
 }
 WORKSPACE_RESOURCE_ACTIONS = {
+    "workspace": frozenset({"create_deal"}),
     "deal": frozenset(
         {
             "list_facility_files",
