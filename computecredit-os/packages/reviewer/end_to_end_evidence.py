@@ -125,6 +125,7 @@ RecoveryHandoff = Literal[
     "fees",
     "cash_posting",
 ]
+OracleRight = Literal["retention", "index_use", "credit_decision"]
 
 
 class ProtectedArtifact(BaseModel):
@@ -178,6 +179,53 @@ class EvidenceArtifact(ProtectedArtifact):
         max_length=100,
         pattern=r"^participant:[A-Za-z0-9._:-]+$",
     )
+    sale_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^sale:[A-Za-z0-9._:-]+$",
+    )
+    print_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^print:[A-Za-z0-9._:-]+$",
+    )
+    decision_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^decision:[A-Za-z0-9._:-]+$",
+    )
+    buyer_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^party:[A-Za-z0-9._:-]+$",
+    )
+    seller_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^party:[A-Za-z0-9._:-]+$",
+    )
+    quantity: StrictInt | None = Field(default=None, gt=0)
+    net_proceeds_cents: StrictInt | None = Field(default=None, gt=0)
+    permission_effective_on: date | None = None
+    permission_valid_until: date | None = None
+    permitted_uses: list[OracleRight] | None = None
+    prepared_by: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^participant:[A-Za-z0-9._:-]+$",
+    )
+    reviewer_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^participant:[A-Za-z0-9._:-]+$",
+    )
 
     @model_validator(mode="after")
     def required_coverage_fields(self):
@@ -193,6 +241,7 @@ class EvidenceArtifact(ProtectedArtifact):
             "incident_response_review",
             "database_roles_review",
             "backup_restore_review",
+            "institution_decision_use",
         }
         scenario_scoped = {
             "clean_draw_delay_waiver_replays",
@@ -232,6 +281,40 @@ class EvidenceArtifact(ProtectedArtifact):
                 raise ValueError("blocker closure evidence requires a closed blocker and accountable owner")
         elif any((self.blocker_ref, self.blocker_status, self.owner_ref)):
             raise ValueError("blocker fields are only valid on blocker closure evidence")
+        if self.category == "arm_length_sale_records":
+            if not all((self.sale_ref, self.buyer_ref, self.seller_ref)):
+                raise ValueError("arm's-length sale evidence requires sale, buyer, and seller references")
+            if self.buyer_ref == self.seller_ref:
+                raise ValueError("arm's-length sale buyer and seller must differ")
+            if self.quantity is None or self.net_proceeds_cents is None:
+                raise ValueError("arm's-length sale evidence requires quantity and net proceeds")
+        if self.category == "provenance_and_permission_records":
+            if (
+                not self.sale_ref
+                or self.permission_effective_on is None
+                or self.permission_valid_until is None
+            ):
+                raise ValueError("sale permission evidence requires a sale reference and effective period")
+            if self.permission_effective_on > self.permission_valid_until:
+                raise ValueError("permission effective date follows its expiry")
+            if self.permitted_uses is None or not {
+                "retention",
+                "index_use",
+            }.issubset(self.permitted_uses):
+                raise ValueError("sale permission must cover retention and index use")
+            if not self.permission_effective_on <= self.captured_on <= self.permission_valid_until:
+                raise ValueError("permission evidence capture is outside its declared effective period")
+        if self.category == "independent_review":
+            if not self.sale_ref or not self.prepared_by or not self.reviewer_ref:
+                raise ValueError("independent sale review requires a sale reference and reviewer roster")
+            if self.prepared_by == self.reviewer_ref:
+                raise ValueError("sale reviewer must be distinct from the evidence preparer")
+        if self.category == "offline_verification" and not all((self.sale_ref, self.print_ref)):
+            raise ValueError("offline verification evidence requires sale and print references")
+        if self.category == "institution_decision_use" and not all(
+            (self.sale_ref, self.print_ref, self.decision_ref, self.institution_ref)
+        ):
+            raise ValueError("institution decision evidence requires institution, sale, print, and decision references")
         return self
 
 
@@ -280,6 +363,9 @@ class GateRecord(BaseModel):
             coverage_gaps = missing_historical_coverage(self)
             coverage_gaps.extend(missing_recovery_coverage(self))
             coverage_gaps.extend(missing_production_coverage(self))
+            coverage_gaps.extend(
+                missing_oracle_coverage(self, as_of=self.acceptance.accepted_on)
+            )
             if coverage_gaps:
                 raise ValueError(
                     "gate is missing required scoped evidence coverage: "
@@ -313,6 +399,14 @@ class EvidenceRegister(BaseModel):
             for gate in self.gates
         ):
             raise ValueError("gate acceptance date cannot be after the register update date")
+        for gate in self.gates:
+            if gate.gate_id == "permissioned_oracle" and gate.status == "ACCEPTANCE_DECLARED":
+                permission_gaps = missing_oracle_coverage(gate, as_of=self.updated_on)
+                if permission_gaps:
+                    raise ValueError(
+                        "permissioned oracle rights are not current at register update: "
+                        + ", ".join(permission_gaps)
+                    )
         return self
 
 
@@ -331,6 +425,7 @@ def summarize(register: EvidenceRegister):
                     missing_historical_coverage(record)
                     + missing_recovery_coverage(record)
                     + missing_production_coverage(record)
+                    + missing_oracle_coverage(record, as_of=register.updated_on)
                 ),
                 "declaration_requires_external_human_validation": (
                     record.status == "ACCEPTANCE_DECLARED"
@@ -475,6 +570,55 @@ def missing_production_coverage(record: GateRecord):
         for item in record.evidence
     ):
         missing.append(f"institution_acceptance:{target_institution}")
+    return missing
+
+
+def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
+    if record.gate_id != "permissioned_oracle":
+        return []
+    sale_records = [
+        item for item in record.evidence if item.category == "arm_length_sale_records"
+    ]
+    sale_refs = sorted({item.sale_ref for item in sale_records if item.sale_ref})
+    if not sale_refs:
+        return ["at_least_one_arm_length_sale_record"]
+
+    permissions = [
+        item
+        for item in record.evidence
+        if item.category == "provenance_and_permission_records"
+    ]
+    reviews = [item for item in record.evidence if item.category == "independent_review"]
+    offline_checks = [item for item in record.evidence if item.category == "offline_verification"]
+    decisions = [item for item in record.evidence if item.category == "institution_decision_use"]
+    missing = []
+    print_refs = set()
+    for sale_ref in sale_refs:
+        if not any(item.sale_ref == sale_ref for item in permissions):
+            missing.append(f"permission:{sale_ref}")
+        elif as_of is not None and not any(
+            item.sale_ref == sale_ref
+            and item.permission_effective_on <= as_of <= item.permission_valid_until
+            for item in permissions
+        ):
+            missing.append(f"current_permission:{sale_ref}")
+        if not any(item.sale_ref == sale_ref for item in reviews):
+            missing.append(f"independent_review:{sale_ref}")
+        if not any(item.sale_ref == sale_ref for item in offline_checks):
+            missing.append(f"offline_verification:{sale_ref}")
+        linked_prints = {
+            item.print_ref
+            for item in offline_checks
+            if item.sale_ref == sale_ref and item.print_ref
+        }
+        print_refs.update(linked_prints)
+        if linked_prints and not any(
+            item.sale_ref == sale_ref and item.print_ref in linked_prints
+            for item in decisions
+        ):
+            missing.append(f"institution_decision_use:{sale_ref}")
+    if not print_refs:
+        missing.append("offline_verifiable_print_reference")
     return missing
 
 

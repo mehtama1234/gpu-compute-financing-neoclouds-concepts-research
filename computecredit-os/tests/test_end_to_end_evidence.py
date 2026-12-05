@@ -137,6 +137,44 @@ def register_with_declared_acceptance():
                     owner_ref="participant:blocker-owner",
                 )
             )
+        if gate_id == "permissioned_oracle":
+            sale_ref = "sale:record-001"
+            print_ref = "print:sku-001-2026-12-04"
+            items = [
+                evidence(
+                    "arm_length_sale_records",
+                    sale_ref=sale_ref,
+                    buyer_ref="party:buyer-001",
+                    seller_ref="party:seller-001",
+                    quantity=4,
+                    net_proceeds_cents=125000,
+                ),
+                evidence(
+                    "provenance_and_permission_records",
+                    sale_ref=sale_ref,
+                    permission_effective_on="2026-12-01",
+                    permission_valid_until="2027-06-30",
+                    permitted_uses=["retention", "index_use"],
+                ),
+                evidence(
+                    "independent_review",
+                    sale_ref=sale_ref,
+                    prepared_by="participant:sale-preparer",
+                    reviewer_ref="participant:sale-reviewer",
+                ),
+                evidence(
+                    "offline_verification",
+                    sale_ref=sale_ref,
+                    print_ref=print_ref,
+                ),
+                evidence(
+                    "institution_decision_use",
+                    sale_ref=sale_ref,
+                    print_ref=print_ref,
+                    decision_ref="decision:facility-review-001",
+                    institution="institution:oracle-user",
+                ),
+            ]
         gates.append(
             {
                 "gate_id": gate_id,
@@ -293,4 +331,29 @@ def test_production_controls_require_every_area_for_one_institution():
         if item.get("category") == "tenant_resource_isolation_review"
     )["institution_ref"] = "institution:other"
     with pytest.raises(ValidationError, match="all_production_controls_must_target_the_same_institution"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_oracle_gate_requires_linked_permission_review_print_and_decision():
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    offline = next(item for item in oracle["evidence"] if item["category"] == "offline_verification")
+    offline["sale_ref"] = "sale:unlinked"
+    with pytest.raises(ValidationError, match="offline_verification:sale:record-001"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    permission = next(
+        item for item in oracle["evidence"] if item["category"] == "provenance_and_permission_records"
+    )
+    permission["permission_valid_until"] = "2026-12-04"
+    with pytest.raises(ValidationError, match="current_permission:sale:record-001"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    review = next(item for item in oracle["evidence"] if item["category"] == "independent_review")
+    review["reviewer_ref"] = review["prepared_by"]
+    with pytest.raises(ValidationError, match="reviewer must be distinct"):
         EvidenceRegister.model_validate(raw)
