@@ -1,4 +1,5 @@
 from copy import deepcopy
+from hashlib import sha256
 import json
 
 from packages.reviewer.access_audit_export import main, verify_pages
@@ -164,3 +165,5 @@ def test_cli_reads_export_bundle_and_returns_nonzero_for_open_outcomes(tmp_path,
     assert main([str(path), "--workspace-id", "workspace-a"]) == 1
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "STRUCTURE_VALID_WITH_OPEN_OUTCOMES"
+    assert report["input_sha256"] == sha256(path.read_bytes()).hexdigest()
+    assert report["input_bytes"] == path.stat().st_size

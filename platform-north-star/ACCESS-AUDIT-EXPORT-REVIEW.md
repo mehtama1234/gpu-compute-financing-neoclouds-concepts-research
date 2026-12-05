@@ -20,7 +20,7 @@ Do not put real exported audit pages in this repository or CI. Retain them only 
      > /protected/access-audit-review.json
    ```
 
-   A zero exit status means the supplied page structure is contiguous and complete according to its cursor chain, all included requests have outcomes, and cross-record checks passed. `STRUCTURE_VALID_WITH_OPEN_OUTCOMES` is a finding: one or more attempts lack an outcome, so the command exits nonzero. `INVALID` indicates a broken export sequence or inconsistency. Keep the raw export and report together in the approved restricted evidence store.
+   The report contains `input_sha256` and `input_bytes` for the exact raw JSON file. Record that digest with the report in the institution-controlled evidence record; it binds the report to those bytes but does not authenticate their source. A zero exit status means the supplied page structure is contiguous and complete according to its cursor chain, all included requests have outcomes, and cross-record checks passed. `STRUCTURE_VALID_WITH_OPEN_OUTCOMES` is a finding: one or more attempts lack an outcome, so the command exits nonzero. `INVALID` indicates a broken export sequence or inconsistency. Keep the raw export and report together in the approved restricted evidence store.
 4. Have the institution's independent reviewer compare the report to the capture record, inspect any open outcomes, and record scope, limitations, findings, and acceptance in the institution's controlled system. Do not turn a structurally valid report into an authenticity or completeness claim.
 
 ## Review record template

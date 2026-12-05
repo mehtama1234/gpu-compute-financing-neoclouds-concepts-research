@@ -7,6 +7,7 @@ capture; retain authenticated source and collection evidence separately.
 
 import argparse
 from datetime import datetime
+from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -239,8 +240,13 @@ def main(argv=None):
     parser.add_argument("pages", type=Path, help="JSON object with a pages array captured from the audit endpoint")
     parser.add_argument("--workspace-id", help="expected configured workspace reference")
     args = parser.parse_args(argv)
+    input_sha256 = None
+    input_bytes = None
     try:
-        document = json.loads(args.pages.read_text(encoding="utf-8"))
+        raw = args.pages.read_bytes()
+        input_sha256 = sha256(raw).hexdigest()
+        input_bytes = len(raw)
+        document = json.loads(raw.decode("utf-8"))
         if not isinstance(document, dict) or set(document) != {"pages"}:
             raise ValueError("input must be a JSON object containing only a pages array")
         report = verify_pages(document["pages"], expected_workspace_id=args.workspace_id)
@@ -253,6 +259,9 @@ def main(argv=None):
             "source_authenticity": "NOT_ESTABLISHED",
             "institutional_acceptance": False,
         }
+    if input_sha256 is not None:
+        report["input_sha256"] = input_sha256
+        report["input_bytes"] = input_bytes
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["status"] == "STRUCTURE_VALID" else 1
 
