@@ -117,6 +117,37 @@ def test_abs_verifier_forwards_recovery_receipt_bytes_to_facility_check(
     ] == "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
 
 
+def test_abs_cli_accepts_facility_recovery_receipt_argument(
+    tmp_path, monkeypatch, capsys
+):
+    import packages.reviewer.verify_abs as abs_cli
+
+    package_path = tmp_path / "abs-package.json"
+    facility_path = tmp_path / "facility-package.json"
+    receipt_path = tmp_path / "recovery-receipt.bin"
+    package_path.write_text("{}", encoding="utf-8")
+    facility_path.write_text(json.dumps({"record": {}}), encoding="utf-8")
+    receipt_path.write_bytes(b"recovery receipt bytes")
+    digest = hashlib.sha256(receipt_path.read_bytes()).hexdigest()
+    observed = {}
+
+    def fake_verify(_package, **kwargs):
+        observed.update(kwargs)
+        return {"integrity_verified": True}
+
+    monkeypatch.setattr(abs_cli, "verify_abs_package", fake_verify)
+    assert abs_cli.main([
+        str(package_path),
+        "--facility-file", str(facility_path),
+        "--facility-recovery-receipt", f"{digest}={receipt_path}",
+    ]) == 0
+    assert observed["facility_recovery_receipt_artifacts"] == {
+        digest: receipt_path
+    }
+    assert observed["require_facility_recovery_receipt_artifacts"] is True
+    assert json.loads(capsys.readouterr().out)["integrity_verified"] is True
+
+
 def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():
     receipt_digest = "a" * 64
     abs_record = {
