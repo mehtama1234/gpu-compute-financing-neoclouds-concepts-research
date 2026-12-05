@@ -87,6 +87,12 @@ def evaluate(env: dict[str, str]) -> dict:
             "application and migration URLs must use distinct named roles",
             failures,
         )
+        _check(
+            bool(app_url.database)
+            and app_url.database == migration_url.database,
+            "application and migration URLs must target the same named database",
+            failures,
+        )
 
     _check(bool(env.get("IDENTITY_ASSERTION_ISSUER", "").strip()), "identity assertion issuer is required", failures)
     try:

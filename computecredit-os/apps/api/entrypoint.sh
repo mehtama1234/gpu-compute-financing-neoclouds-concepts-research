@@ -16,6 +16,10 @@ if [ "${COMPUTECREDIT_MODE:-}" = "production" ]; then
     echo "Production migration and application database URLs must use distinct named roles" >&2
     exit 1
   fi
+  if ! APPLICATION_DATABASE_URL="$APPLICATION_DATABASE_URL" MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" python -c 'import os; from sqlalchemy.engine import make_url; app=make_url(os.environ["APPLICATION_DATABASE_URL"]); migration=make_url(os.environ["MIGRATION_DATABASE_URL"]); raise SystemExit(0 if app.get_backend_name() == migration.get_backend_name() == "postgresql" and app.database and app.database == migration.database else 1)' 2>/dev/null; then
+    echo "Production migration and application URLs must target the same PostgreSQL database" >&2
+    exit 1
+  fi
   export DATABASE_URL="$APPLICATION_DATABASE_URL"
 fi
 

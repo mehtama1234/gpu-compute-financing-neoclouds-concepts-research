@@ -1,6 +1,8 @@
 import json
 import hashlib
 import os
+import subprocess
+import sys
 import pytest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -58,6 +60,41 @@ def test_preflight_fails_unsafe_or_incomplete_configuration_without_echoing_secr
     assert any("static CUSTODIANS" in item for item in report["configuration_failures"])
     assert "top-secret-value" not in json.dumps(report)
     assert "secret" not in json.dumps(report)
+
+
+def test_preflight_rejects_migration_url_for_a_different_database():
+    env = _valid_environment()
+    env["MIGRATION_DATABASE_URL"] = (
+        "postgresql+asyncpg://migrator:migration-password@db/other_credit"
+    )
+
+    report = evaluate(env)
+
+    assert report["status"] == "CONFIGURATION_BLOCKED"
+    assert any("same named database" in item for item in report["configuration_failures"])
+    assert "migration-password" not in json.dumps(report)
+
+
+def test_production_entrypoint_fails_before_migrating_a_different_database():
+    result = subprocess.run(
+        ["sh", "apps/api/entrypoint.sh"],
+        cwd=REPOSITORY_ROOT / "computecredit-os",
+        env={
+            **os.environ,
+            "PATH": f"{os.path.dirname(sys.executable)}:{os.environ.get('PATH', '')}",
+            "COMPUTECREDIT_MODE": "production",
+            "APPLICATION_DATABASE_URL": "postgresql+asyncpg://runtime:secret-one@db/credit",
+            "MIGRATION_DATABASE_URL": "postgresql+asyncpg://migrator:secret-two@db/other_credit",
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+    assert result.returncode != 0
+    assert "same PostgreSQL database" in result.stderr
+    assert "secret-one" not in result.stderr
+    assert "secret-two" not in result.stderr
 
 
 def test_preflight_rejects_application_private_signing_material_and_duplicate_kms_arns():
