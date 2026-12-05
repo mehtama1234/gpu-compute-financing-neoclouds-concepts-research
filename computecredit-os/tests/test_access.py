@@ -1371,6 +1371,7 @@ def test_granted_resource_ids_are_exact_and_production_only(monkeypatch):
 def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     monkeypatch, client
 ):
+    from datetime import date, timedelta
     from sqlalchemy import select
     from apps.api import deals, draws, oracle
     from apps.api.db import (
@@ -1425,6 +1426,20 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
             ],
         ),
     )
+    oracle_sku = "SIGNED-GRANT-" + secrets.token_hex(5)
+    oracle_assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "settlement",
+            resource_grants=[
+                {
+                    "resource_type": "oracle_index",
+                    "resource_id": f"rental_dscr/{oracle_sku}",
+                    "actions": ["publish_synthetic_print"],
+                }
+            ],
+        ),
+    )
 
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
@@ -1442,6 +1457,48 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
         return await original_find(session, model, resource_id)
 
     monkeypatch.setattr(oracle, "find", observe_deal_lookup)
+    async def read_audit():
+        async with Session() as session:
+            request_ids = [
+                collection.headers["x-request-id"],
+                allowed.headers["x-request-id"],
+                denied.headers["x-request-id"],
+                draws_allowed.headers["x-request-id"],
+                draws_denied.headers["x-request-id"],
+                created.headers["x-request-id"],
+                quote_allowed.headers["x-request-id"],
+                quote_denied.headers["x-request-id"],
+                oracle_allowed.headers["x-request-id"],
+                oracle_denied.headers["x-request-id"],
+            ]
+            events = (
+                await session.execute(
+                    select(AccessAuditEvent).where(
+                        AccessAuditEvent.request_id.in_(request_ids)
+                    )
+                )
+            ).scalars().all()
+            attempts = (
+                await session.execute(
+                    select(AccessAuditAttempt).where(
+                        AccessAuditAttempt.request_id.in_(request_ids)
+                    )
+                )
+            ).scalars().all()
+            links = (
+                await session.execute(
+                    select(AccessAuditResourceLink).where(
+                        AccessAuditResourceLink.request_id.in_(request_ids)
+                    )
+                )
+            ).scalars().all()
+            return (
+                {event.request_id: event for event in events},
+                {attempt.request_id: attempt for attempt in attempts},
+                links,
+            )
+
+
     with TestClient(app) as scoped_client:
         collection = scoped_client.get(
             "/api/v1/deals",
@@ -1490,6 +1547,49 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
             headers={"X-Workspace-Assertion": quote_assertion},
             json={**quote_body, "deal_id": denied_resource_id},
         )
+        oracle_day = date(2025, 1, 3)
+
+        def oracle_payload(sku):
+            return {
+                "family": "rental_dscr",
+                "sku": sku,
+                "day": oracle_day.isoformat(),
+                "synthetic": True,
+                "trades": [
+                    {
+                        "reference": f"{sku}-{number}",
+                        "participant": f"participant-{number}",
+                        "day": (oracle_day - timedelta(days=number % 3)).isoformat(),
+                        "price": 3.0,
+                        "volume": 200,
+                        "arm_length": True,
+                        "family": "rental_dscr",
+                        "sku": sku,
+                    }
+                    for number in range(10)
+                ],
+            }
+
+        oracle_allowed = scoped_client.post(
+            "/api/v1/oracle/ticks",
+            headers={"X-Workspace-Assertion": oracle_assertion},
+            json=oracle_payload(oracle_sku),
+        )
+        oracle_denied = scoped_client.post(
+            "/api/v1/oracle/ticks",
+            headers={"X-Workspace-Assertion": oracle_assertion},
+            json=oracle_payload(oracle_sku + "-outside"),
+        )
+
+        events, attempts, links = scoped_client.portal.call(read_audit)
+
+        async def remove_created_deal():
+            async with Session() as session:
+                await session.execute(delete(Deal).where(Deal.id == created.json()["id"]))
+                await session.commit()
+
+        scoped_client.portal.call(remove_created_deal)
+        scoped_client.portal.call(engine.dispose)
 
     assert collection.status_code == allowed.status_code == 200
     assert [row["id"] for row in collection.json()] == [allowed_id]
@@ -1500,49 +1600,11 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert created.status_code == 201, created.text
     assert quote_allowed.status_code == 200, quote_allowed.text
     assert quote_denied.status_code == 404
+    assert oracle_allowed.status_code == 201, oracle_allowed.text
+    assert oracle_denied.status_code == 403
     assert queried_deal_ids.count(allowed_id) == 1
     assert denied_resource_id not in queried_deal_ids
 
-    async def read_audit():
-        async with Session() as session:
-            request_ids = [
-                collection.headers["x-request-id"],
-                allowed.headers["x-request-id"],
-                denied.headers["x-request-id"],
-                draws_allowed.headers["x-request-id"],
-                draws_denied.headers["x-request-id"],
-                created.headers["x-request-id"],
-                quote_allowed.headers["x-request-id"],
-                quote_denied.headers["x-request-id"],
-            ]
-            events = (
-                await session.execute(
-                    select(AccessAuditEvent).where(
-                        AccessAuditEvent.request_id.in_(request_ids)
-                    )
-                )
-            ).scalars().all()
-            attempts = (
-                await session.execute(
-                    select(AccessAuditAttempt).where(
-                        AccessAuditAttempt.request_id.in_(request_ids)
-                    )
-                )
-            ).scalars().all()
-            links = (
-                await session.execute(
-                    select(AccessAuditResourceLink).where(
-                        AccessAuditResourceLink.request_id.in_(request_ids)
-                    )
-                )
-            ).scalars().all()
-            return (
-                {event.request_id: event for event in events},
-                {attempt.request_id: attempt for attempt in attempts},
-                links,
-            )
-
-    events, attempts, links = client.portal.call(read_audit)
     assert events[collection.headers["x-request-id"]].decision == "ALLOW"
     assert events[allowed.headers["x-request-id"]].decision == "ALLOW"
     assert events[draws_allowed.headers["x-request-id"]].decision == "ALLOW"
@@ -1560,13 +1622,20 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert events[quote_denied_request_id].response_status == 404
     assert attempts[quote_denied_request_id].decision == "ALLOW"
     assert not any(link.request_id == quote_denied_request_id for link in links)
+    oracle_allowed_id = oracle_allowed.headers["x-request-id"]
+    oracle_denied_id = oracle_denied.headers["x-request-id"]
+    assert events[oracle_allowed_id].decision == "ALLOW"
+    assert events[oracle_allowed_id].response_status == 201
+    assert any(
+        link.request_id == oracle_allowed_id
+        and link.resource_type == "oracle_index"
+        and link.resource_id == f"rental_dscr/{oracle_sku}"
+        for link in links
+    )
+    assert events[oracle_denied_id].decision == "DENY"
+    assert events[oracle_denied_id].response_status == 403
+    assert attempts[oracle_denied_id].decision == "ALLOW"
 
-    async def remove_created_deal():
-        async with Session() as session:
-            await session.execute(delete(Deal).where(Deal.id == created.json()["id"]))
-            await session.commit()
-
-    client.portal.call(remove_created_deal)
     denied_request_id = denied.headers["x-request-id"]
     assert events[denied_request_id].decision == "DENY"
     assert events[denied_request_id].response_status == 403
