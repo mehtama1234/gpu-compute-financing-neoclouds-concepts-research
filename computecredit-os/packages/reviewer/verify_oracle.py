@@ -1,6 +1,7 @@
 """Offline cryptographic verifier for sealed computecredit-oracle-index/1 settlement bundles."""
 
 from hashlib import sha256
+import math
 import re
 from datetime import date, timedelta
 from decimal import Decimal
@@ -13,6 +14,15 @@ from packages.servicing.convert_feed import file_sha256
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _MAX_CENTS = 9_000_000_000_000_000
+
+
+def _finite_number(value) -> bool:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def permission_covers_recovery_window(
@@ -397,14 +407,24 @@ def verify_oracle_bundle(
         _validate_recovery_provenance(tick, idx)
         if not tick.get("locked"):
             raise ValueError(f"Oracle tick {idx} is not first-print locked")
-        max_share = float(tick.get("max_share_pct", 100.0))
-        if max_share > 10.0001:
+        value = tick.get("value")
+        volume = tick.get("volume")
+        participants = tick.get("participants")
+        max_share = tick.get("max_share_pct")
+        if (
+            not _finite_number(value)
+            or value <= 0
+            or not _finite_number(volume)
+            or volume < 100
+            or not isinstance(participants, int)
+            or isinstance(participants, bool)
+            or participants < 10
+            or not _finite_number(max_share)
+            or max_share <= 0
+            or max_share > 10.0001
+        ):
             raise ValueError(
-                f"Oracle tick {idx} violates 10% single-contributor cap ({max_share}%)"
-            )
-        if int(tick.get("participants", 0)) < 10:
-            raise ValueError(
-                f"Oracle tick {idx} violates 10-participant minimum liquidity rule"
+                f"Oracle tick {idx} has invalid value, volume, participant count, or contributor share"
             )
 
     attestation = bundle.get("attestation")

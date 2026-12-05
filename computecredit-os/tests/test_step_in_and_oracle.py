@@ -214,3 +214,21 @@ def test_signed_oracle_index_bundle_offline_verification_and_tamper_rejection(cl
     forged["sha256"] = sha256(canonical(forged["record"])).hexdigest()
     with pytest.raises(ValueError, match="mismatch|Invalid Ed25519"):
         verify_oracle_bundle(forged, trusted_pubkeys=trusted)
+
+    for field, invalid_value in (
+        ("value", float("nan")),
+        ("volume", float("inf")),
+        ("participants", "10"),
+        ("max_share_pct", -0.1),
+    ):
+        malformed = deepcopy(bundle)
+        malformed["record"]["ticks"][0][field] = invalid_value
+        malformed["sha256"] = sha256(canonical(malformed["record"])).hexdigest()
+        malformed["attestation"] = asyncio.run(
+            sign_digest(malformed["sha256"], "trustee")
+        )
+        with pytest.raises(
+            ValueError,
+            match="invalid value, volume, participant count, or contributor share",
+        ):
+            verify_oracle_bundle(malformed, trusted_pubkeys=trusted)
