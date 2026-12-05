@@ -26,6 +26,7 @@ from .db import (
     OpeningRelease,
     RecoveryDisposition,
     FacilityOpening,
+    Print,
     RviReceiptReview,
     ServicingReceiptReview,
     Event,
@@ -327,18 +328,37 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
     rvi_reviews_by_reference = {
         review.remark_reference: review.data for review in rvi_reviews
     }
-    remarks = [
-        {
-            "id": remark.id,
-            **remark.data,
-            **(
-                {"receipt_review": rvi_reviews_by_reference[remark.reference]}
-                if remark.reference in rvi_reviews_by_reference
-                else {}
-            ),
+    remark_rows = await records(CollateralRemark)
+    remark_skus = {remark.data.get("sku") for remark in remark_rows}
+    oracle_prints = {
+        (print_row.sku, print_row.day): {
+            "family": print_row.family,
+            "sku": print_row.sku,
+            "day": print_row.day,
+            **print_row.data,
         }
-        for remark in await records(CollateralRemark)
-    ]
+        for print_row in await s.scalars(
+            select(Print).where(
+                Print.family == "resale_ltv", Print.sku.in_(remark_skus)
+            )
+        )
+    } if remark_skus else {}
+    remarks = []
+    for remark in remark_rows:
+        key = (remark.data.get("sku"), remark.data.get("oracle_day"))
+        oracle_print = oracle_prints.get(key)
+        remarks.append(
+            {
+                "id": remark.id,
+                **remark.data,
+                **({"oracle_print": oracle_print} if oracle_print else {}),
+                **(
+                    {"receipt_review": rvi_reviews_by_reference[remark.reference]}
+                    if remark.reference in rvi_reviews_by_reference
+                    else {}
+                ),
+            }
+        )
     gates = [{"id": g.id, **g.data} for g in await records(DrawGateSnapshot)]
     if remarks:
         record["collateral_remarks"] = remarks

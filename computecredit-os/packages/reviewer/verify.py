@@ -18,6 +18,7 @@ from apps.api.reconciliation import (
 from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 from packages.servicing.convert_feed import file_sha256, verify_source_rows
+from packages.oracle.recovery import has_permissioned_review_provenance
 
 SOURCE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -1032,6 +1033,7 @@ def verify(
         )
         receipt_review = rm.get("receipt_review")
         if receipt_review is not None:
+            oracle_print = rm.get("oracle_print")
             require(
                 receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
                 and receipt_review.get("remark_reference") == rm.get("reference")
@@ -1045,6 +1047,16 @@ def verify(
                 and receipt_review.get("source_authority")
                 and SOURCE_SHA256.fullmatch(receipt_review.get("evidence_sha256", "")),
                 "RVI receipt review does not match its immutable collateral re-mark",
+            )
+            require(
+                isinstance(oracle_print, dict)
+                and oracle_print.get("family") == "resale_ltv"
+                and oracle_print.get("sku") == rm.get("sku")
+                and oracle_print.get("day") == rm.get("oracle_day")
+                and oracle_print.get("value") == rm.get("oracle_value_usd")
+                and oracle_print.get("manifest") == rm.get("oracle_manifest")
+                and has_permissioned_review_provenance(oracle_print),
+                "RVI receipt review is not linked to a permissioned, independently reviewed oracle print",
             )
     for gate in r.get("draw_gates", []):
         replayed = evaluate_draw_gate(gate.get("critical_path"), gate["monitoring"])

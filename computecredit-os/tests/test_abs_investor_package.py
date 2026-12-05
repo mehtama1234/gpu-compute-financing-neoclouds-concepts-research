@@ -225,6 +225,53 @@ def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(client, monkeypat
     )
     assert denied.status_code == 409
 
+    legacy_sku = "RVI-LEGACY-UNVERIFIED"
+
+    async def add_legacy_print():
+        async with Session() as session:
+            session.add(
+                Print(
+                    family="resale_ltv",
+                    sku=legacy_sku,
+                    day=day,
+                    data={
+                        "value": 30.0,
+                        "locked": True,
+                        "synthetic": False,
+                        "manifest": "legacy-print-without-review-provenance",
+                    },
+                )
+            )
+            await session.commit()
+
+    client.portal.call(add_legacy_print)
+    legacy_remark = client.post(
+        base + "/collateral-remarks",
+        json=dict(
+            reference="rvi-legacy-re-mark",
+            sku=legacy_sku,
+            oracle_day=day,
+            unit_count=1,
+            sale_proceeds_cents=3000,
+            rvi_floor_cents=4500,
+        ),
+    )
+    assert legacy_remark.status_code == 201, legacy_remark.text
+    legacy_claim = legacy_remark.json()["rvi_claim"]
+    legacy_review = client.post(
+        f"{base}/collateral-remarks/rvi-legacy-re-mark/verify-rvi-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json=dict(
+            receipt_reference="legacy-rvi-receipt",
+            source_identity="SYNTHETIC-TEST-SOURCE",
+            source_authority="SYNTHETIC-TEST-FIXTURE",
+            evidence_sha256=hashlib.sha256(b"legacy RVI test").hexdigest(),
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=legacy_claim["rvi_payout_cents"],
+        ),
+    )
+    assert legacy_review.status_code == 409
+
     sku = "RVI-REVIEWED-PATH"
 
     async def add_permissioned_print():
@@ -243,6 +290,33 @@ def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(client, monkeypat
                         "locked": True,
                         "synthetic": False,
                         "manifest": "test-permissioned-print-manifest",
+                        "permission_status": "REVIEWED_PERMISSION_CLAIM",
+                        "source_observation_ids": ["synthetic-test-observation"],
+                        "source_reconciliation_sha256": hashlib.sha256(
+                            b"synthetic test reconciliation"
+                        ).hexdigest(),
+                        "source_reviews": [
+                            {
+                                "observation_id": "synthetic-test-observation",
+                                "review_id": "synthetic-review-one",
+                                "reviewer": "synthetic-reviewer-one",
+                                "decision": "accept",
+                                "observation_sha256": hashlib.sha256(
+                                    b"synthetic observation"
+                                ).hexdigest(),
+                                "evidence_reference": "synthetic review evidence 1",
+                            },
+                            {
+                                "observation_id": "synthetic-test-observation",
+                                "review_id": "synthetic-review-two",
+                                "reviewer": "synthetic-reviewer-two",
+                                "decision": "accept",
+                                "observation_sha256": hashlib.sha256(
+                                    b"synthetic observation"
+                                ).hexdigest(),
+                                "evidence_reference": "synthetic review evidence 2",
+                            },
+                        ],
                     },
                 )
             )

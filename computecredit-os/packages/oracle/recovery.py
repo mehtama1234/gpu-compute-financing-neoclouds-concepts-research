@@ -2,6 +2,10 @@
 
 from hashlib import sha256
 import json
+import re
+
+
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def canonical(value):
@@ -44,3 +48,63 @@ def reconciliation_packet(observations, dispositions):
 
 def reconciliation_sha256(packet):
     return sha256(canonical(packet)).hexdigest()
+
+
+def has_permissioned_review_provenance(tick):
+    """Check the public claim shape for a permissioned, independently reviewed print.
+
+    This validates linked metadata only. It does not authenticate reviewers, legal
+    authority, permission artifacts, or source sale records.
+    """
+    if not isinstance(tick, dict):
+        return False
+    observations = tick.get("source_observation_ids")
+    reviews = tick.get("source_reviews")
+    if (
+        tick.get("synthetic") is not False
+        or tick.get("locked") is not True
+        or tick.get("permission_status") != "REVIEWED_PERMISSION_CLAIM"
+        or not isinstance(tick.get("manifest"), str)
+        or not tick["manifest"]
+        or not isinstance(tick.get("source_reconciliation_sha256"), str)
+        or not _SHA256.fullmatch(tick["source_reconciliation_sha256"])
+        or not isinstance(observations, list)
+        or not observations
+        or any(not isinstance(item, str) or not item for item in observations)
+        or len(set(observations)) != len(observations)
+        or not isinstance(reviews, list)
+        or len(reviews) != 2 * len(observations)
+    ):
+        return False
+    grouped = {observation_id: [] for observation_id in observations}
+    review_ids = set()
+    for review in reviews:
+        if not isinstance(review, dict):
+            return False
+        observation_id = review.get("observation_id")
+        review_id = review.get("review_id")
+        reviewer = review.get("reviewer")
+        digest = review.get("observation_sha256")
+        if (
+            not isinstance(observation_id, str)
+            or observation_id not in grouped
+            or not isinstance(review_id, str)
+            or not review_id
+            or review_id in review_ids
+            or not isinstance(reviewer, str)
+            or not reviewer
+            or review.get("decision") != "accept"
+            or not isinstance(review.get("evidence_reference"), str)
+            or not review["evidence_reference"]
+            or not isinstance(digest, str)
+            or not _SHA256.fullmatch(digest)
+        ):
+            return False
+        review_ids.add(review_id)
+        grouped[observation_id].append((reviewer, digest))
+    return all(
+        len(items) == 2
+        and len({reviewer for reviewer, _ in items}) == 2
+        and len({digest for _, digest in items}) == 1
+        for items in grouped.values()
+    )

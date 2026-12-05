@@ -25,6 +25,7 @@ from .schema import RequestModel
 from .servicing import ledger
 from .security.audit import link_request_resource
 from .security.kms_escrow import custodian
+from packages.oracle.recovery import has_permissioned_review_provenance
 
 router = APIRouter(prefix="/deals/{deal_id}")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
@@ -314,9 +315,10 @@ async def verify_rvi_receipt(
             Print.day == remark.data.get("oracle_day"),
         )
     )
-    if print_row is None or print_row.data.get("synthetic") is not False:
+    if print_row is None or not has_permissioned_review_provenance(print_row.data):
         raise HTTPException(
-            409, "Synthetic or unclassified collateral marks cannot support an RVI receipt"
+            409,
+            "RVI receipts require a permissioned print with linked observations and two independent accepted reviews per sale",
         )
 
     receipt_reference = body.receipt_reference.strip()
