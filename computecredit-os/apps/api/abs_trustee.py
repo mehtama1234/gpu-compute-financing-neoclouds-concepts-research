@@ -642,6 +642,20 @@ async def export_investor_package(
     from .security.attestation import load_cosignatures, sign_digest
 
     digest = sha256(canonical(record)).hexdigest()
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="abs_pool",
+        resource_id=pool_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="abs_investor_package",
+        resource_id=f"{pool_row.id}:{digest}",
+    )
     trustee_att = sign_digest(digest, role="trustee")
     stored_cosigns = await load_cosignatures(
         s, "abs_investor_package", pool_row.id, digest

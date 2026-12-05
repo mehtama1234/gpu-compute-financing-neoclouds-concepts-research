@@ -1373,13 +1373,12 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
 ):
     from datetime import date, timedelta
     from sqlalchemy import select
-    from apps.api import deals, draws, oracle
+    from apps.api import deals, draws, facility_file, oracle
     from apps.api.db import (
         engine,
         AccessAuditEvent,
         AccessAuditAttempt,
         AccessAuditResourceLink,
-        Deal,
         Session,
     )
 
@@ -1387,10 +1386,12 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert len(available) >= 2
     allowed_id, denied_resource_id = available[0]["id"], available[1]["id"]
     private_key = _configure_identity(monkeypatch)
+    monkeypatch.setenv("ATTESTATION_PRIVATE_KEY_TRUSTEE_HEX", bytes(range(32)).hex())
+    monkeypatch.setenv("ATTESTATION_PRIVATE_KEY_HEX", bytes(range(32)).hex())
     assertion = _workspace_assertion(
         private_key,
         _claims(
-            "officer",
+            "settlement",
             resource_grants=[
                 {
                     "resource_type": "deal",
@@ -1435,7 +1436,7 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
                 {
                     "resource_type": "oracle_index",
                     "resource_id": f"rental_dscr/{oracle_sku}",
-                    "actions": ["publish_synthetic_print"],
+                    "actions": ["publish_synthetic_print", "export"],
                 }
             ],
         ),
@@ -1445,6 +1446,7 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     app.add_middleware(WorkspaceAccess)
     app.include_router(deals.router, prefix="/api/v1")
     app.include_router(draws.router, prefix="/api/v1")
+    app.include_router(facility_file.router, prefix="/api/v1")
     app.include_router(oracle.router, prefix="/api/v1")
     # The fixture client and this isolated production app use separate event loops.
     # Dispose fixture-created pooled connections before crossing into the new loop.
@@ -1466,10 +1468,13 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
                 draws_allowed.headers["x-request-id"],
                 draws_denied.headers["x-request-id"],
                 created.headers["x-request-id"],
+                sealed_file.headers["x-request-id"],
+                file_download.headers["x-request-id"],
                 quote_allowed.headers["x-request-id"],
                 quote_denied.headers["x-request-id"],
                 oracle_allowed.headers["x-request-id"],
                 oracle_denied.headers["x-request-id"],
+                oracle_bundle.headers["x-request-id"],
             ]
             events = (
                 await session.execute(
@@ -1524,12 +1529,49 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
             "/api/v1/deals",
             headers={"X-Workspace-Assertion": create_assertion},
             json={
-                "name": "Access Goal End-to-End " + secrets.token_hex(8),
+            "name": "ZZZ Access Goal End-to-End " + secrets.token_hex(8),
                 "principal": 2_000_000,
                 "annual_revenue": 1_000_000,
                 "tenor_months": 36,
                 "rate": 0.10,
             },
+        )
+        created_deal_id = created.json()["id"] if created.status_code == 201 else ""
+        seal_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": created_deal_id,
+                        "actions": ["seal_facility_file"],
+                    }
+                ],
+            ),
+        )
+        sealed_file = scoped_client.post(
+            f"/api/v1/deals/{created_deal_id}/facility-files",
+            headers={"X-Workspace-Assertion": seal_assertion},
+            json={},
+        )
+        facility_file_id = sealed_file.json()["id"] if sealed_file.status_code == 201 else ""
+        file_read_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "facility_file",
+                        "resource_id": facility_file_id,
+                        "actions": ["read"],
+                    }
+                ],
+            ),
+        )
+        file_download = scoped_client.get(
+            f"/api/v1/deals/{created_deal_id}/facility-files/{facility_file_id}",
+            headers={"X-Workspace-Assertion": file_read_assertion},
         )
         quote_body = {
             "product": "RVI",
@@ -1580,15 +1622,13 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
             headers={"X-Workspace-Assertion": oracle_assertion},
             json=oracle_payload(oracle_sku + "-outside"),
         )
+        oracle_bundle = scoped_client.get(
+            f"/api/v1/oracle/indices/rental_dscr/{oracle_sku}/signed-bundle",
+            headers={"X-Workspace-Assertion": oracle_assertion},
+        )
 
         events, attempts, links = scoped_client.portal.call(read_audit)
 
-        async def remove_created_deal():
-            async with Session() as session:
-                await session.execute(delete(Deal).where(Deal.id == created.json()["id"]))
-                await session.commit()
-
-        scoped_client.portal.call(remove_created_deal)
         scoped_client.portal.call(engine.dispose)
 
     assert collection.status_code == allowed.status_code == 200
@@ -1598,10 +1638,13 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert draws_allowed.status_code == 200, draws_allowed.text
     assert draws_denied.status_code == 403
     assert created.status_code == 201, created.text
+    assert sealed_file.status_code == 201, sealed_file.text
+    assert file_download.status_code == 200, file_download.text
     assert quote_allowed.status_code == 200, quote_allowed.text
     assert quote_denied.status_code == 404
     assert oracle_allowed.status_code == 201, oracle_allowed.text
     assert oracle_denied.status_code == 403
+    assert oracle_bundle.status_code == 200, oracle_bundle.text
     assert queried_deal_ids.count(allowed_id) == 1
     assert denied_resource_id not in queried_deal_ids
 
@@ -1614,6 +1657,13 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
         link.resource_type == "deal"
         and link.resource_id == created.json()["id"]
         and link.action == "create_deal"
+        for link in links
+    )
+    assert any(
+        link.request_id == file_download.headers["x-request-id"]
+        and link.resource_type == "facility_file"
+        and link.resource_id == facility_file_id
+        and link.action == "read"
         for link in links
     )
     assert events[quote_allowed.headers["x-request-id"]].decision == "ALLOW"
@@ -1635,6 +1685,21 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert events[oracle_denied_id].decision == "DENY"
     assert events[oracle_denied_id].response_status == 403
     assert attempts[oracle_denied_id].decision == "ALLOW"
+    oracle_bundle_id = oracle_bundle.headers["x-request-id"]
+    assert events[oracle_bundle_id].decision == "ALLOW"
+    assert any(
+        link.request_id == oracle_bundle_id
+        and link.resource_type == "oracle_index"
+        and link.resource_id == f"rental_dscr/{oracle_sku}"
+        and link.action == "export"
+        for link in links
+    )
+    assert any(
+        link.request_id == oracle_bundle_id
+        and link.resource_type == "oracle_bundle"
+        and link.resource_id == f"rental_dscr/{oracle_sku}:{oracle_bundle.json()['sha256']}"
+        for link in links
+    )
 
     denied_request_id = denied.headers["x-request-id"]
     assert events[denied_request_id].decision == "DENY"
@@ -1776,6 +1841,13 @@ def test_signed_production_assertion_scopes_recovery_case_and_audit(
         and link.resource_id == case_id
         for link in links
     )
+    assert any(
+        link.request_id == allowed.headers["x-request-id"]
+        and link.resource_type == "recovery_case"
+        and link.resource_id == case_id
+        and link.action == "read"
+        for link in links
+    )
     denied_id = denied.headers["x-request-id"]
     assert events[denied_id].decision == "DENY"
     assert events[denied_id].response_status == 403
@@ -1818,6 +1890,9 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
     app.add_middleware(WorkspaceAccess)
     app.include_router(deals.router, prefix="/api/v1")
     app.include_router(securitization.router, prefix="/api/v1")
+    from apps.api import abs_trustee
+
+    app.include_router(abs_trustee.router, prefix="/api/v1")
     client.portal.call(engine.dispose)
     with TestClient(app) as scoped_client:
         created = scoped_client.post(
@@ -1829,18 +1904,22 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
         pool_read_assertion = _workspace_assertion(
             private_key,
             _claims(
-                "officer",
+                "settlement",
                 resource_grants=[
                     {
                         "resource_type": "abs_pool",
                         "resource_id": pool_id,
-                        "actions": ["read"],
+                        "actions": ["read", "export"],
                     }
                 ],
             ),
         )
         allowed = scoped_client.get(
             f"/api/v1/portfolio/abs-pools/{pool_id}",
+            headers={"X-Workspace-Assertion": pool_read_assertion},
+        )
+        package = scoped_client.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package",
             headers={"X-Workspace-Assertion": pool_read_assertion},
         )
         denied = scoped_client.get(
@@ -1853,6 +1932,7 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
                 request_ids = [
                     created.headers["x-request-id"],
                     allowed.headers["x-request-id"],
+                    package.headers["x-request-id"],
                     denied.headers["x-request-id"],
                 ]
                 events = (
@@ -1888,6 +1968,7 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
     assert created.status_code == 201, created.text
     assert allowed.status_code == 200, allowed.text
     assert allowed.json()["id"] == pool_id
+    assert package.status_code == 200, package.text
     assert denied.status_code == 403
     create_id = created.headers["x-request-id"]
     assert events[create_id].decision == "ALLOW"
@@ -1907,6 +1988,22 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
             and link.action == "create_abs_pool"
             for link in links
         )
+    package_id = package.headers["x-request-id"]
+    assert events[package_id].decision == "ALLOW"
+    assert any(
+        link.request_id == package_id
+        and link.resource_type == "abs_pool"
+        and link.resource_id == pool_id
+        and link.action == "export"
+        for link in links
+    )
+    assert any(
+        link.request_id == package_id
+        and link.resource_type == "abs_investor_package"
+        and link.resource_id == f"{pool_id}:{package.json()['sha256']}"
+        and link.action == "export"
+        for link in links
+    )
     denied_id = denied.headers["x-request-id"]
     assert events[allowed.headers["x-request-id"]].decision == "ALLOW"
     assert events[denied_id].decision == "DENY"

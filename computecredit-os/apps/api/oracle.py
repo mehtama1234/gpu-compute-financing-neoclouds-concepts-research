@@ -780,7 +780,16 @@ async def tick(b: Window, request: Request, s: AsyncSession = Depends(db)):
 
 
 @router.get("/indices/{family}/{sku}")
-async def indices(family: Family, sku: str, s: AsyncSession = Depends(db)):
+async def indices(
+    family: Family, sku: str, request: Request, s: AsyncSession = Depends(db)
+):
+    link_request_resource(
+        s,
+        request,
+        action="read",
+        resource_type="oracle_index",
+        resource_id=f"{family}/{sku}",
+    )
     return [
         dict(day=p.day, **p.data)
         for p in await s.scalars(
@@ -792,7 +801,9 @@ async def indices(family: Family, sku: str, s: AsyncSession = Depends(db)):
 
 
 @router.get("/indices/{family}/{sku}/signed-bundle")
-async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depends(db)):
+async def signed_index_bundle(
+    family: Family, sku: str, request: Request, s: AsyncSession = Depends(db)
+):
     from .security.attestation import sign_digest
 
     ticks = [
@@ -812,6 +823,20 @@ async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depend
     }
     digest = sha256(canonical(record)).hexdigest()
     attestation = sign_digest(digest, role="trustee")
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="oracle_index",
+        resource_id=f"{family}/{sku}",
+    )
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="oracle_bundle",
+        resource_id=f"{family}/{sku}:{digest}",
+    )
     return {
         "record": record,
         "sha256": digest,
@@ -823,6 +848,7 @@ async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depend
 async def recovery_index_witness(
     sku: str,
     day: date,
+    request: Request,
     reviewer: str = Depends(custodian),
     s: AsyncSession = Depends(db),
 ):
@@ -835,6 +861,13 @@ async def recovery_index_witness(
     )
     if row is None or "source_observation_ids" not in row.data:
         raise HTTPException(404, "Recovery oracle print not found")
+    link_request_resource(
+        s,
+        request,
+        action="read_recovery_witness",
+        resource_type="oracle_index",
+        resource_id=f"resale_ltv/{sku}",
+    )
     if row.data.get("synthetic"):
         raise HTTPException(409, "Synthetic prints do not have a private evidence witness")
 

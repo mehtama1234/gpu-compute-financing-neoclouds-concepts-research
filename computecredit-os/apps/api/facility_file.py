@@ -36,7 +36,7 @@ from .facility import identity
 from .servicing import ledger
 from .reconciliation import statements
 from .radar import snapshot
-from .recovery import details
+from .recovery import _details as recovery_details
 from .schema import RequestModel
 from .security.audit import link_request_resource
 
@@ -88,7 +88,7 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         d.case_id: d.data for d in await records(RecoveryDisposition)
     }
     for case in await records(Case):
-        c = await details(case.id, s)
+        c = await recovery_details(case.id, s)
         c["disposition"] = dispositions.get(case.id)
         c["deadline"] = c["deadline"].isoformat()
         events = list(
@@ -396,12 +396,17 @@ async def index(deal_id: str, s: AsyncSession = Depends(db)):
 
 
 @router.get("/{file_id}")
-async def download(deal_id: str, file_id: str, s: AsyncSession = Depends(db)):
+async def download(
+    deal_id: str, file_id: str, request: Request, s: AsyncSession = Depends(db)
+):
     from .security.attestation import load_cosignatures
 
     row = await s.get(FacilityFile, file_id)
     if not row or row.deal_id != deal_id:
         raise HTTPException(404, "Facility file not found")
+    link_request_resource(
+        s, request, action="read", resource_type="facility_file", resource_id=file_id
+    )
     base_atts = list(
         row.data.get("attestations")
         or ([row.data["attestation"]] if row.data.get("attestation") else [])

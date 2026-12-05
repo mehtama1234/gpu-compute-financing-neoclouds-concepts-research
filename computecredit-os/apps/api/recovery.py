@@ -112,9 +112,12 @@ def deadline(case):
     return case.opened.replace(tzinfo=timezone.utc) + timedelta(hours=72)
 
 
-@router.get("/{key}")
-async def details(key: str, s: AsyncSession = Depends(db)):
+async def _details(key: str, s: AsyncSession, request: Request | None = None):
     c = await find(s, Case, key)
+    if request is not None:
+        link_request_resource(
+            s, request, action="read", resource_type="recovery_case", resource_id=key
+        )
     approvals = list(
         await s.scalars(select(Approval.actor).where(Approval.case_id == key))
     )
@@ -143,6 +146,11 @@ async def details(key: str, s: AsyncSession = Depends(db)):
         proceeds_receipt_reviews=receipt_reviews,
         **c.data,
     )
+
+
+@router.get("/{key}")
+async def details(key: str, request: Request, s: AsyncSession = Depends(db)):
+    return await _details(key, s, request)
 
 
 @router.post("/{key}/verify-proceeds-receipt", status_code=201)
