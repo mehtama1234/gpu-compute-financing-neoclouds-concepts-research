@@ -827,7 +827,7 @@ class WorkspaceAccess:
             nonlocal response_status, socket_close_code, outcome_decision
             if message["type"] == "http.response.start":
                 response_status = message["status"]
-                if response_status in {401, 403}:
+                if response_status in {401, 403, 404}:
                     outcome_decision = "DENY"
                 message = dict(message)
                 message["headers"] = [

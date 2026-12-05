@@ -1371,11 +1371,12 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     monkeypatch, client
 ):
     from sqlalchemy import select
-    from apps.api import deals, draws
+    from apps.api import deals, draws, oracle
     from apps.api.db import (
         AccessAuditEvent,
         AccessAuditAttempt,
         AccessAuditResourceLink,
+        Deal,
         Session,
     )
 
@@ -1392,6 +1393,19 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
                     "resource_type": "deal",
                     "resource_id": allowed_id,
                     "actions": ["read_deal", "read_draws"],
+                }
+            ],
+        ),
+    )
+    quote_assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "analyst",
+            resource_grants=[
+                {
+                    "resource_type": "deal",
+                    "resource_id": allowed_id,
+                    "actions": ["read_risk_transfer_quote"],
                 }
             ],
         ),
@@ -1414,6 +1428,15 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     app.add_middleware(WorkspaceAccess)
     app.include_router(deals.router, prefix="/api/v1")
     app.include_router(draws.router, prefix="/api/v1")
+    app.include_router(oracle.router, prefix="/api/v1")
+    queried_deal_ids = []
+    original_find = oracle.find
+
+    async def observe_deal_lookup(session, model, resource_id):
+        queried_deal_ids.append(resource_id)
+        return await original_find(session, model, resource_id)
+
+    monkeypatch.setattr(oracle, "find", observe_deal_lookup)
     with TestClient(app) as scoped_client:
         collection = scoped_client.get(
             "/api/v1/deals",
@@ -1446,6 +1469,22 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
                 "rate": 0.10,
             },
         )
+        quote_body = {
+            "product": "RVI",
+            "limit": 1_000_000,
+            "tria": False,
+            "insured_value": 1_250_000,
+        }
+        quote_allowed = scoped_client.post(
+            "/api/v1/oracle/risk-transfer/quote",
+            headers={"X-Workspace-Assertion": quote_assertion},
+            json={**quote_body, "deal_id": allowed_id},
+        )
+        quote_denied = scoped_client.post(
+            "/api/v1/oracle/risk-transfer/quote",
+            headers={"X-Workspace-Assertion": quote_assertion},
+            json={**quote_body, "deal_id": denied_resource_id},
+        )
 
     assert collection.status_code == allowed.status_code == 200
     assert [row["id"] for row in collection.json()] == [allowed_id]
@@ -1454,6 +1493,10 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert draws_allowed.status_code == 200, draws_allowed.text
     assert draws_denied.status_code == 403
     assert created.status_code == 201, created.text
+    assert quote_allowed.status_code == 200, quote_allowed.text
+    assert quote_denied.status_code == 404
+    assert queried_deal_ids.count(allowed_id) == 1
+    assert denied_resource_id not in queried_deal_ids
 
     async def read_audit():
         async with Session() as session:
@@ -1464,6 +1507,8 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
                 draws_allowed.headers["x-request-id"],
                 draws_denied.headers["x-request-id"],
                 created.headers["x-request-id"],
+                quote_allowed.headers["x-request-id"],
+                quote_denied.headers["x-request-id"],
             ]
             events = (
                 await session.execute(
@@ -1482,7 +1527,7 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
             links = (
                 await session.execute(
                     select(AccessAuditResourceLink).where(
-                        AccessAuditResourceLink.request_id == created.headers["x-request-id"]
+                        AccessAuditResourceLink.request_id.in_(request_ids)
                     )
                 )
             ).scalars().all()
@@ -1504,6 +1549,19 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
         and link.action == "create_deal"
         for link in links
     )
+    assert events[quote_allowed.headers["x-request-id"]].decision == "ALLOW"
+    quote_denied_request_id = quote_denied.headers["x-request-id"]
+    assert events[quote_denied_request_id].decision == "DENY"
+    assert events[quote_denied_request_id].response_status == 404
+    assert attempts[quote_denied_request_id].decision == "ALLOW"
+    assert not any(link.request_id == quote_denied_request_id for link in links)
+
+    async def remove_created_deal():
+        async with Session() as session:
+            await session.execute(delete(Deal).where(Deal.id == created.json()["id"]))
+            await session.commit()
+
+    client.portal.call(remove_created_deal)
     denied_request_id = denied.headers["x-request-id"]
     assert events[denied_request_id].decision == "DENY"
     assert events[denied_request_id].response_status == 403
