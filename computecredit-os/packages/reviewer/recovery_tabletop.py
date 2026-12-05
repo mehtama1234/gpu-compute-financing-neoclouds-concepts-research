@@ -150,12 +150,32 @@ class RecoveryTabletopPacket(BaseModel):
     evidence_classification: Literal["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
     exercise_id: str = Field(min_length=1, max_length=120)
     institution_reference: str = Field(min_length=1, max_length=120)
+    facility_reference: str = Field(min_length=1, max_length=160)
+    recovery_case_reference: str = Field(min_length=1, max_length=160)
+    servicing_trigger_evidence: EvidenceReference
+    sealed_facility_snapshot: EvidenceReference
+    affected_collateral: list[EvidenceReference] = Field(min_length=1, max_length=500)
     exercise_date: datetime
     authorization_evidence: EvidenceReference | None = None
     participants: list[Participant] = Field(min_length=1, max_length=30)
     handoffs: list[Handoff] = Field(min_length=1, max_length=500)
     gates: list[RecoveryGate] = Field(min_length=1, max_length=30)
     findings: list[Finding] = Field(default_factory=list, max_length=200)
+
+    @field_validator("facility_reference", "recovery_case_reference")
+    @classmethod
+    def opaque_workflow_reference(cls, value):
+        if not (value.startswith("ref:") or value.startswith("protected://")):
+            raise ValueError("workflow references must use ref: or protected:// identifiers")
+        if ".." in value.split("/") or "\\" in value:
+            raise ValueError("workflow references cannot contain filesystem paths")
+        return value
+
+    @model_validator(mode="after")
+    def linked_workflow_records(self):
+        if self.facility_reference == self.recovery_case_reference:
+            raise ValueError("facility and recovery case references must be distinct")
+        return self
 
     @model_validator(mode="after")
     def validate_recovery_chain(self):
@@ -209,7 +229,10 @@ class RecoveryTabletopPacket(BaseModel):
 
 
 def _evidence_digests(packet: RecoveryTabletopPacket) -> set[str]:
-    refs = [item.authority_evidence for item in packet.participants]
+    refs = [
+        item.authority_evidence for item in packet.participants
+    ] + [packet.servicing_trigger_evidence, packet.sealed_facility_snapshot]
+    refs.extend(packet.affected_collateral)
     if packet.authorization_evidence:
         refs.append(packet.authorization_evidence)
     for handoff in packet.handoffs:

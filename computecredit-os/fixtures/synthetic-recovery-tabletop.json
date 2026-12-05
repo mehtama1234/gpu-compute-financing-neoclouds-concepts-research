@@ -136,5 +136,21 @@
       "due_date": "2026-12-06",
       "status": "OPEN"
     }
+  ],
+  "facility_reference": "ref:SYNTHETIC-FACILITY-001",
+  "recovery_case_reference": "ref:SYNTHETIC-RECOVERY-CASE-001",
+  "servicing_trigger_evidence": {
+    "reference": "protected://synthetic-rehearsal/servicing-trigger",
+    "sha256": "5963eb465c91e9e37cfb78cec5a041d91119029085671e00cb8f88c0a0c90bba"
+  },
+  "sealed_facility_snapshot": {
+    "reference": "protected://synthetic-rehearsal/sealed-facility-snapshot",
+    "sha256": "5682e6a795c2b39695649d22dd57bd2569f80f2dd12051a2cce576322d1f81fa"
+  },
+  "affected_collateral": [
+    {
+      "reference": "protected://synthetic-rehearsal/affected-rack-001",
+      "sha256": "b87fb8194254a4556ed099a767b6998b16cc89cdf64b2c6a24b9cf5c11e36711"
+    }
   ]
 }

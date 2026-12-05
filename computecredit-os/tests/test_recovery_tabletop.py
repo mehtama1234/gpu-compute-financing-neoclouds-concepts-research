@@ -47,6 +47,19 @@ def packet(classification="SYNTHETIC_SCENARIO"):
         "evidence_classification": classification,
         "exercise_id": "EXERCISE-001",
         "institution_reference": "LENDER-001",
+        "facility_reference": "ref:FACILITY-001",
+        "recovery_case_reference": "ref:RECOVERY-CASE-001",
+        "servicing_trigger_evidence": {
+            "reference": "protected://servicing/trigger",
+            "sha256": "4" * 64,
+        },
+        "sealed_facility_snapshot": {
+            "reference": "protected://facility/snapshot",
+            "sha256": "5" * 64,
+        },
+        "affected_collateral": [
+            {"reference": "protected://facility/rack-01", "sha256": "6" * 64}
+        ],
         "exercise_date": "2026-12-05T10:00:00Z",
         "authorization_evidence": (
             {"reference": "protected://authorization", "sha256": "f" * 64}
@@ -105,6 +118,13 @@ def evidence_artifacts(value, tmp_path):
         references.append(participant["authority_evidence"])
     if value["authorization_evidence"]:
         references.append(value["authorization_evidence"])
+    references.extend(
+        [
+            value["servicing_trigger_evidence"],
+            value["sealed_facility_snapshot"],
+            *value["affected_collateral"],
+        ]
+    )
     for handoff in value["handoffs"]:
         references.extend(handoff["evidence"])
     for gate in value["gates"]:

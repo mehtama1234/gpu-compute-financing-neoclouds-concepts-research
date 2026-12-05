@@ -279,6 +279,33 @@
       "title": "Institution Reference",
       "type": "string"
     },
+    "facility_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Facility Reference",
+      "type": "string"
+    },
+    "recovery_case_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Recovery Case Reference",
+      "type": "string"
+    },
+    "servicing_trigger_evidence": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "sealed_facility_snapshot": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "affected_collateral": {
+      "items": {
+        "$ref": "#/$defs/EvidenceReference"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Affected Collateral",
+      "type": "array"
+    },
     "exercise_date": {
       "format": "date-time",
       "title": "Exercise Date",
@@ -336,6 +363,11 @@
     "evidence_classification",
     "exercise_id",
     "institution_reference",
+    "facility_reference",
+    "recovery_case_reference",
+    "servicing_trigger_evidence",
+    "sealed_facility_snapshot",
+    "affected_collateral",
     "exercise_date",
     "participants",
     "handoffs",
