@@ -170,7 +170,7 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
         raise ValueError("Replay dossier challenge and answer key must be JSON objects")
     if challenge.get("draw_request", {}).get("policy") != manifest["policy"]:
         raise ValueError("Replay dossier policy does not match the challenge")
-    if challenge.get("facility_reference") != manifest["facility_reference"]:
+    if challenge.get("facility_reference") != manifest.get("facility_reference"):
         raise ValueError("Replay dossier facility reference does not match the challenge")
     actual_sources = [
         hashlib.sha256(_canonical_json(source)).hexdigest()

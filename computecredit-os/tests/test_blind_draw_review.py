@@ -257,6 +257,20 @@ def test_signed_responses_flow_through_pinned_prepare_and_compare(tmp_path):
     verified_dossier = verify_dossier(dossier, trust_sha)
     assert verified_dossier["verified"] is True
     assert verified_dossier["reviewer_independence"] == "NOT_ESTABLISHED"
+
+    legacy_dossier = tmp_path / "legacy-replay.zip"
+    with ZipFile(dossier, "r") as source, ZipFile(
+        legacy_dossier, "w", compression=ZIP_DEFLATED
+    ) as target:
+        for item in source.infolist():
+            content = source.read(item.filename)
+            if item.filename == "manifest.json":
+                manifest = json.loads(content.decode("utf-8"))
+                manifest.pop("facility_reference", None)
+                content = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+            target.writestr(item.filename, content)
+    assert verify_dossier(legacy_dossier, trust_sha)["verified"] is True
+
     verify_process = subprocess.run(
         [
             sys.executable,
