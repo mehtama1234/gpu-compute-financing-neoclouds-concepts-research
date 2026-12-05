@@ -1258,6 +1258,80 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
     }
 
 
+def test_idempotency_reservations_are_scoped_to_authenticated_principal(monkeypatch, client):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    from apps.api.db import AccessIdempotencyReservation
+    from apps.api.security import access as access_module
+
+    private_key = _configure_identity(monkeypatch)
+    grant = [
+        {
+            "resource_type": "workspace",
+            "resource_id": "institution-001",
+            "actions": ["create_deal"],
+        }
+    ]
+    first_assertion = _workspace_assertion(
+        private_key, _claims("analyst", resource_grants=grant)
+    )
+    second_assertion = _workspace_assertion(
+        private_key,
+        _claims("analyst", sub="analyst-2", resource_grants=grant),
+    )
+    dispatched = []
+    isolated_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool)
+    real_session = async_sessionmaker(isolated_engine, expire_on_commit=False)
+    monkeypatch.setattr(access_module, "Session", real_session)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.post("/api/v1/deals")
+    def create_deal(request: Request):
+        dispatched.append(request.state.actor)
+        return {"created_by": request.state.actor}
+
+    with TestClient(app) as test_client:
+        headers = {"Idempotency-Key": "shared-browser-key-0001"}
+        first = test_client.post(
+            "/api/v1/deals",
+            headers={**headers, "X-Workspace-Assertion": first_assertion},
+        )
+        retry = test_client.post(
+            "/api/v1/deals",
+            headers={**headers, "X-Workspace-Assertion": first_assertion},
+        )
+        second = test_client.post(
+            "/api/v1/deals",
+            headers={**headers, "X-Workspace-Assertion": second_assertion},
+        )
+
+        async def read_reservations():
+            async with real_session() as session:
+                return list(
+                    await session.scalars(
+                        select(AccessIdempotencyReservation).where(
+                            AccessIdempotencyReservation.workspace_id == "institution-001",
+                            AccessIdempotencyReservation.resource == "/api/v1/deals",
+                        )
+                    )
+                )
+
+        reservations = test_client.portal.call(read_reservations)
+        test_client.portal.call(isolated_engine.dispose)
+
+    assert first.status_code == 200
+    assert retry.status_code == 409
+    assert retry.headers["x-original-request-id"] == first.headers["x-request-id"]
+    assert second.status_code == 200
+    assert dispatched == ["institution-member-analyst", "analyst-2"]
+    assert {row.principal for row in reservations} == {
+        "institution-member-analyst",
+        "analyst-2",
+    }
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
