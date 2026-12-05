@@ -203,7 +203,7 @@ def verify_abs_package(
     required_roles: set[str] | None = None,
     cash_receipt_artifacts: dict[str, object] | None = None,
     facility_packages: list[dict] | None = None,
-    require_cash_receipt_artifacts: bool = False,
+    require_cash_receipt_artifacts: bool = True,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"

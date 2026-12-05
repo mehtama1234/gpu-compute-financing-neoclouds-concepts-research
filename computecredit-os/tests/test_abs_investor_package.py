@@ -148,7 +148,11 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
 
     # 5. Export sealed computecredit-abs-trustee/1 Investor Package & verify offline!
     pkg = client.get(remit_base + "/investor-package").json()
-    untrusted_summary = verify_abs_package(pkg)
+    with pytest.raises(ValueError, match="Required cash receipt artifacts"):
+        verify_abs_package(pkg)
+    untrusted_summary = verify_abs_package(
+        pkg, require_cash_receipt_artifacts=False
+    )
     assert untrusted_summary["integrity_verified"] is True
     assert untrusted_summary["signature_verified"] is True
     assert untrusted_summary["signer_trust_established"] is False
@@ -167,6 +171,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         pkg,
         trusted_pubkeys=trusted,
         facility_packages=facility_packages,
+        require_cash_receipt_artifacts=False,
     )
     assert summary["verified"] is True
     assert summary["signer_trust_established"] is True
@@ -414,6 +419,7 @@ def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(
         package,
         trusted_pubkeys=trusted,
         facility_packages=facility_packages,
+        require_cash_receipt_artifacts=False,
     )
     assert verified["receipt_status_cents"] == {
         "REVIEWER_ATTESTATION_RECORDED": claim["rvi_payout_cents"]
