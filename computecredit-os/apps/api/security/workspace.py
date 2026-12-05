@@ -5,7 +5,6 @@ from sqlalchemy.exc import IntegrityError
 
 from ..db import Base, Session, WorkspaceDatabaseBinding
 
-
 async def bind_database_to_workspace(workspace_id: str, *, session_factory=Session) -> None:
     """Create the immutable binding once, then fail closed on workspace mismatch."""
     workspace_id = (workspace_id or "").strip()
@@ -84,10 +83,39 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                              AND NOT (
                                  has_table_privilege(current_user, c.oid, 'SELECT')
                                  AND has_table_privilege(current_user, c.oid, 'INSERT')
-                                 AND has_table_privilege(current_user, c.oid, 'UPDATE')
-                                 AND has_table_privilege(current_user, c.oid, 'DELETE')
+                                 AND (
+                                     c.relname IN (
+                                         'workspace_database_binding',
+                                         'workspace_access_audit',
+                                         'workspace_access_attempts',
+                                         'workspace_access_resource_links',
+                                         'workspace_access_idempotency'
+                                     )
+                                     OR (
+                                         has_table_privilege(current_user, c.oid, 'UPDATE')
+                                         AND has_table_privilege(current_user, c.oid, 'DELETE')
+                                     )
+                                 )
                              )
                        ) AS missing_required_table_dml,
+                       EXISTS (
+                           SELECT 1
+                           FROM pg_class c
+                           JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE n.nspname = current_schema()
+                             AND c.relkind IN ('r', 'p')
+                             AND c.relname IN (
+                                 'workspace_database_binding',
+                                 'workspace_access_audit',
+                                 'workspace_access_attempts',
+                                 'workspace_access_resource_links',
+                                 'workspace_access_idempotency'
+                             )
+                             AND NOT (
+                                 has_table_privilege(current_user, c.oid, 'SELECT')
+                                 AND has_table_privilege(current_user, c.oid, 'INSERT')
+                             )
+                       ) AS missing_required_append_only_table_privileges,
                        EXISTS (
                            SELECT 1
                            FROM pg_class c
@@ -98,6 +126,19 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                                  has_table_privilege(current_user, c.oid, 'TRUNCATE')
                                  OR has_table_privilege(current_user, c.oid, 'REFERENCES')
                                  OR has_table_privilege(current_user, c.oid, 'TRIGGER')
+                                 OR (
+                                     c.relname IN (
+                                         'workspace_database_binding',
+                                         'workspace_access_audit',
+                                         'workspace_access_attempts',
+                                         'workspace_access_resource_links',
+                                         'workspace_access_idempotency'
+                                     )
+                                     AND (
+                                         has_table_privilege(current_user, c.oid, 'UPDATE')
+                                         OR has_table_privilege(current_user, c.oid, 'DELETE')
+                                     )
+                                 )
                              )
                        ) AS has_unneeded_table_privileges,
                        EXISTS (
@@ -123,5 +164,6 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 "Production application database role is privileged; use a non-owner "
                 "runtime role without superuser, BYPASSRLS, CREATEDB, CREATEROLE, "
                 "REPLICATION, CREATE, or application-object ownership, and grant only "
-                "the documented table DML and sequence privileges"
+                "mutable-table DML plus SELECT/INSERT on append-only control tables, "
+                "and the documented sequence privileges"
             )

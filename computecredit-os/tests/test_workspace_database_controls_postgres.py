@@ -24,6 +24,8 @@ from tools.production_database_role_probe import probe as probe_database_role
         "schema_create",
         "owns_table",
         "missing_table_dml",
+        "missing_append_only_table_privilege",
+        "mutable_append_only_table",
         "unneeded_table_privilege",
         "missing_sequence_privilege",
     ],
@@ -38,6 +40,8 @@ from tools.production_database_role_probe import probe as probe_database_role
         "schema-create",
         "owns-table",
         "missing-table-dml",
+        "missing-append-only-table-privilege",
+        "mutable-append-only-table",
         "unneeded-table-privilege",
         "missing-sequence-privilege",
     ],
@@ -85,6 +89,17 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 )
                 await connection.execute(
                     text(
+                        f'REVOKE UPDATE, DELETE ON '
+                        f'"{schema_name}"."workspace_database_binding", '
+                        f'"{schema_name}"."workspace_access_audit", '
+                        f'"{schema_name}"."workspace_access_attempts", '
+                        f'"{schema_name}"."workspace_access_resource_links", '
+                        f'"{schema_name}"."workspace_access_idempotency" '
+                        f'FROM "{role_name}"'
+                    )
+                )
+                await connection.execute(
+                    text(
                         f'GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES '
                         f'IN SCHEMA "{schema_name}" TO "{role_name}"'
                     )
@@ -94,6 +109,20 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                         text(
                             f'REVOKE DELETE ON ALL TABLES '
                             f'IN SCHEMA "{schema_name}" FROM "{role_name}"'
+                        )
+                    )
+                elif capability == "missing_append_only_table_privilege":
+                    await connection.execute(
+                        text(
+                            f'REVOKE INSERT ON "{schema_name}"."workspace_access_attempts" '
+                            f'FROM "{role_name}"'
+                        )
+                    )
+                elif capability == "mutable_append_only_table":
+                    await connection.execute(
+                        text(
+                            f'GRANT UPDATE ON "{schema_name}"."workspace_access_attempts" '
+                            f'TO "{role_name}"'
                         )
                     )
                 elif capability == "unneeded_table_privilege":
