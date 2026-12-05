@@ -1190,8 +1190,9 @@ def test_production_api_does_not_acknowledge_success_without_durable_outcome(
 def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
     monkeypatch, client
 ):
-    from apps.api.db import Session as RealSession
     from apps.api.security import access as access_module
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
 
     private_key = _configure_identity(monkeypatch)
     assertion = _workspace_assertion(
@@ -1216,6 +1217,9 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
         async def __aexit__(self, *_args):
             return False
 
+    isolated_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool)
+    real_session = async_sessionmaker(isolated_engine, expire_on_commit=False)
+
     class FailOutcomeSession:
         calls = 0
 
@@ -1224,7 +1228,7 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
             cls.calls += 1
             if cls.calls == 2:
                 return FailedOutcomeTransaction()
-            return RealSession.begin()
+            return real_session.begin()
 
     monkeypatch.setattr(access_module, "Session", FailOutcomeSession)
     app = FastAPI()
@@ -1242,6 +1246,7 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
         }
         first = test_client.post("/api/v1/deals", headers=headers)
         retry = test_client.post("/api/v1/deals", headers=headers)
+        test_client.portal.call(isolated_engine.dispose)
 
     assert first.status_code == 503
     assert retry.status_code == 409
