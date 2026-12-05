@@ -1459,6 +1459,14 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
         return await original_find(session, model, resource_id)
 
     monkeypatch.setattr(oracle, "find", observe_deal_lookup)
+    published_skus = []
+    original_settle = oracle.settle
+
+    def observe_settle(body):
+        published_skus.append(body.sku)
+        return original_settle(body)
+
+    monkeypatch.setattr(oracle, "settle", observe_settle)
     async def read_audit():
         async with Session() as session:
             request_ids = [
@@ -1644,6 +1652,7 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert quote_denied.status_code == 404
     assert oracle_allowed.status_code == 201, oracle_allowed.text
     assert oracle_denied.status_code == 403
+    assert published_skus == [oracle_sku]
     assert oracle_bundle.status_code == 200, oracle_bundle.text
     assert queried_deal_ids.count(allowed_id) == 1
     assert denied_resource_id not in queried_deal_ids
