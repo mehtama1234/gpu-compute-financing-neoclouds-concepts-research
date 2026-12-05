@@ -9,7 +9,8 @@ The archive contains only fictional and explicitly synthetic material. The sourc
 ## Artifact under review
 
 - Archive: [`synthetic-lifecycle-dossier-stage0-v3.zip`](../computecredit-os/fixtures/synthetic-lifecycle-dossier-stage0-v3.zip)
-- SHA-256: `916e7f08fab9f28278b43f3add0080f7c741f23d72605e5779674796cb94f94f`
+- Archive file SHA-256: `297e60437a1e16db0ad457b9addddadfc16004a88396041154382c1ac4175c38`
+- Internal dossier manifest SHA-256: `916e7f08fab9f28278b43f3add0080f7c741f23d72605e5779674796cb94f94f`
 - Format: `computecredit-lifecycle-dossier/2`
 - Scope: two fictional facilities, synthetic servicing statements and source snapshots, synthetic ABS package, synthetic `resale_ltv/H100` oracle bundle, and one signed synthetic Aster Draw 04 replay bound to its exact facility draw. The nested replay trust pin is `9a56e6ebc6bc5b761a3a30aa6d463b8c124c051c283b83235dff4327ad5ab7a6`; the checked-in pin sidecar is for reproducibility only, so obtain the expected digest independently when conducting a review.
 
@@ -30,14 +31,11 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
    python -m venv /tmp/computecredit-stage0-review
    . /tmp/computecredit-stage0-review/bin/activate
    python -m pip install -r requirements.txt
-   python -m packages.reviewer.lifecycle_dossier verify \
-  fixtures/synthetic-lifecycle-dossier-stage0-v3.zip \
-  --decision-replay-trust-bundle-sha256 "$(cat fixtures/synthetic-lifecycle-dossier-stage0-v3-replay-trust.sha256)" \
-  > /tmp/stage0-review-report.json
+   python -m tools.review_stage0_packet > /tmp/stage0-review-report.json
    ```
 
-3. Inspect the report. Confirm that integrity is verified, there are four components, two servicing sources, and one decision replay. Both source checks must report `SNAPSHOT_AND_ALL_ROWS_MATCHED`; the replay must report `verified: true`, `reviewer_matches_preparer: true`, `reviewer_independence: NOT_ESTABLISHED`, and `institutional_evidence: false`. Confirm the report keeps `signer_trust` as `NOT_ESTABLISHED`, `source_authenticity` as `NOT_ESTABLISHED_BY_DOSSIER`, and scope as not institutional evidence. A successful command alone is not acceptance.
-4. Test rejection independently. Make three separate copies of the archive. In the first copy, append a single space to `components/facility-01.json` inside the ZIP. In the second copy, append a line-feed byte to a `sources/servicing-<digest>.csv` entry. In the third copy, alter one byte of `decision-replays/blind-draw-01.zip`. Do not update `manifest.json`. Run the verifier against each copy. Each must fail with a digest mismatch. Preserve the exact commands, outputs, and copy hashes with your review record. The third mutation confirms the embedded signed draw replay is covered by the outer dossier manifest.
+3. Inspect the report. It includes the exact archive digest, component/source/replay counts, row-level source replay status, signer/source trust limitations, and all three tamper results. Each tamper copy is temporary and deleted automatically. A successful command alone is not acceptance.
+4. Confirm the independent copy matches the packet's archive file SHA-256, which binds the exact ZIP bytes. The tool separately checks the internal dossier manifest SHA-256. It uses the checked-in replay trust digest as a reproducibility input; obtain and compare the expected digest independently for an actual review. Preserve your own captured output and environment details. The third mutation confirms the embedded signed draw replay is covered by the outer dossier manifest.
 5. Complete the acceptance record below. State any difference from the expected behavior, any interpretation you reject, and whether you recommend accepting the dossier-reproduction subgate. Do not recommend closing full Stage 0 on the basis of this packet alone, and do not represent this exercise as institutional evidence.
 
 ## Blinded draw replay procedure

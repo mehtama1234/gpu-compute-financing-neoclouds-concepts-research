@@ -20,7 +20,7 @@ verify-postgres:
 
 verify-review:
 	python tools/export_access_policy_inventory.py --check
-	python -m packages.reviewer.lifecycle_dossier verify fixtures/synthetic-lifecycle-dossier-stage0-v3.zip --decision-replay-trust-bundle-sha256 "$$(cat fixtures/synthetic-lifecycle-dossier-stage0-v3-replay-trust.sha256)"
+	python -m tools.review_stage0_packet
 	$(MAKE) verify-recovery-tabletop
 
 verify-recovery-tabletop:
