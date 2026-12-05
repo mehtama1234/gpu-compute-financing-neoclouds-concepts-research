@@ -1332,6 +1332,77 @@ def test_idempotency_reservations_are_scoped_to_authenticated_principal(monkeypa
     }
 
 
+def test_signed_admin_audit_export_shows_retry_reservation_state(monkeypatch, client):
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    from apps.api import db as db_module
+    from apps.api.security import access as access_module, audit_export
+
+    private_key = _configure_identity(monkeypatch)
+    analyst_assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "analyst",
+            resource_grants=[
+                {
+                    "resource_type": "workspace",
+                    "resource_id": "institution-001",
+                    "actions": ["create_deal"],
+                }
+            ],
+        ),
+    )
+    admin_assertion = _workspace_assertion(
+        private_key, _claims("admin", sub="audit-admin-1")
+    )
+    isolated_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool)
+    test_session = async_sessionmaker(isolated_engine, expire_on_commit=False)
+    monkeypatch.setattr(access_module, "Session", test_session)
+    monkeypatch.setattr(db_module, "Session", test_session)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+    app.include_router(audit_export.router, prefix="/api/v1")
+
+    @app.post("/api/v1/deals")
+    def create_deal():
+        return {"created": True}
+
+    @app.get("/api/v1/deals")
+    def list_deals():
+        return []
+
+    with TestClient(app) as test_client:
+        write = test_client.post(
+            "/api/v1/deals",
+            headers={
+                "X-Workspace-Assertion": analyst_assertion,
+                "Idempotency-Key": "audit-export-retry-key-001",
+            },
+        )
+        read = test_client.get(
+            "/api/v1/deals", headers={"X-Workspace-Assertion": analyst_assertion}
+        )
+        denied = test_client.get(
+            "/api/v1/security/access-audit",
+            headers={"X-Workspace-Assertion": analyst_assertion},
+        )
+        exported = test_client.get(
+            "/api/v1/security/access-audit",
+            headers={"X-Workspace-Assertion": admin_assertion},
+        )
+        test_client.portal.call(isolated_engine.dispose)
+
+    assert write.status_code == 200
+    assert read.status_code == 200
+    assert denied.status_code == 403
+    assert exported.status_code == 200, exported.text
+    assert exported.headers["cache-control"] == "no-store"
+    records = {row["request_id"]: row for row in exported.json()["records"]}
+    assert records[write.headers["x-request-id"]]["idempotency_reserved"] is True
+    assert records[read.headers["x-request-id"]]["idempotency_reserved"] is False
+    assert "key_digest" not in exported.text
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
