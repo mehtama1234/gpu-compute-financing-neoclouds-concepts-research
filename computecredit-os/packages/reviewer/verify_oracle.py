@@ -34,6 +34,24 @@ def is_real_recovery_disposition(disposition: dict) -> bool:
     return isinstance(data, dict) and data.get("synthetic") is False
 
 
+def observation_evidence_metadata_matches(data: dict, evidence_input: dict) -> bool:
+    """Require duplicated evidence and eligibility claims to agree exactly."""
+    evidence_reference = data.get("evidence_reference")
+    evidence_digest = data.get("evidence_sha256")
+    return (
+        isinstance(evidence_reference, str)
+        and bool(evidence_reference)
+        and evidence_reference == evidence_input.get("evidence_reference")
+        and isinstance(evidence_digest, str)
+        and bool(_SHA256.fullmatch(evidence_digest))
+        and evidence_digest == evidence_input.get("evidence_sha256")
+        and data.get("buyer_independent") is True
+        and evidence_input.get("buyer_independent") is True
+        and data.get("share_permission") is True
+        and evidence_input.get("share_permission") is True
+    )
+
+
 def check_permission_artifacts(observations, supplied_permission_artifacts=None):
     supplied = supplied_permission_artifacts or {}
     referenced = []
@@ -432,8 +450,7 @@ def verify_recovery_witness(
             observation.get("synthetic") is not False
             or observation.get("sku") != witness["sku"]
             or not sale_day - timedelta(days=2) <= observation_day <= sale_day
-            or not data.get("buyer_independent")
-            or not data.get("share_permission")
+            or not observation_evidence_metadata_matches(data, evidence_input)
             or not isinstance(serials, list)
             or not serials
             or any(not isinstance(serial, str) or not serial for serial in serials)
@@ -525,9 +542,6 @@ def verify_recovery_witness(
             or evidence_input.get("participant") != participant
             or evidence_input.get("sale_day") != observation.get("sale_day")
             or unit_proceeds_cents * quantity != proceeds_cents
-            or not isinstance(data.get("evidence_sha256"), str)
-            or not _SHA256.fullmatch(data["evidence_sha256"])
-            or not evidence_input.get("evidence_reference")
         ):
             raise ValueError("Recovery witness contains invalid or duplicate participant data")
         participants.add(participant)

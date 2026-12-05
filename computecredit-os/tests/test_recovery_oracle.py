@@ -13,6 +13,7 @@ from apps.api.oracle import (
 )
 from packages.reviewer.verify_oracle import (
     is_real_recovery_disposition,
+    observation_evidence_metadata_matches,
     permission_covers_recovery_window,
     verify_oracle_bundle,
     verify_recovery_witness,
@@ -62,6 +63,29 @@ def test_offline_oracle_requires_explicitly_real_recovery_disposition():
     assert not is_real_recovery_disposition({"data": {"synthetic": True}})
     assert not is_real_recovery_disposition({"data": {}})
     assert not is_real_recovery_disposition({})
+
+
+def test_offline_oracle_binds_evidence_identity_and_eligibility_claims():
+    evidence = {
+        "evidence_reference": "sale-record-001",
+        "evidence_sha256": "a" * 64,
+        "buyer_independent": True,
+        "share_permission": True,
+    }
+    submitted_input = dict(evidence)
+    assert observation_evidence_metadata_matches(evidence, submitted_input)
+    assert not observation_evidence_metadata_matches(
+        evidence, dict(submitted_input, evidence_reference="different-record")
+    )
+    assert not observation_evidence_metadata_matches(
+        evidence, dict(submitted_input, evidence_sha256="b" * 64)
+    )
+    assert not observation_evidence_metadata_matches(
+        evidence, dict(submitted_input, buyer_independent=False)
+    )
+    assert not observation_evidence_metadata_matches(
+        evidence, dict(submitted_input, share_permission=False)
+    )
 
 
 def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():
