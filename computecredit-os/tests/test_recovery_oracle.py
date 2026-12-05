@@ -11,7 +11,11 @@ from apps.api.oracle import (
     permission_covers_sale_and_publication,
     permission_covers_sale_evidence,
 )
-from packages.reviewer.verify_oracle import verify_oracle_bundle, verify_recovery_witness
+from packages.reviewer.verify_oracle import (
+    permission_covers_recovery_window,
+    verify_oracle_bundle,
+    verify_recovery_witness,
+)
 
 
 def test_permission_dates_must_cover_sale_and_publication_days():
@@ -35,6 +39,21 @@ def test_permission_dates_must_cover_sale_and_publication_days():
     )
     assert permission_covers_sale_evidence(permission, "b" * 64)
     assert not permission_covers_sale_evidence(permission, "c" * 64)
+
+
+def test_offline_permission_window_covers_sale_and_print_dates():
+    sale_day = date(2025, 1, 3)
+    print_day = date(2025, 1, 5)
+
+    assert permission_covers_recovery_window(
+        date(2025, 1, 3), date(2025, 1, 5), sale_day, print_day
+    )
+    assert not permission_covers_recovery_window(
+        date(2025, 1, 4), date(2025, 1, 8), sale_day, print_day
+    )
+    assert not permission_covers_recovery_window(
+        date(2024, 12, 1), date(2025, 1, 4), sale_day, print_day
+    )
 
 
 def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():

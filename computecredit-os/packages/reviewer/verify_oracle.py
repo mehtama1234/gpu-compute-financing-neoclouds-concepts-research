@@ -14,6 +14,20 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _MAX_CENTS = 9_000_000_000_000_000
 
 
+def permission_covers_recovery_window(
+    effective_on: date,
+    expires_on: date,
+    sale_day: date,
+    publication_day: date,
+) -> bool:
+    """Require declared rights to cover both the underlying sale and the print."""
+    return (
+        effective_on <= expires_on
+        and effective_on <= sale_day <= expires_on
+        and effective_on <= publication_day <= expires_on
+    )
+
+
 def check_permission_artifacts(observations, supplied_permission_artifacts=None):
     supplied = supplied_permission_artifacts or {}
     referenced = []
@@ -442,8 +456,15 @@ def verify_recovery_witness(
                 raise ValueError("Recovery witness lacks structured permission evidence")
             effective_on = date.fromisoformat(permission["effective_on"])
             expires_on = date.fromisoformat(permission["expires_on"])
-            if effective_on > expires_on or effective_on > sale_day or expires_on < sale_day:
-                raise ValueError("Recovery witness permission was not active on print day")
+            if not permission_covers_recovery_window(
+                effective_on,
+                expires_on,
+                observation_day,
+                sale_day,
+            ):
+                raise ValueError(
+                    "Recovery witness permission did not cover the sale and print dates"
+                )
         participant = observation.get("participant")
         quantity = observation.get("quantity")
         proceeds_cents = observation.get("proceeds_cents")
