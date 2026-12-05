@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -80,6 +81,12 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
         "abs_collected_cash_cents": 0,
         "abs_receipt_status_counts": {},
         "abs_receipt_status_cents": {},
+        "abs_to_facility_cash_links": {
+            "source_count": 0,
+            "status_counts": {},
+            "matched_amount_cents": 0,
+            "all_links_match": None,
+        },
         "recovery_receipt_review_statuses": ["NO_DISPOSITION"],
         "rvi_receipt_review_statuses": [],
         "interpretation": (
@@ -137,6 +144,172 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     _tamper_entry(FIXTURE, tampered_source, source_entry, b"\n")
     with pytest.raises(ValueError, match="Dossier servicing source digest differs"):
         verify_dossier(tampered_source)
+
+
+def test_lifecycle_dossier_reconciles_private_synthetic_cash_receipt_bytes(tmp_path):
+    from apps.api.abs_trustee import run_monthly_waterfall
+    from apps.api.draws import canonical
+
+    with zipfile.ZipFile(FIXTURE) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        components = {"facility": [], "abs": [], "oracle": []}
+        sources = []
+        for item in manifest["components"]:
+            value = json.loads(archive.read(item["path"]))
+            components[item["kind"]].append(value)
+        aster = next(
+            package for package in components["facility"]
+            if package["record"]["facility"]["name"].startswith("Aster")
+        )
+        record = aster["record"]
+        posting = next(
+            event for event in record["servicing"]
+            if event.get("action") == "repay"
+        )
+        receipt_bytes = b"synthetic reviewed repayment receipt; not settlement evidence\n"
+        receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+        posting["receipt_review"] = {
+            "status": "REVIEWER_ATTESTATION_RECORDED",
+            "posting_reference": posting["reference"],
+            "posting_sha256": hashlib.sha256(canonical({
+                key: val for key, val in posting.items() if key != "receipt_review"
+            })).hexdigest(),
+            "amount_cents": posting["amount_cents"],
+            "recorded_by": posting["officer"],
+            "verified_by": "synthetic-independent-receipt-reviewer",
+            "receipt_reference": "SYNTHETIC-RECEIPT-ASTER-001",
+            "source_identity": "SYNTHETIC-DEMO-BANK",
+            "source_authority": "SYNTHETIC-TEST-FIXTURE",
+            "evidence_sha256": receipt_digest,
+        }
+        aster.pop("attestation", None)
+        aster.pop("attestations", None)
+        aster.pop("quorum_status", None)
+        aster["sha256"] = hashlib.sha256(canonical(record)).hexdigest()
+
+        abs_package = components["abs"][0]
+        pool = abs_package["record"]["pool"]
+        source = {
+            "deal_id": record["facility"]["id"],
+            "source_type": "servicing_repay",
+            "reference": "SYNTHETIC-RECEIPT-ASTER-001",
+            "receipt_status": "REVIEWER_ATTESTATION_RECORDED",
+            "source_identity": "SYNTHETIC-DEMO-BANK",
+            "source_authority": "SYNTHETIC-TEST-FIXTURE",
+            "evidence_sha256": receipt_digest,
+            "settled_at": "2026-12-04T00:00:00Z",
+            "verified_by": "synthetic-independent-receipt-reviewer",
+            "verified_at": "2026-12-04T00:01:00Z",
+            "recorded_by": posting["officer"],
+            "posting_reference": posting["reference"],
+            "amount_cents": posting["amount_cents"],
+        }
+        opening = {item["name"]: item["principal_cents"] for item in pool["tranches"]}
+        waterfall = run_monthly_waterfall(
+            opening_balances=opening,
+            collected_cash_cents=posting["amount_cents"],
+            servicing_fee_bps=0,
+            super_senior_coupon_bps=0,
+            mezzanine_coupon_bps=0,
+            scheduled_senior_principal_cents=0,
+            scheduled_mezz_principal_cents=0,
+            trigger_reasons=[],
+        )
+        remittance = {
+            "pool_id": "synthetic-stage0-pool",
+            "period_index": 1,
+            "period_ref": "SYNTHETIC-2026-12",
+            "prev_sha256": pool["pool_sha256"],
+            "collected_cash_cents": posting["amount_cents"],
+            "cash_source_binding_version": 1,
+            "cash_sources": [source],
+            "servicing_fee_bps": 0,
+            "super_senior_coupon_bps": 0,
+            "mezzanine_coupon_bps": 0,
+            "scheduled_senior_principal_cents": 0,
+            "scheduled_mezz_principal_cents": 0,
+            **waterfall,
+        }
+        remittance["remittance_sha256"] = hashlib.sha256(canonical(remittance)).hexdigest()
+        remittance.update(recorded_by="synthetic-trustee", recorded_at="2026-12-04T00:02:00Z")
+        abs_package["record"]["remittances"] = [remittance]
+        abs_package.pop("attestation", None)
+        abs_package.pop("attestations", None)
+        abs_package.pop("quorum_status", None)
+        abs_package["sha256"] = hashlib.sha256(canonical(abs_package["record"])).hexdigest()
+        for item in manifest["servicing_sources"]:
+            target = tmp_path / Path(item["path"]).name
+            target.write_bytes(archive.read(item["path"]))
+            sources.append(target)
+
+    paths = {kind: [] for kind in components}
+    for kind, packages in components.items():
+        for index, package in enumerate(packages):
+            target = tmp_path / f"{kind}-{index}.json"
+            target.write_text(json.dumps(package), encoding="utf-8")
+            paths[kind].append(target)
+    receipt_path = tmp_path / "private-synthetic-receipt.bin"
+    receipt_path.write_bytes(receipt_bytes)
+    receipt_paths = {receipt_digest: receipt_path}
+    output = tmp_path / "cash-linked-dossier.zip"
+
+    create_dossier(
+        paths["facility"], paths["abs"], paths["oracle"], sources, output,
+        facility_receipt_artifacts=receipt_paths,
+        cash_receipt_artifacts=receipt_paths,
+    )
+    report = verify_dossier(
+        output,
+        facility_receipt_artifacts=receipt_paths,
+        cash_receipt_artifacts=receipt_paths,
+    )
+    cash = report["cash_evidence_summary"]
+    assert cash["abs_to_facility_cash_links"] == {
+        "source_count": 1,
+        "status_counts": {"REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1},
+        "matched_amount_cents": 40_000_000,
+        "all_links_match": True,
+    }
+    assert cash["facility_repayment_posted_cents"] == 44_000_000
+    assert cash["abs_collected_cash_cents"] == 40_000_000
+    assert cash["abs_to_facility_cash_links"]["matched_amount_cents"] == 40_000_000
+    assert cash["interpretation"].startswith(
+        "REPLAYED_COMPONENT_TOTALS_AND_ABS_TO_FACILITY_REFERENCE_AMOUNT_DIGEST_STATUS_LINKS;"
+    )
+    with pytest.raises(ValueError, match="Required cash receipt artifacts"):
+        verify_dossier(output, facility_receipt_artifacts=receipt_paths)
+    wrong_receipt_path = tmp_path / "tampered-private-synthetic-receipt.bin"
+    wrong_receipt_path.write_bytes(b"different synthetic receipt bytes")
+    with pytest.raises(ValueError, match="receipt artifact digest differs"):
+        verify_dossier(
+            output,
+            facility_receipt_artifacts={receipt_digest: wrong_receipt_path},
+            cash_receipt_artifacts={receipt_digest: wrong_receipt_path},
+        )
+    with zipfile.ZipFile(output) as archive:
+        assert all("receipt" not in name for name in archive.namelist())
+
+    wrong_link_abs = deepcopy(components["abs"][0])
+    wrong_link = wrong_link_abs["record"]["remittances"][0]
+    wrong_link["cash_sources"][0]["posting_reference"] = "SYNTHETIC-WRONG-POSTING"
+    remittance_core = {
+        key: value
+        for key, value in wrong_link.items()
+        if key not in {"remittance_sha256", "recorded_by", "recorded_at"}
+    }
+    wrong_link["remittance_sha256"] = hashlib.sha256(canonical(remittance_core)).hexdigest()
+    wrong_link_abs["sha256"] = hashlib.sha256(
+        canonical(wrong_link_abs["record"])
+    ).hexdigest()
+    wrong_link_path = tmp_path / "wrong-link-abs.json"
+    wrong_link_path.write_text(json.dumps(wrong_link_abs), encoding="utf-8")
+    with pytest.raises(ValueError, match="cash sources do not all match"):
+        create_dossier(
+            paths["facility"], [wrong_link_path], paths["oracle"], sources,
+            tmp_path / "wrong-link-dossier.zip",
+            facility_receipt_artifacts=receipt_paths,
+            cash_receipt_artifacts=receipt_paths,
+        )
 
 
 def test_lifecycle_dossier_links_signed_draw_replay_to_facility_sources(tmp_path):
