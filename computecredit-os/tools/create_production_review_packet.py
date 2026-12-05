@@ -35,8 +35,8 @@ PACKET_README = """# ComputeCredit production control review packet
 
 This packet contains a repository-generated static configuration report and a
 digest-pinned API access policy inventory, plus the repository's backup/restore
-drill procedure. It contains no database URLs, keys, tokens, partner records,
-or confidential evidence.
+and incident/retention/deletion procedures. It contains no database URLs, keys,
+tokens, partner records, or confidential evidence.
 
 ## Review boundaries
 
@@ -50,8 +50,9 @@ their author, reviewer, source, or acceptance.
 ## Operator steps
 
 1. Inspect `preflight.json` and `api-access-policy-inventory.json` against the
-   intended deployment design. Use `backup-restore-drill.md` to prepare the
-   institution-specific backup and restore exercise.
+   intended deployment design. Use `backup-restore-drill.md` and
+   `incident-retention-deletion-playbook.md` to prepare the corresponding
+   institution-specific control reviews and exercises.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
@@ -168,6 +169,11 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     backup_restore_raw = (
         REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     ).read_bytes()
+    incident_lifecycle_raw = (
+        REPOSITORY_ROOT
+        / "platform-north-star"
+        / "INCIDENT-RETENTION-DELETION-PLAYBOOK.md"
+    ).read_bytes()
     files = {
         "preflight.json": preflight_raw,
         "api-access-policy-inventory.json": inventory_raw,
@@ -175,6 +181,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "packet.json": packet_raw,
         "README.md": readme_raw,
         "backup-restore-drill.md": backup_restore_raw,
+        "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
     }
     manifest = {
         "format": "computecredit-production-review-packet-manifest/1",

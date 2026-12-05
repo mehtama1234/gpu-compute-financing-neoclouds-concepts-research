@@ -103,6 +103,14 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
     assert "not evidence that a backup exists" in drill_copy.read_text()
+    lifecycle_copy = output / "incident-retention-deletion-playbook.md"
+    source_lifecycle = (
+        REPOSITORY_ROOT
+        / "platform-north-star"
+        / "INCIDENT-RETENTION-DELETION-PLAYBOOK.md"
+    )
+    assert lifecycle_copy.read_bytes() == source_lifecycle.read_bytes()
+    assert "does not declare an incident response team" in lifecycle_copy.read_text()
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
     for name, expected in manifest["files"].items():
