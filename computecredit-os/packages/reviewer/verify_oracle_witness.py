@@ -59,7 +59,7 @@ def main(argv=None):
     parser.add_argument(
         "--allow-missing-facility-receipt-records",
         action="store_true",
-        help="Inspection only: permit required servicing receipt bytes to be absent; facility report remains incomplete.",
+        help="Inspection only: permit required servicing or recovery receipt bytes to be absent; facility report remains incomplete.",
     )
     parser.add_argument(
         "--permission-record",
@@ -202,6 +202,9 @@ def main(argv=None):
                             if digest in recovery_receipt_digests
                         },
                         require_servicing_receipt_artifacts=(
+                            not args.allow_missing_facility_receipt_records
+                        ),
+                        require_recovery_receipt_artifacts=(
                             not args.allow_missing_facility_receipt_records
                         ),
                     )

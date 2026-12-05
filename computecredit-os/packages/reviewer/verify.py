@@ -655,6 +655,7 @@ def verify(
     servicing_receipt_artifacts=None,
     require_servicing_receipt_artifacts=True,
     recovery_receipt_artifacts=None,
+    require_recovery_receipt_artifacts=True,
 ):
     r = file["record"]
     require(
@@ -784,6 +785,26 @@ def verify(
     recovery_receipt_artifact_checks = check_recovery_receipt_artifacts(
         r.get("recovery", []), recovery_receipt_artifacts
     )
+    reviewed_recovery_receipt_count = sum(
+        1
+        for case in r.get("recovery", [])
+        for event in case.get("history", [])
+        if event.get("action") == "recovery proceeds receipt reviewed"
+        and isinstance(event.get("receipt_review"), dict)
+        and event["receipt_review"].get("status")
+        == "REVIEWER_ATTESTATION_RECORDED"
+    )
+    recovery_receipt_artifacts_matched = (
+        len(recovery_receipt_artifact_checks) == reviewed_recovery_receipt_count
+        and all(
+            check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for check in recovery_receipt_artifact_checks
+        )
+    )
+    if require_recovery_receipt_artifacts and not recovery_receipt_artifacts_matched:
+        raise ValueError(
+            "Required recovery receipt artifacts must all be supplied and digest-matched"
+        )
     servicing_receipt_artifacts_matched = (
         len(servicing_receipt_artifact_checks)
         == len(reported_unverified_receipt_claims) + len(reviewed_repayment_receipts)
@@ -1481,11 +1502,8 @@ def verify(
         ),
         recovery_receipt_artifact_bytes_status=(
             "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
-            if recovery_receipt_artifact_checks
-            and all(
-                item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
-                for item in recovery_receipt_artifact_checks
-            )
+            if recovery_receipt_artifacts_matched
+            and reviewed_recovery_receipt_count > 0
             else "NOT_SUPPLIED_OR_INCOMPLETE"
             if recovery_receipt_artifact_checks
             else "NO_RECOVERY_RECEIPT_ARTIFACTS_REQUIRED"
