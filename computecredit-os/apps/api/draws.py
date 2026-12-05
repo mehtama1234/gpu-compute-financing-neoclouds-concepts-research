@@ -514,7 +514,6 @@ async def record_independent_review(
                 AccessAuditResourceLink.resource_type == "draw_replay_packet",
                 AccessAuditResourceLink.resource_id
                 == f"{review_id}:{review_packet_sha256}",
-                AccessAuditResourceLink.occurred_at >= replay_session.started_at,
             )
             .order_by(AccessAuditResourceLink.occurred_at, AccessAuditResourceLink.request_id)
         )
