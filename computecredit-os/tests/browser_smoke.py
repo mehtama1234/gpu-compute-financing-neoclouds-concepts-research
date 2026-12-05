@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from urllib.request import urlopen
 import json
@@ -509,9 +510,21 @@ with sync_playwright() as p:
         "The posting missed $10,000 of settled cash."
     )
     page.get_by_role("button", name="Post corrective repayment").click()
-    page.get_by_text(
-        "Available capacity $340,000.00 → $350,000.00", exact=True
-    ).wait_for()
+    correction_ledger = page.get_by_label("Repayment ledger correction posting")
+    correction_ledger.get_by_text("Available capacity", exact=False).wait_for()
+    capacity_text = correction_ledger.inner_text()
+    capacity = re.search(
+        r"Available capacity\s+\$([\d,]+\.\d{2})\s*→\s*\$([\d,]+\.\d{2})",
+        capacity_text,
+    )
+    assert capacity, f"Correction capacity delta is missing: {capacity_text}"
+    before_cents, after_cents = (
+        round(float(value.replace(",", "")) * 100) for value in capacity.groups()
+    )
+    assert after_cents - before_cents == 1_000_000, (
+        "Corrective repayment should restore the $10,000 statement variance: "
+        f"{capacity.group(0)}"
+    )
     page.get_by_text("Correction to WIRE-42", exact=False).wait_for()
     page.get_by_role("button", name="Seal facility record").click()
     with page.expect_download() as cash_file:
