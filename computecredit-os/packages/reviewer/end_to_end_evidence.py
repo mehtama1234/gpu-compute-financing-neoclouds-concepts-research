@@ -253,6 +253,7 @@ class EvidenceArtifact(ProtectedArtifact):
             "database_roles_review",
             "backup_restore_review",
             "institution_decision_use",
+            "repeat_workflow_or_payment",
             "authorized_shadow_packet",
             "second_officer_replay",
             "servicing_reconciliation",
@@ -392,6 +393,7 @@ class GateRecord(BaseModel):
             coverage_gaps.extend(
                 missing_oracle_coverage(self, as_of=self.acceptance.accepted_on)
             )
+            coverage_gaps.extend(missing_commercial_use_coverage(self))
             if coverage_gaps:
                 raise ValueError(
                     "gate is missing required scoped evidence coverage: "
@@ -453,6 +455,7 @@ def summarize(register: EvidenceRegister):
                     + missing_recovery_coverage(record)
                     + missing_production_coverage(record)
                     + missing_oracle_coverage(record, as_of=register.updated_on)
+                    + missing_commercial_use_coverage(record)
                 ),
                 "declaration_requires_external_human_validation": (
                     record.status == "ACCEPTANCE_DECLARED"
@@ -490,6 +493,31 @@ def missing_live_shadow_coverage(record: GateRecord):
         missing.append("all_live_shadow_evidence_must_target_one_institution")
     for institution in sorted(institutions):
         for category in sorted(LIVE_SHADOW_CATEGORIES):
+            if not any(
+                item.category == category and item.institution_ref == institution
+                for item in record.evidence
+            ):
+                missing.append(f"{category}:{institution}")
+    return missing
+
+
+def missing_commercial_use_coverage(record: GateRecord):
+    """Keep declared repeat use and its acceptance tied to the same institution."""
+    if record.gate_id != "repeat_commercial_use":
+        return []
+    institutions = {
+        item.institution_ref
+        for item in record.evidence
+        if item.category in {"repeat_workflow_or_payment", "institution_acceptance"}
+        and item.institution_ref
+    }
+    if not institutions:
+        return ["repeat_commercial_use_institution_reference"]
+    missing = []
+    if len(institutions) > 1:
+        missing.append("repeat_use_and_acceptance_must_target_one_institution")
+    for institution in sorted(institutions):
+        for category in ("repeat_workflow_or_payment", "institution_acceptance"):
             if not any(
                 item.category == category and item.institution_ref == institution
                 for item in record.evidence

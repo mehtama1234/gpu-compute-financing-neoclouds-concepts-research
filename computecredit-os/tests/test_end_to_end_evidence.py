@@ -38,6 +38,7 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None, *
         "second_officer_replay",
         "servicing_reconciliation",
         "repeat_facility_or_payment",
+        "repeat_workflow_or_payment",
     } and institution is None:
         institution = "institution:test"
     if category in {
@@ -225,6 +226,22 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     ]
     shadow = next(gate for gate in report["gates"] if gate["gate_id"] == "live_shadow_and_repeat_use")
     assert "live_shadow_institution_reference" in shadow["missing_coverage_requirements"]
+    commercial = next(gate for gate in report["gates"] if gate["gate_id"] == "repeat_commercial_use")
+    assert "repeat_commercial_use_institution_reference" in commercial[
+        "missing_coverage_requirements"
+    ]
+
+
+def test_repeat_commercial_use_and_acceptance_must_share_institution():
+    raw = register_with_declared_acceptance()
+    commercial = next(gate for gate in raw["gates"] if gate["gate_id"] == "repeat_commercial_use")
+    use = next(
+        item for item in commercial["evidence"] if item["category"] == "repeat_workflow_or_payment"
+    )
+    assert use["institution_ref"] == "institution:test"
+    use["institution_ref"] = "institution:other"
+    with pytest.raises(ValidationError, match="repeat_use_and_acceptance_must_target_one_institution"):
+        EvidenceRegister.model_validate(raw)
 
 
 def test_every_gate_must_appear_exactly_once():
