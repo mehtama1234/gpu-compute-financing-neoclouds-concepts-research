@@ -1782,6 +1782,138 @@ def test_signed_production_assertion_scopes_recovery_case_and_audit(
     assert attempts[denied_id].decision == "DENY"
 
 
+def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
+    monkeypatch, client
+):
+    from sqlalchemy import select
+    from apps.api import deals, securitization
+    from apps.api.db import (
+        AccessAuditAttempt,
+        AccessAuditEvent,
+        AccessAuditResourceLink,
+        Session,
+        engine,
+    )
+
+    available = client.get("/api/v1/deals").json()
+    assert len(available) >= 2
+    member_ids = [available[0]["id"], available[1]["id"]]
+    private_key = _configure_identity(monkeypatch)
+    reference = "SIGNED-ABS-" + secrets.token_hex(6)
+    pool_assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "officer",
+            resource_grants=[
+                {
+                    "resource_type": "deal",
+                    "resource_id": deal_id,
+                    "actions": ["include_in_abs_pool", "read_exposure"],
+                }
+                for deal_id in member_ids
+            ],
+        ),
+    )
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+    app.include_router(deals.router, prefix="/api/v1")
+    app.include_router(securitization.router, prefix="/api/v1")
+    client.portal.call(engine.dispose)
+    with TestClient(app) as scoped_client:
+        created = scoped_client.post(
+            "/api/v1/portfolio/abs-pools",
+            headers={"X-Workspace-Assertion": pool_assertion},
+            json={"reference": reference, "deal_ids": member_ids},
+        )
+        pool_id = created.json()["id"] if created.status_code == 201 else ""
+        pool_read_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "abs_pool",
+                        "resource_id": pool_id,
+                        "actions": ["read"],
+                    }
+                ],
+            ),
+        )
+        allowed = scoped_client.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}",
+            headers={"X-Workspace-Assertion": pool_read_assertion},
+        )
+        denied = scoped_client.get(
+            "/api/v1/portfolio/abs-pools/ungranted-pool",
+            headers={"X-Workspace-Assertion": pool_read_assertion},
+        )
+
+        async def read_audit():
+            async with Session() as session:
+                request_ids = [
+                    created.headers["x-request-id"],
+                    allowed.headers["x-request-id"],
+                    denied.headers["x-request-id"],
+                ]
+                events = (
+                    await session.execute(
+                        select(AccessAuditEvent).where(
+                            AccessAuditEvent.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                attempts = (
+                    await session.execute(
+                        select(AccessAuditAttempt).where(
+                            AccessAuditAttempt.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                links = (
+                    await session.execute(
+                        select(AccessAuditResourceLink).where(
+                            AccessAuditResourceLink.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                return (
+                    {row.request_id: row for row in events},
+                    {row.request_id: row for row in attempts},
+                    links,
+                )
+
+        events, attempts, links = scoped_client.portal.call(read_audit)
+        scoped_client.portal.call(engine.dispose)
+
+    assert created.status_code == 201, created.text
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["id"] == pool_id
+    assert denied.status_code == 403
+    create_id = created.headers["x-request-id"]
+    assert events[create_id].decision == "ALLOW"
+    assert events[create_id].response_status == 201
+    assert any(
+        link.request_id == create_id
+        and link.resource_type == "abs_pool"
+        and link.resource_id == pool_id
+        and link.action == "create_abs_pool"
+        for link in links
+    )
+    for deal_id in member_ids:
+        assert any(
+            link.request_id == create_id
+            and link.resource_type == "deal"
+            and link.resource_id == deal_id
+            and link.action == "create_abs_pool"
+            for link in links
+        )
+    denied_id = denied.headers["x-request-id"]
+    assert events[allowed.headers["x-request-id"]].decision == "ALLOW"
+    assert events[denied_id].decision == "DENY"
+    assert events[denied_id].response_status == 403
+    assert attempts[denied_id].decision == "DENY"
+
+
 @pytest.mark.parametrize(
     ("method", "path", "expected"),
     [
