@@ -30,12 +30,14 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
    ```sh
    python -m venv /tmp/computecredit-stage0-review
    . /tmp/computecredit-stage0-review/bin/activate
-   python -m pip install -r requirements.txt
+   python -m pip install --require-hashes -r requirements-review.lock
    python -m tools.review_stage0_packet > /tmp/stage0-review-report.json
    ```
 
 3. Inspect the report. It includes the exact archive digest, component/source/replay counts, row-level source replay status, signer/source trust limitations, and all three tamper results. Each tamper copy is temporary and deleted automatically. A successful command alone is not acceptance.
 4. Confirm the independent copy matches the packet's archive file SHA-256, which binds the exact ZIP bytes. The tool separately checks the internal dossier manifest SHA-256. It uses the checked-in replay trust digest as a reproducibility input; obtain and compare the expected digest independently for an actual review. Preserve your own captured output and environment details. The third mutation confirms the embedded signed draw replay is covered by the outer dossier manifest.
+
+The review lock is compiled for Python 3.12 from the pinned direct dependencies in `requirements.txt`; it pins transitive versions and accepted package hashes. When direct dependencies change, regenerate it from `computecredit-os` with `uv pip compile --python-version 3.12 --generate-hashes requirements.txt -o requirements-review.lock`, review the dependency diff, and rerun the clean review workflow. This pins Python package artifacts for the review environment, not the operating system, Python interpreter build, or verifier source checkout.
 5. Complete the acceptance record below. State any difference from the expected behavior, any interpretation you reject, and whether you recommend accepting the dossier-reproduction subgate. Do not recommend closing full Stage 0 on the basis of this packet alone, and do not represent this exercise as institutional evidence.
 
 ## Blinded draw replay procedure
