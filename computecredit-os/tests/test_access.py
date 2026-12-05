@@ -1367,6 +1367,152 @@ def test_granted_resource_ids_are_exact_and_production_only(monkeypatch):
     assert granted_resource_ids(request, "deal", "read_exposure") is None
 
 
+def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
+    monkeypatch, client
+):
+    from sqlalchemy import select
+    from apps.api import deals, draws
+    from apps.api.db import (
+        AccessAuditEvent,
+        AccessAuditAttempt,
+        AccessAuditResourceLink,
+        Session,
+    )
+
+    available = client.get("/api/v1/deals").json()
+    assert len(available) >= 2
+    allowed_id, denied_resource_id = available[0]["id"], available[1]["id"]
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "officer",
+            resource_grants=[
+                {
+                    "resource_type": "deal",
+                    "resource_id": allowed_id,
+                    "actions": ["read_deal", "read_draws"],
+                }
+            ],
+        ),
+    )
+    create_assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "analyst",
+            resource_grants=[
+                {
+                    "resource_type": "workspace",
+                    "resource_id": "institution-001",
+                    "actions": ["create_deal"],
+                }
+            ],
+        ),
+    )
+
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+    app.include_router(deals.router, prefix="/api/v1")
+    app.include_router(draws.router, prefix="/api/v1")
+    with TestClient(app) as scoped_client:
+        collection = scoped_client.get(
+            "/api/v1/deals",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+        allowed = scoped_client.get(
+            f"/api/v1/deals/{allowed_id}",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+        denied = scoped_client.get(
+            f"/api/v1/deals/{denied_resource_id}",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+        draws_allowed = scoped_client.get(
+            f"/api/v1/deals/{allowed_id}/draws",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+        draws_denied = scoped_client.get(
+            f"/api/v1/deals/{denied_resource_id}/draws",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+        created = scoped_client.post(
+            "/api/v1/deals",
+            headers={"X-Workspace-Assertion": create_assertion},
+            json={
+                "name": "Access Goal End-to-End " + secrets.token_hex(8),
+                "principal": 2_000_000,
+                "annual_revenue": 1_000_000,
+                "tenor_months": 36,
+                "rate": 0.10,
+            },
+        )
+
+    assert collection.status_code == allowed.status_code == 200
+    assert [row["id"] for row in collection.json()] == [allowed_id]
+    assert allowed.json()["id"] == allowed_id
+    assert denied.status_code == 403
+    assert draws_allowed.status_code == 200, draws_allowed.text
+    assert draws_denied.status_code == 403
+    assert created.status_code == 201, created.text
+
+    async def read_audit():
+        async with Session() as session:
+            request_ids = [
+                collection.headers["x-request-id"],
+                allowed.headers["x-request-id"],
+                denied.headers["x-request-id"],
+                draws_allowed.headers["x-request-id"],
+                draws_denied.headers["x-request-id"],
+                created.headers["x-request-id"],
+            ]
+            events = (
+                await session.execute(
+                    select(AccessAuditEvent).where(
+                        AccessAuditEvent.request_id.in_(request_ids)
+                    )
+                )
+            ).scalars().all()
+            attempts = (
+                await session.execute(
+                    select(AccessAuditAttempt).where(
+                        AccessAuditAttempt.request_id.in_(request_ids)
+                    )
+                )
+            ).scalars().all()
+            links = (
+                await session.execute(
+                    select(AccessAuditResourceLink).where(
+                        AccessAuditResourceLink.request_id == created.headers["x-request-id"]
+                    )
+                )
+            ).scalars().all()
+            return (
+                {event.request_id: event for event in events},
+                {attempt.request_id: attempt for attempt in attempts},
+                links,
+            )
+
+    events, attempts, links = client.portal.call(read_audit)
+    assert events[collection.headers["x-request-id"]].decision == "ALLOW"
+    assert events[allowed.headers["x-request-id"]].decision == "ALLOW"
+    assert events[draws_allowed.headers["x-request-id"]].decision == "ALLOW"
+    assert events[created.headers["x-request-id"]].decision == "ALLOW"
+    assert events[created.headers["x-request-id"]].response_status == 201
+    assert any(
+        link.resource_type == "deal"
+        and link.resource_id == created.json()["id"]
+        and link.action == "create_deal"
+        for link in links
+    )
+    denied_request_id = denied.headers["x-request-id"]
+    assert events[denied_request_id].decision == "DENY"
+    assert events[denied_request_id].response_status == 403
+    assert attempts[denied_request_id].decision == "DENY"
+    draws_denied_id = draws_denied.headers["x-request-id"]
+    assert events[draws_denied_id].decision == "DENY"
+    assert events[draws_denied_id].response_status == 403
+
+
 def test_workspace_scoped_creation_routes_have_an_explicit_capability():
     from apps.api.main import app
 
