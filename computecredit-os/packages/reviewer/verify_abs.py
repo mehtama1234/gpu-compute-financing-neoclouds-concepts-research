@@ -57,7 +57,7 @@ def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dic
 def cross_reconcile_cash_sources(
     abs_record: dict, facility_packages: list[dict]
 ) -> dict:
-    """Match ABS cash sources to facility events by deal, reference, cents, and receipt digest.
+    """Match ABS cash sources to facility events by deal, reference, cents, digest, and status.
 
     This checks byte-integrity-protected internal links only. It does not establish
     who produced a record, whether a receipt settled, or whether a source was authorized.
@@ -118,6 +118,15 @@ def cross_reconcile_cash_sources(
                                     ),
                                     None,
                                 ),
+                                "_receipt_status": next(
+                                    (
+                                        (event.get("receipt_review") or {}).get("status")
+                                        for event in case.get("history", [])
+                                        if event.get("action")
+                                        == "recovery proceeds receipt reviewed"
+                                    ),
+                                    None,
+                                ),
                             }
                             for case in facilities[deal_id].get("recovery", [])
                             if isinstance(case.get("disposition"), dict)
@@ -168,9 +177,15 @@ def cross_reconcile_cash_sources(
                                     status = "FACILITY_RECEIPT_DIGEST_MISSING"
                                 elif source_digest != facility_digest:
                                     status = "RECEIPT_DIGEST_MISMATCH"
+                                elif not _facility_receipt_status(source_type, match):
+                                    status = "FACILITY_RECEIPT_STATUS_MISSING"
+                                elif source.get("receipt_status") != _facility_receipt_status(
+                                    source_type, match
+                                ):
+                                    status = "RECEIPT_STATUS_MISMATCH"
                                 else:
                                     status = (
-                                        "REFERENCE_AMOUNT_AND_RECEIPT_DIGEST_MATCHED"
+                                        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED"
                                     )
             links.append(
                 {
@@ -197,6 +212,11 @@ def cross_reconcile_cash_sources(
                         else None
                     ),
                     "receipt_status": source.get("receipt_status"),
+                    "facility_receipt_status": (
+                        _facility_receipt_status(source_type, match)
+                        if match is not None
+                        else None
+                    ),
                     "facility_event_cents": (
                         (
                             match.get("amount_cents")
@@ -220,7 +240,7 @@ def cross_reconcile_cash_sources(
         "status_counts": counts,
         "links": links,
         "scope": (
-            "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT/RECEIPT_DIGEST_MATCHES_ONLY; "
+            "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT/RECEIPT_DIGEST/STATUS_MATCHES_ONLY; "
             "SOURCE_AUTHORITY_SETTLEMENT_AND_CASH_CUSTODY_NOT_ESTABLISHED"
         ),
     }
@@ -252,6 +272,23 @@ def _facility_receipt_digest(source_type: str, event: dict) -> str | None:
             or claim.get("receipt_source_sha256")
             or claim.get("evidence_sha256")
         )
+    return None
+
+
+def _facility_receipt_status(source_type: str, event: dict) -> str | None:
+    if source_type == "servicing_repay":
+        review = event.get("receipt_review") or {}
+        if review.get("evidence_sha256"):
+            return review.get("status")
+        return event.get("receipt_status")
+    if source_type == "recovery_proceeds":
+        return event.get("_receipt_status")
+    if source_type == "rvi_payout":
+        review = event.get("receipt_review") or {}
+        claim = event.get("rvi_claim") or {}
+        if review.get("evidence_sha256"):
+            return review.get("status")
+        return claim.get("payment_status")
     return None
 
 

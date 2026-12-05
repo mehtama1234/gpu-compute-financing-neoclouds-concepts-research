@@ -46,6 +46,10 @@ This is the finish line. Repository milestones, synthetic journeys, passing CI, 
 - Commits `fc88852` and `4a459e9` are on `feat/institutional-workflow-verification`. Full CI run `47474236136` passed on `4a459e9`; local Python suite passed 233 tests with 9 PostgreSQL-only skips.
 - Operator materials are in `STAGE0-INDEPENDENT-REVIEW-PACKET.md`, `LENDER-PILOT-AND-RECOVERY-TABLETOP.md`, and `PRODUCTION-ACCESS-AND-SIGNING-CONTROLS.md`.
 
+- The offline ABS-to-facility cash join now requires the facility receipt status to agree with the ABS cash-source status, in addition to deal/event reference, integer cents, and receipt digest. It reports `RECEIPT_STATUS_MISMATCH` and `FACILITY_RECEIPT_STATUS_MISSING` instead of counting disagreement as a matched link. Synthetic coverage exercises status escalation and matching across servicing, recovery, RVI, and the ABS investor-package path. Focused tests pass (10); full local `make verify` passes (256 passed, 12 PostgreSQL-only skipped), including access-policy inventory, lifecycle replay, web typecheck, and production build. CI is pending. This is an internal assertion consistency check, not proof of receipt authority or settlement.
+
+- CI now uses `actions/checkout@v5`, `actions/setup-python@v6`, and `actions/setup-node@v6` to move the workflow from the deprecated Node 20 action runtimes to Node 24. Run [47504015897](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47504015897) passed the full SQLite/lifecycle verification, PostgreSQL suite, and browser smoke on `b27bb2a`. This also clears the Node 20 deprecation annotation on that CI run.
+
 ## Work that continues without partner access
 
 1. Have an independent operator reproduce the now-linked draw-to-servicing/recovery/ABS/oracle dossier from a clean checkout, including the signed replay, trust pin, source checks, and tamper cases; keep the reviewer record outside the source checkout unless publication is authorized.
@@ -56,4 +60,3 @@ This is the finish line. Repository milestones, synthetic journeys, passing CI, 
 ## External boundaries
 
 The historical replay, live shadow, production acceptance, partner recovery exercise, permissioned sale evidence, institutional oracle use, and repeat commercial use cannot be truthfully generated from this repository. They require authorized records and decisions by the institutions and counterparties involved. Do not substitute synthetic data, contact parties, ingest confidential material, or mark a gate complete without the relevant authorization and evidence. While those gates are open, keep this north-star goal active and continue the independent repo work above.
-- CI now uses `actions/checkout@v5`, `actions/setup-python@v6`, and `actions/setup-node@v6` to move the workflow from the deprecated Node 20 action runtimes to Node 24. Run [47504015897](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47504015897) passed the full SQLite/lifecycle verification, PostgreSQL suite, and browser smoke on `b27bb2a`. This also clears the Node 20 deprecation annotation on that CI run.
