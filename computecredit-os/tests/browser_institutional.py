@@ -97,6 +97,14 @@ def exercise_blind_draw_replay(browser, web, backend, recovery_receipt_bytes=Non
         "A-01": "FUND",
         "A-02": "HOLD",
     }
+    expected_citations = {
+        rack["rack"]: {
+            evidence_id
+            for check in rack["checks"]
+            for evidence_id in check["evidence_ids"]
+        }
+        for rack in original["racks"]
+    }
 
     context = browser.new_context()
     reviewer = context.new_page()
@@ -113,8 +121,14 @@ def exercise_blind_draw_replay(browser, web, backend, recovery_receipt_bytes=Non
             ".source input[type=checkbox]"
         )
         assert sources.count() > 0
-        for source in sources.all():
-            source.check()
+        rack_documents = [
+            document
+            for document in packet["evidence"]
+            if document["rack"] == rack["rack"]
+        ]
+        for source_index, source in enumerate(sources.all()):
+            if rack_documents[source_index]["id"] in expected_citations[rack["rack"]]:
+                source.check()
     reviewer.get_by_role("button", name="Submit independent replay").click()
     expect(reviewer.get_by_role("heading", name="Replay differs")).to_be_visible()
     expect(reviewer.get_by_text("A-01: call differs", exact=True)).to_be_visible()

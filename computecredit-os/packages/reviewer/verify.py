@@ -551,6 +551,13 @@ def verify_independent_replays(draw, workspace_id=None):
             and {line.get("rack") for line in submitted} == set(rack_inputs),
             "Independent replay rack coverage differs",
         )
+        comparison_version = data.get("comparison_version", 1)
+        require(
+            isinstance(comparison_version, int)
+            and not isinstance(comparison_version, bool)
+            and comparison_version in {1, 2},
+            "Independent replay comparison version is unsupported",
+        )
         differences = []
         for actual in submitted:
             rack = actual["rack"]
@@ -573,6 +580,14 @@ def verify_independent_replays(draw, workspace_id=None):
             )
             if actual.get("call") != original["call"]:
                 differences.append((rack, "call"))
+            if comparison_version >= 2:
+                original_citations = {
+                    evidence_id
+                    for check in original.get("checks", [])
+                    for evidence_id in check.get("evidence_ids", [])
+                }
+                if citations != original_citations:
+                    differences.append((rack, "cited_evidence_ids"))
             expected_actions = sorted(
                 check["name"] for check in original["checks"] if not check["passed"]
             )

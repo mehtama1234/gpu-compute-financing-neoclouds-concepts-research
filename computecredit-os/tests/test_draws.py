@@ -1,4 +1,7 @@
 import hashlib
+import json
+import subprocess
+import sys
 
 import pytest
 from sqlalchemy import text
@@ -89,6 +92,97 @@ def test_saved_draw_and_executed_amendment(client):
     missing = review()
     assert missing["hold_cents"] == 75_000_000
     assert not any(d["rack"] == "A-02" for d in missing["evidence"])
+
+
+def test_independent_replay_compares_decision_source_citations(client, tmp_path):
+    deals = client.get("/api/v1/deals").json()
+    aster = next(deal for deal in deals if "Aster" in deal["name"])
+    base = f"/api/v1/deals/{aster['id']}"
+    summary = next(
+        item
+        for item in client.get(base + "/draws").json()
+        if item.get("prepared_by") == "demo fixture"
+    )
+    original = client.get(base + f"/draws/{summary['id']}").json()
+    expected_citations = {
+        rack["rack"]: {
+            evidence_id
+            for check in rack["checks"]
+            for evidence_id in check["evidence_ids"]
+        }
+        for rack in original["racks"]
+    }
+    target_rack = next(
+        rack for rack, citations in expected_citations.items() if len(citations) > 1
+    )
+    replay_racks = []
+    for rack in original["racks"]:
+        citations = sorted(expected_citations[rack["rack"]])
+        if rack["rack"] == target_rack:
+            citations = citations[1:]
+        replay_racks.append(
+            {
+                "rack": rack["rack"],
+                "call": rack["call"],
+                "required_actions": sorted(
+                    check["name"] for check in rack["checks"] if not check["passed"]
+                ),
+                "cited_evidence_ids": citations,
+            }
+        )
+
+    response = client.post(
+        base + f"/draws/{summary['id']}/independent-review",
+        json={
+            "racks": replay_racks,
+            "fund_cents": original["fund_cents"],
+            "hold_cents": original["hold_cents"],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    replay = response.json()
+    assert replay["comparison_version"] == 2
+    assert replay["matches_original"] is False
+    assert replay["differences"] == [
+        {"rack": target_rack, "field": "cited_evidence_ids"}
+    ]
+
+    sealed = client.post(base + "/facility-files", json={})
+    assert sealed.status_code == 201, sealed.text
+    artifact = client.get(
+        base + f"/facility-files/{sealed.json()['id']}"
+    ).json()
+    artifact_path = tmp_path / "citation-replay-facility.json"
+    artifact_path.write_text(json.dumps(artifact), encoding="utf-8")
+    command = [sys.executable, "-m", "packages.reviewer.verify", str(artifact_path)]
+    verified = subprocess.run(command, capture_output=True, text=True)
+    assert verified.returncode == 0, verified.stderr
+    assert json.loads(verified.stdout)["independent_replays"] >= 1
+
+    from packages.reviewer.verify import verify_independent_replays
+
+    sealed_draw = next(
+        draw
+        for draw in artifact["record"]["draws"]
+        if draw["id"] == summary["id"]
+    )
+    verify_independent_replays(sealed_draw)
+    tampered = json.loads(json.dumps(artifact))
+    tampered_draw = next(
+        draw
+        for draw in tampered["record"]["draws"]
+        if draw["id"] == summary["id"]
+    )
+    sealed_replay = next(
+        item
+        for item in tampered_draw.get("independent_replays", [])
+        if item["id"] == replay["id"]
+    )
+    sealed_replay["data"]["differences"] = []
+    sealed_replay["data"]["matches_original"] = True
+    with pytest.raises(ValueError, match="Independent replay comparison outcome differs"):
+        verify_independent_replays(tampered_draw)
 
 
 def test_policy_boundaries():

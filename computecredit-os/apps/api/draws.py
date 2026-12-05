@@ -488,12 +488,22 @@ async def record_independent_review(
         )
         for rack, item in expected.items()
     }
+    expected_citations = {
+        rack: {
+            evidence_id
+            for check in item["checks"]
+            for evidence_id in check.get("evidence_ids", [])
+        }
+        for rack, item in expected.items()
+    }
     differences = []
     for rack, actual in submitted.items():
         if actual["call"] != expected[rack]["call"]:
             differences.append({"rack": rack, "field": "call"})
         if sorted(actual["required_actions"]) != expected_actions[rack]:
             differences.append({"rack": rack, "field": "required_actions"})
+        if set(actual["cited_evidence_ids"]) != expected_citations[rack]:
+            differences.append({"rack": rack, "field": "cited_evidence_ids"})
     if replay_fund != expected_fund:
         differences.append({"field": "fund_cents"})
     if replay_hold != expected_hold:
@@ -515,6 +525,7 @@ async def record_independent_review(
         completed_before_deadline = submitted_at <= deadline
     data = {
         "review_id": review_id,
+        "comparison_version": 2,
         "reviewer": reviewer,
         "submitted_at": submitted_at.isoformat(),
         "session_id": replay_session.id if replay_session else None,
