@@ -17,7 +17,6 @@ import zipfile
 from apps.api.draws import canonical
 from packages.reviewer.verify_blind_draw_challenge import BlindDrawChallenge
 from packages.reviewer.verify import (
-    check_recovery_receipt_artifacts,
     referenced_servicing_receipt_artifact_digests,
     verify as verify_facility,
 )
@@ -117,7 +116,6 @@ def _component_report(
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
     facility_records: list[dict] | None = None,
-    facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
     if kind == "facility":
         record = value.get("record")
@@ -140,22 +138,12 @@ def _component_report(
             for digest, path in (facility_receipt_artifacts or {}).items()
             if digest in referenced_receipts
         }
-        referenced_recovery_receipts = {
-            check["evidence_sha256"]
-            for check in check_recovery_receipt_artifacts(record.get("recovery", []))
-        }
-        facility_recovery_receipts = {
-            digest: path
-            for digest, path in (facility_recovery_receipt_artifacts or {}).items()
-            if digest in referenced_recovery_receipts
-        }
         report = verify_facility(
             value,
             trusted_pubkeys=trusted_pubkeys,
             trust_bundle=trust_bundle,
             servicing_source_snapshots=facility_sources,
             servicing_receipt_artifacts=facility_receipts,
-            recovery_receipt_artifacts=facility_recovery_receipts,
         )
         if report.get("record_integrity_status") != "DIGEST_AND_REPLAY_VERIFIED":
             raise ValueError("Facility component did not pass offline replay")
@@ -417,7 +405,6 @@ def _analyze(
     trust_bundle: dict | None = None,
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
-    facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
 ) -> tuple[dict, list[dict]]:
     if not facilities or not abs_packages or not oracle_bundles:
         raise ValueError(
@@ -438,7 +425,6 @@ def _analyze(
             servicing_sources,
             trust_bundle,
             facility_receipt_artifacts,
-            facility_recovery_receipt_artifacts=facility_recovery_receipt_artifacts,
         )
         record = package["record"]
         facility = record.get("facility") or {}
@@ -665,7 +651,6 @@ def create_dossier(
     decision_replay_trust_bundle_sha256: str | None = None,
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
-    facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
     inputs = []
     for kind, paths in (
@@ -705,21 +690,10 @@ def create_dossier(
         for remittance in (package.get("record") or {}).get("remittances", [])
         for source in (remittance.get("cash_sources") or [])
     }
-    expected_recovery_receipts = {
-        check["evidence_sha256"]
-        for facility_package in facilities
-        for check in check_recovery_receipt_artifacts(
-            (facility_package.get("record") or {}).get("recovery", [])
-        )
-    }
     if set(facility_receipt_artifacts or {}) - expected_facility_receipts:
         raise ValueError("A supplied facility receipt is not referenced by an included facility")
     if set(cash_receipt_artifacts or {}) - expected_cash_receipts:
         raise ValueError("A supplied cash receipt is not referenced by an included ABS package")
-    if set(facility_recovery_receipt_artifacts or {}) - expected_recovery_receipts:
-        raise ValueError(
-            "A supplied recovery receipt is not referenced by an included facility"
-        )
     source_data = {}
     for path in servicing_source_paths:
         raw = path.read_bytes()
@@ -744,7 +718,6 @@ def create_dossier(
         trust_bundle,
         facility_receipt_artifacts,
         cash_receipt_artifacts,
-        facility_recovery_receipt_artifacts,
     )
     decision_replay_entries, decision_replay_reports, decision_replay_links, replay_bytes = (
         _decision_replay_analysis(
@@ -843,7 +816,6 @@ def verify_dossier(
     decision_replay_trust_bundle_sha256: str | None = None,
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
-    facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
     with zipfile.ZipFile(path) as archive:
         infos = archive.infolist()
@@ -999,7 +971,6 @@ def verify_dossier(
                 trust_bundle,
                 facility_receipt_artifacts,
                 cash_receipt_artifacts,
-                facility_recovery_receipt_artifacts,
             )
             stored_replay_paths = []
             for index, item in enumerate(decision_replay_entries, start=1):
@@ -1089,11 +1060,6 @@ def verify_dossier(
             review
             for report in facility_reports
             for review in report.get("recovery_proceeds_receipt_reviews", [])
-        ]
-        recovery_receipt_checks = [
-            check
-            for report in facility_reports
-            for check in report.get("recovery_receipt_artifact_checks", [])
         ]
         return {
             "format": FORMAT,
@@ -1209,17 +1175,6 @@ def verify_dossier(
                 "recovery_receipt_review_statuses": sorted(
                     {review.get("status", "UNKNOWN") for review in recovery_reviews}
                 ),
-                "recovery_receipt_artifact_checks": {
-                    "total": len(recovery_receipt_checks),
-                    "matched_unverified": sum(
-                        check.get("status") == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
-                        for check in recovery_receipt_checks
-                    ),
-                    "not_supplied": sum(
-                        check.get("status") == "RECOVERY_RECEIPT_ARTIFACT_NOT_SUPPLIED"
-                        for check in recovery_receipt_checks
-                    ),
-                },
                 "rvi_receipt_review_statuses": sorted(
                     {
                         status
@@ -1288,13 +1243,6 @@ def main() -> None:
         help="Supply private receipt bytes referenced by an included facility file; repeat as needed",
     )
     create.add_argument(
-        "--facility-recovery-receipt",
-        action="append",
-        default=[],
-        metavar="SHA256=PATH",
-        help="Supply private recovery proceeds receipt bytes referenced by an included facility file; repeat as needed",
-    )
-    create.add_argument(
         "--cash-receipt",
         action="append",
         default=[],
@@ -1313,13 +1261,6 @@ def main() -> None:
         default=[],
         metavar="SHA256=PATH",
         help="Supply private receipt bytes referenced by an included facility file; repeat as needed",
-    )
-    verify.add_argument(
-        "--facility-recovery-receipt",
-        action="append",
-        default=[],
-        metavar="SHA256=PATH",
-        help="Supply private recovery proceeds receipt bytes referenced by an included facility file; repeat as needed",
     )
     verify.add_argument(
         "--cash-receipt",
@@ -1353,7 +1294,6 @@ def main() -> None:
             args.decision_replay_trust_bundle_sha256,
             _artifact_paths(args.facility_receipt),
             _artifact_paths(args.cash_receipt),
-            _artifact_paths(args.facility_recovery_receipt),
         )
     else:
         result = verify_dossier(
@@ -1363,7 +1303,6 @@ def main() -> None:
             args.decision_replay_trust_bundle_sha256,
             _artifact_paths(args.facility_receipt),
             _artifact_paths(args.cash_receipt),
-            _artifact_paths(args.facility_recovery_receipt),
         )
     if trust_digest:
         result["trust_bundle_sha256"] = trust_digest

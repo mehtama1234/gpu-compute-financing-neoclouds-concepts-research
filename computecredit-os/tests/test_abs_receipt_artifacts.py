@@ -1,4 +1,7 @@
 import hashlib
+import json
+from pathlib import Path
+import zipfile
 
 import pytest
 
@@ -53,6 +56,65 @@ def test_cash_receipt_check_rejects_unreferenced_or_changed_bytes(tmp_path):
         check_cash_receipt_artifacts(_package(digest), {"b" * 64: path})
     with pytest.raises(ValueError, match="Cash receipt artifact digest differs"):
         check_cash_receipt_artifacts(_package(digest), {digest: path})
+
+
+def test_abs_verifier_forwards_recovery_receipt_bytes_to_facility_check(
+    tmp_path, monkeypatch
+):
+    from packages.reviewer import verify as facility_verifier
+    from packages.reviewer.verify_abs import verify_abs_package
+
+    fixture = Path(__file__).parents[1] / "fixtures" / "synthetic-lifecycle-dossier-stage0-v3.zip"
+    with zipfile.ZipFile(fixture) as archive:
+        abs_path = next(
+            name for name in archive.namelist()
+            if name.startswith("components/abs-")
+        )
+        abs_package = json.loads(archive.read(abs_path))
+
+    receipt = tmp_path / "recovery-receipt.bin"
+    receipt.write_bytes(b"synthetic private recovery receipt")
+    digest = hashlib.sha256(receipt.read_bytes()).hexdigest()
+    facility_package = {
+        "record": {
+            "facility": {"id": "deal-001"},
+            "statements": [],
+            "servicing": [],
+            "recovery": [{
+                "case_id": "case-001",
+                "history": [{
+                    "action": "recovery proceeds receipt reviewed",
+                    "receipt_review": {
+                        "status": "REVIEWER_ATTESTATION_RECORDED",
+                        "receipt_reference": "receipt-001",
+                        "evidence_sha256": digest,
+                    },
+                }],
+            }],
+        }
+    }
+    observed = {}
+
+    def fake_verify(_package, **kwargs):
+        observed.update(kwargs)
+        return {
+            "servicing_receipt_artifact_bytes_status": "NO_RECEIPT_ARTIFACTS_REQUIRED",
+            "recovery_receipt_artifact_bytes_status": "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED",
+            "recovery_receipt_artifact_checks": [],
+        }
+
+    monkeypatch.setattr(facility_verifier, "verify", fake_verify)
+    report = verify_abs_package(
+        abs_package,
+        facility_packages=[facility_package],
+        facility_recovery_receipt_artifacts={digest: receipt},
+    )
+
+    assert observed["recovery_receipt_artifacts"] == {digest: receipt}
+    assert observed["require_recovery_receipt_artifacts"] is True
+    assert report["facility_package_verifications"][0][
+        "recovery_receipt_artifact_bytes_status"
+    ] == "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
 
 
 def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():

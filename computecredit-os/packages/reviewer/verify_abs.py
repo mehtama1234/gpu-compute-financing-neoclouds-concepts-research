@@ -360,6 +360,8 @@ def verify_abs_package(
     require_cash_receipt_artifacts: bool = True,
     facility_receipt_artifacts: dict[str, object] | None = None,
     require_facility_receipt_artifacts: bool = True,
+    facility_recovery_receipt_artifacts: dict[str, object] | None = None,
+    require_facility_recovery_receipt_artifacts: bool = True,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
@@ -515,8 +517,13 @@ def verify_abs_package(
     )
     if receipt_artifact_checks:
         result["cash_receipt_artifact_checks"] = receipt_artifact_checks
+    if facility_packages is None and facility_recovery_receipt_artifacts:
+        raise ValueError(
+            "Facility recovery receipt artifacts require included facility files"
+        )
     if facility_packages is not None:
         from packages.reviewer.verify import (
+            check_recovery_receipt_artifacts,
             referenced_servicing_receipt_artifact_digests,
             verify as verify_facility,
         )
@@ -535,9 +542,28 @@ def verify_abs_package(
             raise ValueError(
                 "A supplied facility receipt artifact is not referenced by the included facility files"
             )
+        recovery_receipt_digests_by_facility = [
+            {
+                item["evidence_sha256"]
+                for item in check_recovery_receipt_artifacts(
+                    (facility_package.get("record") or {}).get("recovery", [])
+                )
+            }
+            for facility_package in facility_packages
+        ]
+        referenced_facility_recovery_receipt_digests = set().union(
+            *recovery_receipt_digests_by_facility
+        )
+        if set(facility_recovery_receipt_artifacts or {}) - referenced_facility_recovery_receipt_digests:
+            raise ValueError(
+                "A supplied facility recovery receipt artifact is not referenced by the included facility files"
+            )
         facility_verifications = []
-        for facility_package, referenced_digests in zip(
-            facility_packages, receipt_digests_by_facility, strict=True
+        for facility_package, referenced_digests, referenced_recovery_digests in zip(
+            facility_packages,
+            receipt_digests_by_facility,
+            recovery_receipt_digests_by_facility,
+            strict=True,
         ):
             facility_artifacts = {
                 digest: artifact
@@ -552,6 +578,16 @@ def verify_abs_package(
                 require_servicing_receipt_artifacts=(
                     require_facility_receipt_artifacts
                 ),
+                recovery_receipt_artifacts={
+                    digest: artifact
+                    for digest, artifact in (
+                        facility_recovery_receipt_artifacts or {}
+                    ).items()
+                    if digest in referenced_recovery_digests
+                },
+                require_recovery_receipt_artifacts=(
+                    require_facility_recovery_receipt_artifacts
+                ),
             )
             facility_verifications.append(
                 {
@@ -565,6 +601,12 @@ def verify_abs_package(
                     ),
                     "receipt_artifact_checks": facility_report.get(
                         "statement_receipt_artifact_checks", []
+                    ),
+                    "recovery_receipt_artifact_bytes_status": facility_report.get(
+                        "recovery_receipt_artifact_bytes_status"
+                    ),
+                    "recovery_receipt_artifact_checks": facility_report.get(
+                        "recovery_receipt_artifact_checks", []
                     ),
                 }
             )
@@ -617,6 +659,13 @@ def main(argv=None):
         help="Supply separately held receipt bytes referenced by included facility files; repeat as needed",
     )
     parser.add_argument(
+        "--facility-recovery-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply separately held recovery proceeds receipt bytes referenced by included facility files; repeat as needed",
+    )
+    parser.add_argument(
         "--allow-missing-facility-receipts",
         action="store_true",
         help="Inspection only: permit receipt bytes referenced by facility files to be absent",
@@ -663,9 +712,24 @@ def main(argv=None):
         if digest in facility_receipt_artifacts:
             parser.error("Each facility-receipt digest may be supplied only once")
         facility_receipt_artifacts[digest] = Path(path)
+    facility_recovery_receipt_artifacts = {}
+    for value in args.facility_recovery_receipt:
+        digest, separator, path = value.partition("=")
+        if (
+            not separator
+            or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
+            or not path
+        ):
+            parser.error("--facility-recovery-receipt must use SHA256=PATH")
+        if digest in facility_recovery_receipt_artifacts:
+            parser.error("Each facility-recovery-receipt digest may be supplied only once")
+        facility_recovery_receipt_artifacts[digest] = Path(path)
     facility_packages = [
         json.loads(path.read_text(encoding="utf-8")) for path in args.facility_file
     ]
+    if facility_recovery_receipt_artifacts and not facility_packages:
+        parser.error("--facility-recovery-receipt requires --facility-file")
     try:
         result = verify_abs_package(
             json.loads(args.package.read_text(encoding="utf-8")),
@@ -677,6 +741,10 @@ def main(argv=None):
             require_cash_receipt_artifacts=not args.allow_missing_cash_receipts,
             facility_receipt_artifacts=facility_receipt_artifacts,
             require_facility_receipt_artifacts=(
+                not args.allow_missing_facility_receipts
+            ),
+            facility_recovery_receipt_artifacts=facility_recovery_receipt_artifacts,
+            require_facility_recovery_receipt_artifacts=(
                 not args.allow_missing_facility_receipts
             ),
         )

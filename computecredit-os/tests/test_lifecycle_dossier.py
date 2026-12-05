@@ -28,49 +28,6 @@ FIXTURE = (
 )
 
 
-def test_lifecycle_component_forwards_recovery_receipt_bytes(tmp_path, monkeypatch):
-    import packages.reviewer.lifecycle_dossier as lifecycle_dossier
-
-    receipt = tmp_path / "recovery-receipt.bin"
-    receipt.write_bytes(b"synthetic private recovery receipt")
-    digest = hashlib.sha256(receipt.read_bytes()).hexdigest()
-    package = {
-        "record": {
-            "format": "computecredit-facility/1",
-            "statements": [],
-            "servicing": [],
-            "recovery": [{
-                "case_id": "case-001",
-                "history": [{
-                    "action": "recovery proceeds receipt reviewed",
-                    "receipt_review": {
-                        "status": "REVIEWER_ATTESTATION_RECORDED",
-                        "evidence_sha256": digest,
-                        "receipt_reference": "receipt-001",
-                    },
-                }],
-            }],
-        }
-    }
-    observed = {}
-
-    def fake_verify(_package, **kwargs):
-        observed.update(kwargs)
-        return {"record_integrity_status": "DIGEST_AND_REPLAY_VERIFIED"}
-
-    monkeypatch.setattr(lifecycle_dossier, "verify_facility", fake_verify)
-    report = lifecycle_dossier._component_report(
-        "facility",
-        package,
-        trusted_pubkeys=None,
-        servicing_sources={},
-        facility_recovery_receipt_artifacts={digest: receipt},
-    )
-
-    assert report["record_integrity_status"] == "DIGEST_AND_REPLAY_VERIFIED"
-    assert observed["recovery_receipt_artifacts"] == {digest: receipt}
-
-
 def _tamper_entry(source: Path, destination: Path, entry_name: str, addition: bytes):
     with zipfile.ZipFile(source) as original, zipfile.ZipFile(
         destination, "w", compression=zipfile.ZIP_DEFLATED
@@ -131,11 +88,6 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
             "all_links_match": None,
         },
         "recovery_receipt_review_statuses": ["NO_DISPOSITION"],
-        "recovery_receipt_artifact_checks": {
-            "total": 0,
-            "matched_unverified": 0,
-            "not_supplied": 0,
-        },
         "rvi_receipt_review_statuses": [],
         "interpretation": (
             "REPLAYED_COMPONENT_TOTALS_ONLY; FACILITY_POSTINGS_ARE_INTERNAL_LEDGER_EVENTS; "
