@@ -49,6 +49,21 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     assert report["servicing_source_count"] == 2
     assert report["signer_trust"] == "NOT_ESTABLISHED"
     assert report["source_authenticity"] == "NOT_ESTABLISHED_BY_DOSSIER"
+    assert report["cash_evidence_summary"] == {
+        "facility_repayment_statuses": ["ALL_REPAYMENT_POSTINGS_UNVERIFIED"],
+        "reported_receipt_artifact_checks": {
+            "total": 0,
+            "matched_unverified": 0,
+            "not_supplied": 0,
+        },
+        "abs_receipts_reconciled": 0,
+        "abs_receipt_status_counts": {},
+        "recovery_receipt_review_statuses": ["NO_DISPOSITION"],
+        "interpretation": (
+            "REPLAYED_EVIDENCE_STATUS_ONLY; RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "
+            "ABS_RECONCILIATION_DOES_NOT_ESTABLISH_SOURCE_AUTHORITY"
+        ),
+    }
     assert report["scope"] == (
         "COMPONENTS_AND_SERVICING_SOURCE_SNAPSHOTS_REPLAYED; "
         "NOT_INSTITUTIONAL_EVIDENCE"

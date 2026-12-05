@@ -936,6 +936,26 @@ def verify_dossier(
             or rebuilt["evidence_status"] != manifest["evidence_status"]
         ):
             raise ValueError("Dossier core fields differ from verified component records")
+        facility_reports = [
+            item["verification"]
+            for item in reports
+            if item.get("kind") == "facility"
+        ]
+        abs_reports = [
+            item["verification"]
+            for item in reports
+            if item.get("kind") == "abs"
+        ]
+        receipt_checks = [
+            check
+            for report in facility_reports
+            for check in report.get("statement_receipt_artifact_checks", [])
+        ]
+        recovery_reviews = [
+            review
+            for report in facility_reports
+            for review in report.get("recovery_proceeds_receipt_reviews", [])
+        ]
         return {
             "format": FORMAT,
             "evidence_status": EVIDENCE_STATUS,
@@ -951,6 +971,43 @@ def verify_dossier(
             "servicing_sources": servicing_source_entries,
             "components": components,
             "verification": reports,
+            "cash_evidence_summary": {
+                "facility_repayment_statuses": sorted(
+                    {report.get("repayment_cash_evidence_status", "UNKNOWN") for report in facility_reports}
+                ),
+                "reported_receipt_artifact_checks": {
+                    "total": len(receipt_checks),
+                    "matched_unverified": sum(
+                        check.get("status") == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+                        for check in receipt_checks
+                    ),
+                    "not_supplied": sum(
+                        check.get("status") == "RECEIPT_ARTIFACT_NOT_SUPPLIED"
+                        for check in receipt_checks
+                    ),
+                },
+                "abs_receipts_reconciled": sum(
+                    report.get("receipts_reconciled", 0) for report in abs_reports
+                ),
+                "abs_receipt_status_counts": {
+                    status: sum(
+                        report.get("receipt_status_counts", {}).get(status, 0)
+                        for report in abs_reports
+                    )
+                    for status in sorted({
+                        status
+                        for report in abs_reports
+                        for status in report.get("receipt_status_counts", {})
+                    })
+                },
+                "recovery_receipt_review_statuses": sorted(
+                    {review.get("status", "UNKNOWN") for review in recovery_reviews}
+                ),
+                "interpretation": (
+                    "REPLAYED_EVIDENCE_STATUS_ONLY; RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "
+                    "ABS_RECONCILIATION_DOES_NOT_ESTABLISH_SOURCE_AUTHORITY"
+                ),
+            },
             "integrity_verified": True,
             "signer_trust": (
                 "TRUST_BUNDLE_CHECKED"
