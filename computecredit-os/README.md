@@ -141,7 +141,16 @@ python -m packages.reviewer.blind_draw_review compare \
   --report /protected/comparison.json
 ```
 
-The key and report are created exclusively with mode `0600`; the comparator rejects challenge changes, changed key bytes, out-of-scope rack citations, wrong roles, repeated respondent references, and invalid response timing. The identity labels and response timestamps are declarations, not authenticated identity or time. This is a synthetic offline rehearsal only; it does not establish an independent reviewer, lender replay, or institutional outcome.
+The default CLI workflow requires signed responses checked against an Ed25519 trust bundle whose digest is pinned separately. Create role keys with `blind_draw_review keygen`, combine the public entries with `trust-bundle`, and sign each response with its operator's private key using `blind_draw_review sign`. Pass `--trust-bundle` and `--trust-bundle-sha256` to both `prepare` and `compare`. Unsigned mechanics tests require an explicit `--allow-unsigned-synthetic` flag. The preparer answer key and comparison report are written with mode `0600`; the comparator rejects challenge substitution, changed key bytes, invalid signatures, revoked keys, out-of-scope citations, wrong roles, repeated respondent references, and invalid response timing. A valid signature proves that a key signed the response bytes. The pinned key/reference association and timestamps remain operator assertions; they do not prove human identity, independence, authority, or trusted time.
+
+After the reviewer locks their response, `python -m packages.reviewer.blind_draw_dossier package` creates a ZIP containing the challenge, both signed responses, the disclosed answer key, public trust bundle, comparison, and component digests. Verify it offline in another clean checkout with:
+
+```sh
+python -m packages.reviewer.blind_draw_dossier verify replay-dossier.zip \
+  --trust-bundle-sha256 <independently-delivered-trust-bundle-digest>
+```
+
+Verification checks component digests, replays the comparison, and verifies both signatures. The dossier is labeled synthetic. It does not establish source truth, human identity, reviewer independence, lender adoption, or institutional evidence. The archive hash should be transferred separately when later byte-for-byte integrity is needed.
 
 ### Offline signing key rotation
 

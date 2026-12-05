@@ -101,6 +101,25 @@ python -m packages.reviewer.blind_draw_review sign \
 
 Private keys and the answer key are created with filesystem mode `0600`, but that only limits access under the current operating system account model. A pinned key establishes attribution to that public key under the externally supplied trust decision. It does not establish who controlled the key, reviewer independence, institutional authorization, or accuracy of the declared timestamp. The unsigned comparator path is for mechanics testing only.
 
+After the reviewer has locked and signed, create a portable archive and verify it in a clean environment. The archive includes the challenge, signed preparer and reviewer responses, disclosed answer key, public trust bundle, comparison, and a component manifest. Verification recomputes the comparison offline and requires the trust bundle digest from its separate channel:
+
+```sh
+python -m packages.reviewer.blind_draw_dossier package \
+  fixtures/synthetic-blind-draw-challenge-v1.json \
+  --answer-key /protected/stage0-answer-key.json \
+  --answer-key-sha256 ANSWER_KEY_SHA256 \
+  --reviewer-response /protected/reviewer-response-signed.json \
+  --trust-bundle /protected/review-trust.json \
+  --trust-bundle-sha256 TRUST_BUNDLE_SHA256 \
+  --output /protected/stage0-signed-replay.zip
+
+python -m packages.reviewer.blind_draw_dossier verify \
+  /protected/stage0-signed-replay.zip \
+  --trust-bundle-sha256 TRUST_BUNDLE_SHA256
+```
+
+The archive manifest detects component edits, and verification also checks both signatures and reruns the decision comparison. Transfer the archive digest separately if later byte-for-byte integrity is needed. A digest and valid key signatures do not establish synthetic-source truth or authority, human identity, reviewer independence, trusted time, or lender use.
+
 ## Acceptance record template
 
 Keep the completed record outside the repository unless the reviewer explicitly authorizes publication. Do not commit personal or confidential reviewer details here.

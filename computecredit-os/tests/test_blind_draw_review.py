@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 import time
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 
@@ -19,6 +20,7 @@ from packages.reviewer.blind_draw_review import (
     verify_response_signature,
 )
 from packages.reviewer.verify_blind_draw_challenge import validate as validate_challenge
+from packages.reviewer.blind_draw_dossier import create_dossier, verify_dossier
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -239,6 +241,51 @@ def test_signed_responses_flow_through_pinned_prepare_and_compare(tmp_path):
     assert payload["signatures"]["reviewer"]["verified"] is True
     assert payload["signatures"]["identity_scope"].startswith("PINNED_KEY_REFERENCE_ONLY")
     assert {item["field"] for item in payload["differences"]} >= {"call", "rationale"}
+
+    dossier = tmp_path / "signed-replay.zip"
+    created = create_dossier(
+        CHALLENGE,
+        answer_key,
+        prepared["answer_key_sha256"],
+        signed_paths["INDEPENDENT_REVIEWER"],
+        trust_path,
+        trust_sha,
+        dossier,
+    )
+    assert stat.S_IMODE(dossier.stat().st_mode) == 0o600
+    assert created["institutional_evidence"] is False
+    verified_dossier = verify_dossier(dossier, trust_sha)
+    assert verified_dossier["verified"] is True
+    assert verified_dossier["reviewer_independence"] == "NOT_ESTABLISHED"
+    verify_process = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "packages.reviewer.blind_draw_dossier",
+            "verify",
+            str(dossier),
+            "--trust-bundle-sha256",
+            trust_sha,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert verify_process.returncode == 0, verify_process.stderr
+    assert json.loads(verify_process.stdout)["verified"] is True
+
+    altered_dossier = tmp_path / "altered-replay.zip"
+    with ZipFile(dossier, "r") as source, ZipFile(
+        altered_dossier, "w", compression=ZIP_DEFLATED
+    ) as target:
+        for item in source.infolist():
+            content = source.read(item.filename)
+            if item.filename == "comparison.json":
+                content += b" "
+            target.writestr(item.filename, content)
+    with pytest.raises(ValueError, match="component digest mismatch"):
+        verify_dossier(altered_dossier, trust_sha)
 
     modified = json.loads(signed_paths["INDEPENDENT_REVIEWER"].read_text(encoding="utf-8"))
     modified["racks"][0]["rationale"] = "A substituted rationale"
