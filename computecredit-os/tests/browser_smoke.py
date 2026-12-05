@@ -379,7 +379,7 @@ with sync_playwright() as p:
         for source in remittance.get("cash_sources", [])
         if source.get("reference") == "BROWSER-RECOVERY-RECEIPT-1"
     ]
-    assert len(recovery_sources) == 1
+    assert len(recovery_sources) == 1, remittances.json()
     assert recovery_sources[0]["amount_cents"] == 100_000
     assert recovery_sources[0]["evidence_sha256"] == receipt_digest
     assert recovery_sources[0]["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
