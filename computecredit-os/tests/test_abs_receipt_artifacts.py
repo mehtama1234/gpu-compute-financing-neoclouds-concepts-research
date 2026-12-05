@@ -95,6 +95,7 @@ def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():
                         "receipt_review": {
                             "status": "INDEPENDENTLY_VERIFIED",
                             "evidence_sha256": receipt_digest,
+                            "receipt_reference": "bank-receipt-001",
                         },
                     }
                 ],
@@ -248,6 +249,8 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
                 "recovery": [
                     {
                         "disposition": {
+                            "synthetic": False,
+                            "source_sha256": "d" * 64,
                             "command": {
                                 "reference": "sale-001",
                                 "proceeds_cents": 500,
@@ -258,7 +261,9 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
                                 "action": "recovery proceeds receipt reviewed",
                                 "receipt_review": {
                                     "status": "REVIEWER_ATTESTATION_RECORDED",
-                                    "evidence_sha256": recovery_digest
+                                    "evidence_sha256": recovery_digest,
+                                    "receipt_reference": "recovery-receipt-001",
+                                    "disposition_source_sha256": "d" * 64,
                                 },
                             }
                         ],
@@ -271,6 +276,7 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
                         "receipt_review": {
                             "status": "REVIEWER_ATTESTATION_RECORDED",
                             "evidence_sha256": rvi_digest,
+                            "receipt_reference": "rvi-receipt-001",
                         },
                     }
                 ],
@@ -282,6 +288,34 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
 
     assert report["status_counts"] == {
         "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
+    }
+
+    # The ABS source must name the same receipt the recovery officer reviewed.
+    wrong_receipt = {"remittances": [dict(abs_record["remittances"][0])]}
+    wrong_receipt["remittances"][0]["cash_sources"] = [
+        dict(item) for item in abs_record["remittances"][0]["cash_sources"]
+    ]
+    wrong_receipt["remittances"][0]["cash_sources"][0]["reference"] = "other-receipt"
+    assert cross_reconcile_cash_sources(wrong_receipt, facilities)["status_counts"] == {
+        "RECEIPT_REFERENCE_MISMATCH": 1,
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1,
+    }
+
+    wrong_disposition_link = [
+        {"record": dict(facilities[0]["record"])}
+    ]
+    wrong_disposition_link[0]["record"]["recovery"] = [
+        dict(facilities[0]["record"]["recovery"][0])
+    ]
+    wrong_disposition_link[0]["record"]["recovery"][0]["history"] = [
+        dict(event, receipt_review=dict(event["receipt_review"], disposition_source_sha256="e" * 64))
+        for event in facilities[0]["record"]["recovery"][0]["history"]
+    ]
+    assert cross_reconcile_cash_sources(
+        abs_record, wrong_disposition_link
+    )["status_counts"] == {
+        "DISPOSITION_DIGEST_MISMATCH": 1,
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1,
     }
 
 

@@ -127,6 +127,28 @@ def cross_reconcile_cash_sources(
                                     ),
                                     None,
                                 ),
+                                "_receipt_reference": next(
+                                    (
+                                        (event.get("receipt_review") or {}).get(
+                                            "receipt_reference"
+                                        )
+                                        for event in case.get("history", [])
+                                        if event.get("action")
+                                        == "recovery proceeds receipt reviewed"
+                                    ),
+                                    None,
+                                ),
+                                "_receipt_disposition_sha256": next(
+                                    (
+                                        (event.get("receipt_review") or {}).get(
+                                            "disposition_source_sha256"
+                                        )
+                                        for event in case.get("history", [])
+                                        if event.get("action")
+                                        == "recovery proceeds receipt reviewed"
+                                    ),
+                                    None,
+                                ),
                             }
                             for case in facilities[deal_id].get("recovery", [])
                             if isinstance(case.get("disposition"), dict)
@@ -183,6 +205,16 @@ def cross_reconcile_cash_sources(
                                     source_type, match
                                 ):
                                     status = "RECEIPT_STATUS_MISMATCH"
+                                elif source.get("reference") != _facility_receipt_reference(
+                                    source_type, match
+                                ):
+                                    status = "RECEIPT_REFERENCE_MISMATCH"
+                                elif (
+                                    source_type == "recovery_proceeds"
+                                    and match.get("_receipt_disposition_sha256")
+                                    != match.get("source_sha256")
+                                ):
+                                    status = "DISPOSITION_DIGEST_MISMATCH"
                                 else:
                                     status = (
                                         "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED"
@@ -272,6 +304,20 @@ def _facility_receipt_digest(source_type: str, event: dict) -> str | None:
             or claim.get("receipt_source_sha256")
             or claim.get("evidence_sha256")
         )
+    return None
+
+
+def _facility_receipt_reference(source_type: str, event: dict) -> str | None:
+    if source_type == "recovery_proceeds":
+        return event.get("_receipt_reference")
+    if source_type == "servicing_repay":
+        return (event.get("receipt_review") or {}).get("receipt_reference") or event.get(
+            "receipt_reference"
+        )
+    if source_type == "rvi_payout":
+        return (event.get("receipt_review") or {}).get("receipt_reference") or (
+            event.get("rvi_claim") or {}
+        ).get("receipt_reference")
     return None
 
 
