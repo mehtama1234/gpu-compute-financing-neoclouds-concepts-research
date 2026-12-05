@@ -129,6 +129,18 @@ def test_synthetic_tabletop_never_reports_institutional_acceptance():
     assert report["institutional_acceptance"] is False
 
 
+def test_checked_in_rehearsal_fixture_remains_synthetic():
+    fixture = json.loads(
+        Path("fixtures/synthetic-recovery-tabletop.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    report = verify(fixture)
+    assert report["status"] == "SYNTHETIC_ONLY"
+    assert report["evidence_classification"] == "SYNTHETIC_SCENARIO"
+    assert report["institutional_acceptance"] is False
+
+
 def test_authorized_packet_is_only_ready_for_human_review(tmp_path):
     value = packet("PARTNER_AUTHORIZED")
     artifacts = evidence_artifacts(value, tmp_path)

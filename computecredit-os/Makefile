@@ -7,7 +7,7 @@ test:
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
 
-.PHONY: verify verify-python verify-postgres verify-review verify-web
+.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-web
 
 verify: verify-python verify-review verify-web
 
@@ -21,6 +21,10 @@ verify-postgres:
 verify-review:
 	python tools/export_access_policy_inventory.py --check
 	python -m packages.reviewer.lifecycle_dossier verify fixtures/synthetic-lifecycle-dossier-stage0-v3.zip --decision-replay-trust-bundle-sha256 "$$(cat fixtures/synthetic-lifecycle-dossier-stage0-v3-replay-trust.sha256)"
+	$(MAKE) verify-recovery-tabletop
+
+verify-recovery-tabletop:
+	python -m packages.reviewer.recovery_tabletop fixtures/synthetic-recovery-tabletop.json
 
 verify-web:
 	npm --prefix apps/web run typecheck

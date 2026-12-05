@@ -1,0 +1,160 @@
+{
+  "format": "computecredit-recovery-tabletop/1",
+  "evidence_classification": "SYNTHETIC_SCENARIO",
+  "exercise_id": "SYNTHETIC-RECOVERY-TABLETOP-001",
+  "institution_reference": "SYNTHETIC-INSTITUTION-001",
+  "exercise_date": "2026-12-05T11:00:00Z",
+  "authorization_evidence": null,
+  "participants": [
+    {
+      "participant_id": "lender-01",
+      "role": "lender_incident_lead",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-lender-01",
+        "sha256": "8b18cf257e702c820e95ff22e0b7b9001e764e83da8f358fd32e933565e52267"
+      }
+    },
+    {
+      "participant_id": "site-01",
+      "role": "site_representative",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-site-01",
+        "sha256": "2da9a035c332e95f16148a5a55dad70bdf3d8fbc7cde54c48947635b447c3422"
+      }
+    },
+    {
+      "participant_id": "agent-01",
+      "role": "collateral_agent",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-agent-01",
+        "sha256": "cd9a590caa97049ae35cf93022cb14f809a23ca0b1a28cb389206db4219368fd"
+      }
+    },
+    {
+      "participant_id": "operator-01",
+      "role": "backup_operator",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-operator-01",
+        "sha256": "e797ca4b70f9c555808f962d009a704ba79023d46042fc2745f5de62ef8ef68a"
+      }
+    },
+    {
+      "participant_id": "recorder-01",
+      "role": "recorder",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-recorder-01",
+        "sha256": "8f86d1ff8b1f9f4bddf1c3066ae3b5ad1ac8e3ba48707bcb2e5b37456772a78c"
+      }
+    }
+  ],
+  "handoffs": [
+    {
+      "handoff_id": "HANDOFF-001",
+      "occurred_at": "2026-12-05T11:01:00Z",
+      "from_participant": "lender-01",
+      "to_participant": "site-01",
+      "decision": "Synthetic site access conditions reviewed",
+      "acknowledged_at": "2026-12-05T11:02:00Z",
+      "acknowledged_by": "site-01",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/handoff-001",
+          "sha256": "ea7737a15b0d359812522185a42b39d3f1a0fe438d343fe637dfb44b61a75e2b"
+        }
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "gate": "site_access",
+      "outcome": "CONFIRMED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/gate-site_access",
+          "sha256": "751871d10bbeaf056a3d27e3534bf002d421afe66a81d17c76185df933f8692f"
+        }
+      ],
+      "rationale": "Synthetic facilitator assumption only"
+    },
+    {
+      "gate": "power_continuity",
+      "outcome": "CONFIRMED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/gate-power_continuity",
+          "sha256": "08ba5c5b0ee620db898f5baffd363ee486033d50e9d843d785b816be24445ee1"
+        }
+      ],
+      "rationale": "Synthetic facilitator assumption only"
+    },
+    {
+      "gate": "custody",
+      "outcome": "CONFIRMED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/gate-custody",
+          "sha256": "c277d5595a2e615fa9212669e456aed84d2e2b3c6de14b63b61f5e4c2100fba6"
+        }
+      ],
+      "rationale": "Synthetic facilitator assumption only"
+    },
+    {
+      "gate": "notice_and_cure",
+      "outcome": "CONFIRMED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/gate-notice_and_cure",
+          "sha256": "15b9ac29314b5944d9c79474a3e855543104d261a0277c8018fc39a813dac1c9"
+        }
+      ],
+      "rationale": "Synthetic facilitator assumption only"
+    },
+    {
+      "gate": "sale_authority",
+      "outcome": "CONFIRMED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/gate-sale_authority",
+          "sha256": "b6ad0673a24b3800f8fdc950dd4857668af8f9616555ae22af5b3d122e294ebe"
+        }
+      ],
+      "rationale": "Synthetic facilitator assumption only"
+    },
+    {
+      "gate": "disposition",
+      "outcome": "CONFIRMED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/gate-disposition",
+          "sha256": "05aaa4496ca85b2abeb28304387fcc92e87f4950733bc1f0318c679e226a52cc"
+        }
+      ],
+      "rationale": "Synthetic facilitator assumption only"
+    },
+    {
+      "gate": "cash_posting",
+      "outcome": "CONFIRMED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/gate-cash_posting",
+          "sha256": "2131ab308a2123e8c15dbace1b7cb415047eadaea67833740893a3a7352ef33f"
+        }
+      ],
+      "rationale": "Synthetic facilitator assumption only"
+    }
+  ],
+  "findings": [
+    {
+      "blocker_id": "SYNTHETIC-BLOCKER-001",
+      "description": "Fictional follow-up blocker closed for CLI rehearsal",
+      "owner_participant": "lender-01",
+      "due_date": "2026-12-06",
+      "status": "CLOSED",
+      "closure_evidence": {
+        "reference": "protected://synthetic-rehearsal/closure-001",
+        "sha256": "4770cc92dc375bc2bfeca3bac2e9dcb5ecc7f682ccddb3925541d43924c8e073"
+      },
+      "closed_by": "recorder-01"
+    }
+  ]
+}
