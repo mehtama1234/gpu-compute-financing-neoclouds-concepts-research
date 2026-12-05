@@ -57,7 +57,7 @@ def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dic
 def cross_reconcile_cash_sources(
     abs_record: dict, facility_packages: list[dict]
 ) -> dict:
-    """Match ABS sources to included servicing postings by deal, posting ref, and cents.
+    """Match ABS cash sources to facility events by deal, reference, cents, and receipt digest.
 
     This checks byte-integrity-protected internal links only. It does not establish
     who produced a record, whether a receipt settled, or whether a source was authorized.
@@ -105,7 +105,20 @@ def cross_reconcile_cash_sources(
                         "disposition_reference",
                         lambda item: (item.get("command") or {}).get("proceeds_cents"),
                         [
-                            case.get("disposition")
+                            {
+                                **case["disposition"],
+                                "_receipt_evidence_sha256": next(
+                                    (
+                                        (event.get("receipt_review") or {}).get(
+                                            "evidence_sha256"
+                                        )
+                                        for event in case.get("history", [])
+                                        if event.get("action")
+                                        == "recovery proceeds receipt reviewed"
+                                    ),
+                                    None,
+                                ),
+                            }
                             for case in facilities[deal_id].get("recovery", [])
                             if isinstance(case.get("disposition"), dict)
                         ],
@@ -142,11 +155,23 @@ def cross_reconcile_cash_sources(
                             status = "FACILITY_EVENT_LINK_REUSED"
                         else:
                             used_targets.add(target)
-                            status = (
-                                "REFERENCE_AND_AMOUNT_MATCHED"
-                                if source.get("amount_cents") == target_amount(match)
-                                else "EVENT_AMOUNT_MISMATCH"
-                            )
+                            if source.get("amount_cents") != target_amount(match):
+                                status = "EVENT_AMOUNT_MISMATCH"
+                            else:
+                                source_digest = source.get("evidence_sha256")
+                                facility_digest = _facility_receipt_digest(
+                                    source_type, match
+                                )
+                                if not _is_sha256(source_digest):
+                                    status = "ABS_RECEIPT_DIGEST_MISSING"
+                                elif not _is_sha256(facility_digest):
+                                    status = "FACILITY_RECEIPT_DIGEST_MISSING"
+                                elif source_digest != facility_digest:
+                                    status = "RECEIPT_DIGEST_MISMATCH"
+                                else:
+                                    status = (
+                                        "REFERENCE_AMOUNT_AND_RECEIPT_DIGEST_MATCHED"
+                                    )
             links.append(
                 {
                     "deal_id": deal_id,
@@ -165,6 +190,12 @@ def cross_reconcile_cash_sources(
                         None,
                     ),
                     "amount_cents": source.get("amount_cents"),
+                    "evidence_sha256": source.get("evidence_sha256"),
+                    "facility_evidence_sha256": (
+                        _facility_receipt_digest(source_type, match)
+                        if match is not None
+                        else None
+                    ),
                     "receipt_status": source.get("receipt_status"),
                     "facility_event_cents": (
                         (
@@ -189,10 +220,39 @@ def cross_reconcile_cash_sources(
         "status_counts": counts,
         "links": links,
         "scope": (
-            "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT_MATCHES_ONLY; "
+            "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT/RECEIPT_DIGEST_MATCHES_ONLY; "
             "SOURCE_AUTHORITY_SETTLEMENT_AND_CASH_CUSTODY_NOT_ESTABLISHED"
         ),
     }
+
+
+def _is_sha256(value) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(
+        char in "0123456789abcdef" for char in value
+    )
+
+
+def _facility_receipt_digest(source_type: str, event: dict) -> str | None:
+    if source_type == "servicing_repay":
+        review = event.get("receipt_review") or {}
+        receipt_evidence = event.get("receipt_evidence") or {}
+        return (
+            review.get("evidence_sha256")
+            or event.get("receipt_source_sha256")
+            or event.get("evidence_sha256")
+            or receipt_evidence.get("artifact_sha256")
+        )
+    if source_type == "recovery_proceeds":
+        return event.get("_receipt_evidence_sha256")
+    if source_type == "rvi_payout":
+        review = event.get("receipt_review") or {}
+        claim = event.get("rvi_claim") or {}
+        return (
+            review.get("evidence_sha256")
+            or claim.get("receipt_source_sha256")
+            or claim.get("evidence_sha256")
+        )
+    return None
 
 
 def verify_abs_package(

@@ -190,7 +190,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["cash_source_manifests_bound"] == 2
     assert summary["cross_component_cash_links"]["facility_packages_supplied"] == 2
     assert summary["cross_component_cash_links"]["status_counts"] == {
-        "REFERENCE_AND_AMOUNT_MATCHED": 2
+        "REFERENCE_AMOUNT_AND_RECEIPT_DIGEST_MATCHED": 2
     }
     package_path = tmp_path / "investor-package.json"
     package_path.write_text(json.dumps(pkg), encoding="utf-8")
@@ -219,7 +219,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     )
     assert cli_summary["cross_component_cash_links"]["status_counts"] == {
-        "REFERENCE_AND_AMOUNT_MATCHED": 2
+        "REFERENCE_AMOUNT_AND_RECEIPT_DIGEST_MATCHED": 2
     }
     assert {
         item["receipt_artifact_bytes_status"]
@@ -468,7 +468,7 @@ def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(
         "REVIEWER_ATTESTATION_RECORDED": claim["rvi_payout_cents"]
     }
     assert verified["cross_component_cash_links"]["status_counts"] == {
-        "REFERENCE_AND_AMOUNT_MATCHED": 1
+        "REFERENCE_AMOUNT_AND_RECEIPT_DIGEST_MATCHED": 1
     }
 
     package_path = tmp_path / "abs-package.json"

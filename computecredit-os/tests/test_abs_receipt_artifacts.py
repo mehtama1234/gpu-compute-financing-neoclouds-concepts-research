@@ -56,6 +56,7 @@ def test_cash_receipt_check_rejects_unreferenced_or_changed_bytes(tmp_path):
 
 
 def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():
+    receipt_digest = "a" * 64
     abs_record = {
         "remittances": [
             {
@@ -66,6 +67,7 @@ def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():
                         "reference": "bank-receipt-001",
                         "posting_reference": "repayment-001",
                         "amount_cents": 1200,
+                        "evidence_sha256": receipt_digest,
                         "receipt_status": "INDEPENDENTLY_VERIFIED",
                     },
                     {
@@ -74,6 +76,7 @@ def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():
                         "reference": "bank-receipt-002",
                         "posting_reference": "repayment-001",
                         "amount_cents": 1200,
+                        "evidence_sha256": receipt_digest,
                         "receipt_status": "INDEPENDENTLY_VERIFIED",
                     },
                 ]
@@ -89,6 +92,7 @@ def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():
                         "action": "repay",
                         "reference": "repayment-001",
                         "amount_cents": 1200,
+                        "receipt_review": {"evidence_sha256": receipt_digest},
                     }
                 ],
             }
@@ -98,17 +102,18 @@ def test_cross_reconcile_cash_sources_matches_posting_reference_and_cents():
     report = cross_reconcile_cash_sources(abs_record, facilities)
 
     assert report["status_counts"] == {
-        "REFERENCE_AND_AMOUNT_MATCHED": 1,
+        "REFERENCE_AMOUNT_AND_RECEIPT_DIGEST_MATCHED": 1,
         "FACILITY_EVENT_LINK_REUSED": 1,
     }
     assert report["links"][0]["facility_event_cents"] == 1200
     assert report["scope"] == (
-        "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT_MATCHES_ONLY; "
+        "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT/RECEIPT_DIGEST_MATCHES_ONLY; "
         "SOURCE_AUTHORITY_SETTLEMENT_AND_CASH_CUSTODY_NOT_ESTABLISHED"
     )
 
 
 def test_cross_reconcile_cash_sources_reports_mismatch_and_missing_link():
+    receipt_digest = "a" * 64
     abs_record = {
         "remittances": [
             {
@@ -119,6 +124,7 @@ def test_cross_reconcile_cash_sources_reports_mismatch_and_missing_link():
                         "reference": "bank-receipt-001",
                         "posting_reference": "repayment-001",
                         "amount_cents": 1199,
+                        "evidence_sha256": receipt_digest,
                         "receipt_status": "INDEPENDENTLY_VERIFIED",
                     },
                     {
@@ -141,6 +147,7 @@ def test_cross_reconcile_cash_sources_reports_mismatch_and_missing_link():
                         "action": "repay",
                         "reference": "repayment-001",
                         "amount_cents": 1200,
+                        "receipt_review": {"evidence_sha256": receipt_digest},
                     }
                 ],
             }
@@ -155,7 +162,50 @@ def test_cross_reconcile_cash_sources_reports_mismatch_and_missing_link():
     }
 
 
+def test_cross_reconcile_cash_sources_rejects_receipt_digest_mismatch():
+    abs_record = {
+        "remittances": [
+            {
+                "cash_sources": [
+                    {
+                        "deal_id": "deal-001",
+                        "source_type": "servicing_repay",
+                        "reference": "bank-receipt-001",
+                        "posting_reference": "repayment-001",
+                        "amount_cents": 1200,
+                        "evidence_sha256": "a" * 64,
+                        "receipt_status": "REVIEWER_ATTESTATION_RECORDED",
+                    }
+                ]
+            }
+        ]
+    }
+    facilities = [
+        {
+            "record": {
+                "facility": {"id": "deal-001"},
+                "servicing": [
+                    {
+                        "action": "repay",
+                        "reference": "repayment-001",
+                        "amount_cents": 1200,
+                        "receipt_review": {"evidence_sha256": "b" * 64},
+                    }
+                ],
+            }
+        }
+    ]
+
+    report = cross_reconcile_cash_sources(abs_record, facilities)
+
+    assert report["status_counts"] == {"RECEIPT_DIGEST_MISMATCH": 1}
+    assert report["links"][0]["evidence_sha256"] == "a" * 64
+    assert report["links"][0]["facility_evidence_sha256"] == "b" * 64
+
+
 def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
+    recovery_digest = "b" * 64
+    rvi_digest = "c" * 64
     abs_record = {
         "remittances": [
             {
@@ -166,6 +216,7 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
                         "reference": "recovery-receipt-001",
                         "disposition_reference": "sale-001",
                         "amount_cents": 500,
+                        "evidence_sha256": recovery_digest,
                         "receipt_status": "REVIEWER_ATTESTATION_RECORDED",
                     },
                     {
@@ -174,6 +225,7 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
                         "reference": "rvi-receipt-001",
                         "remark_reference": "remark-001",
                         "amount_cents": 300,
+                        "evidence_sha256": rvi_digest,
                         "receipt_status": "PAID_VERIFIED",
                     },
                 ]
@@ -191,13 +243,22 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
                                 "reference": "sale-001",
                                 "proceeds_cents": 500,
                             }
-                        }
+                        },
+                        "history": [
+                            {
+                                "action": "recovery proceeds receipt reviewed",
+                                "receipt_review": {
+                                    "evidence_sha256": recovery_digest
+                                },
+                            }
+                        ],
                     }
                 ],
                 "collateral_remarks": [
                     {
                         "reference": "remark-001",
                         "rvi_claim": {"rvi_payout_cents": 300},
+                        "receipt_review": {"evidence_sha256": rvi_digest},
                     }
                 ],
             }
@@ -206,4 +267,6 @@ def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
 
     report = cross_reconcile_cash_sources(abs_record, facilities)
 
-    assert report["status_counts"] == {"REFERENCE_AND_AMOUNT_MATCHED": 2}
+    assert report["status_counts"] == {
+        "REFERENCE_AMOUNT_AND_RECEIPT_DIGEST_MATCHED": 2
+    }
