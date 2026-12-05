@@ -53,7 +53,7 @@
       "occurred_at": "2026-12-05T11:01:00Z",
       "from_participant": "lender-01",
       "to_participant": "site-01",
-      "decision": "Synthetic site access conditions reviewed",
+      "decision": "Facilitator identifies missing site-access and step-in consent; receiver records the first stop",
       "acknowledged_at": "2026-12-05T11:02:00Z",
       "acknowledged_by": "site-01",
       "evidence": [
@@ -67,94 +67,60 @@
   "gates": [
     {
       "gate": "site_access",
-      "outcome": "CONFIRMED",
+      "outcome": "BLOCKED",
       "evidence": [
         {
           "reference": "protected://synthetic-rehearsal/gate-site_access",
           "sha256": "751871d10bbeaf056a3d27e3534bf002d421afe66a81d17c76185df933f8692f"
         }
       ],
-      "rationale": "Synthetic facilitator assumption only"
+      "rationale": "Scenario stops because executed site-access consent is absent",
+      "blocker_id": "SYNTHETIC-BLOCKER-001"
     },
     {
       "gate": "power_continuity",
-      "outcome": "CONFIRMED",
-      "evidence": [
-        {
-          "reference": "protected://synthetic-rehearsal/gate-power_continuity",
-          "sha256": "08ba5c5b0ee620db898f5baffd363ee486033d50e9d843d785b816be24445ee1"
-        }
-      ],
-      "rationale": "Synthetic facilitator assumption only"
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop"
     },
     {
       "gate": "custody",
-      "outcome": "CONFIRMED",
-      "evidence": [
-        {
-          "reference": "protected://synthetic-rehearsal/gate-custody",
-          "sha256": "c277d5595a2e615fa9212669e456aed84d2e2b3c6de14b63b61f5e4c2100fba6"
-        }
-      ],
-      "rationale": "Synthetic facilitator assumption only"
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop"
     },
     {
       "gate": "notice_and_cure",
-      "outcome": "CONFIRMED",
-      "evidence": [
-        {
-          "reference": "protected://synthetic-rehearsal/gate-notice_and_cure",
-          "sha256": "15b9ac29314b5944d9c79474a3e855543104d261a0277c8018fc39a813dac1c9"
-        }
-      ],
-      "rationale": "Synthetic facilitator assumption only"
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop"
     },
     {
       "gate": "sale_authority",
-      "outcome": "CONFIRMED",
-      "evidence": [
-        {
-          "reference": "protected://synthetic-rehearsal/gate-sale_authority",
-          "sha256": "b6ad0673a24b3800f8fdc950dd4857668af8f9616555ae22af5b3d122e294ebe"
-        }
-      ],
-      "rationale": "Synthetic facilitator assumption only"
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop"
     },
     {
       "gate": "disposition",
-      "outcome": "CONFIRMED",
-      "evidence": [
-        {
-          "reference": "protected://synthetic-rehearsal/gate-disposition",
-          "sha256": "05aaa4496ca85b2abeb28304387fcc92e87f4950733bc1f0318c679e226a52cc"
-        }
-      ],
-      "rationale": "Synthetic facilitator assumption only"
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop"
     },
     {
       "gate": "cash_posting",
-      "outcome": "CONFIRMED",
-      "evidence": [
-        {
-          "reference": "protected://synthetic-rehearsal/gate-cash_posting",
-          "sha256": "2131ab308a2123e8c15dbace1b7cb415047eadaea67833740893a3a7352ef33f"
-        }
-      ],
-      "rationale": "Synthetic facilitator assumption only"
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop"
     }
   ],
   "findings": [
     {
       "blocker_id": "SYNTHETIC-BLOCKER-001",
-      "description": "Fictional follow-up blocker closed for CLI rehearsal",
+      "description": "Executed site-access and step-in consent is missing",
       "owner_participant": "lender-01",
       "due_date": "2026-12-06",
-      "status": "CLOSED",
-      "closure_evidence": {
-        "reference": "protected://synthetic-rehearsal/closure-001",
-        "sha256": "4770cc92dc375bc2bfeca3bac2e9dcb5ecc7f682ccddb3925541d43924c8e073"
-      },
-      "closed_by": "recorder-01"
+      "status": "OPEN"
     }
   ]
 }

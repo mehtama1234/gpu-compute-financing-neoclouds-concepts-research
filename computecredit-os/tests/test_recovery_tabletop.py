@@ -139,6 +139,9 @@ def test_checked_in_rehearsal_fixture_remains_synthetic():
     assert report["status"] == "SYNTHETIC_ONLY"
     assert report["evidence_classification"] == "SYNTHETIC_SCENARIO"
     assert report["institutional_acceptance"] is False
+    assert report["open_blockers"] == ["SYNTHETIC-BLOCKER-001"]
+    assert report["confirmed_gate_count"] == 0
+    assert report["incomplete_gates"] == sorted(REQUIRED_GATES)
 
 
 def test_authorized_packet_is_only_ready_for_human_review(tmp_path):
