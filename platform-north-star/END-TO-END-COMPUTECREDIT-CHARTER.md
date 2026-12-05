@@ -522,3 +522,19 @@ The fail-closed table inventory also surfaced the legacy `attestation_cosignatur
 ### Scope expired assertion cleanup — December 5, 2026
 
 Runtime access to the one-use custodian assertion ledger no longer includes direct row deletion. Migration `0028` provides a migration-owned security-definer routine that deletes only records whose expiration has passed; the production role can execute it but cannot change its predicate or delete active replay-prevention records. A PostgreSQL integration case checks expired-versus-active behavior as the restricted role. The code and hosted test do not replace institution review of runtime/migration role grants, function ownership, or retention policy.
+
+### Reject ambiguous signed identity assertions — December 5, 2026
+
+Workspace and production custodian JWT validators now reject duplicate JSON object keys in both headers and claims. This prevents different parsers from choosing different values for the same signed field. Raw-token regressions cover conflicting claim keys and confirm both routes reject them. Local full verification passed (366 passed, 20 PostgreSQL-only skipped); hosted CI [47567951270](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47567951270) passed PostgreSQL and Chromium smoke. This is parser hardening; institutional identity-provider behavior, live revocation, and deployment acceptance remain open.
+
+### Require acceptance after the recovery exercise — December 5, 2026
+
+Recovery partner acceptance must now be captured on or after the exercise's latest timed handoff, evidence handoff, and owned blocker closure. Previously the register could accept declared partner sign-off dated before those operational records. A regression rejects that ordering; hosted CI [47568274229](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47568274229) passed. This checks declared dates and does not authenticate partner authority, handoff completion, or an institution-witnessed tabletop.
+
+### Require oracle review after sale-record capture — December 5, 2026
+
+The independent review must now follow capture of the sale record and precede offline print verification; the print verification must also follow sale-record capture. This prevents a review or print from being declared before the sale evidence it covers existed in the record. Regressions cover both invalid orderings, and hosted CI [47568494324](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47568494324) passed. These are chronology checks only; sale provenance, reviewer independence, rights, and institutional decision use still require authorized evidence and human review.
+
+### Order institutional acceptance after its evidence — December 5, 2026
+
+The register now requires independent replay acceptance to follow the linked Stage 0 report, draw replay, and tamper checks; historical lender acceptance to follow that institution's baseline and scenario replays; live-shadow acceptance to follow the same facility's shadow, second-officer, servicing, and repeat-use evidence; production-control acceptance to follow all controls for the same institution and deployment; and repeat-commercial acceptance to follow the repeat-use record. Five regression cases reject early sign-off. Local full verification passes (373 passed, 20 PostgreSQL-only skipped); hosted CI [47568819209](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47568819209) was still running when this entry was prepared. Date and reference consistency do not authenticate the external records or acceptance authority; all seven north-star gates remain open until authorized evidence and independent human acceptance are recorded.
