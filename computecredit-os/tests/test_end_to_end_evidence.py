@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from packages.reviewer.end_to_end_evidence import (
     FORMAT,
     GATE_REQUIREMENTS,
     EvidenceRegister,
+    check_protected_artifacts,
     summarize,
 )
 
@@ -357,3 +359,63 @@ def test_oracle_gate_requires_linked_permission_review_print_and_decision():
     review["reviewer_ref"] = review["prepared_by"]
     with pytest.raises(ValidationError, match="reviewer must be distinct"):
         EvidenceRegister.model_validate(raw)
+
+
+def test_protected_artifact_checker_reports_byte_match_without_claiming_authenticity(tmp_path):
+    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    raw["updated_on"] = "2026-12-05"
+    gate = next(item for item in raw["gates"] if item["gate_id"] == "internal_reproducibility")
+    payload = b"synthetic protected evidence bytes\n"
+    digest = hashlib.sha256(payload).hexdigest()
+    gate["evidence"] = [
+        {
+            "category": "stage0_replay_report",
+            "reference": "protected://review/stage0-report",
+            "sha256": digest,
+            "captured_on": "2026-12-05",
+        },
+        {
+            "category": "independent_draw_replay",
+            "reference": "protected://review/draw-replay",
+            "sha256": digest,
+            "captured_on": "2026-12-05",
+        },
+    ]
+    register = EvidenceRegister.model_validate(raw)
+    report = check_protected_artifacts(register)
+    assert report["artifact_reference_count"] == 2
+    assert report["not_supplied_count"] == 2
+    assert all(item["status"] == "ARTIFACT_NOT_SUPPLIED" for item in report["checks"])
+
+    path = tmp_path / "evidence.bin"
+    path.write_bytes(payload)
+    matched = check_protected_artifacts(register, {digest: path})
+    assert matched["matched_unverified_count"] == 2
+    assert all(
+        item["status"] == "ARTIFACT_BYTES_MATCHED_UNVERIFIED"
+        for item in matched["checks"]
+    )
+    assert all("SOURCE_AUTHORITY_AND_TRUTH_NOT_VERIFIED" in item["scope"] for item in matched["checks"])
+
+
+def test_protected_artifact_checker_rejects_changed_or_unreferenced_bytes(tmp_path):
+    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    raw["updated_on"] = "2026-12-05"
+    gate = next(item for item in raw["gates"] if item["gate_id"] == "internal_reproducibility")
+    payload = b"expected bytes"
+    digest = hashlib.sha256(payload).hexdigest()
+    gate["evidence"] = [
+        {
+            "category": "stage0_replay_report",
+            "reference": "protected://review/stage0-report",
+            "sha256": digest,
+            "captured_on": "2026-12-05",
+        }
+    ]
+    register = EvidenceRegister.model_validate(raw)
+    path = tmp_path / "evidence.bin"
+    path.write_bytes(b"changed bytes")
+    with pytest.raises(ValueError, match="digest differs"):
+        check_protected_artifacts(register, {digest: path})
+    with pytest.raises(ValueError, match="not referenced by this register"):
+        check_protected_artifacts(register, {"b" * 64: path})

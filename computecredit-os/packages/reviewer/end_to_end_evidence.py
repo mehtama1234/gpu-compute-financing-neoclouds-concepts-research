@@ -2,6 +2,7 @@
 
 import argparse
 from datetime import date
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -12,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, m
 
 FORMAT = "computecredit-end-to-end-evidence-register/1"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+MAX_PROTECTED_ARTIFACT_BYTES = 128 * 1024 * 1024
 GATE_REQUIREMENTS = {
     "internal_reproducibility": {
         "stage0_replay_report",
@@ -622,18 +624,112 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
     return missing
 
 
-def verify(path):
+def _artifact_paths(values: list[str]) -> dict[str, Path]:
+    artifacts = {}
+    for value in values:
+        digest, separator, path = value.partition("=")
+        if not separator or not SHA256.fullmatch(digest) or not path:
+            raise ValueError("Protected artifacts must use SHA256=PATH")
+        if digest in artifacts:
+            raise ValueError("A protected artifact digest was supplied more than once")
+        artifacts[digest] = Path(path)
+    return artifacts
+
+
+def check_protected_artifacts(register: EvidenceRegister, supplied_artifacts=None):
+    """Check supplied bytes against protected hashes without exposing file contents."""
+    supplied = supplied_artifacts or {}
+    references = []
+    for gate in register.gates:
+        for artifact in gate.evidence:
+            references.append((gate.gate_id, artifact.reference, artifact.sha256))
+        if gate.acceptance is not None:
+            artifact = gate.acceptance.acceptance_record
+            references.append((gate.gate_id, artifact.reference, artifact.sha256))
+
+    known_digests = {digest for _, _, digest in references}
+    if set(supplied) - known_digests:
+        raise ValueError("A supplied protected artifact digest is not referenced by this register")
+
+    byte_matches = {}
+    for digest, path in supplied.items():
+        path = Path(path)
+        try:
+            size = path.stat().st_size
+        except OSError as exc:
+            raise ValueError(f"Protected artifact cannot be read: {digest}") from exc
+        if not path.is_file():
+            raise ValueError(f"Protected artifact is not a regular file: {digest}")
+        if size > MAX_PROTECTED_ARTIFACT_BYTES:
+            raise ValueError(f"Protected artifact exceeds {MAX_PROTECTED_ARTIFACT_BYTES} bytes: {digest}")
+        hasher = hashlib.sha256()
+        byte_count = 0
+        try:
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    byte_count += len(chunk)
+                    if byte_count > MAX_PROTECTED_ARTIFACT_BYTES:
+                        raise ValueError(
+                            f"Protected artifact exceeds {MAX_PROTECTED_ARTIFACT_BYTES} bytes: {digest}"
+                        )
+                    hasher.update(chunk)
+        except OSError as exc:
+            raise ValueError(f"Protected artifact cannot be read: {digest}") from exc
+        if hasher.hexdigest() != digest:
+            raise ValueError(f"Protected artifact digest differs: {digest}")
+        byte_matches[digest] = True
+
+    checks = [
+        {
+            "gate_id": gate_id,
+            "reference": reference,
+            "sha256": digest,
+            "status": (
+                "ARTIFACT_BYTES_MATCHED_UNVERIFIED"
+                if digest in byte_matches
+                else "ARTIFACT_NOT_SUPPLIED"
+            ),
+            "scope": "DECLARED_DIGEST_MATCH_ONLY; SOURCE_AUTHORITY_AND_TRUTH_NOT_VERIFIED",
+        }
+        for gate_id, reference, digest in references
+    ]
+    return {
+        "artifact_reference_count": len(checks),
+        "matched_unverified_count": sum(
+            check["status"] == "ARTIFACT_BYTES_MATCHED_UNVERIFIED" for check in checks
+        ),
+        "not_supplied_count": sum(
+            check["status"] == "ARTIFACT_NOT_SUPPLIED" for check in checks
+        ),
+        "checks": checks,
+        "scope": "BYTE_INTEGRITY_ONLY; NO SOURCE_AUTHORITY_OR_TRUTH_CLAIM",
+    }
+
+
+def verify(path, supplied_artifacts=None):
     raw = Path(path).read_text(encoding="utf-8")
     register = EvidenceRegister.model_validate_json(raw)
-    return summarize(register)
+    report = summarize(register)
+    report["protected_artifact_checks"] = check_protected_artifacts(
+        register, supplied_artifacts
+    )
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("register", type=Path)
+    parser.add_argument(
+        "--artifact",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="supply a protected artifact for local byte-integrity checking; repeat as needed",
+    )
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.register), indent=2, sort_keys=True))
+        artifacts = _artifact_paths(args.artifact)
+        print(json.dumps(verify(args.register, artifacts), indent=2, sort_keys=True))
     except Exception as exc:
         print(f"End-to-end evidence register rejected: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
