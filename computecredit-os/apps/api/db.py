@@ -298,6 +298,24 @@ class AccessAuditResourceLink(Base):
     )
 
 
+class AccessIdempotencyReservation(Base):
+    """One-use reservation preventing a client retry from redispatching a write."""
+
+    __tablename__ = "workspace_access_idempotency"
+    key_digest = Column(String(64), primary_key=True)
+    request_id = Column(
+        ForeignKey("workspace_access_attempts.request_id"), nullable=False, unique=True
+    )
+    principal = Column(String(128), nullable=False)
+    workspace_id = Column(String(128), nullable=False)
+    method = Column(String(16), nullable=False)
+    resource = Column(String(256), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        Index("ix_workspace_access_idempotency_workspace_time", "workspace_id", "occurred_at"),
+    )
+
+
 class Vault(Linked):
     __tablename__ = "escrow_vault"
     ciphertext = Column(LargeBinary, nullable=False)

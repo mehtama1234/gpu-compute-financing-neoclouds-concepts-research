@@ -1187,6 +1187,72 @@ def test_production_api_does_not_acknowledge_success_without_durable_outcome(
     }
 
 
+def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
+    monkeypatch, client
+):
+    from apps.api.db import Session as RealSession
+    from apps.api.security import access as access_module
+
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "analyst",
+            resource_grants=[
+                {
+                    "resource_type": "workspace",
+                    "resource_id": "institution-001",
+                    "actions": ["create_deal"],
+                }
+            ],
+        ),
+    )
+    dispatched = []
+
+    class FailedOutcomeTransaction:
+        async def __aenter__(self):
+            raise RuntimeError("audit database unavailable after route completion")
+
+        async def __aexit__(self, *_args):
+            return False
+
+    class FailOutcomeSession:
+        calls = 0
+
+        @classmethod
+        def begin(cls):
+            cls.calls += 1
+            if cls.calls == 2:
+                return FailedOutcomeTransaction()
+            return RealSession.begin()
+
+    monkeypatch.setattr(access_module, "Session", FailOutcomeSession)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.post("/api/v1/deals")
+    def create_deal():
+        dispatched.append(True)
+        return {"deal_id": "created-once"}
+
+    with TestClient(app) as test_client:
+        headers = {
+            "X-Workspace-Assertion": assertion,
+            "Idempotency-Key": "attempt-0000000000001",
+        }
+        first = test_client.post("/api/v1/deals", headers=headers)
+        retry = test_client.post("/api/v1/deals", headers=headers)
+
+    assert first.status_code == 503
+    assert retry.status_code == 409
+    assert len(dispatched) == 1
+    assert retry.headers["x-original-request-id"] == first.headers["x-request-id"]
+    assert retry.json() == {
+        "detail": "An earlier request used this idempotency key; inspect its outcome before submitting a new request",
+        "original_request_id": first.headers["x-request-id"],
+    }
+
+
 @pytest.mark.parametrize(
     "overrides",
     [

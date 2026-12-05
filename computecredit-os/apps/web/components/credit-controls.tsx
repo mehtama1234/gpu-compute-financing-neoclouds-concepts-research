@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, Deal } from "./api";
 import { usd } from "./credit-money";
-import { Pill, useError } from "./shared";
+import { Pill, useError, RequestError } from "./shared";
 import { Button } from "./ui/button";
 import { InstitutionalControls } from "./institutional-controls";
 
@@ -66,7 +66,7 @@ export function CreditControls({ d }: { d: Deal }) {
   const [gates, setGates] = useState<Gate[]>([]);
   const [exposure, setExposure] = useState<Exposure | null>(null);
   const [pools, setPools] = useState<AbsPool[]>([]);
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
 
   async function refresh() {
     const [r, g, e, p] = await Promise.all([
@@ -105,7 +105,7 @@ export function CreditControls({ d }: { d: Deal }) {
             Snapshot draw gate
           </Button>
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
         {gates.length === 0 ? (
           <p className="muted">
             No draw gate snapshot recorded. Capturing one binds pre-RFS schedule

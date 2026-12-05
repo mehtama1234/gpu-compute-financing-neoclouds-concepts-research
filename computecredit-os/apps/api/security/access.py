@@ -1,13 +1,20 @@
 """Single-tenant workspace authentication for internet-facing deployments."""
 
 import logging
+import hashlib
 import os
 import re
 import tempfile
 from uuid import uuid4
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from starlette.responses import JSONResponse
-from ..db import AccessAuditAttempt, AccessAuditEvent, Session
+from ..db import (
+    AccessAuditAttempt,
+    AccessAuditEvent,
+    AccessIdempotencyReservation,
+    Session,
+)
 from .kms_escrow import (
     validate_custodian_auth_config,
     verified_workspace_identity_context,
@@ -843,6 +850,8 @@ class WorkspaceAccess:
         response_status = None
         socket_close_code = None
         outcome_decision = None
+        idempotency_conflict = None
+        idempotency_invalid = False
         outcome_persist_attempted = False
         outcome_persist_failed = False
         response_messages = []
@@ -917,22 +926,96 @@ class WorkspaceAccess:
                 return
             await send(message)
 
+        raw_idempotency_key = headers.get(b"idempotency-key")
+        try:
+            idempotency_key = (
+                raw_idempotency_key.decode("ascii") if raw_idempotency_key else ""
+            )
+        except UnicodeDecodeError:
+            idempotency_key = ""
+        idempotency_key_digest = None
+        idempotency_invalid = raw_idempotency_key is not None and not idempotency_key
+        if idempotency_key and method == "POST" and status == 200:
+            if idempotency_invalid or not re.fullmatch(
+                r"[A-Za-z0-9._:-]{16,128}", idempotency_key
+            ):
+                status = 400
+                idempotency_invalid = True
+            else:
+                idempotency_key_digest = hashlib.sha256(
+                    f"{workspace_id}\0{actor}\0{idempotency_key}".encode("utf-8")
+                ).hexdigest()
+
         decision = "ALLOW" if status == 200 else "DENY"
         outcome_decision = decision
         audit_failed = False
+        attempt_written = False
+
+        def access_attempt(*, allowed):
+            return AccessAuditAttempt(
+                request_id=request_id,
+                principal=actor,
+                workspace_id=workspace_id or None,
+                method=(scope.get("method") or "WEBSOCKET")[:16],
+                resource=_resource_template(scope["path"], scope),
+                decision="ALLOW" if allowed else "DENY",
+                policy_version="workspace-access/1",
+            )
+
         try:
-            async with Session.begin() as session:
-                session.add(
-                    AccessAuditAttempt(
-                        request_id=request_id,
-                        principal=actor,
-                        workspace_id=workspace_id or None,
-                        method=(scope.get("method") or "WEBSOCKET")[:16],
-                        resource=_resource_template(scope["path"], scope),
-                        decision=decision,
-                        policy_version="workspace-access/1",
-                    )
-                )
+            if idempotency_key_digest is not None:
+                try:
+                    async with Session.begin() as session:
+                        previous = await session.get(
+                            AccessIdempotencyReservation, idempotency_key_digest
+                        )
+                        if previous is None:
+                            session.add(access_attempt(allowed=True))
+                            session.add(
+                                AccessIdempotencyReservation(
+                                    key_digest=idempotency_key_digest,
+                                    request_id=request_id,
+                                    principal=actor,
+                                    workspace_id=workspace_id,
+                                    method=method,
+                                    resource=_resource_template(scope["path"], scope),
+                                )
+                            )
+                            attempt_written = True
+                        else:
+                            idempotency_conflict = (
+                                previous.request_id,
+                                previous.method,
+                                previous.resource,
+                            )
+                            session.add(access_attempt(allowed=False))
+                            attempt_written = True
+                    if idempotency_conflict is not None:
+                        status = 409
+                        decision = outcome_decision = "DENY"
+                except IntegrityError:
+                    # Concurrent requests with the same key race on the unique
+                    # digest. The winner owns the reservation; this request is
+                    # recorded as denied and is never dispatched.
+                    async with Session.begin() as session:
+                        previous = await session.get(
+                            AccessIdempotencyReservation, idempotency_key_digest
+                        )
+                        if previous is None:
+                            raise
+                        idempotency_conflict = (
+                            previous.request_id,
+                            previous.method,
+                            previous.resource,
+                        )
+                        session.add(access_attempt(allowed=False))
+                    attempt_written = True
+                    status = 409
+                    decision = outcome_decision = "DENY"
+            if not attempt_written:
+                async with Session.begin() as session:
+                    session.add(access_attempt(allowed=status == 200))
+                attempt_written = True
         except Exception:
             audit_failed = True
             _logger.exception(
@@ -952,16 +1035,31 @@ class WorkspaceAccess:
                         }
                     )
                 else:
-                    await JSONResponse(
+                    response = JSONResponse(
                         {
                             "detail": "Workspace access audit unavailable"
                             if audit_failed
+                            else "Idempotency-Key must contain 16 to 128 letters, digits, or . _ : - characters"
+                            if idempotency_invalid
+                            else "An earlier request used this idempotency key; inspect its outcome before submitting a new request"
+                            if idempotency_conflict is not None
                             else "Workspace access required"
                             if status == 401
-                            else "Role cannot perform this operation"
+                            else "Role cannot perform this operation",
+                            **(
+                                {"original_request_id": idempotency_conflict[0]}
+                                if idempotency_conflict is not None
+                                else {}
+                            ),
                         },
                         status_code=status,
-                    )(scope, receive, audited_send)
+                        headers=(
+                            {"X-Original-Request-ID": idempotency_conflict[0]}
+                            if idempotency_conflict is not None
+                            else None
+                        ),
+                    )
+                    await response(scope, receive, audited_send)
             else:
                 await self.app(scope, receive, audited_send)
             if not is_socket and response_status is not None:

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, Deal } from "./api";
 import { usd } from "./credit-money";
-import { Pill, useError } from "./shared";
+import { Pill, useError, RequestError } from "./shared";
 import { Button } from "./ui/button";
 
 type BreachNotice = {
@@ -91,7 +91,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
   const [keys, setKeys] = useState<RoleKey[]>([]);
   const [stepIn, setStepIn] = useState<StepInReadiness | null>(null);
   const [cosignStatus, setCosignStatus] = useState<Record<string, string>>({});
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
 
   async function refresh() {
     const [b, p, f, k, si] = await Promise.all([
@@ -123,7 +123,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
               : "KEYS INSUFFICIENT"}
           </span>
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
         <p className="muted">
           Configured role keys:{" "}
           {keys.length > 0

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, Deal, money } from "./api";
-import { Chart, Metric, Pill, useError } from "./shared";
+import { Chart, Metric, Pill, useError, RequestError } from "./shared";
 import { Button } from "./ui/button";
 type Finding = {
   title: string;
@@ -26,7 +26,7 @@ export function Room({ d }: { d: Deal }) {
       residual_guarantee: number;
     }[]
   >([]);
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   const base = "/deals/" + d.id;
   const doc = docs[index];
   const simulate = async () =>
@@ -44,11 +44,7 @@ export function Room({ d }: { d: Deal }) {
         <Metric name="Tenor" value={d.tenor_months + " mo"} />
         <Metric name="Annual rate" value={(100 * d.rate).toFixed(2) + "%"} />
       </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="grid">
         <section className="panel">
           <h2>Source document</h2>
@@ -199,7 +195,7 @@ export function Collateral({ d }: { d: Deal }) {
     [floor, setFloor] = useState(4500000),
     [age, setAge] = useState(0),
     [stress, setStress] = useState<{ shock: string; value: number }[]>([]);
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   useEffect(() => {
     let current = true;
     void run(async () => {
@@ -309,7 +305,7 @@ export function Collateral({ d }: { d: Deal }) {
           />
         </label>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="grid">
         <section className="panel">
           <h2>Residual bands & loan balance</h2>

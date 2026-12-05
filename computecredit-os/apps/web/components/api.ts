@@ -6,31 +6,121 @@ export function custodianHeaders(credential?: string): Record<string, string> {
     ? { "X-Custodian-Assertion": credential }
     : { Authorization: "Bearer " + credential };
 }
-export async function apiResponse(path: string, body?: unknown, token?: string) {
+
+const IDEMPOTENCY_STORAGE_PREFIX = "computecredit.idempotency.v1:";
+
+async function sha256(value: Uint8Array) {
+  const bytes = value.buffer.slice(
+    value.byteOffset,
+    value.byteOffset + value.byteLength,
+  ) as ArrayBuffer;
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function idempotencyStorageKey(path: string) {
+  return IDEMPOTENCY_STORAGE_PREFIX + (await sha256(new TextEncoder().encode(path)));
+}
+
+export async function idempotencyHeaders(path: string) {
+  const storageKey = await idempotencyStorageKey(path);
+  let key = localStorage.getItem(storageKey);
+  if (!key) {
+    key = crypto.randomUUID();
+    localStorage.setItem(storageKey, key);
+  }
+  return { "Idempotency-Key": key };
+}
+
+export async function completeIdempotentRequest(
+  path: string,
+  response: Response,
+) {
+  // Keep the same key after a conflict, server error, or lost/indeterminate
+  // result. A user action can clear it only after checking the original state.
+  if (response.status >= 500 || response.status === 409) return;
+  localStorage.removeItem(await idempotencyStorageKey(path));
+}
+
+export async function clearPendingIdempotencyKey(path: string) {
+  localStorage.removeItem(await idempotencyStorageKey(path));
+}
+
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+    readonly retryPath: string | null,
+    readonly originalRequestId?: string,
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+}
+
+export function retryPathForError(error: unknown) {
+  return error instanceof ApiRequestError ? error.retryPath : null;
+}
+
+export async function apiResponse(
+  path: string,
+  body?: unknown,
+  token?: string,
+  method: "GET" | "POST" = body === undefined ? "GET" : "POST",
+) {
   const form = body instanceof FormData;
-  const res = await fetch(origin + "/api/v1" + path, {
-    method: body === undefined ? "GET" : "POST",
-    headers: {
-      ...(sessionStorage.getItem("credit.workspace")
-        ? {
-            "X-Workspace-Assertion": sessionStorage.getItem("credit.workspace")!,
-          }
-        : {}),
-      ...(!form && body !== undefined
-        ? { "Content-Type": "application/json" }
-        : {}),
-      ...custodianHeaders(token),
-    },
-    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
-    cache: "no-store",
-  });
+  const idempotency = method === "POST" ? await idempotencyHeaders(path) : {};
+  let res: Response;
+  try {
+    res = await fetch(origin + "/api/v1" + path, {
+      method,
+      headers: {
+        ...(sessionStorage.getItem("credit.workspace")
+          ? {
+              "X-Workspace-Assertion": sessionStorage.getItem("credit.workspace")!,
+            }
+          : {}),
+        ...(!form && body !== undefined
+          ? { "Content-Type": "application/json" }
+          : {}),
+        ...custodianHeaders(token),
+        ...idempotency,
+      },
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch (error) {
+    if (method === "POST") {
+      throw new ApiRequestError(
+        "The write result is unknown because the connection ended. Check whether it committed before allowing another attempt.",
+        null,
+        path,
+      );
+    }
+    throw error;
+  }
+  if (method === "POST") await completeIdempotentRequest(path, res);
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
-    throw new Error(
+    const message =
       typeof e.detail === "string"
         ? e.detail
-        : "Request failed (" + res.status + ")",
-    );
+        : "Request failed (" + res.status + ")";
+    if (method === "POST" && (res.status >= 500 || res.status === 409)) {
+      throw new ApiRequestError(
+        typeof e.original_request_id === "string"
+          ? `${message} Original request ID: ${e.original_request_id}`
+          : message,
+        res.status,
+        path,
+        typeof e.original_request_id === "string"
+          ? e.original_request_id
+          : undefined,
+      );
+    }
+    throw new Error(message);
   }
   return res;
 }

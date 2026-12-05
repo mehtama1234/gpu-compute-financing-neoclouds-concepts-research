@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useState, useEffect } from "react";
-import { api } from "./api";
+import { api, clearPendingIdempotencyKey, retryPathForError } from "./api";
+import { RequestError } from "./shared";
 import { usd, parseCents } from "./credit-money";
 
 type Action = "book" | "release" | "repay";
@@ -62,6 +63,7 @@ export default function RackServicing({
     [reference, setReference] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [retryPath, setRetryPath] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     api(route)
@@ -95,6 +97,7 @@ export default function RackServicing({
     e.preventDefault();
     if (!ledger || !line || !valid || busy) return;
     setError("");
+    setRetryPath(null);
     setBusy(true);
     try {
       await api(route, {
@@ -109,9 +112,15 @@ export default function RackServicing({
       setReference("");
     } catch (e) {
       setError(String(e));
+      setRetryPath(retryPathForError(e));
     } finally {
       setBusy(false);
     }
+  }
+  async function allowNewAttempt() {
+    if (retryPath) await clearPendingIdempotencyKey(retryPath);
+    setRetryPath(null);
+    setError("");
   }
   const restores =
     action === "release" ||
@@ -119,7 +128,13 @@ export default function RackServicing({
   return (
     <section className="panel">
       <h3>Rack servicing ledger</h3>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <RequestError
+          error={error}
+          retryPath={retryPath}
+          allowNewAttempt={allowNewAttempt}
+        />
+      )}
       {ledger && (
         <>
           <p>

@@ -1,9 +1,14 @@
 "use client";
 import { useEffect, useState, FormEvent } from "react";
 import { SourceConflicts, type Conflict } from "./source-conflicts";
-import { api, Deal } from "./api";
+import {
+  api,
+  clearPendingIdempotencyKey,
+  Deal,
+  retryPathForError,
+} from "./api";
 import FacilityAuthorization from "./facility-authorization";
-import { Metric } from "./shared";
+import { Metric, RequestError } from "./shared";
 
 type Line = { rack: string; order: string; requested_cents: number };
 type Check = {
@@ -187,6 +192,7 @@ function IndependentReplay({
   );
   const [result, setResult] = useState<ReplayResult | null>(saved);
   const [error, setError] = useState("");
+  const [retryPath, setRetryPath] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const base = "/deals/" + dealId + "/draws/" + packet.review_id;
   const sourceStatusLabels: Record<string, string> = {
@@ -214,6 +220,7 @@ function IndependentReplay({
   async function submit() {
     setBusy(true);
     setError("");
+    setRetryPath(null);
     try {
       const response: ReplayResult = await api(base + "/independent-review", {
         racks: packet.racks.map((rack) => ({
@@ -228,9 +235,15 @@ function IndependentReplay({
       setResult(response);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setRetryPath(retryPathForError(e));
     } finally {
       setBusy(false);
     }
+  }
+  async function allowNewAttempt() {
+    if (retryPath) await clearPendingIdempotencyKey(retryPath);
+    setRetryPath(null);
+    setError("");
   }
   return (
     <section className="panel">
@@ -328,7 +341,13 @@ function IndependentReplay({
         <Metric name="Your fund amount" value={dollars(fundCents)} />
         <Metric name="Your hold amount" value={dollars(totalCents - fundCents)} />
       </div>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <RequestError
+          error={error}
+          retryPath={retryPath}
+          allowNewAttempt={allowNewAttempt}
+        />
+      )}
       <p>
         Server-recorded replay start: {session?.started_at || "not recorded"} ·
         decision deadline: {packet.deadline_at
@@ -393,6 +412,7 @@ export function DrawReview({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const [retryPath, setRetryPath] = useState<string | null>(null);
   function show(p: Packet) {
     setPacket(p);
     setSelected((p.racks.find((x) => x.call === "HOLD") || p.racks[0]).rack);
@@ -448,7 +468,10 @@ export function DrawReview({
           }
         }
       } catch (e) {
-        if (active) setError(String(e));
+        if (active) {
+          setError(String(e));
+          setRetryPath(retryPathForError(e));
+        }
       }
     })();
     return () => {
@@ -458,14 +481,21 @@ export function DrawReview({
   async function act(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
+    setRetryPath(null);
     setNotice("");
     try {
       await fn();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setRetryPath(retryPathForError(e));
     } finally {
       setBusy(false);
     }
+  }
+  async function allowNewAttempt() {
+    if (retryPath) await clearPendingIdempotencyKey(retryPath);
+    setRetryPath(null);
+    setError("");
   }
   const row = packet?.racks.find((x) => x.rack === selected);
   function prepare(reuse: boolean) {
@@ -557,9 +587,11 @@ export function DrawReview({
         </div>
       </div>
       {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+        <RequestError
+          error={error}
+          retryPath={retryPath}
+          allowNewAttempt={allowNewAttempt}
+        />
       )}
       {notice && <p role="status">{notice}</p>}
       {view === "draw" && (

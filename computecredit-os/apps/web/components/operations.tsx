@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { api, custodianHeaders, Deal, money, origin } from "./api";
-import { Chart, Metric, Pill, useError } from "./shared";
+import {
+  api,
+  apiResponse,
+  Deal,
+  money,
+  origin,
+} from "./api";
+import { Chart, Metric, Pill, useError, RequestError } from "./shared";
 import { CreditControls } from "./credit-controls";
 import { Button } from "./ui/button";
 type Signals = {
@@ -21,7 +27,7 @@ export function Radar({ d }: { d: Deal }) {
   const [path, setPath] = useState<Path>(),
     [live, setLive] = useState<Signals>(),
     [connected, connect] = useState(false);
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   useEffect(() => {
     void run(async () => {
       setPath(await api("/radar/" + d.id + "/critical-path"));
@@ -48,7 +54,7 @@ export function Radar({ d }: { d: Deal }) {
   const extent = Math.max(duration, cutoff || 0);
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="metrics">
         <Metric
           name="Live utilization"
@@ -212,7 +218,7 @@ export function Recovery({ id }: { id: string }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [vaultId, setVaultId] = useState("");
   const [revealed, setRevealed] = useState("");
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   const base = "/recovery/" + id;
   const refresh = async () => set(await api(base));
   useEffect(() => {
@@ -236,11 +242,7 @@ export function Recovery({ id }: { id: string }) {
     });
   return (
     <>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       {c && (
         <>
           <p className="muted" role="status">
@@ -538,20 +540,13 @@ export function Recovery({ id }: { id: string }) {
                   disabled={c.approvals.length < 2 || !vaultId || !token}
                   onClick={() =>
                     void run(async () => {
-                      const headers: Record<string, string> = {
-                        ...custodianHeaders(token),
-                      };
-                      const workspace =
-                        sessionStorage.getItem("credit.workspace");
-                      if (workspace)
-                        headers["X-Workspace-Assertion"] = workspace;
-                      const response = await fetch(
-                        origin +
-                          "/api/v1" +
-                          base +
-                          "/release/" +
-                          encodeURIComponent(vaultId),
-                        { method: "POST", headers, cache: "no-store" },
+                      const releasePath =
+                        base + "/release/" + encodeURIComponent(vaultId);
+                      const response = await apiResponse(
+                        releasePath,
+                        undefined,
+                        token,
+                        "POST",
                       );
                       if (!response.ok)
                         throw Error((await response.json()).detail);
@@ -696,7 +691,7 @@ export function Oracle({ d }: { d: Deal }) {
     [limit, setLimit] = useState(d.principal),
     [tria, setTria] = useState(false),
     [quote, setQuote] = useState("");
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   useEffect(() => {
     void run(async () => {
       const [a, b] = await Promise.all(
@@ -722,7 +717,7 @@ export function Oracle({ d }: { d: Deal }) {
   }));
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="metrics">
         <Metric
           name="Rental · USD/GPU-hour"
