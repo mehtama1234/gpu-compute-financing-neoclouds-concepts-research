@@ -14,6 +14,7 @@ from packages.reviewer.verify import (
     check_servicing_receipt_artifacts,
     main as verify_main,
     statement_provenance_binding,
+    verify as verify_facility_package,
 )
 from packages.servicing.convert_feed import SOURCE_COLUMNS, convert, verify_source_rows
 
@@ -257,12 +258,39 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
     receipt_path = tmp_path / "synthetic-receipt.txt"
     receipt_path.write_bytes(artifact)
 
+    with pytest.raises(
+        ValueError, match="Required servicing receipt artifacts"
+    ):
+        verify_facility_package(package)
+    api_report = verify_facility_package(
+        package, servicing_receipt_artifacts={digest: receipt_path}
+    )
+    assert api_report["servicing_receipt_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    )
+
+    with pytest.raises(
+        ValueError, match="Required servicing receipt artifacts"
+    ):
+        verify_main([str(package_path)])
+
+    assert verify_main(
+        [str(package_path), "--allow-missing-receipt-records"]
+    ) == 0
+    inspection_report = json.loads(capsys.readouterr().out)
+    assert inspection_report["servicing_receipt_artifact_bytes_status"] == (
+        "NOT_SUPPLIED_OR_INCOMPLETE"
+    )
+
     assert verify_main(
         [str(package_path), "--receipt-record", f"{digest}={receipt_path}"]
     ) == 0
     report = json.loads(capsys.readouterr().out)
 
     assert report["reported_unverified_receipt_claim_count"] == 1
+    assert report["servicing_receipt_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    )
     assert report["reported_unverified_receipt_claim_cents"] == repayment["amount_cents"]
     check = report["statement_receipt_artifact_checks"][0]
     assert check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"

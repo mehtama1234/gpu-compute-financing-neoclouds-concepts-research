@@ -531,6 +531,7 @@ def verify(
     servicing_source_snapshots=None,
     authorization_artifacts=None,
     servicing_receipt_artifacts=None,
+    require_servicing_receipt_artifacts=True,
 ):
     r = file["record"]
     require(
@@ -632,12 +633,40 @@ def verify(
     source_snapshot_checks = []
     supplied_snapshots = servicing_source_snapshots or {}
     supplied_authorizations = authorization_artifacts or {}
+    reported_unverified_receipt_claims = [
+        record
+        for statement in r["statements"]
+        for disposition in ("included", "excluded")
+        for record in (
+            (statement.get("conversion_manifest") or {}).get(
+                f"{disposition}_records", []
+            )
+        )
+        if isinstance(record, dict)
+        and record.get("receipt_status") == "REPORTED_UNVERIFIED"
+        and record.get("action") == "repay"
+    ]
     authorization_artifact_checks = check_authorization_artifacts(
         r["statements"], supplied_authorizations
     )
     servicing_receipt_artifact_checks = check_servicing_receipt_artifacts(
         r["statements"], servicing_receipt_artifacts
     )
+    servicing_receipt_artifacts_matched = (
+        len(servicing_receipt_artifact_checks)
+        == len(reported_unverified_receipt_claims)
+        and all(
+            check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for check in servicing_receipt_artifact_checks
+        )
+    )
+    if (
+        require_servicing_receipt_artifacts
+        and not servicing_receipt_artifacts_matched
+    ):
+        raise ValueError(
+            "Required servicing receipt artifacts must all be supplied and digest-matched"
+        )
     known_snapshot_digests = {
         (statement.get("conversion_manifest") or {}).get("source_snapshot_sha256")
         for statement in r["statements"]
@@ -1141,19 +1170,6 @@ def verify(
             and SOURCE_SHA256.fullmatch(receipt_review.get("evidence_sha256", "")),
             "Servicing receipt review does not match its immutable repayment posting",
         )
-    reported_unverified_receipt_claims = [
-        record
-        for statement in r["statements"]
-        for disposition in ("included", "excluded")
-        for record in (
-            (statement.get("conversion_manifest") or {}).get(
-                f"{disposition}_records", []
-            )
-        )
-        if isinstance(record, dict)
-        and record.get("receipt_status") == "REPORTED_UNVERIFIED"
-        and record.get("action") == "repay"
-    ]
     repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
     receipt_review_statuses = [
         (event.get("receipt_review") or {}).get("status")
@@ -1321,6 +1337,13 @@ def verify(
         ),
         quorum=quorum_info,
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
+        servicing_receipt_artifact_bytes_status=(
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+            if reported_unverified_receipt_claims and servicing_receipt_artifacts_matched
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+            if reported_unverified_receipt_claims
+            else "NO_RECEIPT_ARTIFACTS_REQUIRED"
+        ),
     )
     if authorization_artifact_checks:
         result["statement_authorization_artifact_checks"] = authorization_artifact_checks
@@ -1354,6 +1377,11 @@ def main(argv=None):
         default=[],
         metavar="SHA256=PATH",
         help="Supply reported repayment receipt bytes for digest comparison; this does not verify source or settlement.",
+    )
+    parser.add_argument(
+        "--allow-missing-receipt-records",
+        action="store_true",
+        help="Inspection only: permit reported repayment receipt artifacts to be absent",
     )
     args = parser.parse_args(argv)
     if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
@@ -1396,6 +1424,7 @@ def main(argv=None):
         servicing_source_snapshots=snapshots,
         authorization_artifacts=authorizations,
         servicing_receipt_artifacts=receipt_artifacts,
+        require_servicing_receipt_artifacts=not args.allow_missing_receipt_records,
     )
     if trust_bundle_digest:
         result["trust_bundle_sha256"] = trust_bundle_digest
