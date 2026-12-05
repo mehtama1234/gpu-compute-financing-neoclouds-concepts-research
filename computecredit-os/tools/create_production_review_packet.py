@@ -58,6 +58,12 @@ their author, reviewer, source, or acceptance.
    application checkout against the deployment's runtime database URL. Retain
    its sanitized output through the institution's approved evidence channel;
    it runs the same read-only catalog privilege guard as application startup.
+   A deployment owner may also authorize
+   `python tools/production_signing_key_probe.py --env-file PATH` to verify
+   `GetPublicKey` and `Sign` capability for each configured role key. This
+   creates normal KMS audit events; the disposable signatures are verified
+   locally and discarded. Do not run it without approval for that account,
+   workload identity, and review window.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
