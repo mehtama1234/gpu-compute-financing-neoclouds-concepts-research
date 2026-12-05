@@ -331,10 +331,10 @@ class HumanAcceptance(BaseModel):
 
     @model_validator(mode="after")
     def independent_acceptance(self):
-        if self.prepared_by == self.accepted_by:
-            raise ValueError("the preparer cannot accept their own gate evidence")
-        if self.prepared_by == self.reviewer:
-            raise ValueError("the reviewer must be distinct from the preparer")
+        if len({self.prepared_by, self.reviewer, self.accepted_by}) != 3:
+            raise ValueError(
+                "gate evidence preparer, reviewer, and acceptor must be three distinct participants"
+            )
         if self.acceptance_record.captured_on > self.accepted_on:
             raise ValueError("acceptance record cannot be dated after its declared acceptance")
         return self

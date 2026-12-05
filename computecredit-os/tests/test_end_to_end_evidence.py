@@ -246,10 +246,15 @@ def test_declared_acceptance_requires_every_gate_evidence_category():
         EvidenceRegister.model_validate(raw)
 
 
-def test_declared_acceptance_requires_a_distinct_preparer_and_protected_refs():
+def test_declared_acceptance_requires_three_distinct_participants_and_protected_refs():
     raw = register_with_declared_acceptance()
     raw["gates"][0]["acceptance"]["accepted_by"] = "participant:preparer"
-    with pytest.raises(ValidationError, match="cannot accept their own"):
+    with pytest.raises(ValidationError, match="three distinct participants"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    raw["gates"][0]["acceptance"]["accepted_by"] = "participant:independent-reviewer"
+    with pytest.raises(ValidationError, match="three distinct participants"):
         EvidenceRegister.model_validate(raw)
 
     raw = register_with_declared_acceptance()
