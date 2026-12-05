@@ -7,9 +7,9 @@ test:
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
 
-.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-web
+.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-web
 
-verify: verify-python verify-review verify-web
+verify: verify-python verify-review verify-synthetic-restore verify-web
 
 verify-python:
 	python -m pytest -q
@@ -25,6 +25,9 @@ verify-review:
 
 verify-recovery-tabletop:
 	python -m packages.reviewer.recovery_tabletop fixtures/synthetic-recovery-tabletop.json
+
+verify-synthetic-restore:
+	python -m tools.synthetic_restore_rehearsal
 
 verify-web:
 	npm --prefix apps/web run typecheck
