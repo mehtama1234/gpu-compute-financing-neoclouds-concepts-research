@@ -169,6 +169,12 @@ class EvidenceArtifact(ProtectedArtifact):
         max_length=100,
         pattern=r"^institution:[A-Za-z0-9._:-]+$",
     )
+    deployment_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^deployment:[A-Za-z0-9._:-]+$",
+    )
     scenario: ReplayScenario | None = None
     party_role: RecoveryPartyRole | None = None
     handoff_gate: RecoveryHandoff | None = None
@@ -262,6 +268,22 @@ class EvidenceArtifact(ProtectedArtifact):
             "servicing_reconciliation",
             "repeat_facility_or_payment",
         }
+        production_control_categories = {
+            "identity_lifecycle_review",
+            "tenant_resource_isolation_review",
+            "signing_key_custody_review",
+            "audit_delivery_review",
+            "retention_deletion_review",
+            "incident_response_review",
+            "database_roles_review",
+            "backup_restore_review",
+        }
+        if self.category in production_control_categories and not self.deployment_ref:
+            raise ValueError(f"{self.category} evidence requires a deployment reference")
+        if self.deployment_ref is not None and self.category not in production_control_categories | {
+            "institution_acceptance"
+        }:
+            raise ValueError("deployment reference is only valid on production control or acceptance evidence")
         scenario_scoped = {
             "clean_draw_delay_waiver_replays",
             "second_officer_replay_results",
@@ -700,6 +722,7 @@ def missing_production_coverage(record: GateRecord):
     if record.gate_id != "production_controls":
         return []
     control_categories = GATE_REQUIREMENTS["production_controls"] - {"institution_acceptance"}
+    control_evidence = [item for item in record.evidence if item.category in control_categories]
     institutions = {
         item.institution_ref
         for item in record.evidence
@@ -711,12 +734,25 @@ def missing_production_coverage(record: GateRecord):
     if len(institutions) > 1:
         missing.append("all_production_controls_must_target_the_same_institution")
     target_institution = sorted(institutions)[0]
+    deployments = {item.deployment_ref for item in control_evidence if item.deployment_ref}
+    if not deployments:
+        missing.append("production_review_deployment_reference")
+        return missing
+    if len(deployments) > 1:
+        missing.append("all_production_controls_must_target_one_deployment")
+    target_deployment = sorted(deployments)[0]
+    if any(
+        item.institution_ref != target_institution or item.deployment_ref != target_deployment
+        for item in control_evidence
+    ):
+        missing.append("all_production_controls_must_target_one_institution_and_deployment")
     if not any(
         item.category == "institution_acceptance"
         and item.institution_ref == target_institution
+        and item.deployment_ref == target_deployment
         for item in record.evidence
     ):
-        missing.append(f"institution_acceptance:{target_institution}")
+        missing.append(f"institution_acceptance:{target_institution}:{target_deployment}")
     return missing
 
 

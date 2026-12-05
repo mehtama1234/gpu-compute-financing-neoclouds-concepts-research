@@ -73,6 +73,9 @@ def register_with_declared_acceptance():
     gates = []
     for gate_id, requirements in GATE_REQUIREMENTS.items():
         items = [evidence(category) for category in sorted(requirements)]
+        if gate_id == "production_controls":
+            for item in items:
+                item["deployment_ref"] = "deployment:computecredit-prod-01"
         if gate_id == "historical_lender_replay":
             institutions = ("institution:alpha", "institution:beta")
             items = [
@@ -247,6 +250,32 @@ def test_repeat_commercial_use_and_acceptance_must_share_institution():
     assert use["institution_ref"] == "institution:test"
     use["institution_ref"] = "institution:other"
     with pytest.raises(ValidationError, match="repeat_use_and_acceptance_must_target_one_institution"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_production_control_acceptance_requires_one_deployment():
+    raw = register_with_declared_acceptance()
+    production = next(gate for gate in raw["gates"] if gate["gate_id"] == "production_controls")
+    review = next(
+        item for item in production["evidence"] if item["category"] == "backup_restore_review"
+    )
+    review["deployment_ref"] = "deployment:other"
+    with pytest.raises(
+        ValidationError,
+        match="all_production_controls_must_target_one_deployment",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    production = next(gate for gate in raw["gates"] if gate["gate_id"] == "production_controls")
+    acceptance = next(
+        item for item in production["evidence"] if item["category"] == "institution_acceptance"
+    )
+    acceptance["deployment_ref"] = "deployment:other"
+    with pytest.raises(
+        ValidationError,
+        match="institution_acceptance:institution:test:deployment:computecredit-prod-01",
+    ):
         EvidenceRegister.model_validate(raw)
 
 
