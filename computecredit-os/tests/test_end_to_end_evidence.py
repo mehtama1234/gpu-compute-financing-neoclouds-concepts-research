@@ -19,7 +19,7 @@ FIXTURE = (
 DIGEST = "a" * 64
 
 
-def evidence(category=None, day="2026-12-04", institution=None, scenario=None):
+def evidence(category=None, day="2026-12-04", institution=None, scenario=None, **extras):
     if category in {
         "institution_authorizations",
         "paired_baseline_metrics",
@@ -44,6 +44,7 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None):
         result["institution_ref"] = institution
     if scenario:
         result["scenario"] = scenario
+    result.update(extras)
     return result
 
 
@@ -75,6 +76,59 @@ def register_with_declared_acceptance():
                             scenario=scenario,
                         )
                     )
+        if gate_id == "recovery_operations":
+            parties = (
+                "lender",
+                "site_operator",
+                "collateral_agent",
+                "backup_operator",
+                "counsel",
+            )
+            handoffs = (
+                "authority",
+                "site_access",
+                "power_continuity",
+                "custody",
+                "notice_and_cure",
+                "sale_authority",
+                "fees",
+                "cash_posting",
+            )
+            items = [
+                evidence("party_authority_records", party_role=role)
+                for role in parties
+            ]
+            items += [
+                evidence("partner_acceptance", party_role=role)
+                for role in parties
+            ]
+            items += [
+                evidence(
+                    "timed_handoff_records",
+                    handoff_gate=handoff,
+                    elapsed_seconds=60,
+                    from_party_role="lender",
+                    to_party_role="backup_operator",
+                )
+                for handoff in handoffs
+            ]
+            items += [
+                evidence(
+                    "evidence_handoff_records",
+                    handoff_gate=handoff,
+                    from_party_role="site_operator",
+                    to_party_role="collateral_agent",
+                )
+                for handoff in handoffs
+            ]
+            items.append(
+                evidence(
+                    "blocker_closure_evidence",
+                    blocker_ref="blocker:exercise-01",
+                    blocker_status="CLOSED",
+                    owner_ref="participant:blocker-owner",
+                )
+            )
         gates.append(
             {
                 "gate_id": gate_id,
@@ -103,6 +157,11 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     assert all(gate["missing_evidence_categories"] for gate in report["gates"])
     historical = next(gate for gate in report["gates"] if gate["gate_id"] == "historical_lender_replay")
     assert "at_least_two_distinct_institution_authorizations" in historical[
+        "missing_coverage_requirements"
+    ]
+    recovery = next(gate for gate in report["gates"] if gate["gate_id"] == "recovery_operations")
+    assert "party_authority:lender" in recovery["missing_coverage_requirements"]
+    assert "timed_handoff_records:cash_posting" in recovery[
         "missing_coverage_requirements"
     ]
 
@@ -172,5 +231,31 @@ def test_historical_replay_acceptance_requires_every_scenario_at_both_institutio
             and item.get("scenario") == "delay"
         )
     ]
-    with pytest.raises(ValidationError, match="institution/scenario coverage"):
+    with pytest.raises(ValidationError, match="required scoped evidence coverage"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_recovery_acceptance_requires_party_roles_every_handoff_and_closed_blockers():
+    raw = register_with_declared_acceptance()
+    recovery = next(gate for gate in raw["gates"] if gate["gate_id"] == "recovery_operations")
+    recovery["evidence"] = [
+        item
+        for item in recovery["evidence"]
+        if not (
+            item.get("category") == "evidence_handoff_records"
+            and item.get("handoff_gate") == "cash_posting"
+        )
+    ]
+    with pytest.raises(ValidationError, match="evidence_handoff_records:cash_posting"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    recovery = next(gate for gate in raw["gates"] if gate["gate_id"] == "recovery_operations")
+    blocker = next(
+        item
+        for item in recovery["evidence"]
+        if item.get("category") == "blocker_closure_evidence"
+    )
+    blocker["blocker_status"] = "OPEN"
+    with pytest.raises(ValidationError, match="requires a closed blocker"):
         EvidenceRegister.model_validate(raw)

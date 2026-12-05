@@ -8,7 +8,7 @@ import re
 import sys
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 FORMAT = "computecredit-end-to-end-evidence-register/1"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -103,6 +103,24 @@ EvidenceCategory = Literal[
     "repeat_workflow_or_payment",
 ]
 ReplayScenario = Literal["clean_draw", "delay", "waiver"]
+RecoveryPartyRole = Literal[
+    "lender",
+    "site_operator",
+    "collateral_agent",
+    "backup_operator",
+    "counsel",
+    "insurer",
+]
+RecoveryHandoff = Literal[
+    "authority",
+    "site_access",
+    "power_continuity",
+    "custody",
+    "notice_and_cure",
+    "sale_authority",
+    "fees",
+    "cash_posting",
+]
 
 
 class ProtectedArtifact(BaseModel):
@@ -138,6 +156,24 @@ class EvidenceArtifact(ProtectedArtifact):
         pattern=r"^institution:[A-Za-z0-9._:-]+$",
     )
     scenario: ReplayScenario | None = None
+    party_role: RecoveryPartyRole | None = None
+    handoff_gate: RecoveryHandoff | None = None
+    elapsed_seconds: StrictInt | None = Field(default=None, ge=0)
+    from_party_role: RecoveryPartyRole | None = None
+    to_party_role: RecoveryPartyRole | None = None
+    blocker_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^blocker:[A-Za-z0-9._:-]+$",
+    )
+    blocker_status: Literal["OPEN", "CLOSED"] | None = None
+    owner_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^participant:[A-Za-z0-9._:-]+$",
+    )
 
     @model_validator(mode="after")
     def required_coverage_fields(self):
@@ -156,6 +192,34 @@ class EvidenceArtifact(ProtectedArtifact):
             raise ValueError(f"{self.category} evidence requires institution and scenario coverage")
         if self.scenario is not None and self.category not in scenario_scoped:
             raise ValueError("scenario is only valid on replay evidence")
+        if self.category == "party_authority_records" and not self.party_role:
+            raise ValueError("party authority evidence requires a party role")
+        if self.category == "partner_acceptance" and not self.party_role:
+            raise ValueError("partner acceptance evidence requires a party role")
+        if self.category == "timed_handoff_records":
+            if (
+                self.handoff_gate is None
+                or self.elapsed_seconds is None
+                or not self.from_party_role
+                or not self.to_party_role
+            ):
+                raise ValueError(
+                    "timed handoff evidence requires a gate, elapsed seconds, and source/recipient roles"
+                )
+            if self.from_party_role == self.to_party_role:
+                raise ValueError("timed handoff source and recipient roles must differ")
+        elif self.elapsed_seconds is not None:
+            raise ValueError("elapsed seconds are only valid on timed handoff evidence")
+        if self.category == "evidence_handoff_records":
+            if self.handoff_gate is None or not self.from_party_role or not self.to_party_role:
+                raise ValueError("evidence handoff requires a gate and source/recipient party roles")
+            if self.from_party_role == self.to_party_role:
+                raise ValueError("evidence handoff source and recipient roles must differ")
+        if self.category == "blocker_closure_evidence":
+            if not self.blocker_ref or self.blocker_status != "CLOSED" or not self.owner_ref:
+                raise ValueError("blocker closure evidence requires a closed blocker and accountable owner")
+        elif any((self.blocker_ref, self.blocker_status, self.owner_ref)):
+            raise ValueError("blocker fields are only valid on blocker closure evidence")
         return self
 
 
@@ -202,9 +266,10 @@ class GateRecord(BaseModel):
                     + ", ".join(sorted(missing))
                 )
             coverage_gaps = missing_historical_coverage(self)
+            coverage_gaps.extend(missing_recovery_coverage(self))
             if coverage_gaps:
                 raise ValueError(
-                    "historical replay gate is missing institution/scenario coverage: "
+                    "gate is missing required scoped evidence coverage: "
                     + ", ".join(coverage_gaps)
                 )
             if any(item.captured_on > self.acceptance.accepted_on for item in self.evidence):
@@ -249,7 +314,9 @@ def summarize(register: EvidenceRegister):
                 "declared_status": record.status,
                 "evidence_category_count": len(categories),
                 "missing_evidence_categories": missing,
-                "missing_coverage_requirements": missing_historical_coverage(record),
+                "missing_coverage_requirements": (
+                    missing_historical_coverage(record) + missing_recovery_coverage(record)
+                ),
                 "declaration_requires_external_human_validation": (
                     record.status == "ACCEPTANCE_DECLARED"
                 ),
@@ -304,6 +371,71 @@ def missing_historical_coverage(record: GateRecord):
                     for item in record.evidence
                 ):
                     missing.append(f"{category}:{institution}:{scenario}")
+    return missing
+
+
+def missing_recovery_coverage(record: GateRecord):
+    if record.gate_id != "recovery_operations":
+        return []
+    required_party_roles = {
+        "lender",
+        "site_operator",
+        "collateral_agent",
+        "backup_operator",
+    }
+    required_handoffs = {
+        "authority",
+        "site_access",
+        "power_continuity",
+        "custody",
+        "notice_and_cure",
+        "sale_authority",
+        "fees",
+        "cash_posting",
+    }
+    missing = []
+    authority_roles = {
+        item.party_role
+        for item in record.evidence
+        if item.category == "party_authority_records" and item.party_role
+    }
+    if not required_party_roles.issubset(authority_roles):
+        missing.extend(
+            f"party_authority:{role}" for role in sorted(required_party_roles - authority_roles)
+        )
+    if not {"counsel", "insurer"}.intersection(authority_roles):
+        missing.append("party_authority:counsel_or_insurer")
+
+    acceptance_roles = {
+        item.party_role
+        for item in record.evidence
+        if item.category == "partner_acceptance" and item.party_role
+    }
+    if not required_party_roles.issubset(acceptance_roles):
+        missing.extend(
+            f"partner_acceptance:{role}"
+            for role in sorted(required_party_roles - acceptance_roles)
+        )
+    if not {"counsel", "insurer"}.intersection(acceptance_roles):
+        missing.append("partner_acceptance:counsel_or_insurer")
+
+    for category in ("timed_handoff_records", "evidence_handoff_records"):
+        observed = {
+            item.handoff_gate
+            for item in record.evidence
+            if item.category == category and item.handoff_gate
+        }
+        missing.extend(
+            f"{category}:{handoff}" for handoff in sorted(required_handoffs - observed)
+        )
+    if not any(
+        item.category == "blocker_closure_evidence"
+        and item.blocker_status == "CLOSED"
+        and item.blocker_ref
+        and item.owner_ref
+        for item in record.evidence
+    ):
+        missing.append("at_least_one_owned_closed_blocker")
     return missing
 
 
