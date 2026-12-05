@@ -14,7 +14,7 @@ from test_facility import post_command, reserved_draw
 
 
 def test_ledger_collected_abs_remittance_and_sealed_investor_package(
-    client, monkeypatch
+    client, monkeypatch, tmp_path, capsys
 ):
     monkeypatch.setenv(
         "CUSTODIANS",
@@ -75,16 +75,21 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
 
     # A separate settlement custodian records a receipt review against each exact posting.
     review_headers = {"Authorization": "Bearer test-sensor"}
+    receipt_artifacts = {}
     for base, posting_reference, amount_cents in [
         (base_1, "repay-abs-1", 1500),
         (base_2, "repay-abs-2", 2500),
     ]:
         receipt_bytes = f"synthetic receipt for {posting_reference}".encode()
+        receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+        receipt_path = tmp_path / f"{posting_reference}-receipt.bin"
+        receipt_path.write_bytes(receipt_bytes)
+        receipt_artifacts[receipt_digest] = receipt_path
         review_body = dict(
             receipt_reference=f"receipt-{posting_reference}",
             source_identity="SYNTHETIC-DEMO-BANK",
             source_authority="SYNTHETIC-TEST-FIXTURE",
-            evidence_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
+            evidence_sha256=receipt_digest,
             settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
             amount_cents=amount_cents,
         )
@@ -171,7 +176,8 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         pkg,
         trusted_pubkeys=trusted,
         facility_packages=facility_packages,
-        require_cash_receipt_artifacts=False,
+        cash_receipt_artifacts=receipt_artifacts,
+        facility_receipt_artifacts=receipt_artifacts,
     )
     assert summary["verified"] is True
     assert summary["signer_trust_established"] is True
@@ -186,6 +192,43 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["cross_component_cash_links"]["status_counts"] == {
         "REFERENCE_AND_AMOUNT_MATCHED": 2
     }
+    package_path = tmp_path / "investor-package.json"
+    package_path.write_text(json.dumps(pkg), encoding="utf-8")
+    cli_args = [str(package_path)]
+    for digest, path in receipt_artifacts.items():
+        cli_args.extend(["--cash-receipt", f"{digest}={path}"])
+    for index, facility_package in enumerate(facility_packages):
+        facility_path = tmp_path / f"facility-{index}.json"
+        facility_path.write_text(json.dumps(facility_package), encoding="utf-8")
+        cli_args.extend(["--facility-file", str(facility_path)])
+    assert verify_abs_cli(cli_args) == 1
+    assert "Required servicing receipt artifacts" in capsys.readouterr().err
+    assert verify_abs_cli(
+        [*cli_args, "--allow-missing-facility-receipts"]
+    ) == 0
+    facility_inspection = json.loads(capsys.readouterr().out)
+    assert {
+        item["receipt_artifact_bytes_status"]
+        for item in facility_inspection["facility_package_verifications"]
+    } == {"NOT_SUPPLIED_OR_INCOMPLETE"}
+    for digest, path in receipt_artifacts.items():
+        cli_args.extend(["--facility-receipt", f"{digest}={path}"])
+    assert verify_abs_cli(cli_args) == 0
+    cli_summary = json.loads(capsys.readouterr().out)
+    assert cli_summary["cash_receipt_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    )
+    assert cli_summary["cross_component_cash_links"]["status_counts"] == {
+        "REFERENCE_AND_AMOUNT_MATCHED": 2
+    }
+    assert {
+        item["receipt_artifact_bytes_status"]
+        for item in cli_summary["facility_package_verifications"]
+    } == {"ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"}
+    assert sum(
+        len(item["receipt_artifact_checks"])
+        for item in cli_summary["facility_package_verifications"]
+    ) == 2
 
     # Tampering with a single cent in the sealed remittance must fail offline replay.
     tampered = deepcopy(pkg)

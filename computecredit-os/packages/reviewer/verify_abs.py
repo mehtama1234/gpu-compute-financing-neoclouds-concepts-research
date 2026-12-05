@@ -204,6 +204,8 @@ def verify_abs_package(
     cash_receipt_artifacts: dict[str, object] | None = None,
     facility_packages: list[dict] | None = None,
     require_cash_receipt_artifacts: bool = True,
+    facility_receipt_artifacts: dict[str, object] | None = None,
+    require_facility_receipt_artifacts: bool = True,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
@@ -360,17 +362,62 @@ def verify_abs_package(
     if receipt_artifact_checks:
         result["cash_receipt_artifact_checks"] = receipt_artifact_checks
     if facility_packages is not None:
-        from packages.reviewer.verify import verify as verify_facility
+        from packages.reviewer.verify import (
+            referenced_servicing_receipt_artifact_digests,
+            verify as verify_facility,
+        )
 
-        for facility_package in facility_packages:
-            verify_facility(
+        receipt_digests_by_facility = [
+            referenced_servicing_receipt_artifact_digests(
+                (facility_package.get("record") or {}).get("statements", []),
+                (facility_package.get("record") or {}).get("servicing", []),
+            )
+            for facility_package in facility_packages
+        ]
+        referenced_facility_receipt_digests = set().union(
+            *receipt_digests_by_facility
+        )
+        if set(facility_receipt_artifacts or {}) - referenced_facility_receipt_digests:
+            raise ValueError(
+                "A supplied facility receipt artifact is not referenced by the included facility files"
+            )
+        facility_verifications = []
+        for facility_package, referenced_digests in zip(
+            facility_packages, receipt_digests_by_facility, strict=True
+        ):
+            facility_artifacts = {
+                digest: artifact
+                for digest, artifact in (facility_receipt_artifacts or {}).items()
+                if digest in referenced_digests
+            }
+            facility_report = verify_facility(
                 facility_package,
                 trusted_pubkeys=trusted_pubkeys,
                 trust_bundle=trust_bundle,
+                servicing_receipt_artifacts=facility_artifacts,
+                require_servicing_receipt_artifacts=(
+                    require_facility_receipt_artifacts
+                ),
+            )
+            facility_verifications.append(
+                {
+                    "deal_id": (
+                        ((facility_package.get("record") or {}).get("facility") or {}).get(
+                            "id"
+                        )
+                    ),
+                    "receipt_artifact_bytes_status": facility_report.get(
+                        "servicing_receipt_artifact_bytes_status"
+                    ),
+                    "receipt_artifact_checks": facility_report.get(
+                        "statement_receipt_artifact_checks", []
+                    ),
+                }
             )
         result["cross_component_cash_links"] = cross_reconcile_cash_sources(
             record, facility_packages
         )
+        result["facility_package_verifications"] = facility_verifications
     return result
 
 
@@ -408,6 +455,18 @@ def main(argv=None):
         type=Path,
         help="Optionally include and verify facility exports for cross-component servicing, recovery, and RVI reference/cents checks; repeat as needed",
     )
+    parser.add_argument(
+        "--facility-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply separately held receipt bytes referenced by included facility files; repeat as needed",
+    )
+    parser.add_argument(
+        "--allow-missing-facility-receipts",
+        action="store_true",
+        help="Inspection only: permit receipt bytes referenced by facility files to be absent",
+    )
     args = parser.parse_args(argv)
     if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
         parser.error("--trust-bundle and --trust-bundle-sha256 must be supplied together")
@@ -442,6 +501,14 @@ def main(argv=None):
         if digest in cash_receipt_artifacts:
             parser.error("Each cash-receipt digest may be supplied only once")
         cash_receipt_artifacts[digest] = Path(path)
+    facility_receipt_artifacts = {}
+    for value in args.facility_receipt:
+        digest, separator, path = value.partition("=")
+        if not separator or not path:
+            parser.error("--facility-receipt must use SHA256=PATH")
+        if digest in facility_receipt_artifacts:
+            parser.error("Each facility-receipt digest may be supplied only once")
+        facility_receipt_artifacts[digest] = Path(path)
     facility_packages = [
         json.loads(path.read_text(encoding="utf-8")) for path in args.facility_file
     ]
@@ -454,6 +521,10 @@ def main(argv=None):
             cash_receipt_artifacts=cash_receipt_artifacts,
             facility_packages=facility_packages if args.facility_file else None,
             require_cash_receipt_artifacts=not args.allow_missing_cash_receipts,
+            facility_receipt_artifacts=facility_receipt_artifacts,
+            require_facility_receipt_artifacts=(
+                not args.allow_missing_facility_receipts
+            ),
         )
         if trust_bundle_digest:
             result["trust_bundle_sha256"] = trust_bundle_digest

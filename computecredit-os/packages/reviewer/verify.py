@@ -62,6 +62,17 @@ def statement_provenance_binding(statement):
     return binding
 
 
+def statement_postings_without_receipt_reviews(events, start, end, through):
+    """Replay the posting snapshot before separate receipt reviews were appended."""
+    postings = statement_postings(events, start, end, through)
+    return {
+        reference: {
+            key: value for key, value in event.items() if key != "receipt_review"
+        }
+        for reference, event in postings.items()
+    }
+
+
 def check_authorization_artifacts(statements, supplied_authorizations=None):
     supplied = supplied_authorizations or {}
     known_digests = {
@@ -99,7 +110,9 @@ def check_authorization_artifacts(statements, supplied_authorizations=None):
     return checks
 
 
-def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
+def check_servicing_receipt_artifacts(
+    statements, supplied_receipts=None, repayment_events=None
+):
     supplied = supplied_receipts or {}
     referenced = []
     for statement in statements:
@@ -111,6 +124,7 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
                 evidence = record.get("receipt_evidence")
                 if (
                     record.get("receipt_status") != "REPORTED_UNVERIFIED"
+                    or record.get("action") != "repay"
                     or not isinstance(evidence, dict)
                 ):
                     continue
@@ -119,6 +133,30 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
                     referenced.append(
                         (statement, record, evidence, digest, row_disposition)
                     )
+    for event in repayment_events or []:
+        if event.get("action") != "repay":
+            continue
+        receipt_review = event.get("receipt_review") or {}
+        if not isinstance(receipt_review, dict):
+            continue
+        if receipt_review.get("status") != "REVIEWER_ATTESTATION_RECORDED":
+            continue
+        digest = receipt_review.get("evidence_sha256")
+        if isinstance(digest, str) and SOURCE_SHA256.fullmatch(digest):
+            referenced.append(
+                (
+                    None,
+                    event,
+                    {
+                        "evidence_reference": receipt_review.get(
+                            "receipt_reference"
+                        ),
+                        "artifact_sha256": digest,
+                    },
+                    digest,
+                    "servicing_event",
+                )
+            )
     known_digests = {digest for _, _, _, digest, _ in referenced}
     require(
         set(supplied) <= known_digests,
@@ -135,8 +173,12 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
             status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
         checks.append(
             {
-                "statement_reference": statement["reference"],
-                "transaction_reference": record.get("transaction_reference"),
+                "statement_reference": (
+                    statement.get("reference") if statement is not None else None
+                ),
+                "transaction_reference": record.get(
+                    "transaction_reference", record.get("reference")
+                ),
                 "evidence_reference": evidence.get("evidence_reference"),
                 "source_status": record.get("source_status"),
                 "row_disposition": row_disposition,
@@ -144,14 +186,55 @@ def check_servicing_receipt_artifacts(statements, supplied_receipts=None):
                     (statement.get("conversion_manifest") or {}).get(
                         "evidence_classification"
                     )
+                    if statement is not None
+                    else None
                 ),
-                "claim_status": record.get("receipt_status"),
+                "claim_status": (
+                    (record.get("receipt_review") or {}).get("status")
+                    if row_disposition == "servicing_event"
+                    else record.get("receipt_status")
+                ),
                 "sha256": digest,
                 "status": status,
                 "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED",
             }
         )
     return checks
+
+
+def referenced_servicing_receipt_artifact_digests(statements, repayment_events=None):
+    digests = set()
+    for statement in statements:
+        manifest = statement.get("conversion_manifest") or {}
+        for row_disposition in ("included", "excluded"):
+            for record in manifest.get(f"{row_disposition}_records", []):
+                if not isinstance(record, dict):
+                    continue
+                evidence = record.get("receipt_evidence")
+                digest = evidence.get("artifact_sha256") if isinstance(evidence, dict) else None
+                if (
+                    record.get("receipt_status") == "REPORTED_UNVERIFIED"
+                    and record.get("action") == "repay"
+                    and isinstance(digest, str)
+                    and SOURCE_SHA256.fullmatch(digest)
+                ):
+                    digests.add(digest)
+    for event in repayment_events or []:
+        if event.get("action") != "repay":
+            continue
+        receipt_review = event.get("receipt_review") or {}
+        digest = (
+            receipt_review.get("evidence_sha256")
+            if isinstance(receipt_review, dict)
+            else None
+        )
+        if (
+            isinstance(digest, str)
+            and SOURCE_SHA256.fullmatch(digest)
+            and receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+        ):
+            digests.add(digest)
+    return digests
 
 
 def replay_ledger(record, reviews):
@@ -649,12 +732,18 @@ def verify(
     authorization_artifact_checks = check_authorization_artifacts(
         r["statements"], supplied_authorizations
     )
+    reviewed_repayment_receipts = [
+        event
+        for event in r["servicing"]
+        if (event.get("receipt_review") or {}).get("status")
+        == "REVIEWER_ATTESTATION_RECORDED"
+    ]
     servicing_receipt_artifact_checks = check_servicing_receipt_artifacts(
-        r["statements"], servicing_receipt_artifacts
+        r["statements"], servicing_receipt_artifacts, r["servicing"]
     )
     servicing_receipt_artifacts_matched = (
         len(servicing_receipt_artifact_checks)
-        == len(reported_unverified_receipt_claims)
+        == len(reported_unverified_receipt_claims) + len(reviewed_repayment_receipts)
         and all(
             check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
             for check in servicing_receipt_artifact_checks
@@ -770,7 +859,7 @@ def verify(
                     "status": "SOURCE_SNAPSHOT_NOT_SUPPLIED",
                     "scope": "DECLARED_SNAPSHOT_DIGEST_ONLY",
                 })
-        postings = statement_postings(
+        postings = statement_postings_without_receipt_reviews(
             r["servicing"], s["period_start"], s["period_end"], s["through_sequence"]
         )
         lines = reconcile(external, postings)
@@ -812,7 +901,7 @@ def verify(
                         disposition["confirmation_text"].encode()
                     ).hexdigest(),
                 )
-                before = statement_postings(
+                before = statement_postings_without_receipt_reviews(
                     r["servicing"],
                     s["period_start"],
                     s["period_end"],
@@ -1339,9 +1428,12 @@ def verify(
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
         servicing_receipt_artifact_bytes_status=(
             "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
-            if reported_unverified_receipt_claims and servicing_receipt_artifacts_matched
+            if (
+                (reported_unverified_receipt_claims or reviewed_repayment_receipts)
+                and servicing_receipt_artifacts_matched
+            )
             else "NOT_SUPPLIED_OR_INCOMPLETE"
-            if reported_unverified_receipt_claims
+            if reported_unverified_receipt_claims or reviewed_repayment_receipts
             else "NO_RECEIPT_ARTIFACTS_REQUIRED"
         ),
     )

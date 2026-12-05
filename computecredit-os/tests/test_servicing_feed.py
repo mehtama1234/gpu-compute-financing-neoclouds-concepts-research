@@ -249,6 +249,33 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
         "currency": "USD",
         "settled_at": "2026-12-04T00:00:00Z",
     }
+    reviewed_event = next(
+        event
+        for event in package["record"]["servicing"]
+        if event.get("action") == "repay"
+    )
+    reviewed_receipt = b"synthetic independently reviewed receipt; not settlement proof\n"
+    reviewed_digest = hashlib.sha256(reviewed_receipt).hexdigest()
+    reviewed_event["receipt_review"] = {
+        "status": "REVIEWER_ATTESTATION_RECORDED",
+        "posting_reference": reviewed_event["reference"],
+        "posting_sha256": hashlib.sha256(
+            canonical(
+                {
+                    key: value
+                    for key, value in reviewed_event.items()
+                    if key != "receipt_review"
+                }
+            )
+        ).hexdigest(),
+        "amount_cents": reviewed_event["amount_cents"],
+        "recorded_by": reviewed_event["officer"],
+        "verified_by": f"{reviewed_event['officer']}-independent-test-reviewer",
+        "receipt_reference": "SYNTHETIC-SECOND-PERSON-RECEIPT-001",
+        "source_identity": "SYNTHETIC-TEST-SOURCE",
+        "source_authority": "SYNTHETIC-TEST-FIXTURE",
+        "evidence_sha256": reviewed_digest,
+    }
     package.pop("attestation", None)
     package.pop("attestations", None)
     package.pop("quorum_status", None)
@@ -257,13 +284,19 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
     package_path.write_text(json.dumps(package), encoding="utf-8")
     receipt_path = tmp_path / "synthetic-receipt.txt"
     receipt_path.write_bytes(artifact)
+    reviewed_receipt_path = tmp_path / "synthetic-reviewed-receipt.txt"
+    reviewed_receipt_path.write_bytes(reviewed_receipt)
+    receipt_artifacts = {
+        digest: receipt_path,
+        reviewed_digest: reviewed_receipt_path,
+    }
 
     with pytest.raises(
         ValueError, match="Required servicing receipt artifacts"
     ):
         verify_facility_package(package)
     api_report = verify_facility_package(
-        package, servicing_receipt_artifacts={digest: receipt_path}
+        package, servicing_receipt_artifacts=receipt_artifacts
     )
     assert api_report["servicing_receipt_artifact_bytes_status"] == (
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
@@ -283,7 +316,13 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
     )
 
     assert verify_main(
-        [str(package_path), "--receipt-record", f"{digest}={receipt_path}"]
+        [
+            str(package_path),
+            "--receipt-record",
+            f"{digest}={receipt_path}",
+            "--receipt-record",
+            f"{reviewed_digest}={reviewed_receipt_path}",
+        ]
     ) == 0
     report = json.loads(capsys.readouterr().out)
 
@@ -292,7 +331,15 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     )
     assert report["reported_unverified_receipt_claim_cents"] == repayment["amount_cents"]
-    check = report["statement_receipt_artifact_checks"][0]
+    assert len(report["statement_receipt_artifact_checks"]) == 2
+    assert {
+        check["status"] for check in report["statement_receipt_artifact_checks"]
+    } == {"ARTIFACT_DIGEST_MATCHED_UNVERIFIED"}
+    check = next(
+        check
+        for check in report["statement_receipt_artifact_checks"]
+        if check["transaction_reference"] == repayment["transaction_reference"]
+    )
     assert check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
     assert check["transaction_reference"] == repayment["transaction_reference"]
     assert check["evidence_classification"] == "SYNTHETIC_SCENARIO"
@@ -300,3 +347,10 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
     assert check["scope"] == (
         "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED"
     )
+    review_check = next(
+        check
+        for check in report["statement_receipt_artifact_checks"]
+        if check["row_disposition"] == "servicing_event"
+    )
+    assert review_check["claim_status"] == "REVIEWER_ATTESTATION_RECORDED"
+    assert review_check["evidence_reference"] == "SYNTHETIC-SECOND-PERSON-RECEIPT-001"
