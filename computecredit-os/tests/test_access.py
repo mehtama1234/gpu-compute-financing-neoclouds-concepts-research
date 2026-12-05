@@ -1653,6 +1653,135 @@ def test_workspace_scoped_creation_routes_have_an_explicit_capability():
     assert workspace_grant_requirement("/api/v1/deals", "POST") == "create_deal"
 
 
+def test_signed_production_assertion_scopes_recovery_case_and_audit(
+    monkeypatch, client
+):
+    from sqlalchemy import select
+    from apps.api import deals, recovery
+    from apps.api.db import (
+        AccessAuditAttempt,
+        AccessAuditEvent,
+        AccessAuditResourceLink,
+        Case,
+        Session,
+        engine,
+    )
+
+    available = client.get("/api/v1/deals").json()
+    assert available
+    deal_id = available[0]["id"]
+    private_key = _configure_identity(monkeypatch)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+    app.include_router(deals.router, prefix="/api/v1")
+    app.include_router(recovery.router, prefix="/api/v1")
+    client.portal.call(engine.dispose)
+    inspected_cases = []
+    original_find = recovery.find
+
+    async def observe_case_read(session, model, key):
+        if model is Case:
+            inspected_cases.append(key)
+        return await original_find(session, model, key)
+
+    monkeypatch.setattr(recovery, "find", observe_case_read)
+    with TestClient(app) as scoped_client:
+        open_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": deal_id,
+                        "actions": ["open_recovery"],
+                    }
+                ],
+            ),
+        )
+        opened = scoped_client.post(
+            f"/api/v1/recovery/{deal_id}/trigger",
+            headers={"X-Workspace-Assertion": open_assertion},
+            json={"trigger": "hardware_damage"},
+        )
+        case_id = opened.json()["case_id"] if opened.status_code == 201 else ""
+        read_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "recovery_case",
+                        "resource_id": case_id,
+                        "actions": ["read"],
+                    }
+                ],
+            ),
+        )
+        allowed = scoped_client.get(
+            f"/api/v1/recovery/{case_id}",
+            headers={"X-Workspace-Assertion": read_assertion},
+        )
+        denied = scoped_client.get(
+            "/api/v1/recovery/ungranted-case",
+            headers={"X-Workspace-Assertion": read_assertion},
+        )
+
+        async def read_audit_and_cleanup():
+            async with Session() as session:
+                request_ids = [
+                    opened.headers["x-request-id"],
+                    allowed.headers["x-request-id"],
+                    denied.headers["x-request-id"],
+                ]
+                events = (
+                    await session.execute(
+                        select(AccessAuditEvent).where(
+                            AccessAuditEvent.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                attempts = (
+                    await session.execute(
+                        select(AccessAuditAttempt).where(
+                            AccessAuditAttempt.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                links = (
+                    await session.execute(
+                        select(AccessAuditResourceLink).where(
+                            AccessAuditResourceLink.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                audit = (
+                    {row.request_id: row for row in events},
+                    {row.request_id: row for row in attempts},
+                    links,
+                )
+                return audit
+
+        events, attempts, links = scoped_client.portal.call(read_audit_and_cleanup)
+        scoped_client.portal.call(engine.dispose)
+
+    assert opened.status_code == 201, opened.text
+    assert allowed.status_code == 200, allowed.text
+    assert denied.status_code == 403
+    assert inspected_cases == [case_id]
+    assert events[opened.headers["x-request-id"]].decision == "ALLOW"
+    assert any(
+        link.request_id == opened.headers["x-request-id"]
+        and link.resource_type == "recovery_case"
+        and link.resource_id == case_id
+        for link in links
+    )
+    denied_id = denied.headers["x-request-id"]
+    assert events[denied_id].decision == "DENY"
+    assert events[denied_id].response_status == 403
+    assert attempts[denied_id].decision == "DENY"
+
+
 @pytest.mark.parametrize(
     ("method", "path", "expected"),
     [
