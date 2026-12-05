@@ -33,6 +33,57 @@ def build(output: Path, receipt_output: Path) -> dict:
             if item["record"]["facility"]["name"].startswith("Aster")
         )
         record = aster["record"]
+        # Carry one recovery disposition into the canonical dossier as an
+        # explicitly synthetic scenario. It is not a sale record, receipt, or
+        # collected ABS cash source.
+        recovery_case = next(
+            case for case in record["recovery"]
+            if case.get("statement_exception")
+        )
+        proceeds_cents = 5_000_000
+        collateral_serials = sorted(
+            asset["serial"] for asset in record["collateral"]
+        )
+        opening_balance = dict(
+            next(
+                item["facility_after"]
+                for item in reversed(record["servicing"])
+                if item.get("facility_after")
+            )
+        )
+        closing_balance = dict(opening_balance)
+        closing_balance["total_outstanding_cents"] = max(
+            0, opening_balance["total_outstanding_cents"] - proceeds_cents
+        )
+        closing_balance["ledger_outstanding_cents"] = max(
+            0, opening_balance["ledger_outstanding_cents"] - proceeds_cents
+        )
+        closing_balance["available_cents"] += proceeds_cents
+        disposition_command = {
+            "expected_step": recovery_case["step"],
+            "reference": "SYNTHETIC-ASTER-RECOVERY-DISPOSITION-001",
+            "serials": collateral_serials,
+            "proceeds_cents": proceeds_cents,
+            "evidence": "Synthetic scenario only; no sale or proceeds evidence.",
+            "rationale": "Exercise disposition continuity without asserting a sale.",
+            "synthetic": True,
+        }
+        disposition = {
+            "case_id": recovery_case["case_id"],
+            "deal_id": record["facility"]["id"],
+            "command": disposition_command,
+            "synthetic": True,
+            "proceeds_status": "SYNTHETIC_SCENARIO",
+            "officer": "synthetic-recovery-officer",
+            "approvals": ["synthetic-recovery-officer", "synthetic-recovery-reviewer"],
+            "recorded_at": "2026-12-04T00:03:00Z",
+            "source_sha256": hashlib.sha256(
+                disposition_command["evidence"].encode()
+            ).hexdigest(),
+            "facility_before": opening_balance,
+            "facility_after": closing_balance,
+        }
+        recovery_case["disposition"] = disposition
         posting = next(item for item in record["servicing"] if item.get("action") == "repay")
         receipt_sha256 = hashlib.sha256(RECEIPT_BYTES).hexdigest()
         posting["receipt_review"] = {

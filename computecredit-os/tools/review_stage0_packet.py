@@ -14,8 +14,8 @@ import zipfile
 
 from packages.reviewer.lifecycle_dossier import verify_dossier
 
-EXPECTED_ARCHIVE_SHA256 = "304427f615ea0629326bcca392f5ea6b93b9209f8520d76c072f5d1eedbaad79"
-EXPECTED_DOSSIER_SHA256 = "ce7311b1abf7b3cf604a373cb3c799174a21a79d7cc58df5c2e52b6eb8586a7c"
+EXPECTED_ARCHIVE_SHA256 = "b69bf14415f9828bdbc43050a0b1ca7615dddf457582e87bcd42835ad0c30cb2"
+EXPECTED_DOSSIER_SHA256 = "0cb6fcf4a4a68bc36adab500141021397a13c540ad9d82f01abe4ea9420f225e"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
 TAMPER_TARGETS = {
     "component": "components/facility-01.json",
@@ -151,6 +151,10 @@ def review(
         raise ValueError("Stage 0 facility cash evidence status differs from expected unverified state")
     if cash_summary.get("abs_receipt_status_cents") != {"REVIEWER_ATTESTATION_RECORDED": 40_000_000}:
         raise ValueError("Stage 0 ABS receipt status or cash amount differs from expected synthetic result")
+    if cash_summary.get("recovery_receipt_review_statuses") != [
+        "NO_DISPOSITION", "SYNTHETIC_SCENARIO"
+    ]:
+        raise ValueError("Stage 0 synthetic recovery disposition differs from expected result")
     source_checks = [
         item.get("status")
         for result in report.get("verification", [])

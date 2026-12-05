@@ -1,12 +1,14 @@
 import hashlib
+import json
 from pathlib import Path
+import zipfile
 
 from packages.reviewer.lifecycle_dossier import verify_dossier
 from tools.build_synthetic_stage0_cash_dossier import build
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_ARCHIVE_SHA256 = "304427f615ea0629326bcca392f5ea6b93b9209f8520d76c072f5d1eedbaad79"
+EXPECTED_ARCHIVE_SHA256 = "b69bf14415f9828bdbc43050a0b1ca7615dddf457582e87bcd42835ad0c30cb2"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
 
 
@@ -40,4 +42,21 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
     assert cash["abs_receipt_status_cents"] == {
         "REVIEWER_ATTESTATION_RECORDED": 40_000_000
     }
+    assert cash["recovery_receipt_review_statuses"] == [
+        "NO_DISPOSITION", "SYNTHETIC_SCENARIO"
+    ]
+    with zipfile.ZipFile(dossier) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        aster_component = next(
+            item for item in manifest["components"]
+            if item["kind"] == "facility"
+            and json.loads(archive.read(item["path"]))["record"]["facility"]["name"].startswith("Aster")
+        )
+        aster = json.loads(archive.read(aster_component["path"]))["record"]
+    dispositions = [case["disposition"] for case in aster["recovery"] if case.get("disposition")]
+    assert len(dispositions) == 1
+    assert dispositions[0]["synthetic"] is True
+    assert dispositions[0]["proceeds_status"] == "SYNTHETIC_SCENARIO"
+    assert dispositions[0]["command"]["proceeds_cents"] == 5_000_000
+    assert "no sale or proceeds evidence" in dispositions[0]["command"]["evidence"].lower()
     assert report["source_authenticity"] == "NOT_ESTABLISHED_BY_DOSSIER"
