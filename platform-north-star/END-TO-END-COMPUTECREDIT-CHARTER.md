@@ -4,6 +4,8 @@ Approved evidence files remain outside this repository. For local byte checks ag
 
 Each gate acceptance declaration must identify three separate participants: the evidence preparer, the reviewer, and the acceptor. The validator rejects any role collision; identity and authority still require external human verification.
 
+Permissioned-oracle evidence must include the sale date, and its declared rights period must cover the sale as well as gate acceptance and register update dates.
+
 ## Purpose
 
 Build the trusted operating record that lets an institutional lender follow the same compute facility, contract, rack, and dollar from underwriting through draw, servicing, intervention, and recovery. The first product is not a market index: it is a credit decision another officer can reproduce from dated evidence before a funding deadline. The long-range ambition is a permissioned clearing layer for financing and valuing compute infrastructure, earned through reliable workflow use and independently reviewable outcomes.

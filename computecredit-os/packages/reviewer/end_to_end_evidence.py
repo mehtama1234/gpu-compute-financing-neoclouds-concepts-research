@@ -187,6 +187,7 @@ class EvidenceArtifact(ProtectedArtifact):
         max_length=100,
         pattern=r"^sale:[A-Za-z0-9._:-]+$",
     )
+    sale_on: date | None = None
     print_ref: str | None = Field(
         default=None,
         min_length=1,
@@ -284,12 +285,14 @@ class EvidenceArtifact(ProtectedArtifact):
         elif any((self.blocker_ref, self.blocker_status, self.owner_ref)):
             raise ValueError("blocker fields are only valid on blocker closure evidence")
         if self.category == "arm_length_sale_records":
-            if not all((self.sale_ref, self.buyer_ref, self.seller_ref)):
-                raise ValueError("arm's-length sale evidence requires sale, buyer, and seller references")
+            if not all((self.sale_ref, self.buyer_ref, self.seller_ref, self.sale_on)):
+                raise ValueError("arm's-length sale evidence requires sale, buyer, seller, and sale date")
             if self.buyer_ref == self.seller_ref:
                 raise ValueError("arm's-length sale buyer and seller must differ")
             if self.quantity is None or self.net_proceeds_cents is None:
                 raise ValueError("arm's-length sale evidence requires quantity and net proceeds")
+        elif self.sale_on is not None:
+            raise ValueError("sale date is only valid on arm's-length sale evidence")
         if self.category == "provenance_and_permission_records":
             if (
                 not self.sale_ref
@@ -581,7 +584,10 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
     sale_records = [
         item for item in record.evidence if item.category == "arm_length_sale_records"
     ]
-    sale_refs = sorted({item.sale_ref for item in sale_records if item.sale_ref})
+    sales_by_ref = {
+        item.sale_ref: item for item in sale_records if item.sale_ref is not None
+    }
+    sale_refs = sorted(sales_by_ref)
     if not sale_refs:
         return ["at_least_one_arm_length_sale_record"]
 
@@ -598,12 +604,19 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
     for sale_ref in sale_refs:
         if not any(item.sale_ref == sale_ref for item in permissions):
             missing.append(f"permission:{sale_ref}")
-        elif as_of is not None and not any(
-            item.sale_ref == sale_ref
-            and item.permission_effective_on <= as_of <= item.permission_valid_until
-            for item in permissions
-        ):
-            missing.append(f"current_permission:{sale_ref}")
+        else:
+            sale_on = sales_by_ref[sale_ref].sale_on
+            sale_permissions = [item for item in permissions if item.sale_ref == sale_ref]
+            if not any(
+                item.permission_effective_on <= sale_on <= item.permission_valid_until
+                for item in sale_permissions
+            ):
+                missing.append(f"permission_active_on_sale_date:{sale_ref}")
+            if as_of is not None and not any(
+                item.permission_effective_on <= as_of <= item.permission_valid_until
+                for item in sale_permissions
+            ):
+                missing.append(f"current_permission:{sale_ref}")
         if not any(item.sale_ref == sale_ref for item in reviews):
             missing.append(f"independent_review:{sale_ref}")
         if not any(item.sale_ref == sale_ref for item in offline_checks):

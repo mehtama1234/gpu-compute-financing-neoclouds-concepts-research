@@ -146,6 +146,7 @@ def register_with_declared_acceptance():
                 evidence(
                     "arm_length_sale_records",
                     sale_ref=sale_ref,
+                    sale_on="2026-12-03",
                     buyer_ref="party:buyer-001",
                     seller_ref="party:seller-001",
                     quantity=4,
@@ -363,6 +364,26 @@ def test_oracle_gate_requires_linked_permission_review_print_and_decision():
     review = next(item for item in oracle["evidence"] if item["category"] == "independent_review")
     review["reviewer_ref"] = review["prepared_by"]
     with pytest.raises(ValidationError, match="reviewer must be distinct"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_oracle_permission_must_cover_sale_date():
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    permission = next(
+        item
+        for item in oracle["evidence"]
+        if item["category"] == "provenance_and_permission_records"
+    )
+    permission["permission_effective_on"] = "2026-12-04"
+    with pytest.raises(ValidationError, match="permission_active_on_sale_date:sale:record-001"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    sale = next(item for item in oracle["evidence"] if item["category"] == "arm_length_sale_records")
+    sale.pop("sale_on")
+    with pytest.raises(ValidationError, match="sale date"):
         EvidenceRegister.model_validate(raw)
 
 
