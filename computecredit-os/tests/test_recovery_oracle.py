@@ -184,6 +184,25 @@ def test_recovery_witness_links_sale_observations_to_facility_disposition():
         cross_reconcile_recovery_witness_facilities(wrong_sku, [facility_package])
 
 
+def test_witness_cli_requires_pinned_trust_for_facility_package(tmp_path, capsys):
+    from packages.reviewer.verify_oracle_witness import main as verify_witness_cli
+
+    bundle = tmp_path / "bundle.json"
+    witness = tmp_path / "witness.json"
+    keys = tmp_path / "keys.json"
+    package = tmp_path / "facility.json"
+    for path in (bundle, witness, keys, package):
+        path.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as error:
+        verify_witness_cli([
+            str(bundle), str(witness), "--trusted-keys", str(keys),
+            "--facility-package", str(package),
+        ])
+    assert error.value.code == 2
+    assert "requires a pinned --trust-bundle" in capsys.readouterr().err
+
+
 def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():
     from pydantic import ValidationError
 
