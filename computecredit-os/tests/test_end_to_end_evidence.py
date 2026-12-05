@@ -703,7 +703,29 @@ def test_oracle_institution_decision_requires_prior_sale_and_offline_verificatio
     review["captured_on"] = "2026-12-05"
     with pytest.raises(
         ValidationError,
-        match="independent_review_after_print:sale:record-001:print:sku-001-2026-12-04",
+        match="independent_review_after_sale_record_and_before_print:sale:record-001:print:sku-001-2026-12-04",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_oracle_review_and_print_must_follow_sale_record_capture():
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    review = next(item for item in oracle["evidence"] if item["category"] == "independent_review")
+    review["captured_on"] = "2026-12-03"
+    with pytest.raises(
+        ValidationError,
+        match="independent_review_after_sale_record_and_before_print:sale:record-001:print:sku-001-2026-12-04",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    offline = next(item for item in oracle["evidence"] if item["category"] == "offline_verification")
+    offline["captured_on"] = "2026-12-03"
+    with pytest.raises(
+        ValidationError,
+        match="offline_verification_predates_sale_record:sale:record-001:print:sku-001-2026-12-04",
     ):
         EvidenceRegister.model_validate(raw)
 

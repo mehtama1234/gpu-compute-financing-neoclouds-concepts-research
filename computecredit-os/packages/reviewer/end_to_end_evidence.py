@@ -940,15 +940,22 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
             missing.append(f"independent_review:{sale_ref}")
         if not any(item.sale_ref == sale_ref for item in offline_checks):
             missing.append(f"offline_verification:{sale_ref}")
+        sale_record_captured_on = sales_by_ref[sale_ref].captured_on
         for offline_check in (
             item for item in offline_checks if item.sale_ref == sale_ref
         ):
+            if offline_check.captured_on < sale_record_captured_on:
+                missing.append(
+                    f"offline_verification_predates_sale_record:{sale_ref}:{offline_check.print_ref}"
+                )
             if not any(
-                review.captured_on <= offline_check.captured_on
+                sale_record_captured_on
+                <= review.captured_on
+                <= offline_check.captured_on
                 for review in sale_reviews
             ):
                 missing.append(
-                    f"independent_review_after_print:{sale_ref}:{offline_check.print_ref}"
+                    f"independent_review_after_sale_record_and_before_print:{sale_ref}:{offline_check.print_ref}"
                 )
         linked_prints = {
             item.print_ref
