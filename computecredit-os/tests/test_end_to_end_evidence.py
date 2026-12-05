@@ -299,6 +299,31 @@ def test_recovery_partner_acceptance_must_follow_handoffs_and_blocker_closure():
         EvidenceRegister.model_validate(raw)
 
 
+@pytest.mark.parametrize(
+    ("gate_id", "acceptance_category"),
+    [
+        ("internal_reproducibility", "independent_review_acceptance"),
+        ("historical_lender_replay", "institution_acceptance"),
+        ("live_shadow_and_repeat_use", "institution_acceptance"),
+        ("production_controls", "institution_acceptance"),
+        ("repeat_commercial_use", "institution_acceptance"),
+    ],
+)
+def test_gate_acceptance_must_follow_scoped_required_evidence(gate_id, acceptance_category):
+    raw = register_with_declared_acceptance()
+    gate = next(item for item in raw["gates"] if item["gate_id"] == gate_id)
+    acceptance_evidence = next(
+        item for item in gate["evidence"] if item["category"] == acceptance_category
+    )
+    acceptance_evidence["captured_on"] = "2026-12-03"
+
+    with pytest.raises(
+        ValidationError,
+        match=f"acceptance_precedes_required_evidence:{gate_id}",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+
 def test_production_control_acceptance_requires_one_deployment():
     raw = register_with_declared_acceptance()
     production = next(gate for gate in raw["gates"] if gate["gate_id"] == "production_controls")

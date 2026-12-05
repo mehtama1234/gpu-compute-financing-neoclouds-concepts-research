@@ -121,6 +121,33 @@ LIVE_SHADOW_CATEGORIES = {
     "repeat_facility_or_payment",
     "institution_acceptance",
 }
+ACCEPTANCE_SEQUENCE = {
+    "internal_reproducibility": (
+        "independent_review_acceptance",
+        {"stage0_replay_report", "independent_draw_replay", "tamper_rejection_results"},
+        ("replay_package_ref",),
+    ),
+    "historical_lender_replay": (
+        "institution_acceptance",
+        {"paired_baseline_metrics", "clean_draw_delay_waiver_replays", "second_officer_replay_results"},
+        ("institution_ref",),
+    ),
+    "live_shadow_and_repeat_use": (
+        "institution_acceptance",
+        LIVE_SHADOW_CATEGORIES - {"institution_acceptance"},
+        ("institution_ref", "facility_ref"),
+    ),
+    "production_controls": (
+        "institution_acceptance",
+        GATE_REQUIREMENTS["production_controls"] - {"institution_acceptance"},
+        ("institution_ref", "deployment_ref"),
+    ),
+    "repeat_commercial_use": (
+        "institution_acceptance",
+        {"repeat_workflow_or_payment"},
+        ("institution_ref",),
+    ),
+}
 ReplayScenario = Literal["clean_draw", "delay", "waiver"]
 RecoveryPartyRole = Literal[
     "lender",
@@ -485,6 +512,7 @@ class GateRecord(BaseModel):
                 missing_oracle_coverage(self, as_of=self.acceptance.accepted_on)
             )
             coverage_gaps.extend(missing_commercial_use_coverage(self))
+            coverage_gaps.extend(missing_acceptance_chronology(self))
             if coverage_gaps:
                 raise ValueError(
                     "gate is missing required scoped evidence coverage: "
@@ -548,6 +576,7 @@ def summarize(register: EvidenceRegister):
                     + missing_production_coverage(record)
                     + missing_oracle_coverage(record, as_of=register.updated_on)
                     + missing_commercial_use_coverage(record)
+                    + missing_acceptance_chronology(record)
                 ),
                 "declaration_requires_external_human_validation": (
                     record.status == "ACCEPTANCE_DECLARED"
@@ -642,6 +671,31 @@ def missing_commercial_use_coverage(record: GateRecord):
                 for item in record.evidence
             ):
                 missing.append(f"{category}:{institution}")
+    return missing
+
+
+def missing_acceptance_chronology(record: GateRecord):
+    sequence = ACCEPTANCE_SEQUENCE.get(record.gate_id)
+    if sequence is None:
+        return []
+    acceptance_category, prerequisite_categories, scope_fields = sequence
+    missing = []
+    for acceptance in (
+        item for item in record.evidence if item.category == acceptance_category
+    ):
+        prerequisites = [
+            item
+            for item in record.evidence
+            if item.category in prerequisite_categories
+            and all(
+                getattr(item, field) == getattr(acceptance, field)
+                for field in scope_fields
+            )
+        ]
+        if prerequisites and acceptance.captured_on < max(
+            item.captured_on for item in prerequisites
+        ):
+            missing.append(f"acceptance_precedes_required_evidence:{record.gate_id}")
     return missing
 
 
