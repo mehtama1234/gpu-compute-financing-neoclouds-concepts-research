@@ -20,6 +20,7 @@ from packages.reviewer.verify_blind_draw_challenge import (
     BlindDrawChallenge,
     validate as validate_challenge,
 )
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 RESPONSE_FORMAT = "computecredit-blind-draw-response/1"
 KEY_FORMAT = "computecredit-blind-draw-answer-key/1"
@@ -91,25 +92,8 @@ def _canonical_json(value: dict) -> bytes:
     ).encode("utf-8")
 
 
-def _reject_duplicate_json_keys(pairs):
-    values = {}
-    for key, value in pairs:
-        if key in values:
-            raise ValueError(f"Duplicate JSON object key: {key}")
-        values[key] = value
-    return values
-
-
-def _reject_nonstandard_json_constant(value):
-    raise ValueError(f"Non-standard JSON number: {value}")
-
-
 def _strict_json_loads(value):
-    return json.loads(
-        value,
-        object_pairs_hook=_reject_duplicate_json_keys,
-        parse_constant=_reject_nonstandard_json_constant,
-    )
+    return strict_json_loads(value)
 
 
 def validate_trust_bundle(trust_bundle: dict) -> dict:

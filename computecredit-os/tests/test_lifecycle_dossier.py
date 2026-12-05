@@ -16,6 +16,7 @@ from packages.reviewer.blind_draw_review import (
 )
 from packages.reviewer import lifecycle_dossier
 from packages.reviewer.lifecycle_dossier import (
+    _read_json,
     _decision_replay_analysis,
     create_dossier,
     verify_dossier,
@@ -38,6 +39,18 @@ def _tamper_entry(source: Path, destination: Path, entry_name: str, addition: by
             if entry.filename == entry_name:
                 data += addition
             changed.writestr(entry, data)
+
+
+@pytest.mark.parametrize(
+    "contents",
+    [b'{"record":{"amount":100},"record":{"amount":1}}', b'{"record":{"amount":NaN}}'],
+)
+def test_lifecycle_component_reader_rejects_ambiguous_json(tmp_path, contents):
+    component = tmp_path / "ambiguous.json"
+    component.write_bytes(contents)
+
+    with pytest.raises(ValueError):
+        _read_json(component)
 
 
 def test_lifecycle_facility_component_receives_only_referenced_recovery_bytes(

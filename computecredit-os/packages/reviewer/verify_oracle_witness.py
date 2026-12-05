@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from packages.reviewer.strict_json import loads as strict_json_loads
 from pathlib import Path
 
 from packages.reviewer.verify_oracle import (
@@ -88,11 +89,11 @@ def main(argv=None):
             parser.error("Supply a pinned --trust-bundle or legacy --trusted-keys file")
         if args.facility_package and not args.trust_bundle:
             parser.error("--facility-package requires a pinned --trust-bundle and --trust-bundle-sha256")
-        bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
-        witness = json.loads(args.witness.read_text(encoding="utf-8"))
+        bundle = strict_json_loads(args.bundle.read_text(encoding="utf-8"))
+        witness = strict_json_loads(args.witness.read_text(encoding="utf-8"))
         trusted = None
         if args.trusted_keys:
-            key_data = json.loads(args.trusted_keys.read_text(encoding="utf-8"))
+            key_data = strict_json_loads(args.trusted_keys.read_text(encoding="utf-8"))
             trusted = {item["public_key_hex"] for item in key_data["keys"]}
         trust_bundle = None
         trust_bundle_digest = None
@@ -153,7 +154,7 @@ def main(argv=None):
         )
         if args.facility_package:
             facility_packages = [
-                json.loads(path.read_text(encoding="utf-8"))
+                strict_json_loads(path.read_text(encoding="utf-8"))
                 for path in args.facility_package
             ]
             facility_verifications = []

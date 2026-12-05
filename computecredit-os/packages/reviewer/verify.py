@@ -19,6 +19,7 @@ from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 from packages.servicing.convert_feed import file_sha256, verify_source_rows
 from packages.oracle.recovery import has_permissioned_review_provenance
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 SOURCE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -1661,7 +1662,7 @@ def main(argv=None):
             parser.error("Each recovery receipt digest may be supplied only once")
         recovery_receipt_artifacts[digest] = Path(path)
     result = verify(
-        json.loads(args.file.read_text(encoding="utf-8")),
+        strict_json_loads(args.file.read_text(encoding="utf-8")),
         trust_bundle=trust_bundle,
         servicing_source_snapshots=snapshots,
         authorization_artifacts=authorizations,

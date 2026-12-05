@@ -26,6 +26,7 @@ from packages.reviewer.verify_abs import (
     verify_abs_package,
 )
 from packages.reviewer.verify_oracle import verify_oracle_bundle
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 FORMAT = "computecredit-lifecycle-dossier/2"
 EVIDENCE_STATUS = "SYNTHETIC_DEMONSTRATION"
@@ -61,7 +62,7 @@ def _read_json(path: Path) -> tuple[bytes, dict]:
     if len(raw) > MAX_COMPONENT_BYTES:
         raise ValueError(f"Component exceeds {MAX_COMPONENT_BYTES} bytes: {path}")
     try:
-        value = json.loads(raw.decode("utf-8"))
+        value = strict_json_loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Component is not valid UTF-8 JSON: {path}") from exc
     if not isinstance(value, dict):
@@ -73,7 +74,7 @@ def _trusted_keys(path: Path | None) -> set[str] | None:
     if path is None:
         return None
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = strict_json_loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Trusted public-key file is not valid UTF-8 JSON") from exc
     values = raw.get("keys", []) if isinstance(raw, dict) else raw
@@ -269,9 +270,9 @@ def _decision_replay_analysis(
             verification = verify_draw_dossier(path, trust_bundle_sha256)
             with zipfile.ZipFile(path) as archive:
                 challenge_raw = archive.read("challenge.json")
-                answer_key = json.loads(archive.read("answer-key.json").decode("utf-8"))
+                answer_key = strict_json_loads(archive.read("answer-key.json").decode("utf-8"))
             challenge = BlindDrawChallenge.model_validate(
-                json.loads(challenge_raw.decode("utf-8"))
+                strict_json_loads(challenge_raw.decode("utf-8"))
             )
             if not isinstance(answer_key, dict) or not isinstance(
                 answer_key.get("preparer_response"), dict
@@ -870,7 +871,7 @@ def verify_dossier(
         manifest_info = archive.getinfo("manifest.json")
         if manifest_info.file_size > 1024 * 1024:
             raise ValueError("Dossier manifest exceeds the size limit")
-        manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
+        manifest = strict_json_loads(archive.read("manifest.json").decode("utf-8"))
         if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
             raise ValueError("Unsupported lifecycle dossier format")
         if manifest.get("evidence_status") != EVIDENCE_STATUS:
@@ -955,7 +956,7 @@ def verify_dossier(
             if hashlib.sha256(raw).hexdigest() != item["sha256"]:
                 raise ValueError(f"Dossier component digest differs: {name}")
             try:
-                value = json.loads(raw.decode("utf-8"))
+                value = strict_json_loads(raw.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise ValueError(
                     f"Dossier component is not UTF-8 JSON: {name}"

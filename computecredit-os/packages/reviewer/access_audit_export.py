@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 
 def _timestamp(value, field):
@@ -246,7 +247,7 @@ def main(argv=None):
         raw = args.pages.read_bytes()
         input_sha256 = sha256(raw).hexdigest()
         input_bytes = len(raw)
-        document = json.loads(raw.decode("utf-8"))
+        document = strict_json_loads(raw.decode("utf-8"))
         if not isinstance(document, dict) or set(document) != {"pages"}:
             raise ValueError("input must be a JSON object containing only a pages array")
         report = verify_pages(document["pages"], expected_workspace_id=args.workspace_id)

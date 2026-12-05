@@ -12,6 +12,7 @@ from pathlib import Path
 import sys
 
 from apps.api.security.attestation import ROLES
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 FORMAT = "computecredit-signing-trust-bundle/1"
 STATUSES = {"active", "retired", "revoked"}
@@ -139,7 +140,7 @@ def load_pinned_bundle(path: Path, expected_sha256: str):
     if actual != expected_sha256:
         raise ValueError("Signing trust bundle digest differs from the supplied pin")
     try:
-        bundle = json.loads(raw.decode("utf-8"))
+        bundle = strict_json_loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Signing trust bundle is not valid UTF-8 JSON") from exc
     validate_bundle(bundle)
@@ -167,7 +168,7 @@ def trust_for_attestation(attestation, trust_bundle):
 
 def _read_json(path):
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = strict_json_loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read valid JSON from {path}") from exc
     if not isinstance(value, dict):

@@ -14,6 +14,7 @@ from apps.api.abs_trustee import CASH_SOURCE_RECEIPT_STATUSES, verify_remittance
 from apps.api.draws import canonical
 from apps.api.securitization import verify_abs_pool
 from packages.servicing.convert_feed import file_sha256
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 
 def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dict]:
@@ -683,7 +684,7 @@ def main(argv=None):
         )
     trusted_pubkeys = None
     if args.trusted_public_keys:
-        legacy_key_export = json.loads(
+        legacy_key_export = strict_json_loads(
             args.trusted_public_keys.read_text(encoding="utf-8")
         )
         keys = (
@@ -726,13 +727,13 @@ def main(argv=None):
             parser.error("Each facility-recovery-receipt digest may be supplied only once")
         facility_recovery_receipt_artifacts[digest] = Path(path)
     facility_packages = [
-        json.loads(path.read_text(encoding="utf-8")) for path in args.facility_file
+        strict_json_loads(path.read_text(encoding="utf-8")) for path in args.facility_file
     ]
     if facility_recovery_receipt_artifacts and not facility_packages:
         parser.error("--facility-recovery-receipt requires --facility-file")
     try:
         result = verify_abs_package(
-            json.loads(args.package.read_text(encoding="utf-8")),
+            strict_json_loads(args.package.read_text(encoding="utf-8")),
             trusted_pubkeys=trusted_pubkeys,
             trust_bundle=trust_bundle,
             require_quorum=args.require_quorum,

@@ -12,6 +12,7 @@ from pydantic import Field, model_validator
 
 from apps.api.schema import RequestModel
 from packages.draw_policy.review import DrawRequest, EvidenceInput, RackLine
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 FORMAT = "computecredit-blind-draw-challenge/1"
 
@@ -55,7 +56,7 @@ class BlindDrawChallenge(RequestModel):
 def validate(path: Path) -> dict:
     raw = path.read_bytes()
     try:
-        payload = json.loads(raw.decode("utf-8"))
+        payload = strict_json_loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Challenge must be valid UTF-8 JSON") from exc
     challenge = BlindDrawChallenge.model_validate(payload)

@@ -7,6 +7,7 @@ import subprocess
 import sys
 from datetime import date, timedelta
 import zipfile
+import pytest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -280,6 +281,21 @@ def test_pinned_trust_bundle_rejects_tampering_unknown_keys_and_role_confusion(t
         assert "digest differs" in str(exc)
     else:
         raise AssertionError("modified trust policy must fail its digest pin")
+
+
+def test_pinned_trust_bundle_rejects_duplicate_json_keys(tmp_path):
+    bundle = create_bundle(_export(61)[0])
+    encoded = json.dumps(bundle, separators=(",", ":"))
+    encoded = encoded.replace(
+        '"format":"computecredit-signing-trust-bundle/1"',
+        '"format":"computecredit-signing-trust-bundle/1",'
+        '"format":"computecredit-signing-trust-bundle/1"',
+    )
+    path = tmp_path / "duplicate-trust.json"
+    path.write_text(encoded, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Duplicate JSON object key"):
+        load_pinned_bundle(path, hashlib.sha256(path.read_bytes()).hexdigest())
 
 
 def test_trust_bundle_rejects_malformed_key_registry():

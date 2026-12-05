@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from packages.reviewer.strict_json import loads as strict_json_loads
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -340,7 +341,7 @@ def main(argv=None) -> int:
         if len(raw) > 4 * 1024 * 1024:
             raise ValueError("recovery tabletop packet exceeds 4 MiB")
         report = verify(
-            json.loads(raw.decode("utf-8")), evidence_artifacts=args.evidence_artifact
+            strict_json_loads(raw.decode("utf-8")), evidence_artifacts=args.evidence_artifact
         )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         print(json.dumps({"structure_valid": False, "error": str(exc)}), file=sys.stderr)
