@@ -482,3 +482,5 @@ Added [`END-TO-END-EVIDENCE-REGISTER.json`](END-TO-END-EVIDENCE-REGISTER.json) f
 ### Bind historical replay evidence to its authorization dates — December 5, 2026
 
 The evidence register now requires each historical-replay authorization record to declare an effective window that includes the authorization capture date. It checks each institution's paired baseline, acceptance, clean-draw/delay/waiver replay, and second-officer replay capture dates against that institution's declared authorization windows. This rejects a structurally complete replay packet when the declared permission expired before the evidence was collected. It validates only declared dates and references; it does not authenticate approval, permitted data scope, source records, or participant authority.
+
+The same coverage check rejects institution-scoped replay or baseline evidence when that institution has no authorization record in the register. A complete authorized two-institution cohort cannot hide an extra unapproved institution's records among its evidence.

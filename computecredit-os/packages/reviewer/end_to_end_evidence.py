@@ -545,6 +545,19 @@ def missing_historical_coverage(record: GateRecord):
     ]
     institutions = sorted({item.institution_ref for item in authorizations if item.institution_ref})
     missing = []
+    scoped_categories = {
+        "paired_baseline_metrics",
+        "institution_acceptance",
+        "clean_draw_delay_waiver_replays",
+        "second_officer_replay_results",
+    }
+    evidence_institutions = {
+        item.institution_ref
+        for item in record.evidence
+        if item.category in scoped_categories and item.institution_ref
+    }
+    for institution in sorted(evidence_institutions - set(institutions)):
+        missing.append(f"institution_evidence_without_authorization:{institution}")
     if len(institutions) < 2:
         missing.append("at_least_two_distinct_institution_authorizations")
     for institution in institutions:
@@ -563,12 +576,6 @@ def missing_historical_coverage(record: GateRecord):
             for item in record.evidence
         ):
             missing.append(f"institution_acceptance:{institution}")
-        scoped_categories = {
-            "paired_baseline_metrics",
-            "institution_acceptance",
-            "clean_draw_delay_waiver_replays",
-            "second_officer_replay_results",
-        }
         for item in record.evidence:
             if item.institution_ref != institution or item.category not in scoped_categories:
                 continue

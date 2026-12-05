@@ -367,6 +367,23 @@ def test_historical_replay_evidence_must_fall_inside_authorization_window():
         EvidenceRegister.model_validate(raw)
 
 
+def test_historical_replay_rejects_evidence_for_unauthorized_institution():
+    raw = register_with_declared_acceptance()
+    historical = next(gate for gate in raw["gates"] if gate["gate_id"] == "historical_lender_replay")
+    historical["evidence"].append(
+        evidence(
+            "clean_draw_delay_waiver_replays",
+            institution="institution:gamma",
+            scenario="clean_draw",
+        )
+    )
+    with pytest.raises(
+        ValidationError,
+        match="institution_evidence_without_authorization:institution:gamma",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+
 def test_institution_authorization_requires_a_valid_capture_window():
     raw = register_with_declared_acceptance()
     historical = next(gate for gate in raw["gates"] if gate["gate_id"] == "historical_lender_replay")
