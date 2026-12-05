@@ -100,6 +100,12 @@ Record baseline and pilot values using the same start and end points. Include ev
 
 Record the source for each measure and identify who calculated it. Do not combine simulated values with observed customer results.
 
+### Local, privacy-preserving measurement packet
+
+For an authorized study, prepare one `computecredit-lender-pilot-measurement/1` JSON packet per institution. Use stable pseudonymous study, institution, and review references; include every in-scope material review, even if its packet was incomplete or the second-officer replay was not attempted. Enter the baseline and pilot values using the same start/end definitions. Leave unavailable measurements null or omit them; the verifier reports each metric's observed count and median and never treats a missing value as zero. Reproduction counts only when rack calls, exposure, required actions, citations, and deadline status all match.
+
+Keep source documents and the authorization record in the institution-approved location. Put only opaque `protected://` references and SHA-256 values in the packet. Do not add borrower names, officer identities, account numbers, source text, or copied confidential records. For an authorized packet, set `classification` to `AUTHORIZED_INSTITUTIONAL_RECORDS` and provide the authorization reference. For a synthetic exercise use `SYNTHETIC_SCENARIO` and no authorization claim. Run the local validator with `python -m packages.reviewer.lender_pilot_measurement PACKET.json`; it prints aggregate coverage and keeps `institutional_acceptance` false. The [`synthetic-lender-pilot-measurement.json`](../computecredit-os/fixtures/synthetic-lender-pilot-measurement.json) is a fictional example run by `make verify-pilot-measurement`. The tool checks declared structure and arithmetic only: it does not authenticate authorization, source bytes, reviewers, or study results. Human reviewers must retain the output and acceptance decision in the institution-controlled record.
+
 ## Live shadow review
 
 | Field | Entry |

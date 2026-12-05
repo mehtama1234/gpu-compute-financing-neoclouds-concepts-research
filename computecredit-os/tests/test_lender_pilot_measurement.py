@@ -1,0 +1,118 @@
+import pytest
+from pydantic import ValidationError
+
+from packages.reviewer.lender_pilot_measurement import PilotMeasurement, summarize
+
+DIGEST = "a" * 64
+
+
+def reference(value):
+    return {"reference": value, "sha256": DIGEST}
+
+
+def packet():
+    reviews = []
+    for index, kind in enumerate(("clean_draw", "delay", "waiver")):
+        reviews.append(
+            {
+                "review_ref": f"review:{index + 1}",
+                "review_type": kind,
+                "completeness": "incomplete" if index == 1 else "complete",
+                "baseline": {
+                    "elapsed_review_seconds": 600 + index * 100,
+                    "analyst_seconds": 1800,
+                    "false_holds": 0,
+                    "missed_exceptions": 1 if index == 2 else 0,
+                    "funding_condition_changes": 1,
+                    "borrower_evidence_requests": 2,
+                    "borrower_resubmissions": 1,
+                    "borrower_evidence_seconds": 300,
+                },
+                "pilot": {
+                    "elapsed_review_seconds": 400 + index * 100,
+                    "analyst_seconds": 1200,
+                    "false_holds": 0,
+                    "missed_exceptions": 0,
+                    "funding_condition_changes": 1,
+                    "borrower_evidence_requests": 1,
+                    "borrower_resubmissions": 0,
+                    "borrower_evidence_seconds": 200,
+                },
+                "baseline_source": reference(f"ref:synthetic-baseline-{index + 1}"),
+                "pilot_source": reference(f"ref:synthetic-pilot-{index + 1}"),
+                "reproduction": {
+                    "attempted": index != 1,
+                    "rack_calls_match": index != 2 if index != 1 else None,
+                    "exposure_match": True if index != 1 else None,
+                    "required_actions_match": True if index != 1 else None,
+                    "source_citations_match": True if index != 1 else None,
+                    "before_deadline": True if index != 1 else None,
+                },
+            }
+        )
+    return {
+        "format": "computecredit-lender-pilot-measurement/1",
+        "classification": "SYNTHETIC_SCENARIO",
+        "study_ref": "study:synthetic-01",
+        "institution_ref": "institution:synthetic-01",
+        "captured_on": "2026-12-05",
+        "reviews": reviews,
+    }
+
+
+def test_summary_includes_incomplete_reviews_and_reports_metric_coverage():
+    report = summarize(PilotMeasurement.model_validate(packet()))
+    assert report["review_count"] == 3
+    assert report["incomplete_review_count"] == 1
+    assert report["reproduced_before_deadline_count"] == 1
+    assert report["reproducibility_rate"] == pytest.approx(1 / 3)
+    elapsed = report["metric_summaries"]["elapsed_review_seconds"]
+    assert elapsed == {
+        "baseline": {"observed_count": 3, "median": 700},
+        "pilot": {"observed_count": 3, "median": 500},
+    }
+    assert report["institutional_acceptance"] is False
+    assert report["classification"] == "SYNTHETIC_SCENARIO"
+
+
+def test_missing_metric_is_not_counted_as_zero():
+    data = packet()
+    data["reviews"][1]["pilot"].pop("analyst_seconds")
+    report = summarize(PilotMeasurement.model_validate(data))
+    assert report["metric_summaries"]["analyst_seconds"]["pilot"] == {
+        "observed_count": 2,
+        "median": 1200,
+    }
+
+
+def test_authorized_study_requires_protected_authorization_reference():
+    data = packet()
+    data["classification"] = "AUTHORIZED_INSTITUTIONAL_RECORDS"
+    with pytest.raises(ValidationError, match="protected authorization reference"):
+        PilotMeasurement.model_validate(data)
+    data["authorization"] = reference("protected://study/authorization")
+    for index, review in enumerate(data["reviews"]):
+        review["baseline_source"] = reference(f"protected://baseline/{index + 1}")
+        review["pilot_source"] = reference(f"protected://pilot/{index + 1}")
+    assert PilotMeasurement.model_validate(data).classification == "AUTHORIZED_INSTITUTIONAL_RECORDS"
+    data["reviews"][0]["pilot_source"] = reference("ref:unprotected-pilot-source")
+    with pytest.raises(ValidationError, match="authorized study sources require protected references"):
+        PilotMeasurement.model_validate(data)
+
+
+def test_duplicate_reviews_and_missing_scenario_are_rejected():
+    data = packet()
+    data["reviews"][2]["review_ref"] = data["reviews"][0]["review_ref"]
+    with pytest.raises(ValidationError, match="review references must be unique"):
+        PilotMeasurement.model_validate(data)
+    data = packet()
+    data["reviews"][2]["review_type"] = "clean_draw"
+    with pytest.raises(ValidationError, match="clean draw, delay, and waiver"):
+        PilotMeasurement.model_validate(data)
+
+
+def test_measure_counts_reject_boolean_values():
+    data = packet()
+    data["reviews"][0]["baseline"]["false_holds"] = True
+    with pytest.raises(ValidationError):
+        PilotMeasurement.model_validate(data)

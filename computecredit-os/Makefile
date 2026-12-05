@@ -7,9 +7,9 @@ test:
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
 
-.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-web
+.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-pilot-measurement verify-web
 
-verify: verify-python verify-review verify-synthetic-restore verify-web
+verify: verify-python verify-review verify-synthetic-restore verify-pilot-measurement verify-web
 
 verify-python:
 	python -m pytest -q
@@ -29,6 +29,9 @@ verify-recovery-tabletop:
 
 verify-synthetic-restore:
 	python -m tools.synthetic_restore_rehearsal
+
+verify-pilot-measurement:
+	python -m packages.reviewer.lender_pilot_measurement fixtures/synthetic-lender-pilot-measurement.json
 
 verify-web:
 	npm --prefix apps/web run typecheck

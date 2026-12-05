@@ -1,0 +1,93 @@
+{
+  "format": "computecredit-lender-pilot-measurement/1",
+  "classification": "SYNTHETIC_SCENARIO",
+  "study_ref": "study:synthetic-01",
+  "institution_ref": "institution:synthetic-01",
+  "captured_on": "2026-12-05",
+  "reviews": [
+    {
+      "review_ref": "review:clean-01",
+      "review_type": "clean_draw",
+      "completeness": "complete",
+      "baseline": {
+        "elapsed_review_seconds": 7200,
+        "analyst_seconds": 3600,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "funding_condition_changes": 1,
+        "borrower_evidence_requests": 3,
+        "borrower_resubmissions": 1,
+        "borrower_evidence_seconds": 1800
+      },
+      "pilot": {
+        "elapsed_review_seconds": 5400,
+        "analyst_seconds": 2700,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "funding_condition_changes": 1,
+        "borrower_evidence_requests": 2,
+        "borrower_resubmissions": 0,
+        "borrower_evidence_seconds": 1200
+      },
+      "baseline_source": {"reference": "ref:synthetic-baseline-clean", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "pilot_source": {"reference": "ref:synthetic-pilot-clean", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+      "reproduction": {"attempted": true, "rack_calls_match": true, "exposure_match": true, "required_actions_match": true, "source_citations_match": true, "before_deadline": true}
+    },
+    {
+      "review_ref": "review:delay-01",
+      "review_type": "delay",
+      "completeness": "incomplete",
+      "baseline": {
+        "elapsed_review_seconds": 10800,
+        "analyst_seconds": 5400,
+        "false_holds": 0,
+        "missed_exceptions": 1,
+        "funding_condition_changes": 2,
+        "borrower_evidence_requests": 5,
+        "borrower_resubmissions": 2,
+        "borrower_evidence_seconds": 3600
+      },
+      "pilot": {
+        "elapsed_review_seconds": 9000,
+        "analyst_seconds": 4800,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "funding_condition_changes": 2,
+        "borrower_evidence_requests": 4,
+        "borrower_resubmissions": 1,
+        "borrower_evidence_seconds": 3000
+      },
+      "baseline_source": {"reference": "ref:synthetic-baseline-delay", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+      "pilot_source": {"reference": "ref:synthetic-pilot-delay", "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
+      "reproduction": {"attempted": false}
+    },
+    {
+      "review_ref": "review:waiver-01",
+      "review_type": "waiver",
+      "completeness": "complete",
+      "baseline": {
+        "elapsed_review_seconds": 14400,
+        "analyst_seconds": 7200,
+        "false_holds": 1,
+        "missed_exceptions": 0,
+        "funding_condition_changes": 2,
+        "borrower_evidence_requests": 4,
+        "borrower_resubmissions": 2,
+        "borrower_evidence_seconds": 2400
+      },
+      "pilot": {
+        "elapsed_review_seconds": 10800,
+        "analyst_seconds": 6000,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "funding_condition_changes": 1,
+        "borrower_evidence_requests": 3,
+        "borrower_resubmissions": 1,
+        "borrower_evidence_seconds": 1800
+      },
+      "baseline_source": {"reference": "ref:synthetic-baseline-waiver", "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
+      "pilot_source": {"reference": "ref:synthetic-pilot-waiver", "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
+      "reproduction": {"attempted": true, "rack_calls_match": false, "exposure_match": true, "required_actions_match": true, "source_citations_match": false, "before_deadline": true}
+    }
+  ]
+}
