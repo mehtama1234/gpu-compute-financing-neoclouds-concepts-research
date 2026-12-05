@@ -4,7 +4,7 @@ Approved evidence files remain outside this repository. For local byte checks ag
 
 Each gate acceptance declaration must identify three separate participants: the evidence preparer, the reviewer, and the acceptor. The validator rejects any role collision; identity and authority still require external human verification.
 
-Permissioned-oracle evidence must include the sale date and rights for retention, index use, and credit-decision use; its declared rights period must cover the sale as well as gate acceptance and register update dates.
+Permissioned-oracle evidence must include both sale and institution-decision dates and rights for retention, index use, and credit-decision use; permission must cover both dated events as well as gate acceptance and register update dates.
 
 ## Purpose
 

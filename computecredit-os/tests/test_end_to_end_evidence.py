@@ -175,6 +175,7 @@ def register_with_declared_acceptance():
                     sale_ref=sale_ref,
                     print_ref=print_ref,
                     decision_ref="decision:facility-review-001",
+                    decision_on="2026-12-04",
                     institution="institution:oracle-user",
                 ),
             ]
@@ -397,6 +398,44 @@ def test_oracle_permission_must_include_credit_decision_use():
     )
     permission["permitted_uses"] = ["retention", "index_use"]
     with pytest.raises(ValidationError, match="credit decision use"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_oracle_permission_must_cover_institution_decision_date():
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    sale = next(item for item in oracle["evidence"] if item["category"] == "arm_length_sale_records")
+    sale["sale_on"] = "2026-12-01"
+    decision = next(
+        item
+        for item in oracle["evidence"]
+        if item["category"] == "institution_decision_use"
+    )
+    decision["decision_on"] = "2026-12-03"
+    permission = next(
+        item
+        for item in oracle["evidence"]
+        if item["category"] == "provenance_and_permission_records"
+    )
+    permission.update(
+        permission_effective_on="2026-12-01",
+        permission_valid_until="2026-12-02",
+        captured_on="2026-12-02",
+    )
+    renewal = dict(permission)
+    renewal.update(
+        reference="protected://permission/renewal",
+        sha256="b" * 64,
+        permission_effective_on="2026-12-04",
+        permission_valid_until="2026-12-05",
+        captured_on="2026-12-04",
+    )
+    oracle["evidence"].append(renewal)
+
+    with pytest.raises(
+        ValidationError,
+        match="permission_active_on_decision_date:sale:record-001:decision:facility-review-001",
+    ):
         EvidenceRegister.model_validate(raw)
 
 

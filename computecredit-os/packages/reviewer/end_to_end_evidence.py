@@ -200,6 +200,7 @@ class EvidenceArtifact(ProtectedArtifact):
         max_length=100,
         pattern=r"^decision:[A-Za-z0-9._:-]+$",
     )
+    decision_on: date | None = None
     buyer_ref: str | None = Field(
         default=None,
         min_length=1,
@@ -319,10 +320,15 @@ class EvidenceArtifact(ProtectedArtifact):
                 raise ValueError("sale reviewer must be distinct from the evidence preparer")
         if self.category == "offline_verification" and not all((self.sale_ref, self.print_ref)):
             raise ValueError("offline verification evidence requires sale and print references")
-        if self.category == "institution_decision_use" and not all(
-            (self.sale_ref, self.print_ref, self.decision_ref, self.institution_ref)
-        ):
-            raise ValueError("institution decision evidence requires institution, sale, print, and decision references")
+        if self.category == "institution_decision_use":
+            if not all(
+                (self.sale_ref, self.print_ref, self.decision_ref, self.institution_ref)
+            ) or self.decision_on is None:
+                raise ValueError(
+                    "institution decision evidence requires institution, sale, print, decision references, and decision date"
+                )
+        elif self.decision_on is not None:
+            raise ValueError("decision date is only valid on institution decision evidence")
         return self
 
 
@@ -630,11 +636,26 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
             if item.sale_ref == sale_ref and item.print_ref
         }
         print_refs.update(linked_prints)
-        if linked_prints and not any(
-            item.sale_ref == sale_ref and item.print_ref in linked_prints
+        linked_decisions = [
+            item
             for item in decisions
-        ):
+            if item.sale_ref == sale_ref and item.print_ref in linked_prints
+        ]
+        if linked_prints and not linked_decisions:
             missing.append(f"institution_decision_use:{sale_ref}")
+        for decision in linked_decisions:
+            decision_permissions = [
+                item for item in permissions if item.sale_ref == sale_ref
+            ]
+            if not any(
+                item.permission_effective_on
+                <= decision.decision_on
+                <= item.permission_valid_until
+                for item in decision_permissions
+            ):
+                missing.append(
+                    f"permission_active_on_decision_date:{sale_ref}:{decision.decision_ref}"
+                )
     if not print_refs:
         missing.append("offline_verifiable_print_reference")
     return missing
