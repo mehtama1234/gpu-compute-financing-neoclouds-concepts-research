@@ -38,6 +38,7 @@ from tools.production_database_role_probe import probe as probe_database_role
         "direct_cleanup_table_delete",
         "unneeded_table_privilege",
         "missing_sequence_privilege",
+        "unapproved_security_definer_execute",
     ],
     ids=[
         "least-privilege",
@@ -60,6 +61,7 @@ from tools.production_database_role_probe import probe as probe_database_role
         "direct-cleanup-table-delete",
         "unneeded-table-privilege",
         "missing-sequence-privilege",
+        "unapproved-security-definer-execute",
     ],
 )
 def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
@@ -78,6 +80,7 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
         database_name = None
         schema_name = None
         created_version_table = False
+        created_function = False
         try:
             async with admin_engine.begin() as connection:
                 database_name = await connection.scalar(
@@ -280,6 +283,15 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                             f'"{table_name}" TO "{role_name}"'
                         )
                     )
+                elif capability == "unapproved_security_definer_execute":
+                    await connection.execute(
+                        text(
+                            f'CREATE FUNCTION "{schema_name}"."{table_name}"() '
+                            "RETURNS integer LANGUAGE SQL SECURITY DEFINER "
+                            "AS 'SELECT 1'"
+                        )
+                    )
+                    created_function = True
 
             role_url = make_url(database_url).set(
                 username=role_name,
@@ -350,6 +362,12 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 await role_engine.dispose()
             if role_created:
                 async with admin_engine.begin() as connection:
+                    if created_function and schema_name:
+                        await connection.execute(
+                            text(
+                                f'DROP FUNCTION IF EXISTS "{schema_name}"."{table_name}"()'
+                            )
+                        )
                     if capability in {"owns_table", "unclassified_table"} and table_name:
                         await connection.execute(
                             text(f'DROP TABLE IF EXISTS "{table_name}"')

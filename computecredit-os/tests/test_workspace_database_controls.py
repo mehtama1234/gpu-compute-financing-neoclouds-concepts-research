@@ -119,6 +119,7 @@ def test_production_database_role_accepts_unprivileged_postgresql_role():
             "missing_required_append_only_table_privileges": False,
             "missing_required_read_only_table_privileges": False,
             "missing_required_cleanup_function_privilege": False,
+            "has_unapproved_security_definer_execution": False,
             "has_unneeded_table_privileges": False,
             "missing_required_sequence_privileges": False,
         }
@@ -148,6 +149,7 @@ def test_production_database_role_accepts_unprivileged_postgresql_role():
         "missing_required_append_only_table_privileges",
         "missing_required_read_only_table_privileges",
         "missing_required_cleanup_function_privilege",
+        "has_unapproved_security_definer_execution",
         "has_unneeded_table_privileges",
         "missing_required_sequence_privileges",
     ],
@@ -166,6 +168,7 @@ def test_production_database_role_rejects_each_privileged_capability(privilege):
         "missing_required_append_only_table_privileges": False,
         "missing_required_read_only_table_privileges": False,
         "missing_required_cleanup_function_privilege": False,
+        "has_unapproved_security_definer_execution": False,
         "has_unneeded_table_privileges": False,
         "missing_required_sequence_privileges": False,
     }

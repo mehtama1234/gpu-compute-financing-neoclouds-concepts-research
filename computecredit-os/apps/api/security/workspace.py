@@ -224,6 +224,18 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                        ) AS missing_required_cleanup_function_privilege,
                        EXISTS (
                            SELECT 1
+                           FROM pg_proc p
+                           JOIN pg_namespace n ON n.oid = p.pronamespace
+                           WHERE p.prosecdef
+                             AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                             AND has_function_privilege(current_user, p.oid, 'EXECUTE')
+                             AND p.oid <> to_regprocedure(format(
+                                 '%I.%I()', current_schema(),
+                                 '{REQUIRED_CLEANUP_FUNCTION}'
+                             ))
+                       ) AS has_unapproved_security_definer_execution,
+                       EXISTS (
+                           SELECT 1
                            FROM pg_class c
                            JOIN pg_namespace n ON n.oid = c.relnamespace
                            WHERE n.nspname = current_schema()
@@ -247,5 +259,6 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 "REPLICATION, CREATE, or application-object ownership, and grant only "
                 "mutable-table DML, SELECT/INSERT on append-only evidence tables, "
                 "SELECT only on read-only version metadata, narrowly scoped cleanup "
-                "function execution, and the documented sequence privileges"
+                "function execution, no other SECURITY DEFINER execution, and the "
+                "documented sequence privileges"
             )
