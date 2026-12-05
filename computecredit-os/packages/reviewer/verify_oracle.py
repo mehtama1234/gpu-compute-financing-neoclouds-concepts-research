@@ -29,9 +29,15 @@ def permission_covers_recovery_window(
 
 
 def is_real_recovery_disposition(disposition: dict) -> bool:
-    """Return true only when the linked disposition explicitly carries real status."""
+    """Require explicit real status plus a valid commitment to source evidence."""
     data = disposition.get("data") if isinstance(disposition, dict) else None
-    return isinstance(data, dict) and data.get("synthetic") is False
+    return (
+        isinstance(data, dict)
+        and data.get("synthetic") is False
+        and data.get("proceeds_status") == "REPORTED_UNVERIFIED"
+        and isinstance(data.get("source_sha256"), str)
+        and bool(_SHA256.fullmatch(data["source_sha256"]))
+    )
 
 
 def observation_evidence_metadata_matches(data: dict, evidence_input: dict) -> bool:

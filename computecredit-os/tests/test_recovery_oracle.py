@@ -59,10 +59,24 @@ def test_offline_permission_window_covers_sale_and_print_dates():
 
 
 def test_offline_oracle_requires_explicitly_real_recovery_disposition():
-    assert is_real_recovery_disposition({"data": {"synthetic": False}})
+    real_data = {
+        "synthetic": False,
+        "proceeds_status": "REPORTED_UNVERIFIED",
+        "source_sha256": "a" * 64,
+    }
+    assert is_real_recovery_disposition({"data": real_data})
     assert not is_real_recovery_disposition({"data": {"synthetic": True}})
     assert not is_real_recovery_disposition({"data": {}})
     assert not is_real_recovery_disposition({})
+    assert not is_real_recovery_disposition(
+        {"data": dict(real_data, proceeds_status="SYNTHETIC_SCENARIO")}
+    )
+    assert not is_real_recovery_disposition(
+        {"data": dict(real_data, source_sha256="not-a-digest")}
+    )
+    assert not is_real_recovery_disposition(
+        {"data": {key: value for key, value in real_data.items() if key != "source_sha256"}}
+    )
 
 
 def test_offline_oracle_binds_evidence_identity_and_eligibility_claims():
@@ -186,6 +200,14 @@ def test_recovery_sale_observations_build_resale_print(
                             "proceeds_cents": 20_000_000,
                         },
                         "synthetic": synthetic,
+                        "proceeds_status": (
+                            "SYNTHETIC_SCENARIO"
+                            if synthetic
+                            else "REPORTED_UNVERIFIED"
+                        ),
+                        "source_sha256": sha256(
+                            f"synthetic disposition source {participant_index}".encode()
+                        ).hexdigest(),
                     },
                 )
                 session.add(disposition)
