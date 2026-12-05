@@ -41,8 +41,8 @@ def _b64url(value):
     return base64.urlsafe_b64encode(value).decode().rstrip("=")
 
 
-def _workspace_assertion_json(private_key, payload_json, key_id="gateway-2026"):
-    header = {"alg": "EdDSA", "typ": "JWT", "kid": key_id}
+def _workspace_assertion_json(private_key, payload_json, key_id="gateway-2026", header=None):
+    header = header or {"alg": "EdDSA", "typ": "JWT", "kid": key_id}
     header_segment = _b64url(json.dumps(header, separators=(",", ":")).encode())
     payload_segment = _b64url(payload_json.encode())
     signing_input = f"{header_segment}.{payload_segment}"
@@ -1484,6 +1484,31 @@ def test_workspace_assertion_rejects_duplicate_claim_keys(monkeypatch):
     payload = json.dumps(_claims(), separators=(",", ":"))
     payload = payload.replace('"role":"officer"', '"role":"officer","role":"admin"')
     assertion = _workspace_assertion_json(private_key, payload)
+
+    with pytest.raises(HTTPException) as exc:
+        verified_workspace_identity(assertion)
+
+    assert exc.value.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "header_update",
+    [
+        {"crit": ["b64"]},
+        {"b64": False},
+        {"x5u": "https://attacker.invalid/key"},
+    ],
+)
+def test_workspace_assertion_rejects_unimplemented_jose_header_fields(
+    monkeypatch, header_update
+):
+    private_key = _configure_identity(monkeypatch)
+    header = {"alg": "EdDSA", "typ": "JWT", "kid": "gateway-2026", **header_update}
+    assertion = _workspace_assertion_json(
+        private_key,
+        json.dumps(_claims(), separators=(",", ":")),
+        header=header,
+    )
 
     with pytest.raises(HTTPException) as exc:
         verified_workspace_identity(assertion)

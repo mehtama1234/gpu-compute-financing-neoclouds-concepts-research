@@ -15,6 +15,9 @@ stable subject, role, MFA claim, issue/not-before/expiration times, and exact
 resource-grant shape. It rejects assertions with a lifetime greater than five
 minutes. The API does not call the identity provider, consult a live grant
 registry, or check a workspace assertion's `jti` against a revocation list.
+The verifier accepts only the `alg`, `typ`, and `kid` JOSE header fields; it
+rejects critical extensions and key-location headers because it implements
+neither behavior.
 Therefore, disabling an account or removing a resource grant at the gateway
 prevents future assertions, while an already issued assertion can remain
 usable until expiry (up to five minutes, plus the documented clock allowance).

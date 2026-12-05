@@ -160,6 +160,20 @@ def _decode_json_object(segment: str):
     return value
 
 
+def _validate_ed25519_jwt_header(header: dict) -> str:
+    """Accept only the JOSE fields this verifier implements."""
+    if (
+        set(header) != {"alg", "typ", "kid"}
+        or header.get("alg") != "EdDSA"
+        or header.get("typ") != "JWT"
+        or not isinstance(header.get("kid"), str)
+        or not header["kid"].strip()
+        or len(header["kid"]) > 128
+    ):
+        raise ValueError("Unsupported assertion header")
+    return header["kid"]
+
+
 def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
     try:
         if len(assertion) > 8192:
@@ -168,9 +182,8 @@ def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
         header = _decode_json_object(header_segment)
         claims = _decode_json_object(claims_segment)
         issuer, workspace_id, keys = _production_assertion_keys()
-        if not isinstance(header, dict) or header.get("alg") != "EdDSA" or header.get("typ") != "JWT":
-            raise ValueError("Unsupported assertion header")
-        public_key = keys[header["kid"]]
+        key_id = _validate_ed25519_jwt_header(header)
+        public_key = keys[key_id]
         Ed25519PublicKey.from_public_bytes(public_key).verify(
             _decode_segment(signature_segment),
             f"{header_segment}.{claims_segment}".encode("ascii"),
@@ -277,14 +290,8 @@ def verified_workspace_identity_context(
         header = _decode_json_object(header_segment)
         claims = _decode_json_object(claims_segment)
         issuer, workspace_id, keys = _production_assertion_keys()
-        if (
-            not isinstance(header, dict)
-            or header.get("alg") != "EdDSA"
-            or header.get("typ") != "JWT"
-            or not isinstance(header.get("kid"), str)
-        ):
-            raise ValueError("Unsupported assertion header")
-        public_key = keys[header["kid"]]
+        key_id = _validate_ed25519_jwt_header(header)
+        public_key = keys[key_id]
         Ed25519PublicKey.from_public_bytes(public_key).verify(
             _decode_segment(signature_segment),
             f"{header_segment}.{claims_segment}".encode("ascii"),
