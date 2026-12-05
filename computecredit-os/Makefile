@@ -7,9 +7,9 @@ test:
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
 
-.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-web
+.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-docs verify-web
 
-verify: verify-python verify-review verify-synthetic-restore verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-web
+verify: verify-python verify-review verify-synthetic-restore verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-docs verify-web
 
 verify-python:
 	python -m pytest -q
@@ -38,6 +38,9 @@ verify-pilot-cohort:
 
 verify-north-star-evidence:
 	python -m packages.reviewer.end_to_end_evidence ../platform-north-star/END-TO-END-EVIDENCE-REGISTER.json
+
+verify-docs:
+	python tools/check_north_star_docs.py
 
 verify-web:
 	npm --prefix apps/web run typecheck

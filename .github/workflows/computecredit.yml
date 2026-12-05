@@ -2,9 +2,9 @@ name: ComputeCredit OS
 on:
   push:
     branches: [main]
-    paths: ["computecredit-os/**", "labs/**", "data/exports/lab-verification-results.json", ".github/workflows/computecredit.yml"]
+    paths: ["computecredit-os/**", "platform-north-star/**", "labs/**", "data/exports/lab-verification-results.json", ".github/workflows/computecredit.yml"]
   pull_request:
-    paths: ["computecredit-os/**", "labs/**", "data/exports/lab-verification-results.json", ".github/workflows/computecredit.yml"]
+    paths: ["computecredit-os/**", "platform-north-star/**", "labs/**", "data/exports/lab-verification-results.json", ".github/workflows/computecredit.yml"]
 permissions:
   contents: read
 jobs:
