@@ -1,0 +1,92 @@
+# Tenant and Resource Isolation Drill
+
+This runbook prepares an institution-specific review of the ComputeCredit
+deployment boundary. It does not prove isolation by itself. Keep the production
+control gate `tenant_resource_isolation_review` **OPEN** until the deployment
+owner runs the checks against the intended environment, an independent reviewer
+examines the evidence, and the institution records acceptance.
+
+## Boundary under review
+
+The current production model is one application deployment and one dedicated
+database per institutional workspace. The application binds an empty database
+to one configured workspace and fails startup if a different workspace is
+configured later. Signed identity assertions must match that deployment's
+workspace. Business rows do not carry a workspace column; shared-database and
+multi-workspace deployments are unsupported. This drill must verify the
+dedicated-database boundary and exact resource-grant behavior in the proposed
+deployment. It must not describe the design as row-level isolation.
+
+Review the exact release commit, environment, workspace aliases, database
+aliases, identity-gateway configuration, and route inventory digest. Record
+identifiers as institution-approved references or hashes. Keep connection
+strings, private keys, tokens, confidential records, and sensitive topology
+outside this evidence packet.
+
+## Authorization and safety conditions
+
+Before testing, obtain written authorization from each deployment owner and
+the institution's security owner. Define the permitted test window, named
+operators, test accounts, approved synthetic marker data, monitoring contact,
+rollback procedure, and evidence destination. Use no customer or partner data.
+Do not attempt access against a system outside the approved scope. Stop on an
+unexpected production side effect or any indication that real data was changed
+or exposed; preserve the relevant audit records and notify the named owner
+through the approved incident channel.
+
+## Required test matrix
+
+Use two institution workspaces, `A` and `B`, with separate deployment and
+database aliases and distinct synthetic marker records. Run both directions;
+one passing direction is insufficient.
+
+| Check | Procedure | Expected result |
+| --- | --- | --- |
+| Dedicated database binding | Start A against its fresh database, then attempt to start A against B's already-bound database; repeat with B against A's database. | The mismatched workspace startup fails closed. No business request is served. |
+| Identity audience | Send A's signed assertion to B and B's assertion to A. | Both requests are rejected before protected handlers run. |
+| Resource authorization | For each selected deal, facility file, recovery case, ABS pool, observation, and oracle index route in the reviewed workflow, try the other workspace's synthetic ID and an ungranted same-workspace ID. Include reads, writes, exports, WebSockets, and body-addressed IDs where present. | No protected data is returned or changed; every action requires the exact role and resource grant. Record the documented 403/404 behavior. |
+| Collection and graph scoping | Request deal lists, exposure graphs, pool views, servicing/recovery collections, and any workflow aggregate containing the marker. | Only resources explicitly visible to the assertion appear; related graph members are not exposed through a granted parent. |
+| Object substitution | Replace each path, query, and body resource ID with A's, B's, an unknown ID, and a peer ID. Retry replay, review, receipt, cosign, collect, and disposition operations in scope. | Mismatched and ungranted objects are denied before protected evidence reads or state changes. |
+| Database credentials | Run the sanitized production database role probe for each deployment. With the DBA, verify effective `CONNECT`, schema, table, sequence, ownership, and role-membership grants for both runtime identities; verify each runtime role cannot connect to the other workspace database. | Runtime roles are distinct and least-privileged for their own database; no cross-workspace credential or database access is available. The repository probe alone does not establish this. |
+| Adjacent storage and services | Trace each workspace's object storage, backups, queues, caches, telemetry, audit sink, secrets, and signing keys. Verify write and read boundaries and restore destinations with the service owners. | Data and credentials remain within approved workspace boundaries; shared infrastructure has documented tenant-keyed controls and an accepted threat model. |
+| Audit coverage | Capture the approved access-audit export for the test window and run the offline structural verifier. Match each attempted denial and allowed request to an audit outcome and resource attribution. | Required outcomes and workspace attribution are present. Structural verification does not prove source authenticity or completeness. |
+| Deployment separation | Review routing, DNS, ingress, network policy, service accounts, environment configuration, and operator access for both deployments. | A workspace assertion cannot be redirected to a peer deployment, and operational access is scoped and reviewed. |
+
+The route inventory and implementation change over time. Generate and review
+the current inventory with `python tools/export_access_policy_inventory.py
+--check` from `computecredit-os/`; enumerate every route used by the institution's
+workflow rather than relying only on the examples in this table. Include
+negative cases for denials before database reads, graph construction, or write
+locks when the route has those operations.
+
+## Evidence record
+
+For every check, retain in the institution-approved evidence system:
+
+- institution, deployment, workspace, and database references;
+- application commit, route inventory digest, and test-window timestamps;
+- authorization and test-plan references, operator identities, reviewer, and
+  security owner;
+- test case, synthetic resource references, expected result, observed status,
+  state-change check, and linked audit request ID;
+- sanitized probe outputs and DBA verification for database connectivity and
+  effective grants;
+- reviewed service-boundary diagram and owner findings for adjacent services;
+- every failed, skipped, or inconclusive check, with an assigned owner and
+  retest result;
+- independent review date and the institution's written acceptance reference.
+
+Do not put secret values or underlying confidential artifacts in the packet.
+File digests and response codes establish neither source authority nor the
+completeness of the test. A successful synthetic rehearsal is preparation only.
+Repeat this review after a change to workspace binding, identity, grants,
+routes, databases, storage, ingress, or deployment topology, according to the
+institution's change policy.
+
+## Completion rule
+
+The gate remains open if any required path is untested, if evidence is only
+repository-generated, if a check fails without a retest, or if the reviewer or
+acceptor is not independently identified. Close it only after the actual
+deployment evidence and independent human acceptance are recorded in the
+end-to-end evidence register through the approved evidence process.

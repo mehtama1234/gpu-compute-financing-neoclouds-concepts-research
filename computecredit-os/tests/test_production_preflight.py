@@ -167,6 +167,14 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     source_audit = REPOSITORY_ROOT / "platform-north-star" / "ACCESS-AUDIT-EXPORT-REVIEW.md"
     assert audit_copy.read_bytes() == source_audit.read_bytes()
     assert "cannot authenticate the endpoint" in audit_copy.read_text()
+    isolation_copy = output / "tenant-resource-isolation-drill.md"
+    source_isolation = (
+        REPOSITORY_ROOT / "platform-north-star" / "TENANT-RESOURCE-ISOLATION-DRILL.md"
+    )
+    assert isolation_copy.read_bytes() == source_isolation.read_bytes()
+    isolation_text = " ".join(isolation_copy.read_text().split())
+    assert "shared-database and multi-workspace deployments are unsupported" in isolation_text
+    assert "Keep the production control gate `tenant_resource_isolation_review` **OPEN**" in isolation_text
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
     for name, expected in manifest["files"].items():
