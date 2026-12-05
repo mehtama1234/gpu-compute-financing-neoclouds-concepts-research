@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { api, Deal, money, origin } from "./api";
-import { Chart, Metric, Pill, useError } from "./shared";
+import {
+  api,
+  apiResponse,
+  Deal,
+  money,
+  origin,
+} from "./api";
+import { Chart, Metric, Pill, useError, RequestError } from "./shared";
 import { CreditControls } from "./credit-controls";
 import { Button } from "./ui/button";
 type Signals = {
@@ -21,7 +27,7 @@ export function Radar({ d }: { d: Deal }) {
   const [path, setPath] = useState<Path>(),
     [live, setLive] = useState<Signals>(),
     [connected, connect] = useState(false);
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   useEffect(() => {
     void run(async () => {
       setPath(await api("/radar/" + d.id + "/critical-path"));
@@ -48,7 +54,7 @@ export function Radar({ d }: { d: Deal }) {
   const extent = Math.max(duration, cutoff || 0);
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="metrics">
         <Metric
           name="Live utilization"
@@ -143,6 +149,7 @@ type Case = {
   deal_id: string;
   deadline: string;
   trigger: string;
+  source_status?: "SYNTHETIC_SIMULATION" | "UNVERIFIED_LEGACY_SOURCE";
   step: number;
   steps: string[];
   approvals: string[];
@@ -159,6 +166,7 @@ type Case = {
   collateral_at_escalation?: { serial: string }[];
   disposition?: {
     reference: string;
+    synthetic?: boolean;
     command: {
       proceeds_cents: number;
       evidence: string;
@@ -175,6 +183,18 @@ type Case = {
     };
     recorded_at: string;
   };
+  proceeds_receipt_reviews?: {
+    status: string;
+    receipt_reference: string;
+    amount_cents: number;
+    source_identity: string;
+    source_authority: string;
+    evidence_sha256: string;
+    settled_at: string;
+    recorded_by: string;
+    verified_by: string;
+    verified_at: string;
+  }[];
 };
 export function Recovery({ id }: { id: string }) {
   const [c, set] = useState<Case>(),
@@ -189,10 +209,16 @@ export function Recovery({ id }: { id: string }) {
     [proceeds, net] = useState(0);
   const [dispositionReference, setDispositionReference] = useState("");
   const [dispositionRationale, setDispositionRationale] = useState("");
+  const [receiptReference, setReceiptReference] = useState("");
+  const [receiptSourceIdentity, setReceiptSourceIdentity] = useState("");
+  const [receiptSourceAuthority, setReceiptSourceAuthority] = useState("");
+  const [receiptEvidenceHash, setReceiptEvidenceHash] = useState("");
+  const [receiptSettledAt, setReceiptSettledAt] = useState("");
+  const [syntheticDisposition, setSyntheticDisposition] = useState(true);
   const modal = useRef<HTMLDialogElement>(null);
   const [vaultId, setVaultId] = useState("");
   const [revealed, setRevealed] = useState("");
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   const base = "/recovery/" + id;
   const refresh = async () => set(await api(base));
   useEffect(() => {
@@ -206,19 +232,24 @@ export function Recovery({ id }: { id: string }) {
   );
   const action = (name: string, body: unknown) =>
     run(async () => {
-      await api(base + "/" + name, body, token);
-      await refresh();
-      modal.current?.close();
+      try {
+        await api(base + "/" + name, body, token);
+        await refresh();
+        modal.current?.close();
+      } finally {
+        if (token.split(".").length === 3) auth("");
+      }
     });
   return (
     <>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       {c && (
         <>
+          <p className="muted" role="status">
+            {c.source_status === "SYNTHETIC_SIMULATION"
+              ? "SYNTHETIC SCENARIO · This recovery case was generated from simulated covenant inputs; no actual recovery or proceeds are established."
+              : "SOURCE STATUS UNVERIFIED · This case has no recorded source classification."}
+          </p>
           <div className="metrics">
             <Metric
               name="72-hour SLA remaining"
@@ -270,6 +301,11 @@ export function Recovery({ id }: { id: string }) {
                 <div aria-label="Recorded recovery disposition">
                   <h2>Recorded recovery disposition</h2>
                   <p>
+                    {c.disposition.synthetic === true
+                      ? "SYNTHETIC SCENARIO · "
+                      : c.disposition.synthetic === false
+                        ? "REPORTED · SOURCE NOT VERIFIED · "
+                        : "CLASSIFICATION UNKNOWN · "}
                     {c.disposition.reference} ·{" "}
                     {money(c.disposition.command.proceeds_cents / 100)} proceeds
                     · {c.disposition.recorded_at}
@@ -292,6 +328,61 @@ export function Recovery({ id }: { id: string }) {
                     )}
                   </p>
                   <p>Serials: {c.disposition.command.serials.join(", ")}</p>
+                  {(c.proceeds_receipt_reviews || []).map((receipt) => (
+                    <div key={receipt.receipt_reference}>
+                      <p>
+                        SECOND-PERSON RECEIPT REVIEW RECORDED · {receipt.receipt_reference} · {money(receipt.amount_cents / 100)} · reviewer {receipt.verified_by} · {receipt.verified_at}
+                      </p>
+                      <p>
+                        {receipt.source_identity} · {receipt.source_authority} · settled {receipt.settled_at}
+                      </p>
+                      <small>
+                        Receipt SHA-256 <code>{receipt.evidence_sha256}</code>. The reviewer attests to the artifact; the application does not authenticate or store the underlying bank evidence.
+                      </small>
+                    </div>
+                  ))}
+                  {c.disposition.synthetic === false &&
+                    !(c.proceeds_receipt_reviews || []).length && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void action("verify-proceeds-receipt", {
+                            receipt_reference: receiptReference,
+                            amount_cents: c.disposition!.command.proceeds_cents,
+                            source_identity: receiptSourceIdentity,
+                            source_authority: receiptSourceAuthority,
+                            evidence_sha256: receiptEvidenceHash,
+                            settled_at: new Date(receiptSettledAt).toISOString(),
+                          });
+                        }}
+                      >
+                        <h3>Review recovery proceeds receipt</h3>
+                        <p>
+                          A custodian other than the disposition officer must inspect the source artifact outside this application. This records that review and its identifiers; it does not authenticate or retain the artifact.
+                        </p>
+                        <label>
+                          Receipt reference{" "}
+                          <input required maxLength={160} value={receiptReference} onChange={(e) => setReceiptReference(e.target.value)} />
+                        </label>
+                        <label>
+                          Settlement source identity{" "}
+                          <input required maxLength={200} value={receiptSourceIdentity} onChange={(e) => setReceiptSourceIdentity(e.target.value)} />
+                        </label>
+                        <label>
+                          Settlement source authority{" "}
+                          <input required maxLength={200} value={receiptSourceAuthority} onChange={(e) => setReceiptSourceAuthority(e.target.value)} />
+                        </label>
+                        <label>
+                          Receipt artifact SHA-256{" "}
+                          <input required pattern="[0-9a-f]{64}" value={receiptEvidenceHash} onChange={(e) => setReceiptEvidenceHash(e.target.value)} />
+                        </label>
+                        <label>
+                          Settled at{" "}
+                          <input required type="datetime-local" value={receiptSettledAt} onChange={(e) => setReceiptSettledAt(e.target.value)} />
+                        </label>
+                        <Button>Record independent receipt review</Button>
+                      </form>
+                    )}
                 </div>
               ) : (
                 c.step >= c.steps.length && (
@@ -305,15 +396,26 @@ export function Recovery({ id }: { id: string }) {
                         proceeds_cents: Math.round(proceeds * 100),
                         evidence,
                         rationale: dispositionRationale,
+                        synthetic: syntheticDisposition,
                       });
                     }}
                   >
                     <h2>Record recovery disposition</h2>
                     <p>
                       Two custodian approvals are required. This records
-                      verified proceeds against every reconciled serial and
-                      shows the resulting facility capacity.
+                      reported proceeds against every reconciled serial.
+                      Synthetic is selected by default. Uncheck it only for an
+                      authorized real record; proceeds stay reported-unverified
+                      until a different custodian reviews the receipt.
                     </p>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={syntheticDisposition}
+                        onChange={(e) => setSyntheticDisposition(e.target.checked)}
+                      />{" "}
+                      Synthetic scenario (default)
+                    </label>
                     <label>
                       Disposition reference{" "}
                       <input
@@ -361,7 +463,7 @@ export function Recovery({ id }: { id: string }) {
                 </div>
               ))}
               <label>
-                Custodian token{" "}
+                Custodian credential or gateway assertion{" "}
                 <input
                   autoComplete="off"
                   type="password"
@@ -369,6 +471,10 @@ export function Recovery({ id }: { id: string }) {
                   onChange={(e) => auth(e.target.value)}
                 />
               </label>
+              <p>
+                Production assertions are single-use. Paste a fresh assertion
+                for each privileged action.
+              </p>
               <div className="row">
                 <label>
                   Evidence reference{" "}
@@ -418,7 +524,10 @@ export function Recovery({ id }: { id: string }) {
                 }}
               >
                 <h2>Dual-custody escrow</h2>
-                <p>Each custodian approves with their own credential.</p>
+                <p>
+                  Each custodian must use their own identity. Production uses a
+                  single-use gateway assertion.
+                </p>
                 <label>
                   Operator vault ID{" "}
                   <input
@@ -431,23 +540,18 @@ export function Recovery({ id }: { id: string }) {
                   disabled={c.approvals.length < 2 || !vaultId || !token}
                   onClick={() =>
                     void run(async () => {
-                      const headers: Record<string, string> = {
-                        Authorization: "Bearer " + token,
-                      };
-                      const workspace =
-                        sessionStorage.getItem("credit.workspace");
-                      if (workspace) headers["X-Workspace-Token"] = workspace;
-                      const response = await fetch(
-                        origin +
-                          "/api/v1" +
-                          base +
-                          "/release/" +
-                          encodeURIComponent(vaultId),
-                        { method: "POST", headers, cache: "no-store" },
+                      const releasePath =
+                        base + "/release/" + encodeURIComponent(vaultId);
+                      const response = await apiResponse(
+                        releasePath,
+                        undefined,
+                        token,
+                        "POST",
                       );
                       if (!response.ok)
                         throw Error((await response.json()).detail);
                       setRevealed(await response.text());
+                      if (token.split(".").length === 3) auth("");
                     })
                   }
                 >
@@ -559,7 +663,27 @@ type Tick = {
   value: number;
   max_share_pct: number;
   participants: number;
+  synthetic?: boolean;
+  source_observation_ids?: string[];
+  permission_status?:
+    | "NOT_APPLICABLE_SYNTHETIC"
+    | "REVIEWED_PERMISSION_CLAIM"
+    | "UNVERIFIED_LEGACY_PERMISSION";
 };
+function oracleDataStatus(ticks: Tick[]) {
+  if (!ticks.length) return "NO PRINTS";
+  if (ticks.some((tick) => typeof tick.synthetic !== "boolean"))
+    return "UNCLASSIFIED LEGACY DATA";
+  const labels = new Set(ticks.map((tick) => tick.synthetic));
+  if (labels.size > 1) return "MIXED DATA · REVIEW SOURCES";
+  if (labels.has(true)) return "SYNTHETIC SCENARIO";
+  if (ticks.every((tick) => !!tick.source_observation_ids?.length)) {
+    if (ticks.every((tick) => tick.permission_status === "REVIEWED_PERMISSION_CLAIM"))
+      return "OBSERVED RECOVERY · RIGHTS CLAIM REVIEWED";
+    return "OBSERVED RECOVERY · PERMISSION UNVERIFIED";
+  }
+  return "UNVERIFIED OBSERVED DATA";
+}
 export function Oracle({ d }: { d: Deal }) {
   const [rental, rent] = useState<Tick[]>([]),
     [resale, sell] = useState<Tick[]>([]),
@@ -567,7 +691,7 @@ export function Oracle({ d }: { d: Deal }) {
     [limit, setLimit] = useState(d.principal),
     [tria, setTria] = useState(false),
     [quote, setQuote] = useState("");
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
   useEffect(() => {
     void run(async () => {
       const [a, b] = await Promise.all(
@@ -593,7 +717,7 @@ export function Oracle({ d }: { d: Deal }) {
   }));
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="metrics">
         <Metric
           name="Rental · USD/GPU-hour"
@@ -611,7 +735,15 @@ export function Oracle({ d }: { d: Deal }) {
       <div className="grid">
         <section className="panel">
           <h2>Rental & resale divergence</h2>
-          <p>H100 · first observation = 100 · simulated prints</p>
+          <p>H100 · first observation = 100</p>
+          <p>Rental source status: {oracleDataStatus(rental)}</p>
+          <p>Resale source status: {oracleDataStatus(resale)}</p>
+          {resale.some((tick) => !!tick.source_observation_ids?.length) && (
+            <p>
+              Rights status reflects a reviewed permission claim, reference, digest,
+              and dates. The underlying legal instrument is not independently inspected.
+            </p>
+          )}
           <Chart rows={rows} keys={["rental", "resale"]} x="day" />
           <p>
             {rental.at(-1)?.participants || 0} rental participants · 3-day VWAP

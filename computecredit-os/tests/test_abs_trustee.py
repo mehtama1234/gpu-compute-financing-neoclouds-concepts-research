@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import pytest
 
-from apps.api.abs_trustee import verify_remittance_chain
+from apps.api.abs_trustee import run_monthly_waterfall, verify_remittance_chain
 from test_facility import facility
 
 
@@ -46,25 +46,48 @@ def test_monthly_abs_trustee_normal_then_turbo_sweep_and_chain_replay(
     pool_id = pool["id"]
     remit_url = f"/api/v1/portfolio/abs-pools/{pool_id}/remittances"
 
-    # Period 1 (Healthy Pool): Normal mode -> scheduled principal paid, excess spread flows to Equity
-    p1 = client.post(
+    # Caller-asserted cash is not an accepted remittance source.
+    manual_post = client.post(
         remit_url,
+        json=dict(period_ref="manual-cash-bypass", collected_cash_cents=3_000_000_00),
+    )
+    assert manual_post.status_code != 201
+
+    opening_balances = {
+        tranche["name"]: tranche["principal_cents"] for tranche in pool["tranches"]
+    }
+    # Deterministic synthetic cash scenario exercises the healthy waterfall math.
+    normal = run_monthly_waterfall(
+        opening_balances,
+        3_000_000_00,
+        50,
+        650,
+        1100,
+        500_000_00,
+        500_000_00,
+        [],
+    )
+    assert normal["waterfall"]["super_senior_principal_paid_cents"] == 500_000_00
+    assert normal["waterfall"]["equity_distribution_paid_cents"] > 0
+
+    # The live collector has no verified receipts in this fixture and therefore posts zero cash.
+    p1 = client.post(
+        remit_url + "/collect",
         json=dict(
             period_ref="2026-12",
-            collected_cash_cents=3_000_000_00,  # $3.0M collected
             servicing_fee_bps=50,
             super_senior_coupon_bps=650,
             mezzanine_coupon_bps=1100,
-            scheduled_senior_principal_cents=500_000_00,  # $500k scheduled
+            scheduled_senior_principal_cents=500_000_00,
             scheduled_mezz_principal_cents=500_000_00,
         ),
     )
     assert p1.status_code == 201, p1.text
     r1 = p1.json()
+    assert r1["collected_cash_cents"] == 0
+    assert r1["cash_sources"] == []
     assert r1["rapid_amortization"] is False
-    assert r1["waterfall"]["super_senior_principal_paid_cents"] == 500_000_00
-    assert r1["waterfall"]["equity_distribution_paid_cents"] > 0
-    assert r1["closing_balances"]["Super-Senior"] == 24_500_000_00
+    assert r1["waterfall"]["super_senior_principal_paid_cents"] == 0
 
     # Period 2 Trigger: Deal 1 slips below 69.79% utilization cliff & records a DrawGateSnapshot HOLD
     client.post(
@@ -86,12 +109,25 @@ def test_monthly_abs_trustee_normal_then_turbo_sweep_and_chain_replay(
         json=dict(reference="gate-abs-turbo-trigger"),
     ).raise_for_status()
 
-    # Period 2 (Turbo Rapid-Amortization): $0 to Equity, 100% of remaining cash sweeps to Super-Senior!
+    turbo = run_monthly_waterfall(
+        opening_balances,
+        3_000_000_00,
+        50,
+        650,
+        1100,
+        500_000_00,
+        500_000_00,
+        ["synthetic test trigger"],
+    )
+    assert turbo["waterfall"]["equity_distribution_paid_cents"] == 0
+    assert turbo["waterfall"]["mezzanine_principal_paid_cents"] == 0
+    assert turbo["waterfall"]["super_senior_principal_paid_cents"] > 2_000_000_00
+
+    # The telemetry trigger changes mode, while cash remains limited to verified sources.
     p2 = client.post(
-        remit_url,
+        remit_url + "/collect",
         json=dict(
             period_ref="2027-01",
-            collected_cash_cents=3_000_000_00,
             servicing_fee_bps=50,
             super_senior_coupon_bps=650,
             mezzanine_coupon_bps=1100,
@@ -102,11 +138,11 @@ def test_monthly_abs_trustee_normal_then_turbo_sweep_and_chain_replay(
     assert p2.status_code == 201, p2.text
     r2 = p2.json()
     assert r2["rapid_amortization"] is True
+    assert r2["collected_cash_cents"] == 0
+    assert r2["cash_sources"] == []
     assert any("Telemetry draw gate HOLD" in reason for reason in r2["trigger_reasons"])
     assert r2["waterfall"]["equity_distribution_paid_cents"] == 0
-    assert r2["waterfall"]["mezzanine_principal_paid_cents"] == 0
-    # Super-Senior receives > $2.3M accelerated turbo paydown (far above $500k scheduled)
-    assert r2["waterfall"]["super_senior_principal_paid_cents"] > 2_000_000_00
+    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 0
     assert r2["prev_sha256"] == r1["remittance_sha256"]
 
     # Independent multi-period hash-chain verification endpoint
@@ -115,11 +151,13 @@ def test_monthly_abs_trustee_normal_then_turbo_sweep_and_chain_replay(
     v = verified.json()
     assert v["verified"] is True
     assert v["periods_verified"] == 2
+    assert v["cash_source_manifests_bound"] == 2
     assert v["final_balances"] == r2["closing_balances"]
 
     # Tamper detection: changing 1 cent in Period 1 breaks Period 2 hash chain / digest
     chain = client.get(remit_url).json()
     tampered = deepcopy(chain)
-    tampered[0]["collected_cash_cents"] += 1
+    tampered[0].pop("cash_sources")
+    tampered[0].pop("cash_source_binding_version")
     with pytest.raises(ValueError, match="digest"):
         verify_remittance_chain(pool, tampered)

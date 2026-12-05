@@ -1,19 +1,295 @@
 """Verify a downloaded facility record with python -m packages.reviewer.verify FILE."""
 
 import hashlib
+import argparse
 import json
-import sys
+import re
+from datetime import date, datetime, timezone
 from uuid import uuid5, NAMESPACE_URL
 from pathlib import Path
 from apps.api.draws import canonical
-from apps.api.reconciliation import parse_statement, reconcile, statement_postings
+from apps.api.reconciliation import (
+    ConversionManifest,
+    bind_conversion_manifest,
+    parse_statement,
+    reconcile,
+    statement_postings,
+)
 from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
+from packages.servicing.convert_feed import file_sha256, verify_source_rows
+from packages.oracle.recovery import has_permissioned_review_provenance
+
+SOURCE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def statement_provenance_binding(statement):
+    manifest = statement.get("conversion_manifest") or {}
+    binding = {
+        "reference": statement["reference"],
+        "status": statement.get("conversion_manifest_status", "NOT_PROVIDED"),
+        "evidence_classification": manifest.get("evidence_classification"),
+        "facility_reference": manifest.get("facility_reference"),
+        "source_system": manifest.get("source_system"),
+        "source_snapshot_sha256": manifest.get("source_snapshot_sha256"),
+        "included_source_statuses": manifest.get("included_source_statuses", []),
+        "reported_unverified_receipt_claims": sum(
+            item.get("receipt_status") == "REPORTED_UNVERIFIED"
+            for item in [
+                *manifest.get("included_records", []),
+                *manifest.get("excluded_records", []),
+            ]
+        ),
+        "scope": (
+            "CSV_AND_SOURCE_MANIFEST_BINDING_RECOMPUTED; SOURCE_AUTHENTICITY_AND_CASH_UNVERIFIED"
+            if manifest
+            else "CSV_DIGEST_AND_LEDGER_REPLAYED; SOURCE_AUTHENTICITY_AND_CASH_UNVERIFIED"
+        ),
+    }
+    if manifest.get("authorization_reference") or manifest.get("authorization_sha256"):
+        binding.update(
+            authorization_reference=manifest.get("authorization_reference"),
+            authorization_artifact_sha256=manifest.get("authorization_sha256"),
+            authorization_artifact_scope=(
+                "DECLARED_DIGEST_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
+            ),
+        )
+    return binding
+
+
+def statement_postings_without_receipt_reviews(events, start, end, through):
+    """Replay the posting snapshot before separate receipt reviews were appended."""
+    postings = statement_postings(events, start, end, through)
+    return {
+        reference: {
+            key: value for key, value in event.items() if key != "receipt_review"
+        }
+        for reference, event in postings.items()
+    }
+
+
+def check_authorization_artifacts(statements, supplied_authorizations=None):
+    supplied = supplied_authorizations or {}
+    known_digests = {
+        manifest.get("authorization_sha256")
+        for statement in statements
+        if (manifest := statement.get("conversion_manifest"))
+        and manifest.get("authorization_sha256")
+    }
+    require(
+        set(supplied) <= known_digests,
+        "A supplied authorization artifact is not referenced by this facility file",
+    )
+    checks = []
+    for statement in statements:
+        manifest = statement.get("conversion_manifest") or {}
+        digest = manifest.get("authorization_sha256")
+        if not digest:
+            continue
+        status = "AUTHORIZATION_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            require(
+                file_sha256(supplied[digest]) == digest,
+                "Authorization artifact digest differs",
+            )
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "reference": statement["reference"],
+                "authorization_reference": manifest.get("authorization_reference"),
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED",
+            }
+        )
+    return checks
+
+
+def check_servicing_receipt_artifacts(
+    statements, supplied_receipts=None, repayment_events=None
+):
+    supplied = supplied_receipts or {}
+    referenced = []
+    for statement in statements:
+        manifest = statement.get("conversion_manifest") or {}
+        for row_disposition in ("included", "excluded"):
+            for record in manifest.get(f"{row_disposition}_records", []):
+                if not isinstance(record, dict):
+                    continue
+                evidence = record.get("receipt_evidence")
+                if (
+                    record.get("receipt_status") != "REPORTED_UNVERIFIED"
+                    or record.get("action") != "repay"
+                    or not isinstance(evidence, dict)
+                ):
+                    continue
+                digest = evidence.get("artifact_sha256")
+                if isinstance(digest, str) and SOURCE_SHA256.fullmatch(digest):
+                    referenced.append(
+                        (statement, record, evidence, digest, row_disposition)
+                    )
+    for event in repayment_events or []:
+        if event.get("action") != "repay":
+            continue
+        receipt_review = event.get("receipt_review") or {}
+        if not isinstance(receipt_review, dict):
+            continue
+        if receipt_review.get("status") != "REVIEWER_ATTESTATION_RECORDED":
+            continue
+        digest = receipt_review.get("evidence_sha256")
+        if isinstance(digest, str) and SOURCE_SHA256.fullmatch(digest):
+            referenced.append(
+                (
+                    None,
+                    event,
+                    {
+                        "evidence_reference": receipt_review.get(
+                            "receipt_reference"
+                        ),
+                        "artifact_sha256": digest,
+                    },
+                    digest,
+                    "servicing_event",
+                )
+            )
+    known_digests = {digest for _, _, _, digest, _ in referenced}
+    require(
+        set(supplied) <= known_digests,
+        "A supplied servicing receipt artifact is not referenced by this facility file",
+    )
+    checks = []
+    for statement, record, evidence, digest, row_disposition in referenced:
+        status = "RECEIPT_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            require(
+                file_sha256(supplied[digest]) == digest,
+                "Servicing receipt artifact digest differs",
+            )
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "statement_reference": (
+                    statement.get("reference") if statement is not None else None
+                ),
+                "transaction_reference": record.get(
+                    "transaction_reference", record.get("reference")
+                ),
+                "evidence_reference": evidence.get("evidence_reference"),
+                "source_status": record.get("source_status"),
+                "row_disposition": row_disposition,
+                "evidence_classification": (
+                    (statement.get("conversion_manifest") or {}).get(
+                        "evidence_classification"
+                    )
+                    if statement is not None
+                    else None
+                ),
+                "claim_status": (
+                    (record.get("receipt_review") or {}).get("status")
+                    if row_disposition == "servicing_event"
+                    else record.get("receipt_status")
+                ),
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED",
+            }
+        )
+    return checks
+
+
+def referenced_servicing_receipt_artifact_digests(statements, repayment_events=None):
+    digests = set()
+    for statement in statements:
+        manifest = statement.get("conversion_manifest") or {}
+        for row_disposition in ("included", "excluded"):
+            for record in manifest.get(f"{row_disposition}_records", []):
+                if not isinstance(record, dict):
+                    continue
+                evidence = record.get("receipt_evidence")
+                digest = evidence.get("artifact_sha256") if isinstance(evidence, dict) else None
+                if (
+                    record.get("receipt_status") == "REPORTED_UNVERIFIED"
+                    and record.get("action") == "repay"
+                    and isinstance(digest, str)
+                    and SOURCE_SHA256.fullmatch(digest)
+                ):
+                    digests.add(digest)
+    for event in repayment_events or []:
+        if event.get("action") != "repay":
+            continue
+        receipt_review = event.get("receipt_review") or {}
+        digest = (
+            receipt_review.get("evidence_sha256")
+            if isinstance(receipt_review, dict)
+            else None
+        )
+        if (
+            isinstance(digest, str)
+            and SOURCE_SHA256.fullmatch(digest)
+            and receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+        ):
+            digests.add(digest)
+    return digests
+
+
+def referenced_recovery_receipt_artifact_digests(recovery):
+    digests = set()
+    for case in recovery:
+        for event in case.get("history", []):
+            review = event.get("receipt_review") or {}
+            digest = review.get("evidence_sha256") if isinstance(review, dict) else None
+            if (
+                event.get("action") == "recovery proceeds receipt reviewed"
+                and isinstance(digest, str)
+                and SOURCE_SHA256.fullmatch(digest)
+                and review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+            ):
+                digests.add(digest)
+    return digests
+
+
+def check_recovery_receipt_artifacts(recovery, supplied_receipts=None):
+    supplied = supplied_receipts or {}
+    referenced = []
+    for case in recovery:
+        for event in case.get("history", []):
+            review = event.get("receipt_review") or {}
+            digest = review.get("evidence_sha256") if isinstance(review, dict) else None
+            if (
+                isinstance(review, dict)
+                and event.get("action") == "recovery proceeds receipt reviewed"
+                and review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+                and isinstance(digest, str)
+                and SOURCE_SHA256.fullmatch(digest)
+            ):
+                referenced.append((case, review, digest))
+    known_digests = {digest for _, _, digest in referenced}
+    require(
+        set(supplied) <= known_digests,
+        "A supplied recovery receipt artifact is not referenced by this facility file",
+    )
+    checks = []
+    for case, review, digest in referenced:
+        status = "RECOVERY_RECEIPT_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            require(
+                file_sha256(supplied[digest]) == digest,
+                "Recovery receipt artifact digest differs",
+            )
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append({
+            "case_id": case.get("case_id"),
+            "receipt_reference": review.get("receipt_reference"),
+            "evidence_sha256": digest,
+            "status": status,
+            "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED",
+        })
+    return checks
 
 
 def replay_ledger(record, reviews):
@@ -206,11 +482,196 @@ def replay_ledger(record, reviews):
     require(record["balances"] == totals(), "Facility balance differs")
 
 
+def verify_independent_replays(draw, workspace_id=None):
+    """Recompute each saved second-officer comparison from the frozen packet."""
+    seen = set()
+    rack_inputs = {line["rack"]: line for line in draw["racks"]}
+    evidence_by_rack = {}
+
+    def timestamp(value):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+
+    for evidence in draw["evidence"]:
+        evidence_by_rack.setdefault(evidence.get("rack"), set()).add(evidence["id"])
+    for entry in draw.get("independent_replays", []):
+        data = entry.get("data") or {}
+        reviewer = data.get("reviewer")
+        require(
+            entry.get("id") and reviewer and reviewer != draw.get("prepared_by")
+            and reviewer not in seen and data.get("review_id") == draw["id"]
+            and entry.get("row_review_id", data.get("review_id"))
+            == data.get("review_id")
+            and entry.get("row_reviewer", reviewer) == reviewer
+            and data.get("original_packet_sha256") == draw["packet_sha256"],
+            "Independent replay identity or packet link differs",
+        )
+        audit = entry.get("access_audit")
+        if audit is not None:
+            link = audit.get("resource_link") or {}
+            attempt = audit.get("attempt") or {}
+            require(
+                link.get("request_id")
+                and link.get("request_id") == attempt.get("request_id")
+                and link.get("principal") == reviewer
+                and link.get("workspace_id")
+                and (workspace_id is None or link.get("workspace_id") == workspace_id)
+                and link.get("action") == "record_independent_draw_review"
+                and link.get("resource_type") == "draw_replay_review"
+                and link.get("resource_id") == entry["id"]
+                and attempt.get("principal") == reviewer
+                and attempt.get("workspace_id") == link.get("workspace_id")
+                and attempt.get("method") == "POST"
+                and attempt.get("resource")
+                == "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review"
+                and attempt.get("decision") == "ALLOW"
+                and attempt.get("policy_version") == "workspace-access/1"
+                and timestamp(link["occurred_at"]) >= timestamp(attempt["occurred_at"]),
+                "Independent replay access audit attribution differs",
+            )
+            if outcome := audit.get("outcome"):
+                require(
+                    outcome.get("request_id") == link.get("request_id")
+                    and outcome.get("principal") == reviewer
+                    and outcome.get("workspace_id") == link.get("workspace_id")
+                    and outcome.get("method") == "POST"
+                    and outcome.get("resource")
+                    == "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review"
+                    and outcome.get("decision") == "ALLOW"
+                    and outcome.get("policy_version") == "workspace-access/1"
+                    and outcome.get("response_status") == 201
+                    and timestamp(outcome["occurred_at"])
+                    >= timestamp(link["occurred_at"]),
+                    "Independent replay access outcome differs",
+                )
+        seen.add(reviewer)
+        submitted = data.get("racks", [])
+        require(
+            len(submitted) == len(rack_inputs)
+            and {line.get("rack") for line in submitted} == set(rack_inputs),
+            "Independent replay rack coverage differs",
+        )
+        differences = []
+        for actual in submitted:
+            rack = actual["rack"]
+            original = rack_inputs[rack]
+            require(actual.get("call") in {"FUND", "HOLD"},
+                    "Independent replay contains an invalid rack call")
+            cited_ids = actual.get("cited_evidence_ids", [])
+            require(
+                isinstance(cited_ids, list)
+                and all(isinstance(item, str) for item in cited_ids)
+                and len(cited_ids) == len(set(cited_ids)),
+                "Independent replay citations must be unique source IDs",
+            )
+            citations = set(cited_ids)
+            valid_citations = evidence_by_rack.get(rack, set())
+            require(
+                citations.issubset(valid_citations)
+                and (not valid_citations or citations),
+                "Independent replay evidence citations differ",
+            )
+            if actual.get("call") != original["call"]:
+                differences.append((rack, "call"))
+            expected_actions = sorted(
+                check["name"] for check in original["checks"] if not check["passed"]
+            )
+            if sorted(actual.get("required_actions", [])) != expected_actions:
+                differences.append((rack, "required_actions"))
+        original_fund = sum(
+            line["requested_cents"]
+            for line in rack_inputs.values()
+            if line["call"] == "FUND"
+        )
+        expected_total = sum(line["requested_cents"] for line in rack_inputs.values())
+        original_hold = expected_total - original_fund
+        replay_fund = sum(
+            rack_inputs[line["rack"]]["requested_cents"]
+            for line in submitted
+            if line.get("call") == "FUND"
+        )
+        replay_hold = expected_total - replay_fund
+        require(
+            data.get("fund_cents") == replay_fund
+            and data.get("hold_cents") == replay_hold,
+            "Independent replay exposure does not match its rack calls",
+        )
+        if replay_fund != original_fund:
+            differences.append((None, "fund_cents"))
+        if replay_hold != original_hold:
+            differences.append((None, "hold_cents"))
+        stored_differences = {
+            (item.get("rack"), item.get("field"))
+            for item in data.get("differences", [])
+        }
+        require(
+            len(stored_differences) == len(data.get("differences", []))
+            and stored_differences == set(differences)
+            and data.get("matches_original") == (not differences),
+            "Independent replay comparison outcome differs",
+        )
+        submitted_at = timestamp(data["submitted_at"])
+        recorded_at = timestamp(entry["created_at"])
+        require(recorded_at >= submitted_at, "Independent replay record predates submission")
+        require(
+            data.get("deadline_at") == draw.get("deadline_at")
+            and data.get("deadline_source_status")
+            == ("operator_supplied_unverified" if draw.get("deadline_at") else "not_supplied"),
+            "Independent replay deadline metadata differs",
+        )
+        if draw.get("deadline_at"):
+            require(
+                data.get("completed_before_deadline")
+                == (submitted_at <= timestamp(draw["deadline_at"])),
+                "Independent replay deadline result differs",
+            )
+        else:
+            require(data.get("completed_before_deadline") is None,
+                    "Unexpected independent replay deadline result")
+        session = entry.get("session")
+        if data.get("session_id"):
+            started_at = timestamp(data["session_started_at"])
+            require(
+                session and session.get("id") == data["session_id"]
+                and entry.get("row_session_id", data["session_id"])
+                == data["session_id"]
+                and session.get("row_review_id", session["data"].get("review_id"))
+                == draw["id"]
+                and session.get("row_reviewer", session["data"].get("reviewer"))
+                == reviewer
+                and session.get("data", {}).get("review_id") == draw["id"]
+                and session.get("data", {}).get("reviewer") == reviewer
+                and timestamp(session["started_at"]) == started_at
+                and timestamp(session["created_at"]) == started_at
+                and timestamp(session["data"]["started_at"]) == started_at
+                and session["data"].get("deadline_at") == draw.get("deadline_at")
+                and session["data"].get("timing_source")
+                == "server_timestamp_on_first_session_request"
+                and data.get("elapsed_seconds")
+                == round(max(0.0, (submitted_at - started_at).total_seconds()), 3),
+                "Independent replay session differs",
+            )
+        else:
+            require(
+                session is None and entry.get("row_session_id") is None
+                and data.get("session_started_at") is None
+                and data.get("elapsed_seconds") is None,
+                "Unexpected independent replay session data",
+            )
+
+
 def verify(
     file,
     trusted_pubkeys=None,
+    trust_bundle=None,
     require_quorum=False,
     required_roles=None,
+    servicing_source_snapshots=None,
+    authorization_artifacts=None,
+    servicing_receipt_artifacts=None,
+    require_servicing_receipt_artifacts=True,
+    recovery_receipt_artifacts=None,
+    require_recovery_receipt_artifacts=True,
 ):
     r = file["record"]
     require(
@@ -260,6 +721,10 @@ def verify(
         )
         result = evaluate(req, d["evidence"], policy=d["policy"])
         core = {k: v for k, v in result.items() if k != "evidence"}
+        # Replay timing metadata is part of the persisted packet when present.
+        # Preserve compatibility with older packets that predate this field.
+        if "deadline_at" in d:
+            core["deadline_at"] = d["deadline_at"]
         if follow := d.get("follow_up"):
             parent = follow["parent_review_id"]
             plan = plans.get(parent)
@@ -301,18 +766,183 @@ def verify(
             ),
             "Rack decision differs",
         )
+        verify_independent_replays(d, r.get("workspace_id"))
     replay_ledger(r, reviews)
     receipts = {e["reference"]: e for e in r["servicing"]}
     linked = set()
+    source_snapshot_checks = []
+    supplied_snapshots = servicing_source_snapshots or {}
+    supplied_authorizations = authorization_artifacts or {}
+    reported_unverified_receipt_claims = [
+        record
+        for statement in r["statements"]
+        for disposition in ("included", "excluded")
+        for record in (
+            (statement.get("conversion_manifest") or {}).get(
+                f"{disposition}_records", []
+            )
+        )
+        if isinstance(record, dict)
+        and record.get("receipt_status") == "REPORTED_UNVERIFIED"
+        and record.get("action") == "repay"
+    ]
+    authorization_artifact_checks = check_authorization_artifacts(
+        r["statements"], supplied_authorizations
+    )
+    reviewed_repayment_receipts = [
+        event
+        for event in r["servicing"]
+        if (event.get("receipt_review") or {}).get("status")
+        == "REVIEWER_ATTESTATION_RECORDED"
+    ]
+    servicing_receipt_artifact_checks = check_servicing_receipt_artifacts(
+        r["statements"], servicing_receipt_artifacts, r["servicing"]
+    )
+    recovery_receipt_artifact_checks = check_recovery_receipt_artifacts(
+        r.get("recovery", []), recovery_receipt_artifacts
+    )
+    reviewed_recovery_receipt_count = sum(
+        1
+        for case in r.get("recovery", [])
+        for event in case.get("history", [])
+        if event.get("action") == "recovery proceeds receipt reviewed"
+        and isinstance(event.get("receipt_review"), dict)
+        and event["receipt_review"].get("status")
+        == "REVIEWER_ATTESTATION_RECORDED"
+    )
+    recovery_receipt_artifacts_matched = (
+        len(recovery_receipt_artifact_checks) == reviewed_recovery_receipt_count
+        and all(
+            check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for check in recovery_receipt_artifact_checks
+        )
+    )
+    if require_recovery_receipt_artifacts and not recovery_receipt_artifacts_matched:
+        raise ValueError(
+            "Required recovery receipt artifacts must all be supplied and digest-matched"
+        )
+    servicing_receipt_artifacts_matched = (
+        len(servicing_receipt_artifact_checks)
+        == len(reported_unverified_receipt_claims) + len(reviewed_repayment_receipts)
+        and all(
+            check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for check in servicing_receipt_artifact_checks
+        )
+    )
+    if (
+        require_servicing_receipt_artifacts
+        and not servicing_receipt_artifacts_matched
+    ):
+        raise ValueError(
+            "Required servicing receipt artifacts must all be supplied and digest-matched"
+        )
+    known_snapshot_digests = {
+        (statement.get("conversion_manifest") or {}).get("source_snapshot_sha256")
+        for statement in r["statements"]
+        if statement.get("conversion_manifest")
+    }
+    require(
+        set(supplied_snapshots) <= known_snapshot_digests,
+        "A supplied servicing source snapshot is not referenced by this facility file",
+    )
     for s in r["statements"]:
         require(
             hashlib.sha256(s["csv_text"].encode()).hexdigest() == s["source_sha256"],
             "Statement source changed",
         )
-        postings = statement_postings(
+        external = parse_statement(s["csv_text"])
+        manifest_data = s.get("conversion_manifest")
+        if manifest_data is None:
+            require(
+                s.get("conversion_manifest_status") in (None, "NOT_PROVIDED")
+                and s.get("source_status") != "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
+                "Statement manifest status does not match its evidence",
+            )
+            source_snapshot_checks.append({
+                "reference": s["reference"],
+                "status": "NO_CONVERSION_MANIFEST",
+                "scope": "CSV_AND_LEDGER_REPLAYED; SOURCE_SNAPSHOT_NOT_AVAILABLE",
+            })
+        else:
+            try:
+                manifest = ConversionManifest.model_validate(manifest_data)
+                bound_manifest = bind_conversion_manifest(
+                    manifest,
+                    facility_reference=r["facility"]["id"],
+                    statement_reference=s["reference"],
+                    period_start=date.fromisoformat(s["period_start"]),
+                    period_end=date.fromisoformat(s["period_end"]),
+                    csv_text=s["csv_text"],
+                    external=external,
+                )
+            except ValueError as exc:
+                raise ValueError("Statement conversion manifest is invalid") from exc
+            require(
+                bound_manifest == manifest_data
+                and s.get("conversion_manifest_status")
+                == "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
+                and s.get("source_status")
+                == "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
+                "Statement conversion manifest binding differs",
+            )
+            snapshot_digest = manifest_data["source_snapshot_sha256"]
+            if snapshot_digest in supplied_snapshots:
+                snapshot_path = supplied_snapshots[snapshot_digest]
+                require(
+                    file_sha256(snapshot_path) == snapshot_digest,
+                    "Servicing source snapshot digest differs",
+                )
+                excluded_records = manifest_data.get("excluded_records", [])
+                excluded_row_fields = {
+                    "source_record_reference", "source_record_sha256", "transaction_reference",
+                    "rack_reference", "action", "amount_cents", "currency", "effective_at",
+                    "received_at", "source_status",
+                }
+                complete_excluded_mapping = all(
+                    excluded_row_fields <= record.keys()
+                    and all(record.get(field) is not None for field in excluded_row_fields)
+                    for record in excluded_records
+                )
+                source_records = [
+                    *manifest_data["included_records"],
+                    *(excluded_records if complete_excluded_mapping else []),
+                ]
+                snapshot_row_count = verify_source_rows(
+                    snapshot_path,
+                    source_records,
+                    require_exact=complete_excluded_mapping,
+                )
+                source_snapshot_checks.append({
+                    "reference": s["reference"],
+                    "status": (
+                        "SNAPSHOT_AND_ALL_ROWS_MATCHED"
+                        if complete_excluded_mapping
+                        else "SNAPSHOT_AND_INCLUDED_ROWS_MATCHED"
+                    ),
+                    "scope": (
+                        "SOURCE_AUTHORITY_NOT_VERIFIED"
+                        if complete_excluded_mapping
+                        else "EXCLUDED_ROWS_SOURCE_LINKAGE_AND_SOURCE_AUTHORITY_NOT_VERIFIED"
+                    ),
+                    "row_counts": {
+                        "snapshot_rows": snapshot_row_count,
+                        "included_rows_bound": len(manifest_data["included_records"]),
+                        "excluded_rows_bound": (
+                            len(excluded_records) if complete_excluded_mapping else None
+                        ),
+                        "all_snapshot_rows_bound": complete_excluded_mapping,
+                    },
+                })
+            else:
+                source_snapshot_checks.append({
+                    "reference": s["reference"],
+                    "status": "SOURCE_SNAPSHOT_NOT_SUPPLIED",
+                    "scope": "DECLARED_SNAPSHOT_DIGEST_ONLY",
+                })
+        postings = statement_postings_without_receipt_reviews(
             r["servicing"], s["period_start"], s["period_end"], s["through_sequence"]
         )
-        lines = reconcile(parse_statement(s["csv_text"]), postings)
+        lines = reconcile(external, postings)
         require(
             lines
             == [
@@ -351,7 +981,7 @@ def verify(
                         disposition["confirmation_text"].encode()
                     ).hexdigest(),
                 )
-                before = statement_postings(
+                before = statement_postings_without_receipt_reviews(
                     r["servicing"],
                     s["period_start"],
                     s["period_end"],
@@ -388,9 +1018,22 @@ def verify(
                     ),
                     "Recovery link differs",
                 )
+    recovery_receipt_reviews = []
+    seen_recovery_receipt_references = set()
     for case in r["recovery"]:
         disposition = case.get("disposition")
+        receipt_events = [
+            event
+            for event in case.get("history", [])
+            if event.get("action") == "recovery proceeds receipt reviewed"
+        ]
         if not disposition:
+            require(not receipt_events, "Receipt review exists without a recovery disposition")
+            recovery_receipt_reviews.append({
+                "case_id": case["case_id"],
+                "status": "NO_DISPOSITION",
+                "scope": "NO_RECOVERY_PROCEEDS_RECORDED",
+            })
             continue
         command = disposition["command"]
         require(
@@ -409,6 +1052,148 @@ def verify(
             ),
             "Recovery disposition differs",
         )
+        require(len(receipt_events) <= 1, "Multiple receipt reviews exist for one disposition")
+        if not receipt_events:
+            recovery_receipt_reviews.append({
+                "case_id": case["case_id"],
+                "status": (
+                    "SYNTHETIC_SCENARIO"
+                    if disposition.get("synthetic") is True
+                    else "REPORTED_UNVERIFIED"
+                ),
+                "receipt_reference": None,
+                "scope": "NO_INDEPENDENT_RECEIPT_REVIEW",
+            })
+            continue
+        event = receipt_events[0]
+        review = event.get("receipt_review") or {}
+        try:
+            if not all(
+                isinstance(review.get(field), str)
+                for field in ("settled_at", "verified_at")
+            ) or not isinstance(event.get("recorded_at"), str):
+                raise ValueError("timestamps must be strings")
+            settled_at = datetime.fromisoformat(review["settled_at"].replace("Z", "+00:00"))
+            verified_at = datetime.fromisoformat(review["verified_at"].replace("Z", "+00:00"))
+            event_at = datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00"))
+            if settled_at.tzinfo is None or verified_at.tzinfo is None:
+                raise ValueError("settlement and reviewer timestamps must include a timezone")
+            settled_at = settled_at.astimezone(timezone.utc)
+            verified_at = verified_at.astimezone(timezone.utc)
+            # SQLite may serialize the database event timestamp without an
+            # offset; the service stores it in UTC, so normalize before compare.
+            event_at = (
+                event_at.replace(tzinfo=timezone.utc)
+                if event_at.tzinfo is None
+                else event_at.astimezone(timezone.utc)
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Recovery receipt review timestamps are invalid") from exc
+        require(
+            disposition.get("synthetic") is False
+            and review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+            and type(review.get("amount_cents")) is int
+            and review.get("amount_cents") == command["proceeds_cents"]
+            and isinstance(review.get("receipt_reference"), str)
+            and review["receipt_reference"].strip()
+            and isinstance(review.get("source_identity"), str)
+            and review["source_identity"].strip()
+            and isinstance(review.get("source_authority"), str)
+            and review["source_authority"].strip()
+            and isinstance(review.get("evidence_sha256"), str)
+            and SOURCE_SHA256.fullmatch(review["evidence_sha256"])
+            and review.get("recorded_by") == disposition.get("officer")
+            and isinstance(review.get("verified_by"), str)
+            and review["verified_by"].strip()
+            and review.get("verified_by") != disposition.get("officer")
+            and review.get("disposition_reference") == disposition["reference"]
+            and review.get("disposition_source_sha256") == disposition["source_sha256"]
+            and settled_at <= verified_at <= event_at,
+            "Recovery receipt review differs from its disposition or authority fields",
+        )
+        access_request_id = review.get("access_request_id")
+        access_audit_status = (
+            "LEGACY_OR_UNATTRIBUTED"
+            if "access_request_id" not in review
+            else "NO_PRODUCTION_REQUEST_ID"
+            if access_request_id is None
+            else "LINKED_TO_PRODUCTION_ACCESS_JOURNAL"
+        )
+        if access_request_id is not None:
+            def audit_timestamp(value):
+                if not isinstance(value, str):
+                    raise ValueError("Recovery access audit timestamp is invalid")
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                return (
+                    parsed.replace(tzinfo=timezone.utc)
+                    if parsed.tzinfo is None
+                    else parsed.astimezone(timezone.utc)
+                )
+
+            audit = review.get("access_audit") or {}
+            link = audit.get("resource_link") or {}
+            attempt = audit.get("attempt") or {}
+            require(
+                isinstance(access_request_id, str)
+                and access_request_id
+                and link.get("request_id") == access_request_id
+                and link.get("workspace_id")
+                and (
+                    r.get("workspace_id") is None
+                    or link.get("workspace_id") == r.get("workspace_id")
+                )
+                and link.get("principal") == review.get("verified_by")
+                and link.get("action") == "verify_proceeds_receipt"
+                and link.get("resource_type") == "recovery_case"
+                and link.get("resource_id") == case["case_id"]
+                and attempt.get("request_id") == access_request_id
+                and attempt.get("principal") == review.get("verified_by")
+                and attempt.get("workspace_id") == link.get("workspace_id")
+                and attempt.get("method") == "POST"
+                and attempt.get("resource")
+                == "/api/v1/recovery/{key}/verify-proceeds-receipt"
+                and attempt.get("decision") == "ALLOW"
+                and attempt.get("policy_version") == "workspace-access/1"
+                and audit_timestamp(link["occurred_at"])
+                >= audit_timestamp(attempt["occurred_at"]),
+                "Recovery receipt access audit attribution differs",
+            )
+            if outcome := audit.get("outcome"):
+                require(
+                    outcome.get("request_id") == access_request_id
+                    and outcome.get("principal") == review.get("verified_by")
+                    and outcome.get("workspace_id") == link.get("workspace_id")
+                    and outcome.get("method") == "POST"
+                    and outcome.get("resource")
+                    == "/api/v1/recovery/{key}/verify-proceeds-receipt"
+                    and outcome.get("decision") == "ALLOW"
+                    and outcome.get("response_status") == 201
+                    and outcome.get("policy_version") == "workspace-access/1"
+                    and audit_timestamp(outcome["occurred_at"])
+                    >= audit_timestamp(link["occurred_at"]),
+                    "Recovery receipt access outcome differs",
+                )
+        require(
+            review["receipt_reference"] not in seen_recovery_receipt_references,
+            "Recovery receipt reference was reused",
+        )
+        seen_recovery_receipt_references.add(review["receipt_reference"])
+        recovery_receipt_reviews.append({
+            "case_id": case["case_id"],
+            "status": "REVIEWER_ATTESTATION_RECORDED",
+            "receipt_status": review["status"],
+            "receipt_reference": review["receipt_reference"],
+            "amount_cents": review["amount_cents"],
+            "source_identity": review["source_identity"],
+            "source_authority": review["source_authority"],
+            "evidence_sha256": review["evidence_sha256"],
+            "settled_at": review["settled_at"],
+            "recorded_by": review["recorded_by"],
+            "verified_by": review["verified_by"],
+            "verified_at": review["verified_at"],
+            "access_audit_status": access_audit_status,
+            "scope": "REVIEWER_ATTESTED; APPLICATION_AUDIT_TRACE_NOT_REVIEWER_SIGNATURE; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL",
+        })
     require(
         linked == {e["reference"] for e in r["servicing"] if e.get("correction")},
         "Unlinked repayment correction",
@@ -444,6 +1229,33 @@ def verify(
             and all(rm[k] == replayed[k] for k in replayed),
             "Collateral re-mark differs",
         )
+        receipt_review = rm.get("receipt_review")
+        if receipt_review is not None:
+            oracle_print = rm.get("oracle_print")
+            require(
+                receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+                and receipt_review.get("remark_reference") == rm.get("reference")
+                and receipt_review.get("remark_sha256") == rm.get("remark_sha256")
+                and receipt_review.get("amount_cents") == rvi.get("rvi_payout_cents")
+                and receipt_review.get("recorded_by") == rm.get("recorded_by")
+                and receipt_review.get("verified_by")
+                and receipt_review.get("verified_by") != rm.get("recorded_by")
+                and receipt_review.get("receipt_reference")
+                and receipt_review.get("source_identity")
+                and receipt_review.get("source_authority")
+                and SOURCE_SHA256.fullmatch(receipt_review.get("evidence_sha256", "")),
+                "RVI receipt review does not match its immutable collateral re-mark",
+            )
+            require(
+                isinstance(oracle_print, dict)
+                and oracle_print.get("family") == "resale_ltv"
+                and oracle_print.get("sku") == rm.get("sku")
+                and oracle_print.get("day") == rm.get("oracle_day")
+                and oracle_print.get("value") == rm.get("oracle_value_usd")
+                and oracle_print.get("manifest") == rm.get("oracle_manifest")
+                and has_permissioned_review_provenance(oracle_print),
+                "RVI receipt review is not linked to a permissioned, independently reviewed oracle print",
+            )
     for gate in r.get("draw_gates", []):
         replayed = evaluate_draw_gate(gate.get("critical_path"), gate["monitoring"])
         core = dict(
@@ -467,18 +1279,24 @@ def verify(
 
         if file.get("attestation") is not None:
             attestation_info = verify_attestation(
-                file["sha256"], file["attestation"], trusted_pubkeys=trusted_pubkeys
+                file["sha256"],
+                file["attestation"],
+                trusted_pubkeys=trusted_pubkeys,
+                trust_bundle=trust_bundle,
             )
         if raw_attestations is not None:
             verified_attestations = [
                 verify_attestation(
-                    file["sha256"], att, trusted_pubkeys=trusted_pubkeys
+                    file["sha256"],
+                    att,
+                    trusted_pubkeys=trusted_pubkeys,
+                    trust_bundle=trust_bundle,
                 )
                 for att in raw_attestations
             ]
         elif attestation_info is not None:
             verified_attestations = [attestation_info]
-    elif trusted_pubkeys is not None:
+    elif trusted_pubkeys is not None or trust_bundle is not None:
         raise ValueError("Missing Ed25519 attestation")
 
     if require_quorum or file.get("quorum_status") == "ATTESTED_FINAL":
@@ -495,25 +1313,323 @@ def verify(
             required_roles=required_roles,
             min_signers=2,
             trusted_pubkeys=trusted_pubkeys,
+            trust_bundle=trust_bundle,
         )
 
-    return dict(
+    repayment_postings = [
+        event for event in r["servicing"] if event.get("action") == "repay"
+    ]
+    for event in repayment_postings:
+        receipt_review = event.get("receipt_review")
+        if receipt_review is None:
+            continue
+        source_event = {key: value for key, value in event.items() if key != "receipt_review"}
+        require(
+            receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+            and receipt_review.get("posting_reference") == event.get("reference")
+            and receipt_review.get("posting_sha256")
+            == hashlib.sha256(canonical(source_event)).hexdigest()
+            and receipt_review.get("amount_cents") == event.get("amount_cents")
+            and receipt_review.get("recorded_by") == event.get("officer")
+            and receipt_review.get("verified_by")
+            and receipt_review.get("verified_by") != event.get("officer")
+            and receipt_review.get("receipt_reference")
+            and receipt_review.get("source_identity")
+            and receipt_review.get("source_authority")
+            and SOURCE_SHA256.fullmatch(receipt_review.get("evidence_sha256", "")),
+            "Servicing receipt review does not match its immutable repayment posting",
+        )
+    repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
+    receipt_review_statuses = [
+        (event.get("receipt_review") or {}).get("status")
+        for event in repayment_postings
+        if event.get("receipt_review") is not None
+    ]
+    if not repayment_statuses:
+        cash_evidence_status = "NO_REPAYMENT_POSTINGS"
+    elif all(status == "POSTED_UNVERIFIED" for status in repayment_statuses):
+        cash_evidence_status = "ALL_REPAYMENT_POSTINGS_UNVERIFIED"
+    elif all(status is None for status in repayment_statuses):
+        cash_evidence_status = "REPAYMENT_RECEIPT_STATUS_UNKNOWN"
+    else:
+        cash_evidence_status = "MIXED_OR_REVIEW_REQUIRED"
+    has_verified_signature = bool(verified_attestations or attestation_info)
+    if not has_verified_signature:
+        signature_status = "NOT_PRESENT"
+    elif trusted_pubkeys is None:
+        signature_status = "CRYPTOGRAPHICALLY_VALID; KEY_TRUST_UNCHECKED"
+    else:
+        signature_status = "CRYPTOGRAPHICALLY_VALID; KEY_MATCHED_CALLER_TRUST_SET"
+    independent_replay_count = sum(
+        len(draw.get("independent_replays", [])) for draw in reviews.values()
+    )
+    replay_audit_trace_count = sum(
+        1
+        for draw in reviews.values()
+        for replay in draw.get("independent_replays", [])
+        if replay.get("access_audit") is not None
+    )
+    if independent_replay_count == 0:
+        replay_audit_coverage = "NO_INDEPENDENT_REPLAYS"
+    elif replay_audit_trace_count == independent_replay_count:
+        replay_audit_coverage = "ALL_LINKED_TO_APPLICATION_AUDIT"
+    elif replay_audit_trace_count == 0:
+        replay_audit_coverage = "NO_AUDIT_ATTRIBUTION"
+    else:
+        replay_audit_coverage = "PARTIAL_AUDIT_ATTRIBUTION"
+
+    draw_availability_claims = []
+    for draw in reviews.values():
+        evidence = draw.get("evidence", [])
+        synthetic_count = sum(item.get("synthetic", False) is True for item in evidence)
+        asserted_count = len(evidence) - synthetic_count
+        if not evidence:
+            status = "NO_SOURCE_EVIDENCE"
+        elif synthetic_count == len(evidence):
+            status = "SYNTHETIC_SCENARIO_ONLY"
+        elif synthetic_count:
+            status = "MIXED_SYNTHETIC_AND_OPERATOR_ASSERTED_UNVERIFIED"
+        else:
+            status = "OPERATOR_ASSERTED_UNVERIFIED"
+        draw_availability_claims.append({
+            "review_reference": draw["reference"],
+            "decision_date": draw["as_of"],
+            "status": status,
+            "synthetic_source_count": synthetic_count,
+            "operator_asserted_source_count": asserted_count,
+            "reported_available_on_dates": sorted({item["available_on"] for item in evidence}),
+            "scope": (
+                "POLICY_REPLAY_CHECKS_AVAILABLE_ON_NOT_AFTER_DECISION_DATE; "
+                "DOES_NOT_AUTHENTICATE_LENDER_RECEIPT_TIME"
+            ),
+        })
+
+    result = dict(
         facility=r["facility"]["name"],
+        workspace_id=r.get("workspace_id"),
+        record_integrity_status="DIGEST_AND_REPLAY_VERIFIED",
+        signature_status=signature_status,
+        signer_authority_status="NOT_ESTABLISHED_BY_SIGNATURE",
+        source_authenticity_status="NOT_VERIFIED_BY_THIS_TOOL",
         draws=len(reviews),
+        independent_replays=independent_replay_count,
+        independent_replay_matches=sum(
+            1
+            for draw in reviews.values()
+            for replay in draw.get("independent_replays", [])
+            if replay.get("data", {}).get("matches_original") is True
+        ),
+        independent_replays_with_audit_trace=replay_audit_trace_count,
+        independent_replay_audit_coverage=replay_audit_coverage,
+        independent_replay_audit_interpretation=(
+            "APPLICATION_AUDIT_RECORD; NOT A REVIEWER SIGNATURE"
+        ),
+        draw_evidence_availability_claims=draw_availability_claims,
         statements=len(r["statements"]),
+        statement_source_claims=[
+            {
+                "reference": statement["reference"],
+                "status": statement.get("source_status", "LEGACY_STATUS_UNKNOWN"),
+            }
+            for statement in r["statements"]
+        ],
+        statement_provenance_bindings=[
+            statement_provenance_binding(statement) for statement in r["statements"]
+        ],
+        statement_source_snapshot_checks=source_snapshot_checks,
+        statement_evidence_statuses=sorted(
+            {
+                line["disposition"].get(
+                    "evidence_status", "LEGACY_EVIDENCE_STATUS_UNKNOWN"
+                )
+                for statement in r["statements"]
+                for line in statement["lines"]
+                if line.get("disposition")
+            }
+        ),
+        repayment_cash_evidence_status=cash_evidence_status,
+        repayment_receipt_review_status=(
+            "NO_SEPARATE_RECEIPT_REVIEWS"
+            if not receipt_review_statuses
+            else "ALL_REPAYMENTS_REVIEWER_ATTESTED"
+            if len(receipt_review_statuses) == len(repayment_postings)
+            else "PARTIAL_REPAYMENT_REVIEW_COVERAGE"
+        ),
+        repayment_posting_count=len(repayment_postings),
+        repayment_posted_cents=sum(
+            event.get("amount_cents", 0) for event in repayment_postings
+        ),
+        repayment_postings=[
+            {
+                "reference": event.get("reference"),
+                "amount_cents": event.get("amount_cents"),
+                "receipt_status": event.get("receipt_status"),
+                "receipt_review_status": (
+                    event.get("receipt_review") or {}
+                ).get("status"),
+                "sequence": event.get("sequence"),
+            }
+            for event in repayment_postings
+        ],
+        reported_unverified_receipt_claim_count=len(
+            reported_unverified_receipt_claims
+        ),
+        reported_unverified_receipt_claim_cents=sum(
+            record.get("amount_cents", 0)
+            for record in reported_unverified_receipt_claims
+        ),
+        ledger_balance_interpretation=(
+            "INTERNAL_LEDGER_REPLAY; DOES NOT AUTHENTICATE CASH SETTLEMENT"
+        ),
         collateral_remarks=len(r.get("collateral_remarks", [])),
+        rvi_receipt_review_statuses=[
+            (remark.get("receipt_review") or {}).get("status")
+            for remark in r.get("collateral_remarks", [])
+            if remark.get("rvi_claim")
+        ],
+        recovery_proceeds_receipt_reviews=recovery_receipt_reviews,
         draw_gates=len(r.get("draw_gates", [])),
         attestation=attestation_info,
         attestations=verified_attestations,
         quorum_status=file.get("quorum_status"),
+        quorum_verification_status=(
+            "VERIFIED" if quorum_info and quorum_info.get("quorum_met") else "NOT_CHECKED"
+        ),
+        quorum_trust_status=(
+            "NOT_CHECKED"
+            if quorum_info is None
+            else "TRUST_BUNDLE_CHECKED"
+            if trust_bundle is not None
+            else "CALLER_TRUST_SET_CHECKED"
+            if trusted_pubkeys is not None
+            else "KEY_TRUST_UNCHECKED"
+        ),
         quorum=quorum_info,
         available_cents=r["balances"]["available_cents"] if r["balances"] else None,
+        servicing_receipt_artifact_bytes_status=(
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+            if (
+                (reported_unverified_receipt_claims or reviewed_repayment_receipts)
+                and servicing_receipt_artifacts_matched
+            )
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+            if reported_unverified_receipt_claims or reviewed_repayment_receipts
+            else "NO_RECEIPT_ARTIFACTS_REQUIRED"
+        ),
+        recovery_receipt_artifact_bytes_status=(
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+            if recovery_receipt_artifacts_matched
+            and reviewed_recovery_receipt_count > 0
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+            if recovery_receipt_artifact_checks
+            else "NO_RECOVERY_RECEIPT_ARTIFACTS_REQUIRED"
+        ),
     )
+    if authorization_artifact_checks:
+        result["statement_authorization_artifact_checks"] = authorization_artifact_checks
+    if servicing_receipt_artifact_checks:
+        result["statement_receipt_artifact_checks"] = servicing_receipt_artifact_checks
+    if recovery_receipt_artifact_checks:
+        result["recovery_receipt_artifact_checks"] = recovery_receipt_artifact_checks
+    return result
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file", type=Path)
+    parser.add_argument("--trust-bundle", type=Path)
+    parser.add_argument("--trust-bundle-sha256")
+    parser.add_argument(
+        "--servicing-source",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply an original servicing source CSV for offline digest and included-row verification; repeat as needed.",
+    )
+    parser.add_argument(
+        "--authorization-record",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply an authorization artifact for digest verification; this does not validate authority or scope.",
+    )
+    parser.add_argument(
+        "--receipt-record",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply reported repayment receipt bytes for digest comparison; this does not verify source or settlement.",
+    )
+    parser.add_argument(
+        "--recovery-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply separately held recovery proceeds receipt bytes for digest comparison; this does not verify source authority or cash settlement.",
+    )
+    parser.add_argument(
+        "--allow-missing-receipt-records",
+        action="store_true",
+        help="Inspection only: permit reported repayment receipt artifacts to be absent",
+    )
+    args = parser.parse_args(argv)
+    if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
+        parser.error("--trust-bundle and --trust-bundle-sha256 must be supplied together")
+    trust_bundle = None
+    trust_bundle_digest = None
+    if args.trust_bundle:
+        from packages.reviewer.signing_trust import load_pinned_bundle
+
+        trust_bundle, trust_bundle_digest = load_pinned_bundle(
+            args.trust_bundle, args.trust_bundle_sha256
+        )
+    snapshots = {}
+    for value in args.servicing_source:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--servicing-source must use SHA256=PATH")
+        if digest in snapshots:
+            parser.error("Each servicing source digest may be supplied only once")
+        snapshots[digest] = Path(path)
+    authorizations = {}
+    for value in args.authorization_record:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--authorization-record must use SHA256=PATH")
+        if digest in authorizations:
+            parser.error("Each authorization digest may be supplied only once")
+        authorizations[digest] = Path(path)
+    receipt_artifacts = {}
+    for value in args.receipt_record:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--receipt-record must use SHA256=PATH")
+        if digest in receipt_artifacts:
+            parser.error("Each receipt digest may be supplied only once")
+        receipt_artifacts[digest] = Path(path)
+    recovery_receipt_artifacts = {}
+    for value in args.recovery_receipt:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--recovery-receipt must use SHA256=PATH")
+        if digest in recovery_receipt_artifacts:
+            parser.error("Each recovery receipt digest may be supplied only once")
+        recovery_receipt_artifacts[digest] = Path(path)
+    result = verify(
+        json.loads(args.file.read_text(encoding="utf-8")),
+        trust_bundle=trust_bundle,
+        servicing_source_snapshots=snapshots,
+        authorization_artifacts=authorizations,
+        servicing_receipt_artifacts=receipt_artifacts,
+        require_servicing_receipt_artifacts=not args.allow_missing_receipt_records,
+        recovery_receipt_artifacts=recovery_receipt_artifacts,
+    )
+    if trust_bundle_digest:
+        result["trust_bundle_sha256"] = trust_bundle_digest
+        result["signer_trust_status"] = "PINNED_TRUST_BUNDLE_CHECKED"
+    print(json.dumps(result, indent=2))
+    return 0
 
 
 if __name__ == "__main__":
-    print(
-        json.dumps(
-            verify(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))), indent=2
-        )
-    )
+    raise SystemExit(main())

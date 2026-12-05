@@ -15,6 +15,7 @@ from .draws import canonical
 from .facility import identity, lock_deal
 from .radar import schedule, snapshot
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/radar/{deal_id}")
 BREAKEVEN_UTILIZATION_PCT = 69.79
@@ -95,6 +96,8 @@ async def create_gate(
     )
     if existing:
         if existing.data.get("gate_sha256") == digest:
+            link_request_resource(s, request, action="evaluate_draw_gate", resource_type="draw_gate_snapshot", resource_id=existing.id)
+            link_request_resource(s, request, action="evaluate_draw_gate", resource_type="deal", resource_id=deal_id)
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "Use a distinct reference for a new draw gate snapshot")
 
@@ -108,6 +111,8 @@ async def create_gate(
     row = DrawGateSnapshot(id=key, deal_id=deal_id, reference=body.reference, data=payload)
     s.add(row)
     await s.flush()
+    link_request_resource(s, request, action="evaluate_draw_gate", resource_type="draw_gate_snapshot", resource_id=row.id)
+    link_request_resource(s, request, action="evaluate_draw_gate", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, **payload}
 
 

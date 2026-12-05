@@ -1,0 +1,123 @@
+{
+  "draw_request": {
+    "as_of": "2026-11-20",
+    "policy": "rack-draw/2",
+    "racks": [
+      {
+        "order": "AST-17",
+        "rack": "A-01",
+        "requested_cents": 125000000
+      },
+      {
+        "order": "AST-17",
+        "rack": "A-02",
+        "requested_cents": 75000000
+      }
+    ],
+    "reference": "Aster / Draw 04"
+  },
+  "evidence_classification": "SYNTHETIC_SCENARIO",
+  "facility_reference": "cebf672a-d6ff-5252-a0f6-c1d457c7837f",
+  "format": "computecredit-blind-draw-challenge/1",
+  "scenario_label": "Synthetic Aster Draw 04 linked replay",
+  "sources": [
+    {
+      "available_on": "2026-11-01",
+      "excerpt": "A-02 is eligible at shipment, subject to ready-for-service by 2026-11-30.",
+      "fact_date": "2026-11-30",
+      "issued_on": "2026-11-01",
+      "issuer": "Customer and SPV",
+      "kind": "signed_order",
+      "milestone": "shipment",
+      "order": "AST-17",
+      "rack": "A-02",
+      "synthetic": true,
+      "text": "SIMULATED SOURCE \u2022 Executed order AST-17\nOrder AST-17\nA-02 is eligible at shipment, subject to ready-for-service by 2026-11-30.",
+      "title": "Executed order AST-17"
+    },
+    {
+      "available_on": "2026-11-01",
+      "excerpt": "A-01 is eligible at shipment, subject to ready-for-service by 2026-11-30.",
+      "fact_date": "2026-11-30",
+      "issued_on": "2026-11-01",
+      "issuer": "Customer and SPV",
+      "kind": "signed_order",
+      "milestone": "shipment",
+      "order": "AST-17",
+      "rack": "A-01",
+      "synthetic": true,
+      "text": "SIMULATED SOURCE \u2022 Executed order AST-17\nOrder AST-17\nA-01 is eligible at shipment, subject to ready-for-service by 2026-11-30.",
+      "title": "Executed order AST-17"
+    },
+    {
+      "available_on": "2026-11-18",
+      "excerpt": "A-02 shipped on 2026-11-18.",
+      "fact_date": "2026-11-18",
+      "issued_on": "2026-11-18",
+      "issuer": "OEM logistics",
+      "kind": "shipment",
+      "milestone": null,
+      "order": "AST-17",
+      "rack": "A-02",
+      "synthetic": true,
+      "text": "SIMULATED SOURCE \u2022 OEM dispatch receipt\nOrder AST-17\nA-02 shipped on 2026-11-18.",
+      "title": "OEM dispatch receipt"
+    },
+    {
+      "available_on": "2026-11-18",
+      "excerpt": "A-01 shipped on 2026-11-18.",
+      "fact_date": "2026-11-18",
+      "issued_on": "2026-11-18",
+      "issuer": "OEM logistics",
+      "kind": "shipment",
+      "milestone": null,
+      "order": "AST-17",
+      "rack": "A-01",
+      "synthetic": true,
+      "text": "SIMULATED SOURCE \u2022 OEM dispatch receipt\nOrder AST-17\nA-01 shipped on 2026-11-18.",
+      "title": "OEM dispatch receipt"
+    },
+    {
+      "available_on": "2026-11-19",
+      "excerpt": "Ready-for-service for A-01 is forecast for 2026-11-22.",
+      "fact_date": "2026-11-22",
+      "issued_on": "2026-11-19",
+      "issuer": "Colocation operator",
+      "kind": "site_schedule",
+      "milestone": null,
+      "order": "AST-17",
+      "rack": "A-01",
+      "synthetic": true,
+      "text": "SIMULATED SOURCE \u2022 Site delivery update\nOrder AST-17\nReady-for-service for A-01 is forecast for 2026-11-22.",
+      "title": "Site delivery update"
+    },
+    {
+      "available_on": "2026-11-19",
+      "excerpt": "Ready-for-service for A-02 is forecast for 2026-12-09.",
+      "fact_date": "2026-12-09",
+      "issued_on": "2026-11-19",
+      "issuer": "Colocation operator",
+      "kind": "site_schedule",
+      "milestone": null,
+      "order": "AST-17",
+      "rack": "A-02",
+      "synthetic": true,
+      "text": "SIMULATED SOURCE \u2022 Site delivery update\nOrder AST-17\nReady-for-service for A-02 is forecast for 2026-12-09.",
+      "title": "Site delivery update"
+    },
+    {
+      "available_on": "2026-11-20",
+      "excerpt": "We can discuss a December 15 extension for A-02. An amendment has yet to be signed.",
+      "fact_date": "2026-12-15",
+      "issued_on": "2026-11-20",
+      "issuer": "Customer procurement",
+      "kind": "extension_email",
+      "milestone": null,
+      "order": "AST-17",
+      "rack": "A-02",
+      "synthetic": true,
+      "text": "SIMULATED SOURCE \u2022 Extension discussion\nOrder AST-17\nWe can discuss a December 15 extension for A-02. An amendment has yet to be signed.",
+      "title": "Extension discussion"
+    }
+  ]
+}

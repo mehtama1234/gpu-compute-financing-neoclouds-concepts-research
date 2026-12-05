@@ -11,6 +11,7 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
+import { ApiRequestError, clearPendingIdempotencyKey } from "./api";
 export function Chart({
   rows,
   keys,
@@ -91,13 +92,49 @@ export function Pill({ value }: { value: string }) {
 }
 export function useError() {
   const [error, set] = useState("");
+  const [retryPath, setRetryPath] = useState<string | null>(null);
   async function run(fn: () => Promise<unknown>) {
     set("");
+    setRetryPath(null);
     try {
       await fn();
     } catch (e) {
       set(e instanceof Error ? e.message : String(e));
+      setRetryPath(e instanceof ApiRequestError ? e.retryPath : null);
     }
   }
-  return { run, error };
+  async function allowNewAttempt() {
+    if (retryPath) await clearPendingIdempotencyKey(retryPath);
+    setRetryPath(null);
+    set("");
+  }
+  return { run, error, retryPath, allowNewAttempt };
+}
+
+export function RequestError({
+  error,
+  retryPath,
+  allowNewAttempt,
+}: {
+  error: string;
+  retryPath: string | null;
+  allowNewAttempt: () => Promise<void>;
+}) {
+  if (!error) return null;
+  return (
+    <div className="error" role="alert">
+      <p>{error}</p>
+      {retryPath && (
+        <div>
+          <p>
+            The same write is blocked from running again. Check whether it
+            committed before continuing.
+          </p>
+          <button type="button" onClick={() => void allowNewAttempt()}>
+            I confirmed it did not commit; allow a new attempt
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

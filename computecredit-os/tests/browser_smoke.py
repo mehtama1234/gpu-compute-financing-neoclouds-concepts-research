@@ -1,9 +1,17 @@
 import os
+import re
+from datetime import datetime, timedelta
+import hashlib
 from pathlib import Path
 from urllib.request import urlopen
 import json
 import httpx
 from playwright.sync_api import sync_playwright
+
+from browser_institutional import (
+    exercise_blind_draw_replay,
+    exercise_institutional_workflows,
+)
 
 web = os.getenv("CREDIT_WEB", "http://localhost:3000")
 api = os.getenv("CREDIT_API", "http://localhost:8000")
@@ -32,6 +40,12 @@ with sync_playwright() as p:
         assert response.ok, route
         page.get_by_text(marker, exact=True).first.wait_for(timeout=30000)
         if route == "/oracle":
+            page.get_by_text(
+                "Rental source status: SYNTHETIC SCENARIO", exact=True
+            ).wait_for()
+            page.get_by_text(
+                "Resale source status: SYNTHETIC SCENARIO", exact=True
+            ).wait_for()
             page.get_by_role("button", name="Build submission").click()
             page.locator("pre").filter(has_text="ready for underwriting").wait_for()
         if route == "/radar":
@@ -308,19 +322,74 @@ with sync_playwright() as p:
         ).raise_for_status()
     page.reload()
     page.get_by_role("heading", name="Record recovery disposition").wait_for()
-    page.get_by_label("Custodian token").fill("browser-one")
+    page.get_by_label("Synthetic scenario (default)").uncheck()
+    page.get_by_label("Custodian credential or gateway assertion").fill("browser-one")
     page.get_by_label("Disposition reference").fill("BROWSER-RECOVERY-1")
     page.get_by_label("Proceeds USD").fill("1000")
     page.get_by_label("Disposition rationale").fill(
-        "Verified recovery proceeds applied to the reconciled serial set."
+        "Synthetic scenario proceeds applied to the reconciled serial set."
     )
     page.get_by_label("Evidence reference").fill("Browser settlement confirmation")
     page.get_by_role("button", name="Record recovery disposition").click()
     page.reload()
     page.get_by_text("Recorded recovery disposition", exact=True).wait_for()
     page.get_by_text("Facility availability", exact=False).wait_for()
+    receipt_bytes = b"browser synthetic recovery receipt; not cash settlement evidence\n"
+    receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+    page.get_by_label("Receipt reference").fill("BROWSER-RECOVERY-RECEIPT-1")
+    page.get_by_label("Settlement source identity").fill("SYNTHETIC-TEST-SOURCE")
+    page.get_by_label("Settlement source authority").fill("SYNTHETIC-TEST-FIXTURE")
+    page.get_by_label("Receipt artifact SHA-256").fill(receipt_digest)
+    page.get_by_label("Settled at").fill(
+        (datetime.now().astimezone() - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
+    )
+    page.get_by_label("Custodian credential or gateway assertion").fill("browser-two")
+    page.get_by_role("button", name="Record independent receipt review").click()
+    page.get_by_text("SECOND-PERSON RECEIPT REVIEW RECORDED", exact=False).wait_for()
+
+    other_deal = next(item for item in deals if item["id"] != aster["id"])
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        recovery_pool = backend.post(
+            "/api/v1/portfolio/abs-pools",
+            json={
+                "reference": "BROWSER-RECOVERY-RECEIPT-ABS",
+                "deal_ids": [aster["id"], other_deal["id"]],
+                "super_senior_pct": 25.0,
+                "mezzanine_pct": 55.0,
+                "equity_pct": 20.0,
+                "rvi_floor_pct": 25.0,
+                "stress_loss_pct": 80.0,
+            },
+        )
+        recovery_pool.raise_for_status()
+    # ABS pooling and remittance collection live on the portfolio Radar screen.
+    # Keep the active synthetic facility selected while switching to that
+    # operator workflow.
+    page.goto(web + "/radar")
+    page.get_by_role("heading", name="Multi-facility GPU ABS waterfall").wait_for()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/collect")
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        page.get_by_role("button", name="Collect ledger remittance").click()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        remittances = backend.get(
+            f"/api/v1/portfolio/abs-pools/{recovery_pool.json()['id']}/remittances"
+        )
+        remittances.raise_for_status()
+    recovery_sources = [
+        source
+        for remittance in remittances.json()
+        for source in remittance.get("cash_sources", [])
+        if source.get("reference") == "BROWSER-RECOVERY-RECEIPT-1"
+    ]
+    assert len(recovery_sources) == 1, remittances.json()
+    assert recovery_sources[0]["amount_cents"] == 100_000
+    assert recovery_sources[0]["evidence_sha256"] == receipt_digest
+    assert recovery_sources[0]["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
     print(
-        "PASS recovery disposition, serial evidence and capacity impact",
+        "PASS synthetic recovery disposition, receipt review, and ABS collection",
         flush=True,
     )
     second = browser.new_context()
@@ -359,7 +428,7 @@ with sync_playwright() as p:
         ("Document title", "Borrower inventory"),
         ("Issuer", "Borrower"),
         ("Issued on", "2020-01-10"),
-        ("Available to lender on", "2020-01-10"),
+        ("Reported available to lender on", "2020-01-10"),
         ("Borrower status date", "2020-01-10"),
         ("Source text", "M1 is unencumbered."),
         ("Exact supporting excerpt", "M1 is unencumbered."),
@@ -409,7 +478,7 @@ with sync_playwright() as p:
         ("Document title", "AM-17"),
         ("Issuer", "Meridian customer"),
         ("Issued on", str(day)),
-        ("Available to lender on", str(day)),
+        ("Reported available to lender on", str(day)),
         ("Amended cutoff", str(day + timedelta(days=8))),
         ("Source text", "Signed amendment extends delivery by eight days."),
         (
@@ -498,9 +567,21 @@ with sync_playwright() as p:
         "The posting missed $10,000 of settled cash."
     )
     page.get_by_role("button", name="Post corrective repayment").click()
-    page.get_by_text(
-        "Available capacity $340,000.00 → $350,000.00", exact=True
-    ).wait_for()
+    correction_ledger = page.get_by_label("Repayment ledger correction posting")
+    correction_ledger.get_by_text("Available capacity", exact=False).wait_for()
+    capacity_text = correction_ledger.inner_text()
+    capacity = re.search(
+        r"Available capacity\s+\$([\d,]+\.\d{2})\s*→\s*\$([\d,]+\.\d{2})",
+        capacity_text,
+    )
+    assert capacity, f"Correction capacity delta is missing: {capacity_text}"
+    before_cents, after_cents = (
+        round(float(value.replace(",", "")) * 100) for value in capacity.groups()
+    )
+    assert after_cents - before_cents == 1_000_000, (
+        "Corrective repayment should restore the $10,000 statement variance: "
+        f"{capacity.group(0)}"
+    )
     page.get_by_text("Correction to WIRE-42", exact=False).wait_for()
     page.get_by_role("button", name="Seal facility record").click()
     with page.expect_download() as cash_file:
@@ -526,6 +607,11 @@ with sync_playwright() as p:
         "PASS settle repayment variance, inspect capacity, replay receipt and match reimport",
         flush=True,
     )
+    with httpx.Client(base_url=api, timeout=20) as backend:
+        exercise_blind_draw_replay(
+            browser, web, backend, recovery_receipt_bytes=receipt_bytes
+        )
+        exercise_institutional_workflows(page, web, backend)
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True

@@ -4,7 +4,7 @@ from datetime import timedelta
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -195,6 +195,7 @@ def _find_breach(deal: Deal, breach_id: str) -> tuple[list[dict], int, dict]:
 async def simulate_breach(
     deal_id: str,
     body: SimulateBreachRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     deal = await find(s, Deal, deal_id)
@@ -218,6 +219,22 @@ async def simulate_breach(
     )
     s.add(telemetry)
     await s.flush()
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="simulate_breach",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="simulate_breach",
+        resource_type="telemetry",
+        resource_id=telemetry.id,
+    )
 
     triggers = _evaluate_triggers(body)
     if not triggers:
@@ -253,6 +270,7 @@ async def simulate_breach(
         "id": str(uuid4()),
         "deal_id": deal_id,
         "reference": body.reference,
+        "source_status": "SYNTHETIC_SIMULATION",
         "telemetry_id": telemetry.id,
         "breached": True,
         "opened_at": now.isoformat(),
@@ -277,6 +295,13 @@ async def simulate_breach(
         "recovery_waterfall": None,
     }
     deal.data = {**deal.data, "covenant_breaches": [*existing_breaches, breach]}
+    link_request_resource(
+        s,
+        request,
+        action="simulate_breach",
+        resource_type="covenant_breach",
+        resource_id=breach["id"],
+    )
     return breach
 
 
@@ -292,6 +317,7 @@ async def record_cure_payment(
     deal_id: str,
     breach_id: str,
     body: CurePaymentRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     deal = await find(s, Deal, deal_id)
@@ -310,6 +336,7 @@ async def record_cure_payment(
         "recorded_at": now,
         "cure_payment_cents": body.cure_payment_cents,
         "evidence": body.evidence,
+        "source_status": breach.get("source_status", "UNVERIFIED_LEGACY_SOURCE"),
         "remaining_shortfall_cents_after": remaining_shortfall_cents,
     }
     updated = {
@@ -324,6 +351,22 @@ async def record_cure_payment(
 
     breaches[idx] = updated
     deal.data = {**deal.data, "covenant_breaches": breaches}
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="record_cure",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_cure",
+        resource_type="covenant_breach",
+        resource_id=breach_id,
+    )
     return updated
 
 
@@ -332,6 +375,7 @@ async def escalate_default(
     deal_id: str,
     breach_id: str,
     body: EscalateDefaultRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     deal = await find(s, Deal, deal_id)
@@ -341,10 +385,23 @@ async def escalate_default(
             409, f"Breach is already closed with status {breach['status']}"
         )
 
+    pools = list(await s.scalars(select(AbsPool).order_by(AbsPool.reference)))
+    related_pools = [pool for pool in pools if _pool_contains_deal(pool.data, deal_id)]
+    from .security.access import require_resource_grant
+
+    for pool in related_pools:
+        require_resource_grant(
+            request, "abs_pool", pool.id, "read", hide_existence=True
+        )
+
     case = Case(
         deal_id=deal_id,
         trigger=body.trigger,
-        data={"breach_id": breach_id, "rationale": body.rationale},
+        data={
+            "breach_id": breach_id,
+            "rationale": body.rationale,
+            "source_status": breach.get("source_status", "UNVERIFIED_LEGACY_SOURCE"),
+        },
     )
     s.add(case)
     await s.flush()
@@ -369,11 +426,9 @@ async def escalate_default(
         else 100.0
     )
 
-    pools = list(await s.scalars(select(AbsPool).order_by(AbsPool.reference)))
     abs_tranche_impacts = [
         _propagate_loss_to_abs_pool(pool, facility_loss_cents)
-        for pool in pools
-        if _pool_contains_deal(pool.data, deal_id)
+        for pool in related_pools
     ]
 
     recovery_waterfall = {
@@ -416,4 +471,35 @@ async def escalate_default(
     }
     breaches[idx] = updated
     deal.data = {**deal.data, "case_id": case.id, "covenant_breaches": breaches}
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="escalate_default",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="escalate_default",
+        resource_type="covenant_breach",
+        resource_id=breach_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="escalate_default",
+        resource_type="recovery_case",
+        resource_id=case.id,
+    )
+    for pool in related_pools:
+        link_request_resource(
+            s,
+            request,
+            action="read_abs_tranche_impact",
+            resource_type="abs_pool",
+            resource_id=pool.id,
+        )
     return updated

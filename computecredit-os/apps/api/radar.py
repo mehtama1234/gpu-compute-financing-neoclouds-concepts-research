@@ -1,7 +1,7 @@
 import asyncio
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy import select, extract, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
@@ -38,6 +38,7 @@ class Reading(RequestModel):
 async def record(
     key: str,
     body: Reading,
+    request: Request,
     actor: str = Depends(custodian),
     s: AsyncSession = Depends(db),
 ):
@@ -49,6 +50,16 @@ async def record(
     )
     s.add(row)
     await s.flush()
+    from .security.audit import link_request_resource
+
+    for resource_type, resource_id in (("deal", key), ("telemetry", row.id)):
+        link_request_resource(
+            s,
+            request,
+            action="record_telemetry",
+            resource_type=resource_type,
+            resource_id=resource_id,
+        )
     return {"id": row.id, "ts": row.ts}
 
 
@@ -80,7 +91,9 @@ class PlanInput(RequestModel):
 
 
 @router.post("/{key}/critical-path")
-async def set_plan(key: str, b: PlanInput, s: AsyncSession = Depends(db)):
+async def set_plan(
+    key: str, b: PlanInput, request: Request, s: AsyncSession = Depends(db)
+):
     deal = await find(s, Deal, key)
     if b.outside_delivery_cutoff_date < b.start:
         raise HTTPException(422, "Delivery cutoff precedes construction start")
@@ -91,6 +104,15 @@ async def set_plan(key: str, b: PlanInput, s: AsyncSession = Depends(db)):
         "days": b.days,
         "standby": b.standby_usd_per_day,
     }
+    from .security.audit import link_request_resource
+
+    link_request_resource(
+        s,
+        request,
+        action="configure_critical_path",
+        resource_type="deal",
+        resource_id=key,
+    )
     return schedule(deal.data)
 
 
@@ -101,8 +123,23 @@ class PaidInvoice(RequestModel):
     paid_usd: float = Field(gt=0)
 
 
+def _link_invoice_write(session, request, deal_id, invoice_id):
+    from .security.audit import link_request_resource
+
+    for resource_type, resource_id in (("deal", deal_id), ("invoice", invoice_id)):
+        link_request_resource(
+            session,
+            request,
+            action="record_invoice",
+            resource_type=resource_type,
+            resource_id=resource_id,
+        )
+
+
 @router.post("/{key}/invoices", status_code=201)
-async def record_invoice(key: str, b: PaidInvoice, s: AsyncSession = Depends(db)):
+async def record_invoice(
+    key: str, b: PaidInvoice, request: Request, s: AsyncSession = Depends(db)
+):
     from uuid import uuid5, NAMESPACE_URL
 
     await find(s, Deal, key)
@@ -114,6 +151,7 @@ async def record_invoice(key: str, b: PaidInvoice, s: AsyncSession = Depends(db)
     if prior:
         if prior.data != data:
             raise HTTPException(409, "Invoice reference already recorded")
+        _link_invoice_write(s, request, key, prior.id)
         return {"id": prior.id, "days_to_pay": prior.days_to_pay}
     row = Invoice(
         id=reference,
@@ -123,6 +161,7 @@ async def record_invoice(key: str, b: PaidInvoice, s: AsyncSession = Depends(db)
         days_to_pay=(b.paid_on - b.invoiced_on).days,
     )
     s.add(row)
+    _link_invoice_write(s, request, key, row.id)
     return {"id": reference, "days_to_pay": row.days_to_pay}
 
 

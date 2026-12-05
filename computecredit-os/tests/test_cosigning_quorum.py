@@ -35,6 +35,8 @@ def test_facility_file_cosigning_quorum_and_offline_tamper_rejection(client):
     assert sealed["attestations"][0]["signer_role"] == "credit_officer"
 
     fid = sealed["id"]
+    metadata = client.get(base + "/facility-files").json()
+    assert [(f["id"], f["quorum_status"]) for f in metadata] == [(fid, "PENDING_COSIGN")]
     pending_packet = client.get(f"{base}/facility-files/{fid}").json()
     assert pending_packet["quorum_status"] == "PENDING_COSIGN"
 
@@ -81,6 +83,8 @@ def test_facility_file_cosigning_quorum_and_offline_tamper_rejection(client):
     assert dup_resp.status_code == 409
 
     # 4. Re-download finalized packet and verify offline with require_quorum=True
+    metadata = client.get(base + "/facility-files").json()
+    assert [(f["id"], f["quorum_status"]) for f in metadata] == [(fid, "ATTESTED_FINAL")]
     final_packet = client.get(f"{base}/facility-files/{fid}").json()
     assert final_packet["quorum_status"] == "ATTESTED_FINAL"
     verified = verify(

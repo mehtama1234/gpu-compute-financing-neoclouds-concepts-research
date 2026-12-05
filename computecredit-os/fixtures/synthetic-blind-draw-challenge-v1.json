@@ -1,0 +1,114 @@
+{
+  "format": "computecredit-blind-draw-challenge/1",
+  "evidence_classification": "SYNTHETIC_SCENARIO",
+  "scenario_label": "Fictional Cobalt Draw 07 source-only challenge",
+  "draw_request": {
+    "reference": "Cobalt / Draw 07",
+    "as_of": "2026-11-15",
+    "policy": "rack-draw/2",
+    "racks": [
+      { "rack": "C-01", "order": "COB-51", "requested_cents": 98000000 },
+      { "rack": "C-02", "order": "COB-51", "requested_cents": 64000000 }
+    ]
+  },
+  "sources": [
+    {
+      "rack": "C-01",
+      "order": "COB-51",
+      "kind": "signed_order",
+      "title": "Executed order COB-51",
+      "issuer": "Customer and SPV",
+      "issued_on": "2026-10-10",
+      "available_on": "2026-10-10",
+      "fact_date": "2026-11-28",
+      "milestone": "shipment",
+      "text": "SIMULATED SOURCE • Executed order COB-51\nOrder COB-51\nC-01 is eligible at shipment, subject to ready-for-service by 2026-11-28.",
+      "synthetic": true,
+      "excerpt": "C-01 is eligible at shipment, subject to ready-for-service by 2026-11-28."
+    },
+    {
+      "rack": "C-01",
+      "order": "COB-51",
+      "kind": "shipment",
+      "title": "OEM dispatch receipt",
+      "issuer": "OEM logistics",
+      "issued_on": "2026-11-12",
+      "available_on": "2026-11-12",
+      "fact_date": "2026-11-12",
+      "milestone": null,
+      "text": "SIMULATED SOURCE • OEM dispatch receipt\nOrder COB-51\nC-01 shipped on 2026-11-12.",
+      "synthetic": true,
+      "excerpt": "C-01 shipped on 2026-11-12."
+    },
+    {
+      "rack": "C-01",
+      "order": "COB-51",
+      "kind": "site_schedule",
+      "title": "Site delivery update",
+      "issuer": "Colocation operator",
+      "issued_on": "2026-11-14",
+      "available_on": "2026-11-14",
+      "fact_date": "2026-11-20",
+      "milestone": null,
+      "text": "SIMULATED SOURCE • Site delivery update\nOrder COB-51\nReady-for-service for C-01 is forecast for 2026-11-20.",
+      "synthetic": true,
+      "excerpt": "Ready-for-service for C-01 is forecast for 2026-11-20."
+    },
+    {
+      "rack": "C-02",
+      "order": "COB-51",
+      "kind": "signed_order",
+      "title": "Executed order COB-51",
+      "issuer": "Customer and SPV",
+      "issued_on": "2026-10-10",
+      "available_on": "2026-10-10",
+      "fact_date": "2026-11-28",
+      "milestone": "shipment",
+      "text": "SIMULATED SOURCE • Executed order COB-51\nOrder COB-51\nC-02 is eligible at shipment, subject to ready-for-service by 2026-11-28.",
+      "synthetic": true,
+      "excerpt": "C-02 is eligible at shipment, subject to ready-for-service by 2026-11-28."
+    },
+    {
+      "rack": "C-02",
+      "order": "COB-51",
+      "kind": "shipment",
+      "title": "OEM dispatch receipt",
+      "issuer": "OEM logistics",
+      "issued_on": "2026-11-13",
+      "available_on": "2026-11-13",
+      "fact_date": "2026-11-13",
+      "milestone": null,
+      "text": "SIMULATED SOURCE • OEM dispatch receipt\nOrder COB-51\nC-02 shipped on 2026-11-13.",
+      "synthetic": true,
+      "excerpt": "C-02 shipped on 2026-11-13."
+    },
+    {
+      "rack": "C-02",
+      "order": "COB-51",
+      "kind": "site_schedule",
+      "title": "Site delivery update",
+      "issuer": "Colocation operator",
+      "issued_on": "2026-11-14",
+      "available_on": "2026-11-14",
+      "fact_date": "2026-12-03",
+      "milestone": null,
+      "text": "SIMULATED SOURCE • Site delivery update\nOrder COB-51\nReady-for-service for C-02 is forecast for 2026-12-03.",
+      "synthetic": true,
+      "excerpt": "Ready-for-service for C-02 is forecast for 2026-12-03."
+    },
+    {
+      "rack": "C-02",
+      "order": "COB-51",
+      "kind": "extension_email",
+      "title": "Extension discussion",
+      "issuer": "Customer procurement",
+      "issued_on": "2026-11-14",
+      "available_on": "2026-11-14",
+      "fact_date": "2026-12-10",
+      "milestone": null,
+      "text": "SIMULATED SOURCE • Extension discussion\nOrder COB-51\nWe can discuss a December 10 extension for C-02. An amendment has yet to be signed.",
+      "synthetic": true,
+      "excerpt": "We can discuss a December 10 extension for C-02. An amendment has yet to be signed."
+    }
+  ]
+}

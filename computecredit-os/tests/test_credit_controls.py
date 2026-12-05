@@ -32,7 +32,7 @@ def _seed_locked_oracle_print(client, family: str, sku: str, day: str, price: fl
         )
     res = client.post(
         "/api/v1/oracle/ticks",
-        json=dict(family=family, sku=sku, day=day, trades=trades),
+        json=dict(family=family, sku=sku, day=day, trades=trades, synthetic=True),
     )
     assert res.status_code == 201, res.text
     return res.json()
@@ -154,7 +154,18 @@ def test_goal2_double_pledge_guard_and_contagion_graph(client, monkeypatch):
         and deal_b in a["exposed_deals"]
         for a in graph["contagion_alerts"]
     )
+    from apps.api import portfolio
+
+    original_graph = portfolio.build_exposure_graph
+    scoped_ids = set()
+
+    async def capture_scoped_graph(session, *, deal_ids=None):
+        scoped_ids.update(deal_ids or set())
+        return await original_graph(session, deal_ids=deal_ids)
+
+    monkeypatch.setattr(portfolio, "build_exposure_graph", capture_scoped_graph)
     exp_b = client.get(base_b + "/exposure").json()
+    assert scoped_ids == {deal_a, deal_b}
     assert len(exp_b["contagion_alerts"]) == 1
 
 

@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db import AbsPool, Deal, FacilityOpening, db, utc
 from .draws import canonical
 from .facility import identity
-from .portfolio import build_exposure_graph
+from .portfolio import build_exposure_graph, related_exposure_deal_ids
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools")
 
@@ -172,11 +173,34 @@ def verify_abs_pool(pool: dict) -> dict:
 async def create_pool(
     body: AbsPoolRequest, request: Request, s: AsyncSession = Depends(db)
 ):
+    from .security.access import require_resource_grant
+
+    for deal_id in sorted(body.deal_ids):
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "include_in_abs_pool",
+            hide_existence=True,
+        )
+
+    graph_deal_ids = set(body.deal_ids)
+    for deal_id in sorted(body.deal_ids):
+        graph_deal_ids.update(await related_exposure_deal_ids(s, deal_id))
+    for deal_id in sorted(graph_deal_ids):
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "read_exposure",
+            hide_existence=True,
+        )
+
     members = []
     for deal_id in sorted(body.deal_ids):
         deal = await s.get(Deal, deal_id)
         if not deal:
-            raise HTTPException(404, f"Facility {deal_id} not found")
+            raise HTTPException(404, "Resource not found")
         opening = await s.get(FacilityOpening, deal_id)
         cents = (
             int(opening.data["commitment_cents"])
@@ -189,7 +213,7 @@ async def create_pool(
     max_share = round(
         100.0 * max(m["contribution_cents"] for m in members) / total_cents, 2
     )
-    graph = await build_exposure_graph(s)
+    graph = await build_exposure_graph(s, deal_ids=graph_deal_ids)
     pool_set = set(body.deal_ids)
     contagion = [
         a
@@ -224,6 +248,9 @@ async def create_pool(
     )
     if existing:
         if existing.data.get("pool_sha256") == digest:
+            link_request_resource(s, request, action="create_abs_pool", resource_type="abs_pool", resource_id=existing.id)
+            for deal_id in sorted(body.deal_ids):
+                link_request_resource(s, request, action="create_abs_pool", resource_type="deal", resource_id=deal_id)
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "Use a distinct reference for a new ABS pool")
 
@@ -237,13 +264,21 @@ async def create_pool(
     row = AbsPool(id=key, reference=body.reference, data=payload)
     s.add(row)
     await s.flush()
+    link_request_resource(s, request, action="create_abs_pool", resource_type="abs_pool", resource_id=row.id)
+    for deal_id in sorted(body.deal_ids):
+        link_request_resource(s, request, action="create_abs_pool", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, **payload}
 
 
 @router.get("")
-async def list_pools(s: AsyncSession = Depends(db)):
-    rows = await s.scalars(select(AbsPool).order_by(AbsPool.reference))
-    return [{"id": r.id, **r.data} for r in rows]
+async def list_pools(request: Request, s: AsyncSession = Depends(db)):
+    from .security.access import visible_resource_ids
+
+    rows = list(await s.scalars(select(AbsPool).order_by(AbsPool.reference)))
+    visible_ids = visible_resource_ids(
+        request, "abs_pool", (row.id for row in rows), "read"
+    )
+    return [{"id": row.id, **row.data} for row in rows if row.id in visible_ids]
 
 
 @router.get("/{pool_id}")

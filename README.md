@@ -4,16 +4,18 @@ A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing 
 
 - **Google Drive NotebookLM Folder (24 native Google Docs + prompts):** [Signal-Desk-NotebookLM / gpu-compute-financing-neoclouds-concepts-research](https://drive.google.com/drive/folders/1_EO13ZR3SVPYB-zSbZWZGYsKdkHiCwi5)
 - **Papers & Empirical Findings Hub:** [`PAPERS-AND-FILINGS-LEDGER.md`](research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md) · [`THEME-SUBTHEME-TAXONOMY.md`](research/papers-and-findings/THEME-SUBTHEME-TAXONOMY.md)
-- **Platform North Star Suite (`ComputeCredit OS`):** [`NORTH-STAR-VISION.md`](platform-north-star/NORTH-STAR-VISION.md) · [`PRODUCT-SUITE-ARCHITECTURE.md`](platform-north-star/PRODUCT-SUITE-ARCHITECTURE.md) · [`FULL-STACK-SYSTEM-DESIGN.md`](platform-north-star/FULL-STACK-SYSTEM-DESIGN.md) · [`CODEX-HANDOFF-SPEC.md`](platform-north-star/CODEX-HANDOFF-SPEC.md) · [`BUILD-ROADMAP-AND-MOATS.md`](platform-north-star/BUILD-ROADMAP-AND-MOATS.md) · [`site/north-star.html`](site/north-star.html)
+- **Platform North Star Suite (`ComputeCredit OS`):** [`END-TO-END-COMPUTECREDIT-CHARTER.md`](platform-north-star/END-TO-END-COMPUTECREDIT-CHARTER.md) · [`NORTH-STAR-VISION.md`](platform-north-star/NORTH-STAR-VISION.md) · [`PRODUCT-SUITE-ARCHITECTURE.md`](platform-north-star/PRODUCT-SUITE-ARCHITECTURE.md) · [`FULL-STACK-SYSTEM-DESIGN.md`](platform-north-star/FULL-STACK-SYSTEM-DESIGN.md) · [`CODEX-HANDOFF-SPEC.md`](platform-north-star/CODEX-HANDOFF-SPEC.md) · [`BUILD-ROADMAP-AND-MOATS.md`](platform-north-star/BUILD-ROADMAP-AND-MOATS.md) · [`LENDER-PILOT-AND-RECOVERY-TABLETOP.md`](platform-north-star/LENDER-PILOT-AND-RECOVERY-TABLETOP.md) · [`SYNTHETIC-RECOVERY-TABLETOP-REHEARSAL.md`](platform-north-star/SYNTHETIC-RECOVERY-TABLETOP-REHEARSAL.md) · [`site/north-star.html`](site/north-star.html)
 - **Active Learning Workbench:** [`site/learn.html`](site/learn.html)
 - **Unified 3-Lens Survey:** [`analysis/survey/themes-and-3-lens-survey.md`](analysis/survey/themes-and-3-lens-survey.md)
 - **Automated Weekly Engine:** Wired to `mehtama1234/frontier-signal-atlas/.github/workflows/reusable-signal-desk.yml@main` via `.github/workflows/signal-desk.yml`.
 
 ---
 
-## 8 Thematic Pillars, Fundamental Limits & Verification Labs
+## 8 Thematic Pillars, Fundamental Limits & Scenario Labs
 
-| # | Theme Slug | Fundamental Limit | MML Brief (Validated) | Zero-GPU Lab (`labs/`) |
+The lab figures below are deterministic outputs from stated illustrative assumptions. They are not observed loan terms, customer savings, realized recovery rates, current market prices, or forecasts. Source-backed historical facts are described in the linked research briefs and retain their own scope and limitations.
+
+| # | Theme Slug | Fundamental Limit | MML Brief (Schema-validated draft) | Zero-GPU Lab (scenario output) |
 |---|---|---|---|---|
 | 1 | `spv-debt-stack-and-offtake-underwriting` | `incentive_or_proxy_gap` | [Brief](mml/spv-debt-stack-and-offtake-underwriting.md) | [`lab01_spv_debt_stack.py`](labs/lab01_spv_debt_stack.py) — 625 bps spread compression; DSCR drops `1.29x -> 0.58x` on cancellation |
 | 2 | `gpu-depreciation-and-residual-value-risk` | `boundary_constraint` | [Brief](mml/gpu-depreciation-and-residual-value-risk.md) | [`lab02_gpu_depreciation_ltv.py`](labs/lab02_gpu_depreciation_ltv.py) — 70% LTV climbs to `93.5%` mid-life LTV ($1.99M book vs market gap) |

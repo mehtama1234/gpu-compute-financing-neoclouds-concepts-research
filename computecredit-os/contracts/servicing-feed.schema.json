@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.local/contracts/servicing-feed/1",
+  "title": "ComputeCredit OS minimum servicing intake",
+  "description": "Neutral pilot handoff contract: /1 is synthetic, /2 is partner-authorized and carries the digest of a separately supplied authorization artifact. Conversion binds source rows and declared artifact bytes; it does not prove source authority, cash settlement, grantor authority, or approved scope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "evidence_classification",
+    "facility_reference",
+    "source_system",
+    "source_snapshot_sha256",
+    "snapshot_at",
+    "records"
+  ],
+  "properties": {
+    "format": { "enum": ["computecredit-servicing-intake/1", "computecredit-servicing-intake/2"] },
+    "evidence_classification": {
+      "enum": ["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
+    },
+    "scenario_label": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "authorization_reference": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "authorization_sha256": { "$ref": "#/$defs/sha256", "description": "Digest of the separately supplied authorization artifact. This binds bytes only; authority and scope still require review." },
+    "facility_reference": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "source_system": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "source_snapshot_sha256": { "$ref": "#/$defs/sha256" },
+    "snapshot_at": { "type": "string", "format": "date-time" },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "evidence_classification": { "const": "SYNTHETIC_SCENARIO" } },
+        "required": ["evidence_classification"]
+      },
+      "then": {
+        "properties": { "format": { "const": "computecredit-servicing-intake/1" } },
+        "required": ["scenario_label"],
+        "not": {
+          "anyOf": [
+            { "required": ["authorization_reference"] },
+            { "required": ["authorization_sha256"] }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "evidence_classification": { "const": "PARTNER_AUTHORIZED" } },
+        "required": ["evidence_classification"]
+      },
+      "then": {
+        "properties": { "format": { "const": "computecredit-servicing-intake/2" } },
+        "required": ["authorization_reference", "authorization_sha256"]
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_record_reference",
+        "source_record_sha256",
+        "transaction_reference",
+        "rack_reference",
+        "action",
+        "amount_cents",
+        "currency",
+        "effective_at",
+        "received_at",
+        "source_status",
+        "receipt_evidence"
+      ],
+      "properties": {
+        "source_record_reference": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "source_record_sha256": { "$ref": "#/$defs/sha256", "description": "SHA-256 of the matching source CSV row serialized in source-column order with canonical CSV quoting and a trailing LF." },
+        "transaction_reference": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "rack_reference": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "action": { "enum": ["book", "release", "repay"] },
+        "amount_cents": { "type": "integer", "minimum": 1, "maximum": 9000000000000000 },
+        "currency": { "const": "USD" },
+        "effective_at": { "type": "string", "format": "date-time" },
+        "received_at": { "type": "string", "format": "date-time" },
+        "source_status": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "receipt_evidence": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["evidence_reference", "artifact_sha256", "source", "related_transaction_reference", "source_payment_reference", "amount_cents", "currency", "settled_at"],
+              "properties": {
+                "evidence_reference": { "type": "string", "minLength": 1, "maxLength": 500 },
+                "artifact_sha256": { "$ref": "#/$defs/sha256" },
+                "source": { "type": "string", "minLength": 1, "maxLength": 160 },
+                "related_transaction_reference": { "type": "string", "minLength": 1, "maxLength": 160 },
+                "source_payment_reference": { "type": "string", "minLength": 1, "maxLength": 160 },
+                "amount_cents": { "type": "integer", "minimum": 1, "maximum": 9000000000000000 },
+                "currency": { "const": "USD" },
+                "settled_at": { "type": "string", "format": "date-time" }
+              }
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "action": { "enum": ["book", "release"] } },
+            "required": ["action"]
+          },
+          "then": { "properties": { "receipt_evidence": { "type": "null" } } }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.local/contracts/blind-draw-trust-bundle/1",
+  "title": "ComputeCredit OS blind-draw response trust bundle",
+  "description": "Public Ed25519 keys and declared response references. Pin this bundle digest through a separate trusted channel. It does not authenticate a human or establish independence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "keys"],
+  "properties": {
+    "format": { "const": "computecredit-blind-draw-trust/1" },
+    "keys": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["respondent_role", "respondent_reference", "key_id", "public_key_hex", "status"],
+        "properties": {
+          "respondent_role": { "enum": ["PREPARER", "INDEPENDENT_REVIEWER"] },
+          "respondent_reference": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "key_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "public_key_hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "status": { "enum": ["active", "revoked"] }
+        }
+      }
+    }
+  }
+}

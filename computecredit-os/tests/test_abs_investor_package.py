@@ -2,25 +2,31 @@
 
 from copy import deepcopy
 from datetime import date, timedelta
+from datetime import datetime, timezone
+import hashlib
 import json
 import pytest
 
-from packages.reviewer.verify_abs import verify_abs_package
+from packages.reviewer.verify_abs import main as verify_abs_cli, verify_abs_package
 from test_credit_controls import _seed_locked_oracle_print
+from apps.api.db import Print, Session
 from test_facility import post_command, reserved_draw
 
 
 def test_ledger_collected_abs_remittance_and_sealed_investor_package(
-    client, monkeypatch
+    client, monkeypatch, tmp_path, capsys
 ):
-    monkeypatch.setenv("CUSTODIANS", json.dumps({"collector": "test-sensor"}))
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({"collector": "test-sensor", "local officer": "poster-token"}),
+    )
     # 1. Two live facilities with active reserved draws
     base_1, _, url_1, _ = reserved_draw(client)
     base_2, _, url_2, _ = reserved_draw(client)
     deal_1 = base_1.split("/")[-1]
     deal_2 = base_2.split("/")[-1]
 
-    # Book & repay on both facilities so real servicing repayments exist on the ledger
+    # Book & repay on both facilities; these are ledger entries, not verified cash receipts.
     for url, book_ref, repay_ref, repay_amt in [
         (url_1, "book-abs-1", "repay-abs-1", 1500),
         (url_2, "book-abs-2", "repay-abs-2", 2500),
@@ -47,7 +53,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     ).json()
     remit_base = f"/api/v1/portfolio/abs-pools/{pool['id']}/remittances"
 
-    # 3. Period 1: Automatically collect real servicing repayments (1500 + 2500 = 4000 cents)
+    # 3. Period 1 excludes unreviewed internal postings.
     p1 = client.post(
         remit_base + "/collect",
         json=dict(
@@ -61,13 +67,47 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert p1.status_code == 201, p1.text
     r1 = p1.json()
-    assert r1["collected_cash_cents"] == 4000
-    assert len(r1["cash_sources"]) == 2
+    assert r1["collected_cash_cents"] == 0
+    assert r1["cash_sources"] == []
     assert r1["rapid_amortization"] is False
-    assert r1["waterfall"]["super_senior_principal_paid_cents"] == 1000
-    assert r1["waterfall"]["equity_distribution_paid_cents"] == 2500
+    assert r1["waterfall"]["super_senior_principal_paid_cents"] == 0
+    assert r1["waterfall"]["equity_distribution_paid_cents"] == 0
 
-    # 4. Period 2: Record an oracle-pinned Collateral Re-Mark with LTV breach + 1500-cent RVI payout on Deal 1
+    # A separate settlement custodian records a receipt review against each exact posting.
+    review_headers = {"Authorization": "Bearer test-sensor"}
+    receipt_artifacts = {}
+    for base, posting_reference, amount_cents in [
+        (base_1, "repay-abs-1", 1500),
+        (base_2, "repay-abs-2", 2500),
+    ]:
+        receipt_bytes = f"synthetic receipt for {posting_reference}".encode()
+        receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+        receipt_path = tmp_path / f"{posting_reference}-receipt.bin"
+        receipt_path.write_bytes(receipt_bytes)
+        receipt_artifacts[receipt_digest] = receipt_path
+        review_body = dict(
+            receipt_reference=f"receipt-{posting_reference}",
+            source_identity="SYNTHETIC-DEMO-BANK",
+            source_authority="SYNTHETIC-TEST-FIXTURE",
+            evidence_sha256=receipt_digest,
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=amount_cents,
+        )
+        review_url = f"{base}/servicing/{posting_reference}/verify-receipt"
+        self_review = client.post(
+            review_url,
+            headers={"Authorization": "Bearer poster-token"},
+            json=review_body,
+        )
+        assert self_review.status_code == 403
+        response = client.post(review_url, headers=review_headers, json=review_body)
+        assert response.status_code == 201, response.text
+        assert response.json()["status"] == "REVIEWER_ATTESTATION_RECORDED"
+        retry = client.post(review_url, headers=review_headers, json=review_body)
+        assert retry.status_code == 201
+        assert retry.json() == response.json()
+
+    # 4. Period 2: Record an oracle-pinned re-mark with an LTV breach and a modeled 1500-cent RVI claim.
     day = str(date.today() - timedelta(days=25))
     _seed_locked_oracle_print(client, "resale_ltv", "B300-ABS", day, 30.0)
     client.post(
@@ -87,8 +127,8 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         ),
     ).raise_for_status()
 
-    # Period 2 collects ONLY the newly arrived 1500-cent RVI payout (no double-counting of Period 1 repayments!)
-    # AND automatically engages Turbo Rapid-Amortization due to Deal 1's LTV breach!
+    # A modeled claim is not a verified insurer receipt, so it must not enter ABS cash.
+    # The LTV breach still engages Turbo Rapid-Amortization.
     p2 = client.post(
         remit_base + "/collect",
         json=dict(
@@ -102,28 +142,360 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert p2.status_code == 201, p2.text
     r2 = p2.json()
-    assert r2["collected_cash_cents"] == 1500
-    assert r2["cash_sources"] == [
-        dict(
-            deal_id=deal_1,
-            source_type="rvi_payout",
-            reference="abs-rvi-trigger-1",
-            amount_cents=1500,
-        )
-    ]
+    assert r2["collected_cash_cents"] == 4000
+    assert {source["posting_reference"] for source in r2["cash_sources"]} == {
+        "repay-abs-1",
+        "repay-abs-2",
+    }
     assert r2["rapid_amortization"] is True
     assert r2["waterfall"]["equity_distribution_paid_cents"] == 0
-    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 1500
+    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 4000
 
     # 5. Export sealed computecredit-abs-trustee/1 Investor Package & verify offline!
     pkg = client.get(remit_base + "/investor-package").json()
-    summary = verify_abs_package(pkg)
+    with pytest.raises(ValueError, match="Required cash receipt artifacts"):
+        verify_abs_package(pkg)
+    untrusted_summary = verify_abs_package(
+        pkg, require_cash_receipt_artifacts=False
+    )
+    assert untrusted_summary["integrity_verified"] is True
+    assert untrusted_summary["signature_verified"] is True
+    assert untrusted_summary["signer_trust_established"] is False
+    assert untrusted_summary["verified"] is False
+    trusted = {
+        key["public_key_hex"]
+        for key in client.get("/api/v1/attestations/public-keys").json()["keys"]
+    }
+    facility_packages = []
+    for base in (base_1, base_2):
+        sealed_id = client.post(base + "/facility-files", json={}).json()["id"]
+        facility_packages.append(
+            client.get(base + "/facility-files/" + sealed_id).json()
+        )
+    summary = verify_abs_package(
+        pkg,
+        trusted_pubkeys=trusted,
+        facility_packages=facility_packages,
+        cash_receipt_artifacts=receipt_artifacts,
+        facility_receipt_artifacts=receipt_artifacts,
+    )
     assert summary["verified"] is True
+    assert summary["signer_trust_established"] is True
     assert summary["periods_verified"] == 2
-    assert summary["receipts_reconciled"] == 3
+    assert summary["receipts_reconciled"] == 2
+    assert summary["collected_cash_cents"] == 4000
+    assert summary["receipt_status_cents"] == {
+        "REVIEWER_ATTESTATION_RECORDED": 4000
+    }
+    assert summary["cash_source_manifests_bound"] == 2
+    assert summary["cross_component_cash_links"]["facility_packages_supplied"] == 2
+    assert summary["cross_component_cash_links"]["status_counts"] == {
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
+    }
+    package_path = tmp_path / "investor-package.json"
+    package_path.write_text(json.dumps(pkg), encoding="utf-8")
+    cli_args = [str(package_path)]
+    for digest, path in receipt_artifacts.items():
+        cli_args.extend(["--cash-receipt", f"{digest}={path}"])
+    for index, facility_package in enumerate(facility_packages):
+        facility_path = tmp_path / f"facility-{index}.json"
+        facility_path.write_text(json.dumps(facility_package), encoding="utf-8")
+        cli_args.extend(["--facility-file", str(facility_path)])
+    assert verify_abs_cli(cli_args) == 1
+    assert "Required servicing receipt artifacts" in capsys.readouterr().err
+    assert verify_abs_cli(
+        [*cli_args, "--allow-missing-facility-receipts"]
+    ) == 0
+    facility_inspection = json.loads(capsys.readouterr().out)
+    assert {
+        item["receipt_artifact_bytes_status"]
+        for item in facility_inspection["facility_package_verifications"]
+    } == {"NOT_SUPPLIED_OR_INCOMPLETE"}
+    for digest, path in receipt_artifacts.items():
+        cli_args.extend(["--facility-receipt", f"{digest}={path}"])
+    assert verify_abs_cli(cli_args) == 0
+    cli_summary = json.loads(capsys.readouterr().out)
+    assert cli_summary["cash_receipt_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    )
+    assert cli_summary["cross_component_cash_links"]["status_counts"] == {
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
+    }
+    assert {
+        item["receipt_artifact_bytes_status"]
+        for item in cli_summary["facility_package_verifications"]
+    } == {"ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"}
+    assert sum(
+        len(item["receipt_artifact_checks"])
+        for item in cli_summary["facility_package_verifications"]
+    ) == 2
 
-    # Tampering with a single cent on an underlying cash receipt must fail offline replay
+    # Tampering with a single cent in the sealed remittance must fail offline replay.
     tampered = deepcopy(pkg)
-    tampered["record"]["remittances"][0]["cash_sources"][0]["amount_cents"] += 1
+    tampered["record"]["remittances"][0]["collected_cash_cents"] += 1
     with pytest.raises(ValueError, match="digest"):
         verify_abs_package(tampered)
+
+
+def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(
+    client, monkeypatch, tmp_path, capsys
+):
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"settlement-reviewer": "review-token"}))
+    base, _, _, _ = reserved_draw(client)
+    second_base, _, _, _ = reserved_draw(client)
+    deal_id = base.split("/")[-1]
+    second_deal_id = second_base.split("/")[-1]
+    day = str(date.today() - timedelta(days=20))
+    synthetic_sku = "RVI-SYNTHETIC-REJECT"
+    _seed_locked_oracle_print(client, "resale_ltv", synthetic_sku, day, 30.0)
+    synthetic_remark = client.post(
+        base + "/collateral-remarks",
+        json=dict(
+            reference="rvi-synthetic-re-mark",
+            sku=synthetic_sku,
+            oracle_day=day,
+            unit_count=1,
+            sale_proceeds_cents=3000,
+            rvi_floor_cents=4500,
+        ),
+    )
+    assert synthetic_remark.status_code == 201, synthetic_remark.text
+    synthetic_claim = synthetic_remark.json()["rvi_claim"]
+    denied = client.post(
+        f"{base}/collateral-remarks/rvi-synthetic-re-mark/verify-rvi-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json=dict(
+            receipt_reference="synthetic-rvi-receipt",
+            source_identity="SYNTHETIC-SOURCE",
+            source_authority="SYNTHETIC-TEST",
+            evidence_sha256=hashlib.sha256(b"synthetic RVI receipt").hexdigest(),
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=synthetic_claim["rvi_payout_cents"],
+        ),
+    )
+    assert denied.status_code == 409
+
+    legacy_sku = "RVI-LEGACY-UNVERIFIED"
+
+    async def add_legacy_print():
+        async with Session() as session:
+            session.add(
+                Print(
+                    family="resale_ltv",
+                    sku=legacy_sku,
+                    day=day,
+                    data={
+                        "value": 30.0,
+                        "locked": True,
+                        "synthetic": False,
+                        "manifest": "legacy-print-without-review-provenance",
+                    },
+                )
+            )
+            await session.commit()
+
+    client.portal.call(add_legacy_print)
+    legacy_remark = client.post(
+        base + "/collateral-remarks",
+        json=dict(
+            reference="rvi-legacy-re-mark",
+            sku=legacy_sku,
+            oracle_day=day,
+            unit_count=1,
+            sale_proceeds_cents=3000,
+            rvi_floor_cents=4500,
+        ),
+    )
+    assert legacy_remark.status_code == 201, legacy_remark.text
+    legacy_claim = legacy_remark.json()["rvi_claim"]
+    legacy_review = client.post(
+        f"{base}/collateral-remarks/rvi-legacy-re-mark/verify-rvi-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json=dict(
+            receipt_reference="legacy-rvi-receipt",
+            source_identity="SYNTHETIC-TEST-SOURCE",
+            source_authority="SYNTHETIC-TEST-FIXTURE",
+            evidence_sha256=hashlib.sha256(b"legacy RVI test").hexdigest(),
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=legacy_claim["rvi_payout_cents"],
+        ),
+    )
+    assert legacy_review.status_code == 409
+
+    sku = "RVI-REVIEWED-PATH"
+
+    async def add_permissioned_print():
+        async with Session() as session:
+            session.add(
+                Print(
+                    family="resale_ltv",
+                    sku=sku,
+                    day=day,
+                    data={
+                        "value": 30.0,
+                        "volume": 100.0,
+                        "participants": 10,
+                        "window_days": 3,
+                        "max_share_pct": 10.0,
+                        "locked": True,
+                        "synthetic": False,
+                        "manifest": hashlib.sha256(
+                            b"test permissioned print manifest"
+                        ).hexdigest(),
+                        "volume": 100.0,
+                        "participants": 10,
+                        "max_share_pct": 10.0,
+                        "permission_status": "REVIEWED_PERMISSION_CLAIM",
+                        "source_observation_ids": ["synthetic-test-observation"],
+                        "source_reconciliation_sha256": hashlib.sha256(
+                            b"synthetic test reconciliation"
+                        ).hexdigest(),
+                        "source_reviews": [
+                            {
+                                "observation_id": "synthetic-test-observation",
+                                "review_id": "synthetic-review-one",
+                                "reviewer": "synthetic-reviewer-one",
+                                "decision": "accept",
+                                "observation_sha256": hashlib.sha256(
+                                    b"synthetic observation"
+                                ).hexdigest(),
+                                "evidence_reference": "synthetic review evidence 1",
+                            },
+                            {
+                                "observation_id": "synthetic-test-observation",
+                                "review_id": "synthetic-review-two",
+                                "reviewer": "synthetic-reviewer-two",
+                                "decision": "accept",
+                                "observation_sha256": hashlib.sha256(
+                                    b"synthetic observation"
+                                ).hexdigest(),
+                                "evidence_reference": "synthetic review evidence 2",
+                            },
+                        ],
+                    },
+                )
+            )
+            await session.commit()
+
+    client.portal.call(add_permissioned_print)
+    remark = client.post(
+        base + "/collateral-remarks",
+        json=dict(
+            reference="rvi-reviewed-re-mark",
+            sku=sku,
+            oracle_day=day,
+            unit_count=1,
+            sale_proceeds_cents=3000,
+            rvi_floor_cents=4500,
+        ),
+    )
+    assert remark.status_code == 201, remark.text
+    claim = remark.json()["rvi_claim"]
+    receipt_bytes = b"synthetic test only: separate RVI receipt"
+    review = client.post(
+        f"{base}/collateral-remarks/rvi-reviewed-re-mark/verify-rvi-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json=dict(
+            receipt_reference="rvi-receipt-reviewed-01",
+            source_identity="SYNTHETIC-TEST-SOURCE",
+            source_authority="SYNTHETIC-TEST-FIXTURE",
+            evidence_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=claim["rvi_payout_cents"],
+        ),
+    )
+    assert review.status_code == 201, review.text
+    assert review.json()["status"] == "REVIEWER_ATTESTATION_RECORDED"
+
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    async def attempt_mutation(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE rvi_receipt_reviews SET receipt_reference=receipt_reference",
+        "DELETE FROM rvi_receipt_reviews",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt_mutation, statement)
+
+    pool = client.post(
+        "/api/v1/portfolio/abs-pools",
+        json=dict(
+            reference="RVI-Receipt-Review-ABS-Test",
+            deal_ids=[deal_id, second_deal_id],
+            super_senior_pct=25.0,
+            mezzanine_pct=55.0,
+            equity_pct=20.0,
+            rvi_floor_pct=25.0,
+            stress_loss_pct=80.0,
+        ),
+    )
+    assert pool.status_code == 201, pool.text
+    remit_base = f"/api/v1/portfolio/abs-pools/{pool.json()['id']}/remittances"
+    collected = client.post(
+        remit_base + "/collect",
+        json=dict(period_ref="2026-12", servicing_fee_bps=0, super_senior_coupon_bps=0, mezzanine_coupon_bps=0),
+    )
+    assert collected.status_code == 201, collected.text
+    source = collected.json()["cash_sources"][0]
+    assert source["source_type"] == "rvi_payout"
+    assert source["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
+    assert source["remark_reference"] == "rvi-reviewed-re-mark"
+    assert source["amount_cents"] == claim["rvi_payout_cents"]
+
+    package = client.get(remit_base + "/investor-package").json()
+    trusted = {
+        key["public_key_hex"]
+        for key in client.get("/api/v1/attestations/public-keys").json()["keys"]
+    }
+    facility_packages = []
+    for deal_base in (base, second_base):
+        sealed_id = client.post(deal_base + "/facility-files", json={}).json()["id"]
+        facility_packages.append(
+            client.get(deal_base + "/facility-files/" + sealed_id).json()
+        )
+    verified = verify_abs_package(
+        package,
+        trusted_pubkeys=trusted,
+        facility_packages=facility_packages,
+        require_cash_receipt_artifacts=False,
+    )
+    assert verified["receipt_status_cents"] == {
+        "REVIEWER_ATTESTATION_RECORDED": claim["rvi_payout_cents"]
+    }
+    assert verified["cross_component_cash_links"]["status_counts"] == {
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1
+    }
+
+    package_path = tmp_path / "abs-package.json"
+    package_path.write_text(json.dumps(package), encoding="utf-8")
+    assert verify_abs_cli([str(package_path)]) == 1
+    assert "Required cash receipt artifacts" in capsys.readouterr().err
+    assert verify_abs_cli(
+        [str(package_path), "--allow-missing-cash-receipts"]
+    ) == 0
+    inspection_result = json.loads(capsys.readouterr().out)
+    assert inspection_result["cash_receipt_artifact_bytes_status"] == (
+        "NOT_SUPPLIED_OR_INCOMPLETE"
+    )
+
+    receipt_path = tmp_path / "cash-receipt.bin"
+    receipt_path.write_bytes(receipt_bytes)
+    args = [
+        str(package_path),
+        "--cash-receipt",
+        f"{hashlib.sha256(receipt_bytes).hexdigest()}={receipt_path}",
+    ]
+    for facility_package in facility_packages:
+        facility_path = tmp_path / f"facility-{len(list(tmp_path.glob('facility-*.json')))}.json"
+        facility_path.write_text(json.dumps(facility_package), encoding="utf-8")
+        args.extend(["--facility-file", str(facility_path)])
+    assert verify_abs_cli(args) == 0
+    cli_result = json.loads(capsys.readouterr().out)
+    assert cli_result["cash_receipt_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    )

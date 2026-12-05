@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Create a secret-free repository packet for institution-specific control review."""
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from apps.api.main import app
+from tools.export_access_policy_inventory import (
+    DEFAULT_OUTPUT,
+    build_resource_scope_inventory,
+)
+from tools.production_preflight import MANUAL_GATES, evaluate, read_env_file
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+CHECKLIST = (
+    ("identity_lifecycle", "identity-provider ownership, revocation, MFA, and outage procedure"),
+    ("database_privileges", "database grant review and evidence that runtime roles are not overprivileged"),
+    ("tenant_isolation", "cross-workspace isolation and object-substitution review in the deployed boundary"),
+    ("signing_keys", "signing-key custody, rotation, compromise response, and independently delivered trust material"),
+    ("audit_retention", "audit delivery, retention, access review, and deletion procedure"),
+    ("backup_restore", "backup isolation and a witnessed restore exercise"),
+    ("incident_data_handling", "incident response, data retention, and deletion acceptance"),
+    ("institutional_acceptance", "institution-specific production-control review and written acceptance"),
+)
+
+PACKET_README = """# ComputeCredit production control review packet
+
+This packet contains a repository-generated static configuration report and a
+digest-pinned API access policy inventory, plus the repository's backup/restore
+and incident/retention/deletion procedures. It contains no database URLs, keys,
+tokens, partner records, or confidential evidence.
+
+## Review boundaries
+
+The configuration report only checks supplied configuration text. It does not
+connect to a deployment, inspect effective database privileges, prove key
+custody, demonstrate tenant isolation, or establish that an institution
+accepted a control. All eight institution-specific review items start OPEN.
+File hashes show whether these packet files changed; they do not authenticate
+their author, reviewer, source, or acceptance.
+
+## Operator steps
+
+1. Inspect `preflight.json` and `api-access-policy-inventory.json` against the
+   intended deployment design. Use `backup-restore-drill.md` and
+   `incident-retention-deletion-playbook.md` to prepare the corresponding
+   institution-specific control reviews and exercises.
+2. Have the institution's named control owners review the corresponding gates
+   in `review-checklist.json` using their approved evidence channel.
+3. Keep confidential evidence and signed acceptance records outside this
+   generated packet unless the institution explicitly approves their handling.
+4. Record findings, evidence references, reviewers, dates, and acceptance in
+   the institution's controlled review system. Update the north-star charter
+   only when the institution accepts the dated evidence.
+
+This packet is marked REPOSITORY_GENERATED and DRAFT_AWAITING_INSTITUTION_REVIEW.
+It is not a security assessment or production approval.
+"""
+
+
+def _sha256(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _write_private(path: Path, raw: bytes) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+    except Exception:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
+
+
+def _repo_metadata() -> dict:
+    try:
+        revision = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            cwd=REPOSITORY_ROOT,
+        ).stdout.strip()
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=normal"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            cwd=REPOSITORY_ROOT,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {"revision": None, "worktree": "UNKNOWN"}
+    return {
+        "revision": revision or None,
+        "worktree": "CLEAN" if not status.strip() else "HAS_UNCOMMITTED_CHANGES",
+    }
+
+
+def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dict:
+    output_dir = output_dir.resolve()
+    inventory = build_resource_scope_inventory(app)
+    unclassified = [row for row in inventory if row["classification"] == "UNCLASSIFIED"]
+    if unclassified:
+        raise ValueError("API access inventory contains unclassified routes")
+    inventory_raw = (json.dumps(inventory, indent=2, sort_keys=True) + "\n").encode()
+    checked_in_inventory = DEFAULT_OUTPUT.read_bytes()
+    if checked_in_inventory != inventory_raw:
+        raise ValueError("Checked-in API access policy inventory is stale")
+
+    environment = dict(os.environ) if env is None else dict(env)
+    preflight = evaluate(environment)
+    created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    gates = [
+        {
+            "id": gate_id,
+            "control": control,
+            "status": "OPEN",
+            "owner_reference": None,
+            "evidence_reference": None,
+            "reviewer_reference": None,
+            "reviewed_at_utc": None,
+            "acceptance_reference": None,
+        }
+        for gate_id, control in CHECKLIST
+    ]
+    if tuple(control for _gate_id, control in CHECKLIST) != MANUAL_GATES:
+        raise RuntimeError("Production review gate list differs from preflight controls")
+
+    preflight_raw = (json.dumps(preflight, indent=2, sort_keys=True) + "\n").encode()
+    checklist = {
+        "format": "computecredit-production-control-checklist/1",
+        "evidence_classification": "REPOSITORY_GENERATED",
+        "review_status": "DRAFT_AWAITING_INSTITUTION_REVIEW",
+        "claims_allowed": False,
+        "created_at_utc": created_at,
+        "gates": gates,
+    }
+    checklist_raw = (json.dumps(checklist, indent=2, sort_keys=True) + "\n").encode()
+    packet = {
+        "format": "computecredit-production-control-review-packet/1",
+        "evidence_classification": "REPOSITORY_GENERATED",
+        "review_status": "DRAFT_AWAITING_INSTITUTION_REVIEW",
+        "claims_allowed": False,
+        "created_at_utc": created_at,
+        "repository": _repo_metadata(),
+        "preflight_status": preflight["status"],
+        "preflight_sha256": _sha256(preflight_raw),
+        "api_access_inventory_sha256": _sha256(inventory_raw),
+        "checklist_sha256": _sha256(checklist_raw),
+        "scope": "REPOSITORY_CONFIGURATION_ROUTE_INVENTORY_AND_REVIEW_PROCEDURE_ONLY; NO_DEPLOYMENT_EVIDENCE_OR_INSTITUTIONAL_ACCEPTANCE",
+    }
+    packet_raw = (json.dumps(packet, indent=2, sort_keys=True) + "\n").encode()
+    readme_raw = PACKET_README.encode()
+    backup_restore_raw = (
+        REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
+    ).read_bytes()
+    incident_lifecycle_raw = (
+        REPOSITORY_ROOT
+        / "platform-north-star"
+        / "INCIDENT-RETENTION-DELETION-PLAYBOOK.md"
+    ).read_bytes()
+    files = {
+        "preflight.json": preflight_raw,
+        "api-access-policy-inventory.json": inventory_raw,
+        "review-checklist.json": checklist_raw,
+        "packet.json": packet_raw,
+        "README.md": readme_raw,
+        "backup-restore-drill.md": backup_restore_raw,
+        "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
+    }
+    manifest = {
+        "format": "computecredit-production-review-packet-manifest/1",
+        "files": {
+            name: {"sha256": _sha256(raw), "bytes": len(raw)}
+            for name, raw in sorted(files.items())
+        },
+        "scope": "FILE_INTEGRITY_ONLY; DOES_NOT_AUTHENTICATE_REVIEWER_OR_ACCEPTANCE",
+    }
+    files["MANIFEST.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+
+    output_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
+    os.chmod(output_dir, 0o700)
+    try:
+        for name, raw in files.items():
+            _write_private(output_dir / name, raw)
+    except Exception:
+        for path in output_dir.iterdir():
+            path.unlink()
+        output_dir.rmdir()
+        raise
+    return packet
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--env-file", type=Path, help="simple KEY=VALUE file; values are never copied")
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        env = dict(os.environ)
+        if args.env_file:
+            env.update(read_env_file(args.env_file))
+        packet = create_packet(args.output_dir, env=env)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        print(f"Could not create production review packet: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"status": "CREATED", "output_dir": str(args.output_dir), "packet": packet}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
