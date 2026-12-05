@@ -29,6 +29,25 @@ def opening():
     )
 
 
+def test_new_deal_can_be_sealed_immediately(client):
+    created = client.post(
+        "/api/v1/deals",
+        json=dict(
+            name="Immediate seal",
+            principal=1000,
+            annual_revenue=1000,
+            tenor_months=12,
+            rate=0.1,
+        ),
+    )
+    assert created.status_code == 201
+    deal_id = created.json()["id"]
+
+    assert client.get(f"/api/v1/deals/{deal_id}").status_code == 200
+    sealed = client.post(f"/api/v1/deals/{deal_id}/facility-files", json={})
+    assert sealed.status_code == 201
+
+
 def draw(client, base, ref, racks):
     for rack, amount in racks:
         for kind, fact in [

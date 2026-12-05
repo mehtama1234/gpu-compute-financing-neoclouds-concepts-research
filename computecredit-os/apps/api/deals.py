@@ -36,7 +36,11 @@ def view(row):
 
 
 @router.post("/deals", status_code=201)
-async def create(body: DealInput, request: Request, s: AsyncSession = Depends(db)):
+async def create(
+    body: DealInput,
+    request: Request,
+    s: AsyncSession = Depends(db, scope="function"),
+):
     row = Deal(name=body.name, data=body.model_dump(exclude={"name"}))
     s.add(row)
     await s.flush()
