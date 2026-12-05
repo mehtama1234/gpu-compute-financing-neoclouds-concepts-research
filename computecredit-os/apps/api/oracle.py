@@ -335,29 +335,13 @@ async def record_recovery_observation(
     if not body.buyer_independent or not body.share_permission:
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
     permission = body.permission_evidence
-    if permission is not None and not permission_covers_sale_evidence(
-        permission, body.evidence_sha256
-    ):
-        raise HTTPException(
-            422,
-            "Data permission claim must reference this sale-evidence digest",
-        )
-    if (
-        not body.synthetic
-        and (permission is not None or os.getenv("COMPUTECREDIT_MODE") == "production")
-        and body.unit_gross_proceeds_cents is None
-    ):
-        raise HTTPException(
-            422,
-            "Permission-claimed or production observed sales require gross proceeds and transaction costs",
-        )
-    if not body.synthetic and os.getenv("COMPUTECREDIT_MODE") == "production":
+    if not body.synthetic:
         if permission is None or not {"retain", "index"}.issubset(
             permission.allowed_uses
         ):
             raise HTTPException(
                 422,
-                "Production observed sales require permission evidence for retention and index use",
+                "Observed sales require structured permission evidence for retention and index use",
             )
         today = datetime.now(timezone.utc).date()
         if not permission_covers_sale_and_publication(
@@ -365,8 +349,20 @@ async def record_recovery_observation(
         ):
             raise HTTPException(
                 422,
-                "Data permission must cover both the sale date and current index use",
+                "Observed-sale permission must cover the sale date and current evidence intake",
             )
+    if permission is not None and not permission_covers_sale_evidence(
+        permission, body.evidence_sha256
+    ):
+        raise HTTPException(
+            422,
+            "Data permission claim must reference this sale-evidence digest",
+        )
+    if not body.synthetic and body.unit_gross_proceeds_cents is None:
+        raise HTTPException(
+            422,
+            "Observed sales require gross proceeds and transaction costs",
+        )
     if body.sale_day > datetime.now(timezone.utc).date():
         raise HTTPException(422, "Sale date cannot be in the future")
     if len(set(body.serials)) != len(body.serials):
@@ -566,11 +562,11 @@ async def settle_recovery_observations(
             raise HTTPException(422, "Observation is missing required eligibility evidence")
         permission = observation.data.get("input", {}).get("permission_evidence")
         if permission is None:
-            if not observation.synthetic and os.getenv("COMPUTECREDIT_MODE") == "production":
+            if not observation.synthetic:
                 raise HTTPException(409, "Observed sale lacks structured data-rights evidence")
         else:
             allowed_uses = permission.get("allowed_uses", [])
-            if not {"retain", "index"}.issubset(allowed_uses):
+            if not observation.synthetic and not {"retain", "index"}.issubset(allowed_uses):
                 raise HTTPException(422, "Permission does not cover retention and index use")
             effective_on = date.fromisoformat(permission["effective_on"])
             expires_on = date.fromisoformat(permission["expires_on"])

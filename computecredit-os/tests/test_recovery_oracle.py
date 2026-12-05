@@ -181,6 +181,14 @@ def test_recovery_sale_observations_build_resale_print(
                     "effective_on": "2024-01-01",
                     "expires_on": "2030-12-31",
                 }
+                unpermissioned = dict(observation_input)
+                unpermissioned.pop("permission_evidence")
+                rejected = client.post(
+                    "/api/v1/oracle/recovery-observations",
+                    json=unpermissioned,
+                )
+                assert rejected.status_code == 422
+                assert "require structured permission evidence" in rejected.json()["detail"]
             response = client.post(
                 "/api/v1/oracle/recovery-observations",
                 json=observation_input,
