@@ -19,37 +19,73 @@ FIXTURE = (
 DIGEST = "a" * 64
 
 
-def evidence(category, day="2026-12-04"):
-    return {
+def evidence(category=None, day="2026-12-04", institution=None, scenario=None):
+    if category in {
+        "institution_authorizations",
+        "paired_baseline_metrics",
+        "institution_acceptance",
+    } and institution is None:
+        institution = "institution:test"
+    if category in {
+        "clean_draw_delay_waiver_replays",
+        "second_officer_replay_results",
+    }:
+        institution = institution or "institution:test"
+        scenario = scenario or "clean_draw"
+    result = {
         "category": category,
         "reference": f"protected://gate-evidence/{category}",
         "sha256": DIGEST,
         "captured_on": day,
     }
+    if category is None:
+        result.pop("category")
+    if institution:
+        result["institution_ref"] = institution
+    if scenario:
+        result["scenario"] = scenario
+    return result
 
 
 def register_with_declared_acceptance():
     gates = []
     for gate_id, requirements in GATE_REQUIREMENTS.items():
-        acceptance_category = (
-            "independent_review_acceptance"
-            if gate_id == "internal_reproducibility"
-            else "partner_acceptance"
-            if gate_id == "recovery_operations"
-            else "institution_acceptance"
-        )
-        categories = requirements - {acceptance_category}
+        items = [evidence(category) for category in sorted(requirements)]
+        if gate_id == "historical_lender_replay":
+            institutions = ("institution:alpha", "institution:beta")
+            items = [
+                evidence("institution_authorizations", institution=institution)
+                for institution in institutions
+            ]
+            for institution in institutions:
+                items.append(evidence("paired_baseline_metrics", institution=institution))
+                items.append(evidence("institution_acceptance", institution=institution))
+                for scenario in ("clean_draw", "delay", "waiver"):
+                    items.append(
+                        evidence(
+                            "clean_draw_delay_waiver_replays",
+                            institution=institution,
+                            scenario=scenario,
+                        )
+                    )
+                    items.append(
+                        evidence(
+                            "second_officer_replay_results",
+                            institution=institution,
+                            scenario=scenario,
+                        )
+                    )
         gates.append(
             {
                 "gate_id": gate_id,
                 "status": "ACCEPTANCE_DECLARED",
-                "evidence": [evidence(category) for category in sorted(categories)],
+                "evidence": items,
                 "acceptance": {
                     "prepared_by": "participant:preparer",
                     "accepted_by": "participant:owner",
                     "reviewer": "participant:independent-reviewer",
                     "accepted_on": "2026-12-05",
-                    "acceptance_record": evidence(acceptance_category, "2026-12-05"),
+                    "acceptance_record": evidence(day="2026-12-05"),
                 },
             }
         )
@@ -65,6 +101,10 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     assert report["goal_complete"] is False
     assert report["human_review_required"] is True
     assert all(gate["missing_evidence_categories"] for gate in report["gates"])
+    historical = next(gate for gate in report["gates"] if gate["gate_id"] == "historical_lender_replay")
+    assert "at_least_two_distinct_institution_authorizations" in historical[
+        "missing_coverage_requirements"
+    ]
 
 
 def test_every_gate_must_appear_exactly_once():
@@ -81,7 +121,7 @@ def test_open_gate_cannot_claim_human_acceptance():
         "accepted_by": "participant:owner",
         "reviewer": "participant:reviewer",
         "accepted_on": "2026-12-05",
-        "acceptance_record": evidence("independent_review_acceptance", "2026-12-05"),
+        "acceptance_record": evidence(day="2026-12-05"),
     }
     with pytest.raises(ValidationError, match="open gates cannot include an acceptance declaration"):
         EvidenceRegister.model_validate(raw)
@@ -118,3 +158,19 @@ def test_declared_gate_stays_unverified_and_goal_never_auto_completes():
         and not gate["missing_evidence_categories"]
         for gate in report["gates"]
     )
+
+
+def test_historical_replay_acceptance_requires_every_scenario_at_both_institutions():
+    raw = register_with_declared_acceptance()
+    historical = next(gate for gate in raw["gates"] if gate["gate_id"] == "historical_lender_replay")
+    historical["evidence"] = [
+        item
+        for item in historical["evidence"]
+        if not (
+            item.get("category") == "second_officer_replay_results"
+            and item.get("institution_ref") == "institution:beta"
+            and item.get("scenario") == "delay"
+        )
+    ]
+    with pytest.raises(ValidationError, match="institution/scenario coverage"):
+        EvidenceRegister.model_validate(raw)

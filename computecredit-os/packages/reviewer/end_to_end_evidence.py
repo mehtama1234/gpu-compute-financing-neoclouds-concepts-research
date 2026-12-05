@@ -102,12 +102,12 @@ EvidenceCategory = Literal[
     "institution_decision_use",
     "repeat_workflow_or_payment",
 ]
+ReplayScenario = Literal["clean_draw", "delay", "waiver"]
 
 
-class EvidenceArtifact(BaseModel):
+class ProtectedArtifact(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    category: EvidenceCategory
     reference: str = Field(min_length=1, max_length=500)
     sha256: str
     captured_on: date
@@ -129,6 +129,36 @@ class EvidenceArtifact(BaseModel):
         return value
 
 
+class EvidenceArtifact(ProtectedArtifact):
+    category: EvidenceCategory
+    institution_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^institution:[A-Za-z0-9._:-]+$",
+    )
+    scenario: ReplayScenario | None = None
+
+    @model_validator(mode="after")
+    def required_coverage_fields(self):
+        institution_scoped = {
+            "institution_authorizations",
+            "paired_baseline_metrics",
+            "institution_acceptance",
+        }
+        scenario_scoped = {
+            "clean_draw_delay_waiver_replays",
+            "second_officer_replay_results",
+        }
+        if self.category in institution_scoped and not self.institution_ref:
+            raise ValueError(f"{self.category} evidence requires an institution reference")
+        if self.category in scenario_scoped and (not self.institution_ref or not self.scenario):
+            raise ValueError(f"{self.category} evidence requires institution and scenario coverage")
+        if self.scenario is not None and self.category not in scenario_scoped:
+            raise ValueError("scenario is only valid on replay evidence")
+        return self
+
+
 class HumanAcceptance(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -136,7 +166,7 @@ class HumanAcceptance(BaseModel):
     accepted_by: str = Field(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$")
     reviewer: str = Field(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$")
     accepted_on: date
-    acceptance_record: EvidenceArtifact
+    acceptance_record: ProtectedArtifact
 
     @model_validator(mode="after")
     def independent_acceptance(self):
@@ -144,12 +174,6 @@ class HumanAcceptance(BaseModel):
             raise ValueError("the preparer cannot accept their own gate evidence")
         if self.prepared_by == self.reviewer:
             raise ValueError("the reviewer must be distinct from the preparer")
-        if self.acceptance_record.category not in {
-            "institution_acceptance",
-            "partner_acceptance",
-            "independent_review_acceptance",
-        }:
-            raise ValueError("acceptance record must use an acceptance evidence category")
         if self.acceptance_record.captured_on > self.accepted_on:
             raise ValueError("acceptance record cannot be dated after its declared acceptance")
         return self
@@ -171,12 +195,17 @@ class GateRecord(BaseModel):
             if self.acceptance is None:
                 raise ValueError("declared acceptance requires a human acceptance record")
             categories = {item.category for item in self.evidence}
-            categories.add(self.acceptance.acceptance_record.category)
             missing = GATE_REQUIREMENTS[self.gate_id] - categories
             if missing:
                 raise ValueError(
                     "declared acceptance is missing required evidence categories: "
                     + ", ".join(sorted(missing))
+                )
+            coverage_gaps = missing_historical_coverage(self)
+            if coverage_gaps:
+                raise ValueError(
+                    "historical replay gate is missing institution/scenario coverage: "
+                    + ", ".join(coverage_gaps)
                 )
             if any(item.captured_on > self.acceptance.accepted_on for item in self.evidence):
                 raise ValueError("gate evidence cannot be dated after its declared acceptance")
@@ -213,8 +242,6 @@ def summarize(register: EvidenceRegister):
     gates = []
     for record in register.gates:
         categories = {item.category for item in record.evidence}
-        if record.acceptance:
-            categories.add(record.acceptance.acceptance_record.category)
         missing = sorted(GATE_REQUIREMENTS[record.gate_id] - categories)
         gates.append(
             {
@@ -222,6 +249,7 @@ def summarize(register: EvidenceRegister):
                 "declared_status": record.status,
                 "evidence_category_count": len(categories),
                 "missing_evidence_categories": missing,
+                "missing_coverage_requirements": missing_historical_coverage(record),
                 "declaration_requires_external_human_validation": (
                     record.status == "ACCEPTANCE_DECLARED"
                 ),
@@ -241,6 +269,42 @@ def summarize(register: EvidenceRegister):
         "scope": "PROTECTED_REFERENCES_AND_OPERATOR_DECLARATIONS_ONLY; SOURCE_AUTHORITY_AND_HUMAN_ACCEPTANCE_NOT_AUTHENTICATED",
         "human_review_required": True,
     }
+
+
+def missing_historical_coverage(record: GateRecord):
+    if record.gate_id != "historical_lender_replay":
+        return []
+    authorizations = [
+        item for item in record.evidence if item.category == "institution_authorizations"
+    ]
+    institutions = sorted({item.institution_ref for item in authorizations if item.institution_ref})
+    missing = []
+    if len(institutions) < 2:
+        missing.append("at_least_two_distinct_institution_authorizations")
+    for institution in institutions:
+        if not any(
+            item.category == "paired_baseline_metrics" and item.institution_ref == institution
+            for item in record.evidence
+        ):
+            missing.append(f"paired_baseline_metrics:{institution}")
+        if not any(
+            item.category == "institution_acceptance" and item.institution_ref == institution
+            for item in record.evidence
+        ):
+            missing.append(f"institution_acceptance:{institution}")
+        for scenario in ("clean_draw", "delay", "waiver"):
+            for category in (
+                "clean_draw_delay_waiver_replays",
+                "second_officer_replay_results",
+            ):
+                if not any(
+                    item.category == category
+                    and item.institution_ref == institution
+                    and item.scenario == scenario
+                    for item in record.evidence
+                ):
+                    missing.append(f"{category}:{institution}:{scenario}")
+    return missing
 
 
 def verify(path):
