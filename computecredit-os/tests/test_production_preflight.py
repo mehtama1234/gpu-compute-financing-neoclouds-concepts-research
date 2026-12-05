@@ -190,6 +190,12 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     isolation_text = " ".join(isolation_copy.read_text().split())
     assert "shared-database and multi-workspace deployments are unsupported" in isolation_text
     assert "Keep the production control gate `tenant_resource_isolation_review` **OPEN**" in isolation_text
+    identity_copy = output / "identity-lifecycle-review.md"
+    source_identity = REPOSITORY_ROOT / "platform-north-star" / "IDENTITY-LIFECYCLE-REVIEW.md"
+    assert identity_copy.read_bytes() == source_identity.read_bytes()
+    identity_text = " ".join(identity_copy.read_text().split())
+    assert "an already issued assertion can remain usable until expiry" in identity_text
+    assert "Keep the production control gate `identity_lifecycle_review` **OPEN**" in identity_text
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
     for name, expected in manifest["files"].items():

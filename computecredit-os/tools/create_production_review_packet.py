@@ -35,9 +35,9 @@ CHECKLIST = (
 PACKET_README = """# ComputeCredit production control review packet
 
 This packet contains a repository-generated static configuration report and a
-digest-pinned API access policy inventory, plus the repository's tenant/resource
-isolation, backup/restore, audit-export review, and incident/retention/deletion
-procedures. It contains no database URLs, keys,
+digest-pinned API access policy inventory, plus the repository's identity,
+tenant/resource isolation, backup/restore, audit-export review, and
+incident/retention/deletion procedures. It contains no database URLs, keys,
 tokens, partner records, or confidential evidence.
 
 ## Review boundaries
@@ -52,11 +52,13 @@ their author, reviewer, source, or acceptance.
 ## Operator steps
 
 1. Inspect `preflight.json` and `api-access-policy-inventory.json` against the
-   intended deployment design. Use `tenant-resource-isolation-drill.md`,
-   `backup-restore-drill.md`, and `incident-retention-deletion-playbook.md` to
-   prepare the corresponding institution-specific control reviews and
-   exercises. The isolation drill describes the current dedicated-database
-   boundary and is not evidence of row-level isolation.
+   intended deployment design. Use `identity-lifecycle-review.md`,
+   `tenant-resource-isolation-drill.md`, `backup-restore-drill.md`, and
+   `incident-retention-deletion-playbook.md` to prepare the corresponding
+   institution-specific control reviews and exercises. The isolation drill
+   describes the current dedicated-database boundary and is not evidence of
+   row-level isolation. The identity review describes the five-minute maximum
+   assertion lifetime and is not evidence of live revocation.
    `access-audit-export-review.md` explains how to capture contiguous pages
    and run the offline audit structure verifier; the result does not authenticate
    the source or prove that the export omitted nothing.
@@ -199,6 +201,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     tenant_isolation_raw = (
         REPOSITORY_ROOT / "platform-north-star" / "TENANT-RESOURCE-ISOLATION-DRILL.md"
     ).read_bytes()
+    identity_lifecycle_raw = (
+        REPOSITORY_ROOT / "platform-north-star" / "IDENTITY-LIFECYCLE-REVIEW.md"
+    ).read_bytes()
     files = {
         "preflight.json": preflight_raw,
         "api-access-policy-inventory.json": inventory_raw,
@@ -209,6 +214,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
         "access-audit-export-review.md": access_audit_review_raw,
         "tenant-resource-isolation-drill.md": tenant_isolation_raw,
+        "identity-lifecycle-review.md": identity_lifecycle_raw,
     }
     manifest = {
         "format": "computecredit-production-review-packet-manifest/1",
