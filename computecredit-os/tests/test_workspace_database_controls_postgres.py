@@ -136,7 +136,7 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     text(
                         f'GRANT EXECUTE ON FUNCTION '
                         f'"{schema_name}".expire_custodian_assertion_uses() '
-                        f'FROM "{role_name}"'
+                        f'TO "{role_name}"'
                     )
                 )
                 await connection.execute(
