@@ -88,13 +88,50 @@ def test_missing_metric_is_not_counted_as_zero():
 def test_authorized_study_requires_protected_authorization_reference():
     data = packet()
     data["classification"] = "AUTHORIZED_INSTITUTIONAL_RECORDS"
-    with pytest.raises(ValidationError, match="protected authorization reference"):
+    with pytest.raises(ValidationError, match="structured authorization scope"):
         PilotMeasurement.model_validate(data)
-    data["authorization"] = reference("protected://study/authorization")
+    data["authorization"] = {
+        "evidence": reference("protected://study/authorization"),
+        "approved_on": "2026-12-01",
+        "expires_on": "2027-01-31",
+        "retention_until": "2027-06-30",
+        "purpose": "historical_draw_delay_waiver_replay",
+        "scope": [
+            "decision_packet_metadata",
+            "baseline_workflow_measures",
+            "pilot_workflow_measures",
+            "independent_replay_results",
+        ],
+        "processing": "institution_controlled_local",
+        "owner_ref": "participant:owner-01",
+        "participant_refs": ["participant:owner-01", "participant:reviewer-01"],
+    }
     for index, review in enumerate(data["reviews"]):
         review["baseline_source"] = reference(f"protected://baseline/{index + 1}")
         review["pilot_source"] = reference(f"protected://pilot/{index + 1}")
-    assert PilotMeasurement.model_validate(data).classification == "AUTHORIZED_INSTITUTIONAL_RECORDS"
+    approved = PilotMeasurement.model_validate(data)
+    assert approved.classification == "AUTHORIZED_INSTITUTIONAL_RECORDS"
+    report = summarize(approved)
+    assert report["authorized_processing"] == "institution_controlled_local"
+    assert report["authorized_participant_count"] == 2
+    data["authorization"]["scope"] = [
+        "decision_packet_metadata",
+        "decision_packet_metadata",
+        "pilot_workflow_measures",
+        "independent_replay_results",
+    ]
+    with pytest.raises(ValidationError, match="authorization scope must cover"):
+        PilotMeasurement.model_validate(data)
+    data["authorization"]["scope"] = [
+        "decision_packet_metadata",
+        "baseline_workflow_measures",
+        "pilot_workflow_measures",
+        "independent_replay_results",
+    ]
+    data["authorization"]["expires_on"] = "2026-12-04"
+    with pytest.raises(ValidationError, match="outside the authorization period"):
+        PilotMeasurement.model_validate(data)
+    data["authorization"]["expires_on"] = "2027-01-31"
     data["reviews"][0]["pilot_source"] = reference("ref:unprotected-pilot-source")
     with pytest.raises(ValidationError, match="authorized study sources require protected references"):
         PilotMeasurement.model_validate(data)

@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import statistics
 import sys
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -20,12 +20,17 @@ from pydantic import (
     Field,
     StrictBool,
     StrictInt,
+    StringConstraints,
     field_validator,
     model_validator,
 )
 
 FORMAT = "computecredit-lender-pilot-measurement/1"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+ParticipantRef = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$"),
+]
 
 
 class OpaqueReference(BaseModel):
@@ -116,6 +121,46 @@ class ReviewRecord(BaseModel):
     reproduction: Reproduction
 
 
+class StudyAuthorization(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evidence: OpaqueReference
+    approved_on: date
+    expires_on: date
+    retention_until: date
+    purpose: Literal["historical_draw_delay_waiver_replay"]
+    scope: list[
+        Literal[
+            "decision_packet_metadata",
+            "baseline_workflow_measures",
+            "pilot_workflow_measures",
+            "independent_replay_results",
+        ]
+    ] = Field(min_length=4, max_length=4)
+    processing: Literal["institution_controlled_local", "approved_sanitized_transfer"]
+    owner_ref: str = Field(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$")
+    participant_refs: list[ParticipantRef] = Field(min_length=2, max_length=20)
+
+    @model_validator(mode="after")
+    def complete_scope(self):
+        if len(self.scope) != len(set(self.scope)) or set(self.scope) != {
+            "decision_packet_metadata",
+            "baseline_workflow_measures",
+            "pilot_workflow_measures",
+            "independent_replay_results",
+        }:
+            raise ValueError("authorization scope must cover each required study data category once")
+        if len(self.participant_refs) != len(set(self.participant_refs)):
+            raise ValueError("authorized participant references must be unique")
+        if self.owner_ref not in self.participant_refs:
+            raise ValueError("authorization owner must be included in the approved participants")
+        if self.expires_on < self.approved_on:
+            raise ValueError("authorization expiry precedes approval")
+        if self.retention_until < self.approved_on:
+            raise ValueError("retention end precedes approval")
+        return self
+
+
 class PilotMeasurement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -124,7 +169,7 @@ class PilotMeasurement(BaseModel):
     study_ref: str = Field(min_length=1, max_length=100, pattern=r"^(study|ref):[A-Za-z0-9._:-]+$")
     institution_ref: str = Field(min_length=1, max_length=100, pattern=r"^institution:[A-Za-z0-9._:-]+$")
     captured_on: date
-    authorization: OpaqueReference | None = None
+    authorization: StudyAuthorization | None = None
     reviews: list[ReviewRecord] = Field(min_length=3, max_length=1000)
 
     @model_validator(mode="after")
@@ -136,8 +181,14 @@ class PilotMeasurement(BaseModel):
         if kinds != {"clean_draw", "delay", "waiver"}:
             raise ValueError("study must include clean draw, delay, and waiver reviews")
         if self.classification == "AUTHORIZED_INSTITUTIONAL_RECORDS":
-            if self.authorization is None or not self.authorization.reference.startswith("protected://"):
+            if self.authorization is None:
+                raise ValueError("authorized records require a structured authorization scope")
+            if not self.authorization.evidence.reference.startswith("protected://"):
                 raise ValueError("authorized records require a protected authorization reference")
+            if not self.authorization.approved_on <= self.captured_on <= self.authorization.expires_on:
+                raise ValueError("study capture date is outside the authorization period")
+            if self.authorization.retention_until < self.captured_on:
+                raise ValueError("study capture falls after the approved retention period")
             if any(
                 not reference.reference.startswith("protected://")
                 for review in self.reviews
@@ -168,7 +219,21 @@ def summarize(packet: PilotMeasurement):
         "institution_ref": packet.institution_ref,
         "captured_on": packet.captured_on.isoformat(),
         "classification": packet.classification,
-        "authorization_reference": packet.authorization.reference if packet.authorization else None,
+        "authorization_reference": (
+            packet.authorization.evidence.reference if packet.authorization else None
+        ),
+        "authorized_processing": (
+            packet.authorization.processing if packet.authorization else None
+        ),
+        "authorized_participant_count": (
+            len(packet.authorization.participant_refs) if packet.authorization else 0
+        ),
+        "authorization_expires_on": (
+            packet.authorization.expires_on.isoformat() if packet.authorization else None
+        ),
+        "retention_until": (
+            packet.authorization.retention_until.isoformat() if packet.authorization else None
+        ),
         "review_count": denominator,
         "incomplete_review_count": sum(item.completeness == "incomplete" for item in records),
         "reproduced_before_deadline_count": reproduced,
