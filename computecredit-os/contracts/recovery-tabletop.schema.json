@@ -202,6 +202,17 @@
           "title": "Outcome",
           "type": "string"
         },
+        "accountable_participant": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Accountable Participant",
+          "type": "string"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        },
         "evidence": {
           "items": {
             "$ref": "#/$defs/EvidenceReference"
@@ -233,6 +244,8 @@
       "required": [
         "gate",
         "outcome",
+        "accountable_participant",
+        "decided_at",
         "rationale"
       ],
       "title": "RecoveryGate",

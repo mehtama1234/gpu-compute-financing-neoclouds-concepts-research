@@ -75,43 +75,57 @@
         }
       ],
       "rationale": "Scenario stops because executed site-access consent is absent",
-      "blocker_id": "SYNTHETIC-BLOCKER-001"
+      "blocker_id": "SYNTHETIC-BLOCKER-001",
+      "accountable_participant": "site-01",
+      "decided_at": "2026-12-05T11:03:00Z"
     },
     {
       "gate": "power_continuity",
       "outcome": "NOT_TESTED",
       "evidence": [],
-      "rationale": "Not reached after the site-access stop"
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
     },
     {
       "gate": "custody",
       "outcome": "NOT_TESTED",
       "evidence": [],
-      "rationale": "Not reached after the site-access stop"
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
     },
     {
       "gate": "notice_and_cure",
       "outcome": "NOT_TESTED",
       "evidence": [],
-      "rationale": "Not reached after the site-access stop"
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
     },
     {
       "gate": "sale_authority",
       "outcome": "NOT_TESTED",
       "evidence": [],
-      "rationale": "Not reached after the site-access stop"
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
     },
     {
       "gate": "disposition",
       "outcome": "NOT_TESTED",
       "evidence": [],
-      "rationale": "Not reached after the site-access stop"
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
     },
     {
       "gate": "cash_posting",
       "outcome": "NOT_TESTED",
       "evidence": [],
-      "rationale": "Not reached after the site-access stop"
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
     }
   ],
   "findings": [

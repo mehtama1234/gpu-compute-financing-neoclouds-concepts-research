@@ -72,6 +72,8 @@ def packet(classification="SYNTHETIC_SCENARIO"):
             {
                 "gate": gate,
                 "outcome": "CONFIRMED",
+                "accountable_participant": "lender-1",
+                "decided_at": "2026-12-05T10:03:00Z",
                 "evidence": [
                     {"reference": f"protected://gate/{gate}", "sha256": "2" * 64}
                 ],
@@ -152,6 +154,9 @@ def test_authorized_packet_is_only_ready_for_human_review(tmp_path):
     assert report["institutional_acceptance"] is False
     assert report["evidence_artifacts_missing"] == 0
     assert report["evidence_artifacts_verified"] == len(_evidence_digests(RecoveryTabletopPacket.model_validate(value)))
+    assert report["handoff_elapsed_seconds"] == [
+        {"handoff_id": "H-001", "seconds": 60}
+    ]
 
 
 def test_open_blocker_and_unconfirmed_gate_keep_packet_incomplete():
@@ -175,6 +180,7 @@ def test_open_blocker_and_unconfirmed_gate_keep_packet_incomplete():
         lambda value: value["handoffs"][0].update(acknowledged_by="lender-1"),
         lambda value: value["handoffs"][0].update(acknowledged_at="2026-12-05T09:59:00Z"),
         lambda value: value["gates"][0].update(evidence=[]),
+        lambda value: value["gates"][0].update(accountable_participant="missing"),
         lambda value: value["findings"][0].update(closed_by="lender-1"),
         lambda value: value.update(authorization_evidence=None),
     ],

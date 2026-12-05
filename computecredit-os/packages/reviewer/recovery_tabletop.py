@@ -96,12 +96,16 @@ class RecoveryGate(BaseModel):
 
     gate: str = Field(min_length=1, max_length=80)
     outcome: Literal["CONFIRMED", "BLOCKED", "NOT_TESTED"]
+    accountable_participant: str = Field(min_length=1, max_length=100)
+    decided_at: datetime
     evidence: list[EvidenceReference] = Field(default_factory=list, max_length=20)
     blocker_id: str | None = Field(default=None, max_length=100)
     rationale: str = Field(min_length=1, max_length=1000)
 
     @model_validator(mode="after")
     def evidence_matches_outcome(self):
+        if self.decided_at.tzinfo is None:
+            raise ValueError("recovery gate decision time must include a timezone")
         if self.outcome == "CONFIRMED" and not self.evidence:
             raise ValueError("confirmed recovery gates require evidence references")
         if self.outcome == "BLOCKED" and not self.blocker_id:
@@ -195,6 +199,10 @@ class RecoveryTabletopPacket(BaseModel):
         if missing := REQUIRED_GATES - set(gates):
             raise ValueError(f"required recovery gates are missing: {', '.join(sorted(missing))}")
         for gate in self.gates:
+            if gate.accountable_participant not in participants:
+                raise ValueError(
+                    f"gate {gate.gate} must name a listed accountable participant"
+                )
             if gate.outcome == "BLOCKED" and gate.blocker_id not in finding_ids:
                 raise ValueError(f"gate {gate.gate} references an unknown blocker")
         return self
@@ -264,6 +272,15 @@ def verify(value: object, evidence_artifacts: list[str] | None = None) -> dict:
         "structure_valid": True,
         "required_roles_present": True,
         "handoff_count": len(packet.handoffs),
+        "handoff_elapsed_seconds": [
+            {
+                "handoff_id": handoff.handoff_id,
+                "seconds": int(
+                    (handoff.acknowledged_at - handoff.occurred_at).total_seconds()
+                ),
+            }
+            for handoff in packet.handoffs
+        ],
         "confirmed_gate_count": sum(g.outcome == "CONFIRMED" for g in packet.gates),
         "required_gate_count": len(REQUIRED_GATES),
         "evidence_artifact_count": len(digests),
