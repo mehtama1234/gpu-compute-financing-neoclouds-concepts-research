@@ -262,6 +262,8 @@ def test_full_facility_replay_reports_matching_servicing_receipt_bytes(tmp_path,
     ) == 0
     report = json.loads(capsys.readouterr().out)
 
+    assert report["reported_unverified_receipt_claim_count"] == 1
+    assert report["reported_unverified_receipt_claim_cents"] == repayment["amount_cents"]
     check = report["statement_receipt_artifact_checks"][0]
     assert check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
     assert check["transaction_reference"] == repayment["transaction_reference"]

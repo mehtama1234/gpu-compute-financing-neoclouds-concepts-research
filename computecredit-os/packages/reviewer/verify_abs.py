@@ -74,6 +74,8 @@ def verify_abs_package(
     pool_check = verify_abs_pool(record["pool"])
     seen_receipt_keys = set()
     receipt_status_counts = {}
+    receipt_status_cents = {}
+    collected_cash_cents = 0
     for remit in record["remittances"]:
         sources = remit.get("cash_sources")
         if (
@@ -95,11 +97,15 @@ def verify_abs_package(
                 seen_receipt_keys.add(key)
                 status = src["receipt_status"]
                 receipt_status_counts[status] = receipt_status_counts.get(status, 0) + 1
+                receipt_status_cents[status] = (
+                    receipt_status_cents.get(status, 0) + src["amount_cents"]
+                )
                 source_sum += src["amount_cents"]
             if source_sum != remit["collected_cash_cents"]:
                 raise ValueError(
                     f"Remittance period {remit['period_index']} collected cash differs from underlying facility receipts"
                 )
+        collected_cash_cents += remit["collected_cash_cents"]
 
     chain_check = verify_remittance_chain(record["pool"], record["remittances"])
     receipt_artifact_checks = check_cash_receipt_artifacts(
@@ -171,6 +177,8 @@ def verify_abs_package(
         periods_verified=chain_check["periods_verified"],
         receipts_reconciled=len(seen_receipt_keys),
         receipt_status_counts=receipt_status_counts,
+        receipt_status_cents=receipt_status_cents,
+        collected_cash_cents=collected_cash_cents,
         cash_source_manifests_bound=chain_check["cash_source_manifests_bound"],
         legacy_unbound_source_manifests=chain_check[
             "legacy_unbound_source_manifests"

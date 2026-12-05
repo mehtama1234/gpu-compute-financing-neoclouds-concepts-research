@@ -50,18 +50,39 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     assert report["signer_trust"] == "NOT_ESTABLISHED"
     assert report["source_authenticity"] == "NOT_ESTABLISHED_BY_DOSSIER"
     assert report["cash_evidence_summary"] == {
+        "facility_repayments": [
+            {
+                "deal_id": "cebf672a-d6ff-5252-a0f6-c1d457c7837f",
+                "posting_count": 1,
+                "posted_cents": 40_000_000,
+                "references": ["SYNTH-ASTER-A01-REPAY"],
+            },
+            {
+                "deal_id": "f52c43da-13af-55b0-9787-6d72648ab611",
+                "posting_count": 1,
+                "posted_cents": 4_000_000,
+                "references": ["SYNTH-CINDER-C01-REPAY"],
+            },
+        ],
+        "facility_repayment_posted_cents": 44_000_000,
         "facility_repayment_statuses": ["ALL_REPAYMENT_POSTINGS_UNVERIFIED"],
+        "reported_unverified_receipt_claim_cents": 0,
+        "reported_unverified_receipt_claim_count": 0,
         "reported_receipt_artifact_checks": {
             "total": 0,
             "matched_unverified": 0,
             "not_supplied": 0,
         },
         "abs_receipts_reconciled": 0,
+        "abs_collected_cash_cents": 0,
         "abs_receipt_status_counts": {},
+        "abs_receipt_status_cents": {},
         "recovery_receipt_review_statuses": ["NO_DISPOSITION"],
         "interpretation": (
-            "REPLAYED_EVIDENCE_STATUS_ONLY; RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "
-            "ABS_RECONCILIATION_DOES_NOT_ESTABLISH_SOURCE_AUTHORITY"
+            "REPLAYED_COMPONENT_TOTALS_ONLY; FACILITY_POSTINGS_ARE_INTERNAL_LEDGER_EVENTS; "
+            "RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "
+            "ABS_RECONCILIATION_DOES_NOT_ESTABLISH_SOURCE_AUTHORITY; "
+            "FACILITY_AND_ABS_AMOUNTS_ARE_NOT_CROSS_RECONCILED"
         ),
     }
     assert report["scope"] == (

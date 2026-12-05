@@ -1093,6 +1093,19 @@ def verify(
     repayment_postings = [
         event for event in r["servicing"] if event.get("action") == "repay"
     ]
+    reported_unverified_receipt_claims = [
+        record
+        for statement in r["statements"]
+        for disposition in ("included", "excluded")
+        for record in (
+            (statement.get("conversion_manifest") or {}).get(
+                f"{disposition}_records", []
+            )
+        )
+        if isinstance(record, dict)
+        and record.get("receipt_status") == "REPORTED_UNVERIFIED"
+        and record.get("action") == "repay"
+    ]
     repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
     if not repayment_statuses:
         cash_evidence_status = "NO_REPAYMENT_POSTINGS"
@@ -1197,6 +1210,26 @@ def verify(
             }
         ),
         repayment_cash_evidence_status=cash_evidence_status,
+        repayment_posting_count=len(repayment_postings),
+        repayment_posted_cents=sum(
+            event.get("amount_cents", 0) for event in repayment_postings
+        ),
+        repayment_postings=[
+            {
+                "reference": event.get("reference"),
+                "amount_cents": event.get("amount_cents"),
+                "receipt_status": event.get("receipt_status"),
+                "sequence": event.get("sequence"),
+            }
+            for event in repayment_postings
+        ],
+        reported_unverified_receipt_claim_count=len(
+            reported_unverified_receipt_claims
+        ),
+        reported_unverified_receipt_claim_cents=sum(
+            record.get("amount_cents", 0)
+            for record in reported_unverified_receipt_claims
+        ),
         ledger_balance_interpretation=(
             "INTERNAL_LEDGER_REPLAY; DOES NOT AUTHENTICATE CASH SETTLEMENT"
         ),

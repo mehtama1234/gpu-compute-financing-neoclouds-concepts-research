@@ -936,16 +936,9 @@ def verify_dossier(
             or rebuilt["evidence_status"] != manifest["evidence_status"]
         ):
             raise ValueError("Dossier core fields differ from verified component records")
-        facility_reports = [
-            item["verification"]
-            for item in reports
-            if item.get("kind") == "facility"
-        ]
-        abs_reports = [
-            item["verification"]
-            for item in reports
-            if item.get("kind") == "abs"
-        ]
+        facility_components = [item for item in reports if item.get("kind") == "facility"]
+        facility_reports = [item["verification"] for item in facility_components]
+        abs_reports = [item["verification"] for item in reports if item.get("kind") == "abs"]
         receipt_checks = [
             check
             for report in facility_reports
@@ -972,8 +965,41 @@ def verify_dossier(
             "components": components,
             "verification": reports,
             "cash_evidence_summary": {
+                "facility_repayments": [
+                    {
+                        "deal_id": item.get("deal_id"),
+                        "posting_count": item["verification"].get(
+                            "repayment_posting_count", 0
+                        ),
+                        "posted_cents": item["verification"].get(
+                            "repayment_posted_cents", 0
+                        ),
+                        "references": [
+                            entry.get("reference")
+                            for entry in item["verification"].get(
+                                "repayment_postings", []
+                            )
+                        ],
+                    }
+                    for item in facility_components
+                ],
+                "facility_repayment_posted_cents": sum(
+                    report.get("repayment_posted_cents", 0)
+                    for report in facility_reports
+                ),
                 "facility_repayment_statuses": sorted(
-                    {report.get("repayment_cash_evidence_status", "UNKNOWN") for report in facility_reports}
+                    {
+                        report.get("repayment_cash_evidence_status", "UNKNOWN")
+                        for report in facility_reports
+                    }
+                ),
+                "reported_unverified_receipt_claim_cents": sum(
+                    report.get("reported_unverified_receipt_claim_cents", 0)
+                    for report in facility_reports
+                ),
+                "reported_unverified_receipt_claim_count": sum(
+                    report.get("reported_unverified_receipt_claim_count", 0)
+                    for report in facility_reports
                 ),
                 "reported_receipt_artifact_checks": {
                     "total": len(receipt_checks),
@@ -989,6 +1015,9 @@ def verify_dossier(
                 "abs_receipts_reconciled": sum(
                     report.get("receipts_reconciled", 0) for report in abs_reports
                 ),
+                "abs_collected_cash_cents": sum(
+                    report.get("collected_cash_cents", 0) for report in abs_reports
+                ),
                 "abs_receipt_status_counts": {
                     status: sum(
                         report.get("receipt_status_counts", {}).get(status, 0)
@@ -1000,12 +1029,25 @@ def verify_dossier(
                         for status in report.get("receipt_status_counts", {})
                     })
                 },
+                "abs_receipt_status_cents": {
+                    status: sum(
+                        report.get("receipt_status_cents", {}).get(status, 0)
+                        for report in abs_reports
+                    )
+                    for status in sorted({
+                        status
+                        for report in abs_reports
+                        for status in report.get("receipt_status_cents", {})
+                    })
+                },
                 "recovery_receipt_review_statuses": sorted(
                     {review.get("status", "UNKNOWN") for review in recovery_reviews}
                 ),
                 "interpretation": (
-                    "REPLAYED_EVIDENCE_STATUS_ONLY; RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "
-                    "ABS_RECONCILIATION_DOES_NOT_ESTABLISH_SOURCE_AUTHORITY"
+                    "REPLAYED_COMPONENT_TOTALS_ONLY; FACILITY_POSTINGS_ARE_INTERNAL_LEDGER_EVENTS; "
+                    "RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "
+                    "ABS_RECONCILIATION_DOES_NOT_ESTABLISH_SOURCE_AUTHORITY; "
+                    "FACILITY_AND_ABS_AMOUNTS_ARE_NOT_CROSS_RECONCILED"
                 ),
             },
             "integrity_verified": True,
