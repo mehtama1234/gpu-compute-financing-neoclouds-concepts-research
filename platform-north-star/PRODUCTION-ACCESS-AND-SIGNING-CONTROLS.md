@@ -95,6 +95,8 @@ A signature proves that a key signed a digest. Identity grants and review eviden
 
 ## Acceptance gates
 
+For repository-side preparation, `computecredit-os/tools/production_preflight.py --env-file PATH` emits a secret-safe static configuration report. It validates production mode/workspace, distinct PostgreSQL runtime and migration roles, identity public key shape, disabled static custodian credentials, distinct role signing keys, and explicit non-local browser origins. A passing report is named `CONFIGURATION_READY_FOR_CONTROL_REVIEW`; it does not connect to the deployment, inspect effective database grants, prove key custody, or satisfy an institutional control gate. `computecredit-os/tools/export_access_policy_inventory.py --check` separately detects drift in the API route/action inventory. Retain actual deployment evidence and reviewer acceptance outside the source checkout according to the institution's evidence handling policy.
+
 Before an external pilot, use named institution accounts and workspace scopes, remove shared test credentials, document data retention and deletion, and demonstrate that one institution cannot enumerate or read another institution's records.
 
 Before production, complete a threat model and independent authorization review. Demonstrate tenant isolation across all resource paths, route-level role/action enforcement, auditable denials, key custody and rotation, distinct human approvals, safe identity-provider outage behavior, and offline verification after key rotation.

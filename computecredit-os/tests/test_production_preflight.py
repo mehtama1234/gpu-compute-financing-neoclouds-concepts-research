@@ -1,0 +1,83 @@
+import json
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+from tools.production_preflight import evaluate, main, read_env_file
+
+
+def _valid_environment():
+    private_keys = {
+        role: Ed25519PrivateKey.from_private_bytes(bytes([value]) * 32)
+        for role, value in zip(("CREDIT_OFFICER", "COLLATERAL_AGENT", "TRUSTEE"), (1, 2, 3))
+    }
+    public_key = Ed25519PrivateKey.from_private_bytes(bytes([4]) * 32).public_key()
+    identity_key = public_key.public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    return {
+        "COMPUTECREDIT_MODE": "production",
+        "COMPUTECREDIT_WORKSPACE_ID": "northstar-workspace",
+        "APPLICATION_DATABASE_URL": "postgresql+asyncpg://app:secret@db/credit",
+        "MIGRATION_DATABASE_URL": "postgresql+asyncpg://migrator:secret@db/credit",
+        "IDENTITY_ASSERTION_ISSUER": "https://identity.example.test",
+        "IDENTITY_ASSERTION_PUBLIC_KEYS": json.dumps({"gateway-kid": identity_key}),
+        "CUSTODIANS": "{}",
+        "WEB_ORIGINS": "https://credit.example.test",
+        **{
+            f"ATTESTATION_PRIVATE_KEY_{role}_HEX": key.private_bytes_raw().hex()
+            for role, key in private_keys.items()
+        },
+    }
+
+
+def test_production_preflight_passes_static_checks_but_keeps_manual_gates_open():
+    report = evaluate(_valid_environment())
+
+    assert report["status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
+    assert report["configuration_failures"] == []
+    assert report["checks"]["manual_control_gates"] == "OPEN"
+    assert len(report["manual_control_gates"]) >= 7
+    assert report["scope"] == (
+        "STATIC_CONFIGURATION_ONLY; NO_SERVICE_CONNECTIONS; NOT_PRODUCTION_ACCEPTANCE"
+    )
+
+
+def test_preflight_fails_unsafe_or_incomplete_configuration_without_echoing_secrets():
+    env = _valid_environment()
+    env["APPLICATION_DATABASE_URL"] = env["MIGRATION_DATABASE_URL"]
+    env["WEB_ORIGINS"] = "http://localhost:3000"
+    env["CUSTODIANS"] = '{"shared-token":"top-secret-value"}'
+    report = evaluate(env)
+
+    assert report["status"] == "CONFIGURATION_BLOCKED"
+    assert any("distinct named roles" in item for item in report["configuration_failures"])
+    assert any("local development origins" in item for item in report["configuration_failures"])
+    assert any("static CUSTODIANS" in item for item in report["configuration_failures"])
+    assert "top-secret-value" not in json.dumps(report)
+    assert "secret" not in json.dumps(report)
+
+
+def test_env_file_parser_reads_literal_values_and_rejects_duplicates(tmp_path):
+    env_path = tmp_path / "production.env"
+    env_path.write_text(
+        "# no shell evaluation\nA=one\nexport B='two=parts'\n",
+        encoding="utf-8",
+    )
+    assert read_env_file(env_path) == {"A": "one", "B": "two=parts"}
+
+    env_path.write_text("A=one\nA=two\n", encoding="utf-8")
+    try:
+        read_env_file(env_path)
+    except ValueError as exc:
+        assert "duplicate" in str(exc)
+    else:
+        raise AssertionError("duplicate environment variable was accepted")
+
+
+def test_cli_reports_only_configuration_summary_and_nonzero_for_missing_env(tmp_path, capsys):
+    env_path = tmp_path / "empty.env"
+    env_path.write_text("", encoding="utf-8")
+
+    assert main(["--env-file", str(env_path)]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "CONFIGURATION_BLOCKED"
+    assert report["scope"].endswith("NOT_PRODUCTION_ACCEPTANCE")
