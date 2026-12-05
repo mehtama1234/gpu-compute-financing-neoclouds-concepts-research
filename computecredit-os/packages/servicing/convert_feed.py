@@ -3,7 +3,9 @@
 This offline adapter binds feed records to a supplied CSV snapshot and preserves
 source claims in a sidecar. Partner intake also binds the bytes of a separately
 supplied authorization artifact by digest. It does not authenticate the grantor,
-validate approval scope or currency, verify cash, or post transactions.
+recipient, or underlying instrument, verify cash, or post transactions. For
+partner feeds it checks operator-declared facility/source/purpose/date claims
+against the feed before processing; those claims are not authority proof.
 """
 
 import argparse
@@ -16,11 +18,12 @@ import os
 from pathlib import Path
 import re
 import sys
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 SYNTHETIC_FEED_FORMAT = "computecredit-servicing-intake/1"
-PARTNER_FEED_FORMAT = "computecredit-servicing-intake/2"
+PARTNER_FEED_FORMAT = "computecredit-servicing-intake/3"
 SYNTHETIC_MANIFEST_FORMAT = "computecredit-servicing-conversion/1"
-PARTNER_MANIFEST_FORMAT = "computecredit-servicing-conversion/2"
+PARTNER_MANIFEST_FORMAT = "computecredit-servicing-conversion/3"
 MAX_CENTS = 9_000_000_000_000_000
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SOURCE_COLUMNS = (
@@ -153,10 +156,18 @@ def convert(
             raise ValueError("Authorization record file is required for partner feeds")
         if file_sha256(authorization_record_path) != authorization_sha256:
             raise ValueError("Authorization record file digest does not match the servicing feed")
+        authorization_claims = feed.get("authorization_claims")
+        if not isinstance(authorization_claims, dict) or set(authorization_claims) != {
+            "authorization_reference", "grantor_reference", "recipient_reference",
+            "facility_reference", "source_system", "effective_on", "valid_until",
+            "permitted_uses",
+        }:
+            raise ValueError("Partner feeds require the complete declared authorization scope")
         manifest_format = PARTNER_MANIFEST_FORMAT
         allowed_feed_keys = {
             "format", "evidence_classification", "authorization_reference", "facility_reference",
-            "authorization_sha256", "source_system", "source_snapshot_sha256", "snapshot_at", "records",
+            "authorization_sha256", "authorization_claims", "source_system", "source_snapshot_sha256",
+            "snapshot_at", "records",
         }
     if classification == "SYNTHETIC_SCENARIO" and authorization_record_path is not None:
         raise ValueError("Synthetic feeds must not be paired with a partner authorization record")
@@ -164,13 +175,45 @@ def convert(
         raise ValueError("Feed has missing or unsupported top-level fields")
     facility = _required_text(feed, "facility_reference", 128)
     source_system = _required_text(feed, "source_system", 160)
+    snapshot_at = _date(feed.get("snapshot_at"), "snapshot_at")
+    if classification == "PARTNER_AUTHORIZED":
+        claims = authorization_claims
+        for key in (
+            "authorization_reference", "grantor_reference", "recipient_reference",
+            "facility_reference", "source_system",
+        ):
+            _required_text(claims, key, 160)
+        if claims["authorization_reference"] != feed["authorization_reference"]:
+            raise ValueError("Authorization claims reference does not match the feed")
+        if claims["facility_reference"] != facility or claims["source_system"] != source_system:
+            raise ValueError("Authorization claims do not cover the declared facility and source system")
+        if claims["grantor_reference"] == claims["recipient_reference"]:
+            raise ValueError("Authorization grantor and recipient references must differ")
+        try:
+            effective_on = date.fromisoformat(claims["effective_on"])
+            valid_until = date.fromisoformat(claims["valid_until"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Authorization scope dates must use YYYY-MM-DD") from exc
+        if effective_on > valid_until:
+            raise ValueError("Authorization effective date follows its expiry")
+        if not effective_on <= snapshot_at.date() <= valid_until:
+            raise ValueError("Authorization scope does not cover the source snapshot date")
+        if (
+            not isinstance(claims["permitted_uses"], list)
+            or any(not isinstance(value, str) for value in claims["permitted_uses"])
+            or len(claims["permitted_uses"]) != len(set(claims["permitted_uses"]))
+            or set(claims["permitted_uses"])
+            != {"servicing_reconciliation", "evidence_retention"}
+        ):
+            raise ValueError("Authorization scope must declare servicing reconciliation and evidence retention")
+    else:
+        authorization_claims = None
     source_digest = _required_text(feed, "source_snapshot_sha256", 64)
     if not SHA256.fullmatch(source_digest):
         raise ValueError("source_snapshot_sha256 must be lowercase SHA-256")
     if source_snapshot_sha256 != source_digest:
         raise ValueError("Source snapshot file digest does not match the servicing feed")
     verify_source_rows(source_snapshot_path, feed.get("records", []))
-    snapshot_at = _date(feed.get("snapshot_at"), "snapshot_at")
     if not isinstance(include_statuses, set) or not include_statuses:
         raise ValueError("Explicitly select one or more source statuses to include")
     if any(not isinstance(status, str) or not status.strip() for status in include_statuses):
@@ -315,7 +358,7 @@ def convert(
     ]
     if authorization_sha256 is not None:
         limitations.append(
-            "Authorization artifact digest records the supplied bytes only; it does not authenticate the grantor or validate scope, purpose, or current approval."
+            "Authorization claims are operator-declared and checked for facility, source, purpose, and snapshot-date consistency; the verifier does not authenticate the grantor, recipient, or legal instrument."
         )
     manifest = {
         "format": manifest_format,
@@ -323,6 +366,7 @@ def convert(
         "scenario_label": scenario_label,
         "authorization_reference": feed.get("authorization_reference"),
         "authorization_sha256": authorization_sha256,
+        "authorization_claims": authorization_claims,
         "facility_reference": facility,
         "source_system": source_system,
         "source_snapshot_sha256": source_digest,
@@ -368,7 +412,7 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     try:
-        feed = json.loads(args.feed.read_text(encoding="utf-8"))
+        feed = strict_json_loads(args.feed.read_text(encoding="utf-8"))
         csv_text, manifest = convert(
             feed,
             source_snapshot_path=args.source_snapshot,

@@ -16,7 +16,7 @@ from packages.reviewer.verify import (
     statement_provenance_binding,
     verify as verify_facility_package,
 )
-from packages.servicing.convert_feed import SOURCE_COLUMNS, convert, verify_source_rows
+from packages.servicing.convert_feed import SOURCE_COLUMNS, convert, main as convert_main, verify_source_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +37,27 @@ def _convert(feed, authorization_path=None, source_path=SOURCE_PATH):
     )
 
 
+def _partner_feed():
+    feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
+    feed.pop("scenario_label")
+    feed.update(
+        format="computecredit-servicing-intake/3",
+        evidence_classification="PARTNER_AUTHORIZED",
+        authorization_reference="approval-record-001",
+        authorization_claims={
+            "authorization_reference": "approval-record-001",
+            "grantor_reference": "party:servicer",
+            "recipient_reference": "party:lender",
+            "facility_reference": feed["facility_reference"],
+            "source_system": feed["source_system"],
+            "effective_on": "2026-10-01",
+            "valid_until": "2026-12-31",
+            "permitted_uses": ["servicing_reconciliation", "evidence_retention"],
+        },
+    )
+    return feed
+
+
 def test_synthetic_feed_keeps_v1_manifest_without_authorization_digest():
     feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
 
@@ -49,13 +70,7 @@ def test_synthetic_feed_keeps_v1_manifest_without_authorization_digest():
 
 
 def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):
-    feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
-    feed.pop("scenario_label")
-    feed.update(
-        format="computecredit-servicing-intake/2",
-        evidence_classification="PARTNER_AUTHORIZED",
-        authorization_reference="approval-record-001",
-    )
+    feed = _partner_feed()
     artifact = b"synthetic approval artifact; not institutional evidence\n"
     digest = hashlib.sha256(artifact).hexdigest()
     feed["authorization_sha256"] = digest
@@ -64,22 +79,55 @@ def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):
 
     _, manifest = _convert(feed, authorization_path=authorization_path)
 
-    assert manifest["format"] == "computecredit-servicing-conversion/2"
+    assert manifest["format"] == "computecredit-servicing-conversion/3"
     assert manifest["authorization_reference"] == "approval-record-001"
     assert manifest["authorization_sha256"] == digest
-    assert any("does not authenticate the grantor" in item for item in manifest["limitations"])
+    assert manifest["authorization_claims"]["facility_reference"] == feed["facility_reference"]
+    assert any("operator-declared" in item for item in manifest["limitations"])
     assert ConversionManifest.model_validate(manifest).authorization_sha256 == digest
+    binding = statement_provenance_binding(
+        {"reference": "TEST-STATEMENT-001", "conversion_manifest": manifest}
+    )
+    assert binding["authorization_claims"] == feed["authorization_claims"]
+    assert "CLAIM_TRUTH_NOT_VERIFIED" in binding["authorization_artifact_scope"]
+
+
+def test_partner_manifest_model_rejects_rebound_scope(tmp_path):
+    feed = _partner_feed()
+    artifact = b"synthetic authorization source bytes"
+    digest = hashlib.sha256(artifact).hexdigest()
+    feed["authorization_sha256"] = digest
+    authorization_path = tmp_path / "authorization.txt"
+    authorization_path.write_bytes(artifact)
+    _, manifest = _convert(feed, authorization_path=authorization_path)
+    manifest["authorization_claims"]["facility_reference"] = "facility:another"
+
+    with pytest.raises(ValueError, match="Authorization claims do not match"):
+        ConversionManifest.model_validate(manifest)
+
+
+def test_legacy_partner_manifest_remains_replayable_but_unscoped(tmp_path):
+    feed = _partner_feed()
+    artifact = b"synthetic legacy authorization bytes"
+    digest = hashlib.sha256(artifact).hexdigest()
+    feed["authorization_sha256"] = digest
+    authorization_path = tmp_path / "authorization.txt"
+    authorization_path.write_bytes(artifact)
+    _, manifest = _convert(feed, authorization_path=authorization_path)
+    manifest["format"] = "computecredit-servicing-conversion/2"
+    manifest["authorization_claims"] = None
+
+    parsed = ConversionManifest.model_validate(manifest)
+    binding = statement_provenance_binding(
+        {"reference": "TEST-STATEMENT-001", "conversion_manifest": parsed.model_dump(mode="json")}
+    )
+    assert binding["authorization_claims"] is None
+    assert "LEGACY_UNSCOPED" in binding["authorization_artifact_scope"]
 
 
 def test_partner_feed_rejects_missing_or_mismatched_authorization_artifact(tmp_path):
-    feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
-    feed.pop("scenario_label")
-    feed.update(
-        format="computecredit-servicing-intake/2",
-        evidence_classification="PARTNER_AUTHORIZED",
-        authorization_reference="approval-record-001",
-        authorization_sha256="a" * 64,
-    )
+    feed = _partner_feed()
+    feed["authorization_sha256"] = "a" * 64
 
     with pytest.raises(ValueError, match="Authorization record file is required"):
         _convert(feed)
@@ -93,13 +141,81 @@ def test_partner_feed_cannot_use_synthetic_format():
     feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
     feed.pop("scenario_label")
     feed.update(
+        format="computecredit-servicing-intake/1",
         evidence_classification="PARTNER_AUTHORIZED",
         authorization_reference="approval-record-001",
         authorization_sha256="a" * 64,
+        authorization_claims=_partner_feed()["authorization_claims"],
     )
 
     with pytest.raises(ValueError, match="Partner feeds must use"):
         _convert(feed)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"facility_reference": "other-facility"}, "do not cover the declared facility"),
+        ({"source_system": "other-source"}, "do not cover the declared facility"),
+        ({"effective_on": "2026-11-01", "valid_until": "2026-11-30"}, "does not cover the source snapshot date"),
+        ({"permitted_uses": ["index_use"]}, "must declare servicing reconciliation"),
+        ({"recipient_reference": "party:servicer"}, "grantor and recipient references must differ"),
+    ],
+)
+def test_partner_feed_rejects_scope_mismatch(tmp_path, change, message):
+    feed = _partner_feed()
+    feed["authorization_claims"].update(change)
+    artifact = b"synthetic authorization source bytes"
+    digest = hashlib.sha256(artifact).hexdigest()
+    feed["authorization_sha256"] = digest
+    authorization_path = tmp_path / "authorization.txt"
+    authorization_path.write_bytes(artifact)
+    with pytest.raises(ValueError, match=message):
+        _convert(feed, authorization_path=authorization_path)
+
+
+def test_partner_feed_v2_is_rejected_as_unscoped():
+    feed = _partner_feed()
+    feed["format"] = "computecredit-servicing-intake/2"
+    with pytest.raises(ValueError, match="Partner feeds must use computecredit-servicing-intake/3"):
+        _convert(feed)
+
+
+def test_partner_feed_schema_requires_declared_scope():
+    schema = json.loads((ROOT / "contracts/servicing-feed.schema.json").read_text())
+    assert schema["properties"]["format"]["enum"] == [
+        "computecredit-servicing-intake/1",
+        "computecredit-servicing-intake/3",
+    ]
+    partner_branch = schema["allOf"][1]["then"]
+    assert "authorization_claims" in partner_branch["required"]
+    assert set(schema["$defs"]["authorizationClaims"]["required"]) == {
+        "authorization_reference",
+        "grantor_reference",
+        "recipient_reference",
+        "facility_reference",
+        "source_system",
+        "effective_on",
+        "valid_until",
+        "permitted_uses",
+    }
+
+
+def test_feed_cli_rejects_duplicate_json_keys(tmp_path):
+    feed_path = tmp_path / "ambiguous-feed.json"
+    feed_path.write_text('{"facility_reference":"facility:A","facility_reference":"facility:B"}')
+    output_base = tmp_path / "converted"
+
+    assert convert_main([
+        str(feed_path),
+        "--source-snapshot", str(SOURCE_PATH),
+        "--output-base", str(output_base),
+        "--statement-reference", "SYNTHETIC-STATEMENT-001",
+        "--period-start", "2026-10-01",
+        "--period-end", "2026-10-31",
+        "--include-status", "posted",
+    ]) == 2
+    assert not output_base.with_suffix(".csv").exists()
 
 
 def test_offline_verifier_checks_artifact_bytes_and_reports_limited_scope(tmp_path):
@@ -122,8 +238,9 @@ def test_offline_verifier_checks_artifact_bytes_and_reports_limited_scope(tmp_pa
 
     assert missing[0]["status"] == "AUTHORIZATION_ARTIFACT_NOT_SUPPLIED"
     assert matched[0]["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+    assert matched[0]["authorization_claims"] is None
     assert matched[0]["scope"] == (
-        "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
+        "ARTIFACT_BYTES_MATCH_ONLY; DECLARED_SCOPE_CLAIM_TRUTH_AND_PARTY_AUTHORITY_NOT_VERIFIED"
     )
 
 

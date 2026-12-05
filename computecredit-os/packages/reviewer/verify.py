@@ -56,8 +56,11 @@ def statement_provenance_binding(statement):
         binding.update(
             authorization_reference=manifest.get("authorization_reference"),
             authorization_artifact_sha256=manifest.get("authorization_sha256"),
+            authorization_claims=manifest.get("authorization_claims"),
             authorization_artifact_scope=(
-                "DECLARED_DIGEST_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
+                "LEGACY_UNSCOPED_AUTHORIZATION; PARTY_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
+                if manifest.get("format") == "computecredit-servicing-conversion/2"
+                else "OPERATOR_DECLARED_SCOPE_MATCHED_TO_FEED; GRANTOR_AND_RECIPIENT_AUTHORITY_AND_CLAIM_TRUTH_NOT_VERIFIED"
             ),
         )
     return binding
@@ -103,9 +106,14 @@ def check_authorization_artifacts(statements, supplied_authorizations=None):
             {
                 "reference": statement["reference"],
                 "authorization_reference": manifest.get("authorization_reference"),
+                "authorization_claims": manifest.get("authorization_claims"),
                 "sha256": digest,
                 "status": status,
-                "scope": "ARTIFACT_BYTES_ONLY; GRANTOR_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED",
+                "scope": (
+                    "LEGACY_UNSCOPED_ARTIFACT_BYTES_ONLY; PARTY_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
+                    if manifest.get("format") == "computecredit-servicing-conversion/2"
+                    else "ARTIFACT_BYTES_MATCH_ONLY; DECLARED_SCOPE_CLAIM_TRUTH_AND_PARTY_AUTHORITY_NOT_VERIFIED"
+                ),
             }
         )
     return checks

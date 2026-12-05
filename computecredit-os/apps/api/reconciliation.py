@@ -14,6 +14,7 @@ from pydantic import (
     Field,
     StringConstraints,
     model_validator,
+    field_validator,
 )
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +56,34 @@ class ReceiptClaim(ConversionModel):
     amount_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
     currency: Literal["USD"]
     settled_at: AwareDatetime
+
+
+class ServicingAuthorizationClaims(ConversionModel):
+    authorization_reference: str = Field(min_length=1, max_length=500)
+    grantor_reference: str = Field(min_length=1, max_length=160)
+    recipient_reference: str = Field(min_length=1, max_length=160)
+    facility_reference: str = Field(min_length=1, max_length=128)
+    source_system: str = Field(min_length=1, max_length=160)
+    effective_on: date
+    valid_until: date
+    permitted_uses: list[Literal["servicing_reconciliation", "evidence_retention"]] = Field(
+        min_length=2, max_length=2
+    )
+
+    @field_validator("permitted_uses")
+    @classmethod
+    def exact_permission_set(cls, value):
+        if set(value) != {"servicing_reconciliation", "evidence_retention"}:
+            raise ValueError("Authorization claims require servicing reconciliation and evidence retention")
+        return value
+
+    @model_validator(mode="after")
+    def period_and_parties(self):
+        if self.effective_on > self.valid_until:
+            raise ValueError("Authorization effective date follows its expiry")
+        if self.grantor_reference == self.recipient_reference:
+            raise ValueError("Authorization grantor and recipient references must differ")
+        return self
 
 
 class ConvertedRecord(ConversionModel):
@@ -135,11 +164,13 @@ class ConversionManifest(ConversionModel):
     format: Literal[
         "computecredit-servicing-conversion/1",
         "computecredit-servicing-conversion/2",
+        "computecredit-servicing-conversion/3",
     ]
     evidence_classification: Literal["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
     scenario_label: str | None
     authorization_reference: str | None
     authorization_sha256: str | None = Field(default=None, pattern=SHA256_PATTERN)
+    authorization_claims: ServicingAuthorizationClaims | None = None
     facility_reference: str = Field(min_length=1, max_length=128)
     source_system: str = Field(min_length=1, max_length=160)
     source_snapshot_sha256: str = Field(pattern=SHA256_PATTERN)
@@ -163,15 +194,30 @@ class ConversionManifest(ConversionModel):
                 or not self.scenario_label
                 or self.authorization_reference is not None
                 or self.authorization_sha256 is not None
+                or self.authorization_claims is not None
             ):
                 raise ValueError("Synthetic manifests require format /1 and only a scenario label")
         elif (
-            self.format != "computecredit-servicing-conversion/2"
+            self.format not in {"computecredit-servicing-conversion/2", "computecredit-servicing-conversion/3"}
             or not self.authorization_reference
             or self.authorization_sha256 is None
             or self.scenario_label is not None
         ):
-            raise ValueError("Partner manifests require format /2, an authorization reference, and artifact digest")
+            raise ValueError("Partner manifests require a partner format, authorization reference, and artifact digest")
+        elif self.format == "computecredit-servicing-conversion/2":
+            if self.authorization_claims is not None:
+                raise ValueError("Legacy partner manifests cannot declare scoped authorization claims")
+        elif self.authorization_claims is None:
+            raise ValueError("Partner manifests require format /3 authorization scope claims")
+        if self.authorization_claims is not None:
+            claims = self.authorization_claims
+            if (
+                claims.authorization_reference != self.authorization_reference
+                or claims.facility_reference != self.facility_reference
+                or claims.source_system != self.source_system
+                or not claims.effective_on <= self.snapshot_at.date() <= claims.valid_until
+            ):
+                raise ValueError("Authorization claims do not match the facility, source, reference, and snapshot date")
         statuses = self.included_source_statuses
         if (
             not statuses
@@ -420,6 +466,12 @@ async def ingest(
             return {"id": existing.id}
         raise HTTPException(409, "Use a distinct reference for a revised statement")
     ext = parse_statement(body.csv_text)
+    if (
+        body.conversion_manifest is not None
+        and body.conversion_manifest.evidence_classification == "PARTNER_AUTHORIZED"
+        and body.conversion_manifest.format != "computecredit-servicing-conversion/3"
+    ):
+        raise HTTPException(422, "New partner statement imports require a scoped conversion manifest /3")
     try:
         conversion_manifest = bind_conversion_manifest(
             body.conversion_manifest,
