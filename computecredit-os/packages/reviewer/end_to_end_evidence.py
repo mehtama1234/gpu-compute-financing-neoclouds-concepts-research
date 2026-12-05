@@ -175,6 +175,12 @@ class EvidenceArtifact(ProtectedArtifact):
         max_length=100,
         pattern=r"^deployment:[A-Za-z0-9._:-]+$",
     )
+    exercise_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^exercise:[A-Za-z0-9._:-]+$",
+    )
     scenario: ReplayScenario | None = None
     party_role: RecoveryPartyRole | None = None
     handoff_gate: RecoveryHandoff | None = None
@@ -284,6 +290,17 @@ class EvidenceArtifact(ProtectedArtifact):
             "institution_acceptance"
         }:
             raise ValueError("deployment reference is only valid on production control or acceptance evidence")
+        recovery_categories = {
+            "party_authority_records",
+            "timed_handoff_records",
+            "evidence_handoff_records",
+            "blocker_closure_evidence",
+            "partner_acceptance",
+        }
+        if self.category in recovery_categories and not self.exercise_ref:
+            raise ValueError(f"{self.category} evidence requires a tabletop exercise reference")
+        if self.exercise_ref is not None and self.category not in recovery_categories:
+            raise ValueError("exercise reference is only valid on recovery tabletop evidence")
         scenario_scoped = {
             "clean_draw_delay_waiver_replays",
             "second_officer_replay_results",
@@ -673,6 +690,23 @@ def missing_recovery_coverage(record: GateRecord):
         "cash_posting",
     }
     missing = []
+    exercises = {
+        item.exercise_ref
+        for item in record.evidence
+        if item.category
+        in {
+            "party_authority_records",
+            "timed_handoff_records",
+            "evidence_handoff_records",
+            "blocker_closure_evidence",
+            "partner_acceptance",
+        }
+        and item.exercise_ref
+    }
+    if not exercises:
+        missing.append("recovery_exercise_reference")
+    elif len(exercises) > 1:
+        missing.append("all_recovery_evidence_must_target_one_exercise")
     authority_roles = {
         item.party_role
         for item in record.evidence

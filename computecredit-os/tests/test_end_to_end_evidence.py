@@ -59,6 +59,14 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None, *
         result["institution_ref"] = institution
     if scenario:
         result["scenario"] = scenario
+    if category in {
+        "party_authority_records",
+        "timed_handoff_records",
+        "evidence_handoff_records",
+        "blocker_closure_evidence",
+        "partner_acceptance",
+    }:
+        result["exercise_ref"] = "exercise:recovery-01"
     if category == "institution_authorizations":
         result.update(
             authorization_effective_on="2026-12-01",
@@ -225,6 +233,7 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     ]
     recovery = next(gate for gate in report["gates"] if gate["gate_id"] == "recovery_operations")
     assert "party_authority:lender" in recovery["missing_coverage_requirements"]
+    assert "recovery_exercise_reference" in recovery["missing_coverage_requirements"]
     assert "timed_handoff_records:cash_posting" in recovery[
         "missing_coverage_requirements"
     ]
@@ -454,6 +463,15 @@ def test_recovery_acceptance_requires_party_roles_every_handoff_and_closed_block
         )
     ]
     with pytest.raises(ValidationError, match="evidence_handoff_records:cash_posting"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    recovery = next(gate for gate in raw["gates"] if gate["gate_id"] == "recovery_operations")
+    recovery["evidence"][0]["exercise_ref"] = "exercise:other"
+    with pytest.raises(
+        ValidationError,
+        match="all_recovery_evidence_must_target_one_exercise",
+    ):
         EvidenceRegister.model_validate(raw)
 
     raw = register_with_declared_acceptance()
