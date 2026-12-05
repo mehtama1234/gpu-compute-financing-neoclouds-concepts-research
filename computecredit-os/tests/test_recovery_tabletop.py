@@ -42,8 +42,52 @@ def packet(classification="SYNTHETIC_SCENARIO"):
             "authority_evidence": {"reference": "protected://auth/recorder", "sha256": "e" * 64},
         },
     ]
+    gate_names = sorted(REQUIRED_GATES)
+    receiver_by_gate = {
+        "site_access": "site-1",
+        "power_continuity": "site-1",
+        "custody": "agent-1",
+        "notice_and_cure": "lender-1",
+        "sale_authority": "agent-1",
+        "disposition": "agent-1",
+        "cash_posting": "lender-1",
+    }
+    handoffs = []
+    gates = []
+    for index, gate in enumerate(gate_names, start=1):
+        handoff_id = f"H-{index:03d}"
+        evidence = {
+            "reference": f"protected://handoff/{handoff_id}",
+            "sha256": f"{index:064x}",
+        }
+        receiver = receiver_by_gate[gate]
+        sender = "agent-1" if receiver == "lender-1" else "lender-1"
+        handoffs.append(
+            {
+                "handoff_id": handoff_id,
+                "gate": gate,
+                "occurred_at": f"2026-12-05T10:{index:02d}:00Z",
+                "from_participant": sender,
+                "to_participant": receiver,
+                "decision": f"Synthetic {gate} handoff rehearsed",
+                "acknowledged_at": f"2026-12-05T10:{index:02d}:30Z",
+                "acknowledged_by": receiver,
+                "evidence": [evidence.copy()],
+            }
+        )
+        gates.append(
+            {
+                "gate": gate,
+                "handoff_id": handoff_id,
+                "outcome": "CONFIRMED",
+                "accountable_participant": receiver,
+                "decided_at": f"2026-12-05T10:{index + 1:02d}:00Z",
+                "evidence": [evidence],
+                "rationale": "Synthetic scenario only; handoff evidence is shared by reference.",
+            }
+        )
     return {
-        "format": "computecredit-recovery-tabletop/1",
+        "format": "computecredit-recovery-tabletop/2",
         "evidence_classification": classification,
         "exercise_id": "EXERCISE-001",
         "institution_reference": "LENDER-001",
@@ -67,33 +111,8 @@ def packet(classification="SYNTHETIC_SCENARIO"):
             else None
         ),
         "participants": participants,
-        "handoffs": [
-            {
-                "handoff_id": "H-001",
-                "occurred_at": "2026-12-05T10:01:00Z",
-                "from_participant": "lender-1",
-                "to_participant": "site-1",
-                "decision": "Site access conditions reviewed",
-                "acknowledged_at": "2026-12-05T10:02:00Z",
-                "acknowledged_by": "site-1",
-                "evidence": [
-                    {"reference": "protected://handoff/H-001", "sha256": "1" * 64}
-                ],
-            }
-        ],
-        "gates": [
-            {
-                "gate": gate,
-                "outcome": "CONFIRMED",
-                "accountable_participant": "lender-1",
-                "decided_at": "2026-12-05T10:03:00Z",
-                "evidence": [
-                    {"reference": f"protected://gate/{gate}", "sha256": "2" * 64}
-                ],
-                "rationale": "Reviewed in the exercise",
-            }
-            for gate in sorted(REQUIRED_GATES)
-        ],
+        "handoffs": handoffs,
+        "gates": gates,
         "findings": [
             {
                 "blocker_id": "B-001",
@@ -166,6 +185,23 @@ def test_checked_in_rehearsal_fixture_remains_synthetic():
     assert report["incomplete_gates"] == sorted(REQUIRED_GATES)
 
 
+def test_legacy_v1_packet_remains_readable_but_unbound():
+    fixture = json.loads(
+        Path("fixtures/synthetic-recovery-tabletop.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    fixture["format"] = "computecredit-recovery-tabletop/1"
+    for handoff in fixture["handoffs"]:
+        handoff.pop("gate", None)
+    for gate in fixture["gates"]:
+        gate.pop("handoff_id", None)
+    report = verify(fixture)
+    assert report["format"] == "computecredit-recovery-tabletop/1"
+    assert report["timed_handoff_gate_binding"] == "LEGACY_UNBOUND"
+    assert report["status"] == "SYNTHETIC_ONLY"
+
+
 def test_authorized_packet_is_only_ready_for_human_review(tmp_path):
     value = packet("PARTNER_AUTHORIZED")
     artifacts = evidence_artifacts(value, tmp_path)
@@ -174,9 +210,8 @@ def test_authorized_packet_is_only_ready_for_human_review(tmp_path):
     assert report["institutional_acceptance"] is False
     assert report["evidence_artifacts_missing"] == 0
     assert report["evidence_artifacts_verified"] == len(_evidence_digests(RecoveryTabletopPacket.model_validate(value)))
-    assert report["handoff_elapsed_seconds"] == [
-        {"handoff_id": "H-001", "seconds": 60}
-    ]
+    assert report["handoff_count"] == len(REQUIRED_GATES)
+    assert all(item["seconds"] == 30 for item in report["handoff_elapsed_seconds"])
 
 
 def test_open_blocker_and_unconfirmed_gate_keep_packet_incomplete():
@@ -186,7 +221,6 @@ def test_open_blocker_and_unconfirmed_gate_keep_packet_incomplete():
     value["findings"][0].pop("closed_by")
     value["gates"][0]["outcome"] = "BLOCKED"
     value["gates"][0]["blocker_id"] = "B-001"
-    value["gates"][0]["evidence"] = []
     report = verify(value)
     assert report["status"] == "INCOMPLETE"
     assert report["open_blockers"] == ["B-001"]
@@ -197,7 +231,7 @@ def test_open_blocker_and_unconfirmed_gate_keep_packet_incomplete():
     "mutate",
     [
         lambda value: value["participants"].pop(),
-        lambda value: value["handoffs"][0].update(acknowledged_by="lender-1"),
+        lambda value: value["handoffs"][0].update(acknowledged_by="operator-1"),
         lambda value: value["handoffs"][0].update(acknowledged_at="2026-12-05T09:59:00Z"),
         lambda value: value["gates"][0].update(evidence=[]),
         lambda value: value["gates"][0].update(accountable_participant="missing"),
@@ -218,6 +252,22 @@ def test_unknown_blocker_reference_is_rejected():
         outcome="BLOCKED", blocker_id="UNKNOWN", evidence=[]
     )
     with pytest.raises(ValidationError, match="unknown blocker"):
+        verify(value)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda value: value["gates"][0].update(handoff_id="UNKNOWN"),
+        lambda value: value["handoffs"][0].update(gate="site_access"),
+        lambda value: value["gates"][0]["evidence"][0].update(sha256="f" * 64),
+        lambda value: value["gates"][0].update(accountable_participant="operator-1"),
+    ],
+)
+def test_tested_gate_must_bind_matching_handoff_evidence_and_participant(mutate):
+    value = packet("PARTNER_AUTHORIZED")
+    mutate(value)
+    with pytest.raises(ValidationError):
         verify(value)
 
 
@@ -252,6 +302,9 @@ def test_published_schema_matches_packet_model():
         if key != "title":
             assert schema[key] == value
     assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    assert schema["allOf"][0]["if"]["properties"]["format"]["const"] == (
+        "computecredit-recovery-tabletop/2"
+    )
 
 
 def test_cli_returns_nonzero_for_an_incomplete_partner_tabletop(tmp_path, capsys):

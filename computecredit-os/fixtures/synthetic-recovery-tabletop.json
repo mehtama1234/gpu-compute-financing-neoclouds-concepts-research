@@ -1,5 +1,5 @@
 {
-  "format": "computecredit-recovery-tabletop/1",
+  "format": "computecredit-recovery-tabletop/2",
   "evidence_classification": "SYNTHETIC_SCENARIO",
   "exercise_id": "SYNTHETIC-RECOVERY-TABLETOP-001",
   "institution_reference": "SYNTHETIC-INSTITUTION-001",
@@ -61,7 +61,8 @@
           "reference": "protected://synthetic-rehearsal/handoff-001",
           "sha256": "ea7737a15b0d359812522185a42b39d3f1a0fe438d343fe637dfb44b61a75e2b"
         }
-      ]
+      ],
+      "gate": "site_access"
     }
   ],
   "gates": [
@@ -70,14 +71,15 @@
       "outcome": "BLOCKED",
       "evidence": [
         {
-          "reference": "protected://synthetic-rehearsal/gate-site_access",
-          "sha256": "751871d10bbeaf056a3d27e3534bf002d421afe66a81d17c76185df933f8692f"
+          "reference": "protected://synthetic-rehearsal/handoff-001",
+          "sha256": "ea7737a15b0d359812522185a42b39d3f1a0fe438d343fe637dfb44b61a75e2b"
         }
       ],
       "rationale": "Scenario stops because executed site-access consent is absent",
       "blocker_id": "SYNTHETIC-BLOCKER-001",
       "accountable_participant": "site-01",
-      "decided_at": "2026-12-05T11:03:00Z"
+      "decided_at": "2026-12-05T11:03:00Z",
+      "handoff_id": "HANDOFF-001"
     },
     {
       "gate": "power_continuity",

@@ -100,6 +100,20 @@
           "title": "Handoff Id",
           "type": "string"
         },
+        "gate": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gate"
+        },
         "occurred_at": {
           "format": "date-time",
           "title": "Occurred At",
@@ -193,6 +207,19 @@
           "title": "Gate",
           "type": "string"
         },
+        "handoff_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Handoff Id"
+        },
         "outcome": {
           "enum": [
             "CONFIRMED",
@@ -255,7 +282,10 @@
   "additionalProperties": false,
   "properties": {
     "format": {
-      "const": "computecredit-recovery-tabletop/1",
+      "enum": [
+        "computecredit-recovery-tabletop/1",
+        "computecredit-recovery-tabletop/2"
+      ],
       "title": "Format",
       "type": "string"
     },
@@ -373,9 +403,61 @@
     "handoffs",
     "gates"
   ],
-  "title": "ComputeCredit OS Recovery Tabletop Evidence Packet",
+  "title": "RecoveryTabletopPacket",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://computecredit.local/contracts/recovery-tabletop/1",
-  "description": "Structural contract only. The offline verifier never authenticates participants, authority, source truth, or institutional acceptance."
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "computecredit-recovery-tabletop/2"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "properties": {
+          "handoffs": {
+            "items": {
+              "required": [
+                "gate"
+              ]
+            }
+          },
+          "gates": {
+            "items": {
+              "if": {
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "CONFIRMED",
+                      "BLOCKED"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome"
+                ]
+              },
+              "then": {
+                "required": [
+                  "handoff_id"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "handoff_id": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

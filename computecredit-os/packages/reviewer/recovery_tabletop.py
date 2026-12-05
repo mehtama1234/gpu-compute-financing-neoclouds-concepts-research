@@ -16,7 +16,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-FORMAT = "computecredit-recovery-tabletop/1"
+FORMAT = "computecredit-recovery-tabletop/2"
+LEGACY_FORMAT = "computecredit-recovery-tabletop/1"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_EVIDENCE_BYTES = 32 * 1024 * 1024
 MAX_EVIDENCE_TOTAL_BYTES = 256 * 1024 * 1024
@@ -73,6 +74,7 @@ class Handoff(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     handoff_id: str = Field(min_length=1, max_length=100)
+    gate: str | None = Field(default=None, min_length=1, max_length=80)
     occurred_at: datetime
     from_participant: str = Field(min_length=1, max_length=100)
     to_participant: str = Field(min_length=1, max_length=100)
@@ -96,6 +98,7 @@ class RecoveryGate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     gate: str = Field(min_length=1, max_length=80)
+    handoff_id: str | None = Field(default=None, max_length=100)
     outcome: Literal["CONFIRMED", "BLOCKED", "NOT_TESTED"]
     accountable_participant: str = Field(min_length=1, max_length=100)
     decided_at: datetime
@@ -147,7 +150,7 @@ class Finding(BaseModel):
 class RecoveryTabletopPacket(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    format: Literal["computecredit-recovery-tabletop/1"]
+    format: Literal["computecredit-recovery-tabletop/1", "computecredit-recovery-tabletop/2"]
     evidence_classification: Literal["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
     exercise_id: str = Field(min_length=1, max_length=120)
     institution_reference: str = Field(min_length=1, max_length=120)
@@ -213,6 +216,8 @@ class RecoveryTabletopPacket(BaseModel):
                 raise ValueError("handoff participants must be listed exercise participants")
             if handoff.from_participant == handoff.to_participant:
                 raise ValueError("handoff sender and receiver must be different participants")
+            if handoff.gate is not None and handoff.gate not in REQUIRED_GATES:
+                raise ValueError(f"handoff {handoff.handoff_id} names an unknown recovery gate")
 
         gates = {item.gate: item for item in self.gates}
         if len(gates) != len(self.gates):
@@ -226,6 +231,33 @@ class RecoveryTabletopPacket(BaseModel):
                 )
             if gate.outcome == "BLOCKED" and gate.blocker_id not in finding_ids:
                 raise ValueError(f"gate {gate.gate} references an unknown blocker")
+        binding_required = self.format == FORMAT or any(
+            handoff.gate is not None for handoff in self.handoffs
+        ) or any(gate.handoff_id is not None for gate in self.gates)
+        if not binding_required:
+            return self
+        handoffs_by_id = {handoff.handoff_id: handoff for handoff in self.handoffs}
+        linked_handoff_ids = set()
+        for gate in self.gates:
+            if gate.outcome == "NOT_TESTED":
+                if gate.handoff_id is not None:
+                    raise ValueError("not-tested gates cannot claim a timed handoff")
+                continue
+            handoff = handoffs_by_id.get(gate.handoff_id)
+            if handoff is None:
+                raise ValueError(f"tested gate {gate.gate} must link its timed handoff")
+            if handoff.gate != gate.gate:
+                raise ValueError(f"gate {gate.gate} links a handoff for {handoff.gate}")
+            if not ({item.sha256 for item in gate.evidence} & {item.sha256 for item in handoff.evidence}):
+                raise ValueError(f"gate {gate.gate} and its handoff must share evidence")
+            if gate.accountable_participant not in {
+                handoff.from_participant,
+                handoff.to_participant,
+            }:
+                raise ValueError(f"gate {gate.gate} owner must participate in its handoff")
+            linked_handoff_ids.add(handoff.handoff_id)
+        if linked_handoff_ids != set(handoffs_by_id):
+            raise ValueError("every timed handoff must be bound to exactly one tested gate")
         return self
 
 
@@ -290,11 +322,18 @@ def verify(value: object, evidence_artifacts: list[str] | None = None) -> dict:
     )
     ready = not unresolved and not incomplete_gates and missing_artifacts == 0
     return {
-        "format": FORMAT,
+        "format": packet.format,
         "exercise_id": packet.exercise_id,
         "evidence_classification": packet.evidence_classification,
         "structure_valid": True,
         "required_roles_present": True,
+        "timed_handoff_gate_binding": (
+            "VERIFIED"
+            if packet.format == FORMAT or any(
+                handoff.gate is not None for handoff in packet.handoffs
+            )
+            else "LEGACY_UNBOUND"
+        ),
         "handoff_count": len(packet.handoffs),
         "handoff_elapsed_seconds": [
             {
