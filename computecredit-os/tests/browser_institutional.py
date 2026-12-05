@@ -117,6 +117,9 @@ def exercise_blind_draw_replay(browser, web, backend, recovery_receipt_bytes=Non
     expect(reviewer.get_by_text("Original call", exact=False)).to_have_count(0)
     for index, rack in enumerate(packet["racks"]):
         reviewer.get_by_label("Your call").nth(index).select_option("HOLD")
+        reviewer.get_by_label("Your rationale").nth(index).fill(
+            f"The frozen synthetic evidence supports a hold for {rack['rack']}."
+        )
         sources = reviewer.locator("fieldset.panel").nth(index).locator(
             ".source input[type=checkbox]"
         )

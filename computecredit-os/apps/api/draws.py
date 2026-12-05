@@ -39,6 +39,7 @@ SUMMARY = (
 class ReplayRack(RequestModel):
     rack: str = Field(min_length=1, max_length=100)
     call: str = Field(pattern="^(FUND|HOLD)$")
+    rationale: str = Field(min_length=1, max_length=4000)
     required_actions: list[str] = Field(default_factory=list, max_length=50)
     cited_evidence_ids: list[str] = Field(default_factory=list, max_length=200)
 
@@ -525,7 +526,7 @@ async def record_independent_review(
         completed_before_deadline = submitted_at <= deadline
     data = {
         "review_id": review_id,
-        "comparison_version": 2,
+        "comparison_version": 3,
         "reviewer": reviewer,
         "submitted_at": submitted_at.isoformat(),
         "session_id": replay_session.id if replay_session else None,

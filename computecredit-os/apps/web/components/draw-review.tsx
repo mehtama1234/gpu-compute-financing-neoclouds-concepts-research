@@ -79,6 +79,7 @@ type ReplayResult = {
   racks?: {
     rack: string;
     call: string;
+    rationale?: string;
     required_actions: string[];
     cited_evidence_ids: string[];
   }[];
@@ -185,6 +186,9 @@ function IndependentReplay({
       (saved?.racks || []).map((row) => [row.rack, row.required_actions]),
     ),
   );
+  const [rationales, setRationales] = useState<Record<string, string>>(() =>
+    Object.fromEntries((saved?.racks || []).map((row) => [row.rack, row.rationale || ""])),
+  );
   const [citations, setCitations] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(
       (saved?.racks || []).map((row) => [row.rack, row.cited_evidence_ids]),
@@ -214,6 +218,7 @@ function IndependentReplay({
   const complete = packet.racks.every(
     (rack) =>
       !!calls[rack.rack] &&
+      !!(rationales[rack.rack] || "").trim() &&
       (!packet.evidence.some((doc) => doc.rack === rack.rack) ||
         (citations[rack.rack] || []).length > 0),
   );
@@ -226,6 +231,7 @@ function IndependentReplay({
         racks: packet.racks.map((rack) => ({
           rack: rack.rack,
           call: calls[rack.rack],
+          rationale: rationales[rack.rack] || "",
           required_actions: actions[rack.rack] || [],
           cited_evidence_ids: citations[rack.rack] || [],
         })),
@@ -278,6 +284,18 @@ function IndependentReplay({
                 <option value="FUND">FUND</option>
                 <option value="HOLD">HOLD</option>
               </select>
+            </label>
+            <label>
+              Your rationale
+              <textarea
+                value={rationales[rack.rack] || ""}
+                maxLength={4000}
+                rows={3}
+                disabled={!!result || busy}
+                onChange={(event) =>
+                  setRationales({ ...rationales, [rack.rack]: event.target.value })
+                }
+              />
             </label>
             <p>Open checks and required actions</p>
             <div className="row">
@@ -372,6 +390,9 @@ function IndependentReplay({
           </p>
           {result.differences?.map((item, index) => (
             <p key={index}>{item.rack ? item.rack + ": " : ""}{item.field} differs</p>
+          ))}
+          {result.racks?.map((row) => (
+            <p key={row.rack}><strong>{row.rack} rationale:</strong> {row.rationale}</p>
           ))}
         </div>
       ) : (

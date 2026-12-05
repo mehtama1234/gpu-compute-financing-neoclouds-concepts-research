@@ -555,7 +555,7 @@ def verify_independent_replays(draw, workspace_id=None):
         require(
             isinstance(comparison_version, int)
             and not isinstance(comparison_version, bool)
-            and comparison_version in {1, 2},
+            and comparison_version in {1, 2, 3},
             "Independent replay comparison version is unsupported",
         )
         differences = []
@@ -578,6 +578,13 @@ def verify_independent_replays(draw, workspace_id=None):
                 and (not valid_citations or citations),
                 "Independent replay evidence citations differ",
             )
+            if comparison_version >= 3:
+                require(
+                    isinstance(actual.get("rationale"), str)
+                    and bool(actual["rationale"].strip())
+                    and len(actual["rationale"]) <= 4000,
+                    "Independent replay rationale is missing or invalid",
+                )
             if actual.get("call") != original["call"]:
                 differences.append((rack, "call"))
             if comparison_version >= 2:

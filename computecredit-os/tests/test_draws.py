@@ -124,6 +124,7 @@ def test_independent_replay_compares_decision_source_citations(client, tmp_path)
             {
                 "rack": rack["rack"],
                 "call": rack["call"],
+                "rationale": f"The dated synthetic sources support {rack['call']} for {rack['rack']}.",
                 "required_actions": sorted(
                     check["name"] for check in rack["checks"] if not check["passed"]
                 ),
@@ -142,11 +143,12 @@ def test_independent_replay_compares_decision_source_citations(client, tmp_path)
 
     assert response.status_code == 201, response.text
     replay = response.json()
-    assert replay["comparison_version"] == 2
+    assert replay["comparison_version"] == 3
     assert replay["matches_original"] is False
     assert replay["differences"] == [
         {"rack": target_rack, "field": "cited_evidence_ids"}
     ]
+    assert replay["racks"][0]["rationale"].startswith("The dated synthetic sources")
 
     sealed = client.post(base + "/facility-files", json={})
     assert sealed.status_code == 201, sealed.text
@@ -183,6 +185,12 @@ def test_independent_replay_compares_decision_source_citations(client, tmp_path)
     sealed_replay["data"]["matches_original"] = True
     with pytest.raises(ValueError, match="Independent replay comparison outcome differs"):
         verify_independent_replays(tampered_draw)
+    rationale_tampered_draw = json.loads(json.dumps(sealed_draw))
+    rationale_tampered_draw["independent_replays"][0]["data"]["racks"][0][
+        "rationale"
+    ] = "   "
+    with pytest.raises(ValueError, match="rationale is missing or invalid"):
+        verify_independent_replays(rationale_tampered_draw)
 
 
 def test_policy_boundaries():
