@@ -12,6 +12,7 @@ from apps.api.oracle import (
     permission_covers_sale_evidence,
 )
 from packages.reviewer.verify_oracle import (
+    is_real_recovery_disposition,
     permission_covers_recovery_window,
     verify_oracle_bundle,
     verify_recovery_witness,
@@ -54,6 +55,13 @@ def test_offline_permission_window_covers_sale_and_print_dates():
     assert not permission_covers_recovery_window(
         date(2024, 12, 1), date(2025, 1, 4), sale_day, print_day
     )
+
+
+def test_offline_oracle_requires_explicitly_real_recovery_disposition():
+    assert is_real_recovery_disposition({"data": {"synthetic": False}})
+    assert not is_real_recovery_disposition({"data": {"synthetic": True}})
+    assert not is_real_recovery_disposition({"data": {}})
+    assert not is_real_recovery_disposition({})
 
 
 def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():

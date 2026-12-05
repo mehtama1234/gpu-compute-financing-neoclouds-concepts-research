@@ -28,6 +28,12 @@ def permission_covers_recovery_window(
     )
 
 
+def is_real_recovery_disposition(disposition: dict) -> bool:
+    """Return true only when the linked disposition explicitly carries real status."""
+    data = disposition.get("data") if isinstance(disposition, dict) else None
+    return isinstance(data, dict) and data.get("synthetic") is False
+
+
 def check_permission_artifacts(observations, supplied_permission_artifacts=None):
     supplied = supplied_permission_artifacts or {}
     referenced = []
@@ -353,7 +359,13 @@ def verify_recovery_witness(
         by_disposition.setdefault(disposition_id, []).append(observation)
     for disposition_id, linked in by_disposition.items():
         disposition = disposition_by_id.get(disposition_id)
-        command = (disposition or {}).get("data", {}).get("command", {})
+        disposition_data = (
+            disposition.get("data")
+            if isinstance(disposition, dict)
+            and isinstance(disposition.get("data"), dict)
+            else {}
+        )
+        command = disposition_data.get("command", {})
         command_proceeds = command.get("proceeds_cents")
         linked_proceeds = [item.get("proceeds_cents") for item in linked]
         serials = [
@@ -362,7 +374,7 @@ def verify_recovery_witness(
             for serial in observation.get("serials", [])
         ]
         if (
-            not disposition
+            not is_real_recovery_disposition(disposition)
             or not isinstance(command.get("serials"), list)
             or not isinstance(command_proceeds, int)
             or isinstance(command_proceeds, bool)
@@ -378,7 +390,9 @@ def verify_recovery_witness(
             or set(serials) != set(command["serials"])
             or sum(linked_proceeds) != command_proceeds
         ):
-            raise ValueError(f"Recovery witness disposition {disposition_id} does not reconcile")
+            raise ValueError(
+                f"Recovery witness disposition {disposition_id} is not real or does not reconcile"
+            )
     if set(disposition_by_id) != set(by_disposition):
         raise ValueError("Recovery witness includes unrelated dispositions")
 
