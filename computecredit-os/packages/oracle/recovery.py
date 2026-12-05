@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+import math
 import re
 
 
@@ -60,12 +61,31 @@ def has_permissioned_review_provenance(tick):
         return False
     observations = tick.get("source_observation_ids")
     reviews = tick.get("source_reviews")
+    value = tick.get("value")
+    volume = tick.get("volume")
+    participants = tick.get("participants")
+    max_share = tick.get("max_share_pct")
     if (
         tick.get("synthetic") is not False
         or tick.get("locked") is not True
         or tick.get("permission_status") != "REVIEWED_PERMISSION_CLAIM"
         or not isinstance(tick.get("manifest"), str)
-        or not tick["manifest"]
+        or not _SHA256.fullmatch(tick["manifest"])
+        or not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not math.isfinite(value)
+        or value <= 0
+        or not isinstance(volume, (int, float))
+        or isinstance(volume, bool)
+        or not math.isfinite(volume)
+        or volume < 100
+        or not isinstance(participants, int)
+        or isinstance(participants, bool)
+        or participants < 10
+        or not isinstance(max_share, (int, float))
+        or isinstance(max_share, bool)
+        or not math.isfinite(max_share)
+        or max_share > 10.0001
         or not isinstance(tick.get("source_reconciliation_sha256"), str)
         or not _SHA256.fullmatch(tick["source_reconciliation_sha256"])
         or not isinstance(observations, list)

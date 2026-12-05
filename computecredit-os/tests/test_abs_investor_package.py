@@ -289,7 +289,12 @@ def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(client, monkeypat
                         "max_share_pct": 10.0,
                         "locked": True,
                         "synthetic": False,
-                        "manifest": "test-permissioned-print-manifest",
+                        "manifest": hashlib.sha256(
+                            b"test permissioned print manifest"
+                        ).hexdigest(),
+                        "volume": 100.0,
+                        "participants": 10,
+                        "max_share_pct": 10.0,
                         "permission_status": "REVIEWED_PERMISSION_CLAIM",
                         "source_observation_ids": ["synthetic-test-observation"],
                         "source_reconciliation_sha256": hashlib.sha256(
