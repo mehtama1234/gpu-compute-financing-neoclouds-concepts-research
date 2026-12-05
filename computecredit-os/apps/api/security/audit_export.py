@@ -118,8 +118,11 @@ async def access_audit(
     records = []
     for attempt in attempts:
         event = events.get(attempt.request_id)
-        records.append(
-            {
+        is_pending_self_export = (
+            event is None
+            and attempt.request_id == getattr(request.state, "request_id", None)
+        )
+        record = {
                 "request_id": attempt.request_id,
                 "principal": attempt.principal,
                 "workspace_id": attempt.workspace_id,
@@ -143,11 +146,17 @@ async def access_audit(
                     else None
                 ),
                 "completed_at": _utc_timestamp(event.occurred_at) if event else None,
+                # The audit query runs before its own response outcome can be
+                # persisted by middleware. Mark only that exact request so the
+                # offline verifier can distinguish this snapshot boundary from
+                # a genuinely missing outcome on another request.
                 # Export presence only; the key digest is never operator data.
                 "idempotency_reserved": attempt.request_id in reserved_request_ids,
                 "resource_links": links_by_request.get(attempt.request_id, []),
             }
-        )
+        if is_pending_self_export:
+            record["outcome_snapshot"] = "PENDING_SELF_EXPORT"
+        records.append(record)
     next_cursor = None
     if has_more and attempts:
         last = attempts[-1]

@@ -106,6 +106,35 @@ def test_verifier_reports_missing_outcomes_as_open_not_as_valid_complete_evidenc
     assert report["outcome_coverage"] == "INCOMPLETE"
 
 
+def test_verifier_accepts_only_the_precisely_scoped_pending_self_export():
+    record = _record("request-1", "2026-12-05T12:00:01Z", outcome=False)
+    record.update({
+        "method": "GET",
+        "resource": "/api/v1/security/access-audit",
+        "outcome_snapshot": "PENDING_SELF_EXPORT",
+    })
+    pages = [{"cursor": None, "records": [record], "next_cursor": None}]
+
+    report = verify_pages(pages)
+    assert report["status"] == "STRUCTURE_VALID_WITH_SELF_EXPORT_PENDING"
+    assert report["self_export_pending_outcome_count"] == 1
+    assert report["unresolved_incomplete_outcome_count"] == 0
+    assert report["outcome_coverage"] == "COMPLETE_EXCEPT_SELF_EXPORT"
+
+    for field, value in (("resource", "/api/v1/deals"), ("method", "POST"), ("decision", "DENY")):
+        invalid = deepcopy(pages)
+        invalid[0]["records"][0][field] = value
+        assert verify_pages(invalid)["status"] == "INVALID"
+
+    invalid = deepcopy(pages)
+    invalid[0]["records"][0]["response_status"] = 200
+    assert verify_pages(invalid)["status"] == "INVALID"
+
+    invalid = deepcopy(pages)
+    invalid[0]["records"].insert(0, _record("request-2", "2026-12-05T12:00:02Z"))
+    assert verify_pages(invalid)["status"] == "INVALID"
+
+
 def test_verifier_accepts_a_complete_websocket_outcome():
     record = _record("socket-1", "2026-12-05T12:00:01Z")
     record["response_status"] = None
@@ -167,3 +196,17 @@ def test_cli_reads_export_bundle_and_returns_nonzero_for_open_outcomes(tmp_path,
     assert report["status"] == "STRUCTURE_VALID_WITH_OPEN_OUTCOMES"
     assert report["input_sha256"] == sha256(path.read_bytes()).hexdigest()
     assert report["input_bytes"] == path.stat().st_size
+
+
+def test_cli_returns_zero_for_expected_self_export_snapshot_boundary(tmp_path, capsys):
+    record = _record("request-1", "2026-12-05T12:00:01Z", outcome=False)
+    record.update({
+        "method": "GET",
+        "resource": "/api/v1/security/access-audit",
+        "outcome_snapshot": "PENDING_SELF_EXPORT",
+    })
+    path = tmp_path / "pages.json"
+    path.write_text(json.dumps({"pages": [{"cursor": None, "records": [record], "next_cursor": None}]}), encoding="utf-8")
+
+    assert main([str(path), "--workspace-id", "workspace-a"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "STRUCTURE_VALID_WITH_SELF_EXPORT_PENDING"

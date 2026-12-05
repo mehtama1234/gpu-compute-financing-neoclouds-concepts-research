@@ -55,6 +55,8 @@ def verify_pages(pages, *, expected_workspace_id=None):
     request_ids = set()
     workspace_id = expected_workspace_id
     incomplete_outcomes = 0
+    self_export_pending_outcomes = 0
+    unresolved_incomplete_outcomes = 0
     expected_cursor = None
     ended = False
     for page_number, page in enumerate(pages, start=1):
@@ -120,6 +122,7 @@ def verify_pages(pages, *, expected_workspace_id=None):
             completed_value = record.get("completed_at")
             outcome_decision = record.get("outcome_decision")
             outcome_trace = record.get("outcome_trace")
+            outcome_snapshot = record.get("outcome_snapshot")
             if (
                 response_status is None
                 and socket_close_code is None
@@ -128,6 +131,27 @@ def verify_pages(pages, *, expected_workspace_id=None):
                 and outcome_trace is None
             ):
                 incomplete_outcomes += 1
+                if outcome_snapshot == "PENDING_SELF_EXPORT":
+                    if not (
+                        page_number == 1
+                        and record_number == 1
+                        and current_cursor is None
+                        and record.get("method") == "GET"
+                        and record.get("resource") == "/api/v1/security/access-audit"
+                        and record.get("decision") == "ALLOW"
+                    ):
+                        errors.append(f"{record_prefix} has an invalid self-export pending marker")
+                    else:
+                        self_export_pending_outcomes += 1
+                        if self_export_pending_outcomes > 1:
+                            errors.append("export contains more than one self-export pending marker")
+                elif outcome_snapshot is not None:
+                    errors.append(f"{record_prefix} has an unknown outcome snapshot marker")
+                    unresolved_incomplete_outcomes += 1
+                else:
+                    unresolved_incomplete_outcomes += 1
+            elif outcome_snapshot is not None:
+                errors.append(f"{record_prefix} has an unexpected outcome snapshot marker")
             elif completed_value is None or outcome_decision not in {"ALLOW", "DENY"}:
                 errors.append(f"{record_prefix} has a partial outcome event")
             else:
@@ -217,7 +241,11 @@ def verify_pages(pages, *, expected_workspace_id=None):
     if not complete:
         status = "INVALID"
     elif incomplete_outcomes:
-        status = "STRUCTURE_VALID_WITH_OPEN_OUTCOMES"
+        status = (
+            "STRUCTURE_VALID_WITH_SELF_EXPORT_PENDING"
+            if self_export_pending_outcomes == 1 and unresolved_incomplete_outcomes == 0
+            else "STRUCTURE_VALID_WITH_OPEN_OUTCOMES"
+        )
     else:
         status = "STRUCTURE_VALID"
     return {
@@ -226,7 +254,13 @@ def verify_pages(pages, *, expected_workspace_id=None):
         "page_count": len(pages),
         "record_count": len(request_ids),
         "incomplete_outcome_count": incomplete_outcomes,
-        "outcome_coverage": "COMPLETE" if incomplete_outcomes == 0 else "INCOMPLETE",
+        "self_export_pending_outcome_count": self_export_pending_outcomes,
+        "unresolved_incomplete_outcome_count": unresolved_incomplete_outcomes,
+        "outcome_coverage": (
+            "COMPLETE" if incomplete_outcomes == 0
+            else "COMPLETE_EXCEPT_SELF_EXPORT" if self_export_pending_outcomes == 1 and unresolved_incomplete_outcomes == 0 and not errors
+            else "INCOMPLETE"
+        ),
         "workspace_id": workspace_id,
         "errors": errors,
         "source_authenticity": "NOT_ESTABLISHED",
@@ -264,7 +298,7 @@ def main(argv=None):
         report["input_sha256"] = input_sha256
         report["input_bytes"] = input_bytes
     print(json.dumps(report, indent=2, sort_keys=True))
-    return 0 if report["status"] == "STRUCTURE_VALID" else 1
+    return 0 if report["status"] in {"STRUCTURE_VALID", "STRUCTURE_VALID_WITH_SELF_EXPORT_PENDING"} else 1
 
 
 if __name__ == "__main__":

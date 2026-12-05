@@ -64,3 +64,29 @@ def test_access_audit_export_marks_reserved_requests_without_exporting_digest():
         "policy_version": "1",
     }
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_access_audit_export_marks_only_its_pending_self_outcome():
+    now = datetime.now(timezone.utc)
+    attempt = SimpleNamespace(
+        request_id="request-1", principal="officer-1", workspace_id="workspace-a",
+        method="GET", resource="/api/v1/security/access-audit", decision="ALLOW",
+        policy_version="workspace-access/1", occurred_at=now,
+    )
+
+    class Session:
+        results = [[attempt], [], [], []]
+
+        async def scalars(self, _statement):
+            return self.results.pop(0)
+
+    request = SimpleNamespace(state=SimpleNamespace(
+        workspace_id="workspace-a", request_id="request-1"
+    ))
+    result = asyncio.run(access_audit(
+        request, Response(), limit=100, before=None,
+        before_request_id=None, session=Session(),
+    ))
+    record = result["records"][0]
+    assert record["outcome_snapshot"] == "PENDING_SELF_EXPORT"
+    assert record["response_status"] is None
