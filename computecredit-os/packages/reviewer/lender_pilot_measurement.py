@@ -122,6 +122,13 @@ class ReviewRecord(BaseModel):
     reproduction: Reproduction
 
 
+class AuthorizedParticipant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    participant_ref: ParticipantRef
+    role: Literal["institution_owner", "preparer", "independent_reviewer", "data_custodian"]
+
+
 class StudyAuthorization(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -140,7 +147,7 @@ class StudyAuthorization(BaseModel):
     ] = Field(min_length=4, max_length=4)
     processing: Literal["institution_controlled_local", "approved_sanitized_transfer"]
     owner_ref: str = Field(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$")
-    participant_refs: list[ParticipantRef] = Field(min_length=2, max_length=20)
+    participants: list[AuthorizedParticipant] = Field(min_length=3, max_length=20)
 
     @model_validator(mode="after")
     def complete_scope(self):
@@ -151,10 +158,24 @@ class StudyAuthorization(BaseModel):
             "independent_replay_results",
         }:
             raise ValueError("authorization scope must cover each required study data category once")
-        if len(self.participant_refs) != len(set(self.participant_refs)):
+        participant_refs = [participant.participant_ref for participant in self.participants]
+        participant_roles = [participant.role for participant in self.participants]
+        if len(participant_refs) != len(set(participant_refs)):
             raise ValueError("authorized participant references must be unique")
-        if self.owner_ref not in self.participant_refs:
-            raise ValueError("authorization owner must be included in the approved participants")
+        required_roles = {"institution_owner", "preparer", "independent_reviewer"}
+        if not required_roles.issubset(participant_roles):
+            raise ValueError("authorization must include owner, preparer, and independent reviewer roles")
+        if len(participant_roles) != len(set(participant_roles)):
+            raise ValueError("each approved participant must have one unique study role")
+        owner = next(
+            (p for p in self.participants if p.role == "institution_owner"), None
+        )
+        if owner is None or owner.participant_ref != self.owner_ref:
+            raise ValueError("authorization owner reference must match the institution owner")
+        preparer = next(p for p in self.participants if p.role == "preparer")
+        reviewer = next(p for p in self.participants if p.role == "independent_reviewer")
+        if preparer.participant_ref == reviewer.participant_ref:
+            raise ValueError("preparer and independent reviewer must be different participants")
         if self.expires_on < self.approved_on:
             raise ValueError("authorization expiry precedes approval")
         if self.retention_until < self.approved_on:
@@ -227,7 +248,12 @@ def summarize(packet: PilotMeasurement):
             packet.authorization.processing if packet.authorization else None
         ),
         "authorized_participant_count": (
-            len(packet.authorization.participant_refs) if packet.authorization else 0
+            len(packet.authorization.participants) if packet.authorization else 0
+        ),
+        "authorized_participant_roles": (
+            sorted(p.role for p in packet.authorization.participants)
+            if packet.authorization
+            else []
         ),
         "authorization_expires_on": (
             packet.authorization.expires_on.isoformat() if packet.authorization else None

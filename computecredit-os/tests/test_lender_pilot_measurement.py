@@ -113,7 +113,14 @@ def test_authorized_study_requires_protected_authorization_reference():
         ],
         "processing": "institution_controlled_local",
         "owner_ref": "participant:owner-01",
-        "participant_refs": ["participant:owner-01", "participant:reviewer-01"],
+        "participants": [
+            {"participant_ref": "participant:owner-01", "role": "institution_owner"},
+            {"participant_ref": "participant:preparer-01", "role": "preparer"},
+            {
+                "participant_ref": "participant:reviewer-01",
+                "role": "independent_reviewer",
+            },
+        ],
     }
     for index, review in enumerate(data["reviews"]):
         review["baseline_source"] = reference(f"protected://baseline/{index + 1}")
@@ -122,7 +129,12 @@ def test_authorized_study_requires_protected_authorization_reference():
     assert approved.classification == "AUTHORIZED_INSTITUTIONAL_RECORDS"
     report = summarize(approved)
     assert report["authorized_processing"] == "institution_controlled_local"
-    assert report["authorized_participant_count"] == 2
+    assert report["authorized_participant_count"] == 3
+    assert report["authorized_participant_roles"] == [
+        "independent_reviewer",
+        "institution_owner",
+        "preparer",
+    ]
     data["authorization"]["scope"] = [
         "decision_packet_metadata",
         "decision_packet_metadata",
@@ -141,6 +153,24 @@ def test_authorized_study_requires_protected_authorization_reference():
     with pytest.raises(ValidationError, match="outside the authorization period"):
         PilotMeasurement.model_validate(data)
     data["authorization"]["expires_on"] = "2027-01-31"
+    data["authorization"]["participants"] = data["authorization"]["participants"][:2]
+    with pytest.raises(ValidationError, match="at least 3 items"):
+        PilotMeasurement.model_validate(data)
+    data["authorization"]["participants"] = [
+        {"participant_ref": "participant:owner-01", "role": "institution_owner"},
+        {"participant_ref": "participant:preparer-01", "role": "preparer"},
+        {"participant_ref": "participant:reviewer-01", "role": "data_custodian"},
+    ]
+    with pytest.raises(ValidationError, match="independent reviewer roles"):
+        PilotMeasurement.model_validate(data)
+    data["authorization"]["participants"] = [
+        {"participant_ref": "participant:owner-01", "role": "institution_owner"},
+        {"participant_ref": "participant:preparer-01", "role": "preparer"},
+        {
+            "participant_ref": "participant:reviewer-01",
+            "role": "independent_reviewer",
+        },
+    ]
     data["reviews"][0]["pilot_source"] = reference("ref:unprotected-pilot-source")
     with pytest.raises(ValidationError, match="authorized study sources require protected references"):
         PilotMeasurement.model_validate(data)
