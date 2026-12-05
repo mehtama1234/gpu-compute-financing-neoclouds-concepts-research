@@ -74,7 +74,44 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                            WHERE n.nspname = current_schema()
                              AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
                              AND pg_has_role(current_user, c.relowner, 'MEMBER')
-                       ) AS owns_application_objects
+                       ) AS owns_application_objects,
+                       EXISTS (
+                           SELECT 1
+                           FROM pg_class c
+                           JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE n.nspname = current_schema()
+                             AND c.relkind IN ('r', 'p')
+                             AND NOT (
+                                 has_table_privilege(current_user, c.oid, 'SELECT')
+                                 AND has_table_privilege(current_user, c.oid, 'INSERT')
+                                 AND has_table_privilege(current_user, c.oid, 'UPDATE')
+                                 AND has_table_privilege(current_user, c.oid, 'DELETE')
+                             )
+                       ) AS missing_required_table_dml,
+                       EXISTS (
+                           SELECT 1
+                           FROM pg_class c
+                           JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE n.nspname = current_schema()
+                             AND c.relkind IN ('r', 'p')
+                             AND (
+                                 has_table_privilege(current_user, c.oid, 'TRUNCATE')
+                                 OR has_table_privilege(current_user, c.oid, 'REFERENCES')
+                                 OR has_table_privilege(current_user, c.oid, 'TRIGGER')
+                             )
+                       ) AS has_unneeded_table_privileges,
+                       EXISTS (
+                           SELECT 1
+                           FROM pg_class c
+                           JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE n.nspname = current_schema()
+                             AND c.relkind = 'S'
+                             AND NOT (
+                                 has_sequence_privilege(current_user, c.oid, 'USAGE')
+                                 AND has_sequence_privilege(current_user, c.oid, 'SELECT')
+                                 AND has_sequence_privilege(current_user, c.oid, 'UPDATE')
+                             )
+                       ) AS missing_required_sequence_privileges
                 FROM pg_roles r
                 WHERE r.rolname = current_user
                 """
@@ -85,5 +122,6 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
             raise RuntimeError(
                 "Production application database role is privileged; use a non-owner "
                 "runtime role without superuser, BYPASSRLS, CREATEDB, CREATEROLE, "
-                "REPLICATION, CREATE, or application-object ownership"
+                "REPLICATION, CREATE, or application-object ownership, and grant only "
+                "the documented table DML and sequence privileges"
             )

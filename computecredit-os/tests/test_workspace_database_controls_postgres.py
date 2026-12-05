@@ -22,6 +22,9 @@ from apps.api.security.workspace import validate_production_database_role
         "database_create",
         "schema_create",
         "owns_table",
+        "missing_table_dml",
+        "unneeded_table_privilege",
+        "missing_sequence_privilege",
     ],
     ids=[
         "least-privilege",
@@ -33,6 +36,9 @@ from apps.api.security.workspace import validate_production_database_role
         "database-create",
         "schema-create",
         "owns-table",
+        "missing-table-dml",
+        "unneeded-table-privilege",
+        "missing-sequence-privilege",
     ],
 )
 def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
@@ -70,6 +76,39 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 await connection.execute(
                     text(f'GRANT USAGE ON SCHEMA "{schema_name}" TO "{role_name}"')
                 )
+                await connection.execute(
+                    text(
+                        f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES '
+                        f'IN SCHEMA "{schema_name}" TO "{role_name}"'
+                    )
+                )
+                await connection.execute(
+                    text(
+                        f'GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES '
+                        f'IN SCHEMA "{schema_name}" TO "{role_name}"'
+                    )
+                )
+                if capability == "missing_table_dml":
+                    await connection.execute(
+                        text(
+                            f'REVOKE DELETE ON ALL TABLES '
+                            f'IN SCHEMA "{schema_name}" FROM "{role_name}"'
+                        )
+                    )
+                elif capability == "unneeded_table_privilege":
+                    await connection.execute(
+                        text(
+                            f'GRANT TRUNCATE ON ALL TABLES '
+                            f'IN SCHEMA "{schema_name}" TO "{role_name}"'
+                        )
+                    )
+                elif capability == "missing_sequence_privilege":
+                    await connection.execute(
+                        text(
+                            f'REVOKE UPDATE ON ALL SEQUENCES '
+                            f'IN SCHEMA "{schema_name}" FROM "{role_name}"'
+                        )
+                    )
                 if capability == "superuser":
                     await connection.execute(
                         text(f'ALTER ROLE "{role_name}" SUPERUSER')
@@ -159,6 +198,18 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                             )
                         )
                     if schema_name:
+                        await connection.execute(
+                            text(
+                                f'REVOKE ALL PRIVILEGES ON ALL TABLES '
+                                f'IN SCHEMA "{schema_name}" FROM "{role_name}"'
+                            )
+                        )
+                        await connection.execute(
+                            text(
+                                f'REVOKE ALL PRIVILEGES ON ALL SEQUENCES '
+                                f'IN SCHEMA "{schema_name}" FROM "{role_name}"'
+                            )
+                        )
                         await connection.execute(
                             text(
                                 f'REVOKE USAGE, CREATE ON SCHEMA "{schema_name}" FROM "{role_name}"'
