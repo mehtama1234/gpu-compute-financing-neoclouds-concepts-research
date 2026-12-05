@@ -794,6 +794,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from sqlalchemy.pool import NullPool
     from apps.api.db import (
+        engine,
         AccessAuditAttempt,
         AccessAuditEvent,
         AccessAuditResourceLink,
@@ -1373,6 +1374,7 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     from sqlalchemy import select
     from apps.api import deals, draws, oracle
     from apps.api.db import (
+        engine,
         AccessAuditEvent,
         AccessAuditAttempt,
         AccessAuditResourceLink,
@@ -1429,6 +1431,9 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     app.include_router(deals.router, prefix="/api/v1")
     app.include_router(draws.router, prefix="/api/v1")
     app.include_router(oracle.router, prefix="/api/v1")
+    # The fixture client and this isolated production app use separate event loops.
+    # Dispose fixture-created pooled connections before crossing into the new loop.
+    client.portal.call(engine.dispose)
     queried_deal_ids = []
     original_find = oracle.find
 
