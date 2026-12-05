@@ -1,8 +1,72 @@
 import asyncio
+from pathlib import Path
 
 import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from apps.api.security.workspace import validate_production_database_role
+from apps.api.db import Base, Deal, WorkspaceDatabaseBinding
+from apps.api.security.workspace import (
+    bind_database_to_workspace,
+    validate_production_database_role,
+)
+
+
+def _sqlite_session_factory(path: Path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+
+    async def initialize():
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(initialize())
+    return async_sessionmaker(engine, expire_on_commit=False), engine
+
+
+def test_workspace_database_binding_is_immutable_and_repeatable(tmp_path):
+    sessions, engine = _sqlite_session_factory(tmp_path / "workspace.sqlite")
+
+    async def bind_and_read():
+        await bind_database_to_workspace("institution-alpha", session_factory=sessions)
+        await bind_database_to_workspace("institution-alpha", session_factory=sessions)
+        async with sessions() as session:
+            binding = await session.get(WorkspaceDatabaseBinding, 1)
+            assert binding.workspace_id == "institution-alpha"
+
+    asyncio.run(bind_and_read())
+    with pytest.raises(RuntimeError, match="different workspace"):
+        asyncio.run(
+            bind_database_to_workspace("institution-beta", session_factory=sessions)
+        )
+    asyncio.run(engine.dispose())
+
+
+def test_workspace_database_binding_refuses_preexisting_application_records(tmp_path):
+    sessions, engine = _sqlite_session_factory(tmp_path / "populated.sqlite")
+
+    async def insert_existing_record():
+        async with sessions.begin() as session:
+            session.add(Deal(id="existing-deal", name="Existing record", data={}))
+
+    asyncio.run(insert_existing_record())
+    with pytest.raises(RuntimeError, match="already contains application records"):
+        asyncio.run(
+            bind_database_to_workspace("institution-alpha", session_factory=sessions)
+        )
+    asyncio.run(engine.dispose())
+
+
+@pytest.mark.parametrize("workspace_id", ["", "   ", "x" * 129])
+def test_workspace_database_binding_rejects_missing_or_oversized_workspace(
+    tmp_path, workspace_id
+):
+    sessions, engine = _sqlite_session_factory(
+        tmp_path / f"invalid-{len(workspace_id)}.sqlite"
+    )
+    with pytest.raises(RuntimeError, match="valid COMPUTECREDIT_WORKSPACE_ID"):
+        asyncio.run(
+            bind_database_to_workspace(workspace_id, session_factory=sessions)
+        )
+    asyncio.run(engine.dispose())
 
 
 class _Result:
