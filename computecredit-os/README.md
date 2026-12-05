@@ -75,13 +75,10 @@ For buyer screening, set `CSL_SNAPSHOT` to a protected file path and run `python
 ## Verification
 
 ```sh
-python -m pytest tests/test_quant_golden.py tests/test_index_manipulation.py tests/test_escrow_audit.py
-python -m pytest
-npm --prefix apps/web run typecheck
-npm --prefix apps/web run build
+make verify
 ```
 
-The default Python suite creates a disposable SQLite database. Set `TEST_DATABASE_URL` to an **empty, dedicated test database** to exercise migrations, uniqueness, foreign keys, audit immutability, and the same API operations on PostgreSQL. The escrow tests use an isolated key-service double and real AES-GCM. Browser acceptance checks use a running seeded stack:
+`make verify` runs the SQLite Python suite, checks the generated API access inventory, replays the checked-in synthetic lifecycle dossier, and typechecks/builds the web app. To run the same full sequence as CI, also set `TEST_DATABASE_URL` to an **empty, dedicated PostgreSQL test database** and run `make verify-postgres`; this runs the Python suite against PostgreSQL. The escrow tests use an isolated key-service double and real AES-GCM. Browser acceptance checks use a running seeded stack:
 
 ```sh
 python -m pip install playwright
@@ -102,7 +99,7 @@ Use `BROWSER_EXECUTABLE` for an existing Chromium-family browser. `CREDIT_WEB` a
 | Official screening feed | Downloaded all 26,337 records reported by the ITA snapshot and exercised the buyer-name check. |
 | Compose | Configuration validated. Docker Desktop failed to start on the verification host. The live test used native PostgreSQL, Uvicorn and Next.js. |
 
-The checked-in GitHub Actions workflow repeats the Python suites, TypeScript check, optimized build and browser smoke on Linux.
+The checked-in GitHub Actions workflow uses these same named Make targets, then runs the browser smoke on Linux. These checks show repository reproducibility on synthetic and test data; they do not establish institutional acceptance.
 ## Rack draw review
 
 Open **Aster → Draw review** in the seeded workspace. Draw 04 requests $2 million. Rack A-01 qualifies for $1.25 million under its shipment milestone. Rack A-02 accounts for the $750,000 hold because its site forecast misses the executed cutoff. Select a rack and expand a source to inspect the issuer, dates and highlighted passage. **Export evidence packet** downloads the decision and its supporting extracts as JSON.

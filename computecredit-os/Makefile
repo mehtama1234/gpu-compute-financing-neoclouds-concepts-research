@@ -6,3 +6,22 @@ test:
 	python -m pytest
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
+
+.PHONY: verify verify-python verify-postgres verify-review verify-web
+
+verify: verify-python verify-review verify-web
+
+verify-python:
+	python -m pytest -q
+
+verify-postgres:
+	test -n "$$TEST_DATABASE_URL"
+	python -m pytest -q
+
+verify-review:
+	python tools/export_access_policy_inventory.py --check
+	python -m packages.reviewer.lifecycle_dossier verify fixtures/synthetic-lifecycle-dossier-stage0-v2.zip
+
+verify-web:
+	npm --prefix apps/web run typecheck
+	npm --prefix apps/web run build
