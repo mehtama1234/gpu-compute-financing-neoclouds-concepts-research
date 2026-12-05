@@ -126,6 +126,19 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     ]
 
     with zipfile.ZipFile(FIXTURE) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+    recovery_links = [
+        item for item in manifest["links"] if item.get("kind") == "facility_lifecycle"
+    ]
+    assert len(recovery_links) == 2
+    assert all(item["statement_exception_ids"] for item in recovery_links)
+    assert all(item["recovery_case_ids"] for item in recovery_links)
+    assert {item["deal_id"] for item in recovery_links} == {
+        "cebf672a-d6ff-5252-a0f6-c1d457c7837f",
+        "f52c43da-13af-55b0-9787-6d72648ab611",
+    }
+
+    with zipfile.ZipFile(FIXTURE) as archive:
         source_entry = next(
             name for name in archive.namelist() if name.startswith("sources/")
         )
@@ -144,6 +157,76 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     _tamper_entry(FIXTURE, tampered_source, source_entry, b"\n")
     with pytest.raises(ValueError, match="Dossier servicing source digest differs"):
         verify_dossier(tampered_source)
+
+
+@pytest.mark.parametrize(
+    "recovery_change, expected_error",
+    [
+        (
+            {"disposition": {"synthetic": False}},
+            "Real or unclassified recovery dispositions",
+        ),
+        (
+            {
+                "disposition": {"synthetic": True},
+                "proceeds_receipt_reviews": [{"status": "REVIEWER_ATTESTATION_RECORDED"}],
+            },
+            "Recovery receipt attestations cannot be represented as synthetic cash",
+        ),
+    ],
+)
+def test_synthetic_dossier_rejects_real_dispositions_and_recovery_cash(
+    monkeypatch, tmp_path, recovery_change, expected_error
+):
+    from packages.reviewer import lifecycle_dossier
+
+    digest = "a" * 64
+    source_path = tmp_path / "synthetic-servicing-source.csv"
+    source_path.write_text("synthetic source only\n", encoding="utf-8")
+    case = {
+        "case_id": "synthetic-case-1",
+        "statement_exception": {"statement_id": "statement-1"},
+        "disposition": None,
+        "proceeds_receipt_reviews": [],
+    }
+    case.update(recovery_change)
+    record = {
+        "facility": {"id": "synthetic-deal-1", "demo": True},
+        "workspace_id": None,
+        "statements": [
+            {"id": "statement-1", "lines": [{"status": "exception"}]}
+        ],
+        "servicing": [{"reference": "synthetic-repayment-1"}],
+        "recovery": [case],
+        "collateral": [],
+    }
+    monkeypatch.setattr(
+        lifecycle_dossier,
+        "_component_report",
+        lambda *_args, **_kwargs: {
+            "draw_evidence_availability_claims": [
+                {"status": "SYNTHETIC_SCENARIO_ONLY"}
+            ],
+            "statement_provenance_bindings": [
+                {
+                    "evidence_classification": "SYNTHETIC_SCENARIO",
+                    "source_snapshot_sha256": digest,
+                }
+            ],
+            "statement_source_snapshot_checks": [
+                {"status": "SNAPSHOT_AND_ALL_ROWS_MATCHED"}
+            ],
+        },
+    )
+
+    with pytest.raises(ValueError, match=expected_error):
+        lifecycle_dossier._analyze(
+            [{"record": record}],
+            [{}],
+            [{}],
+            None,
+            {digest: source_path},
+        )
 
 
 def test_lifecycle_dossier_reconciles_private_synthetic_cash_receipt_bytes(tmp_path):
