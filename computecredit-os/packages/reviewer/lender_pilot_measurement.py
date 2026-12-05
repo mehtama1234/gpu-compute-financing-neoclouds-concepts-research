@@ -117,9 +117,19 @@ class ReviewRecord(BaseModel):
     completeness: Literal["complete", "incomplete"]
     baseline: Measures
     pilot: Measures
+    draw_packet: OpaqueReference
     baseline_source: OpaqueReference
     pilot_source: OpaqueReference
     reproduction: Reproduction
+    independent_replay: OpaqueReference | None = None
+
+    @model_validator(mode="after")
+    def replay_artifact_binding(self):
+        if self.reproduction.attempted != (self.independent_replay is not None):
+            raise ValueError(
+                "attempted reviews require a replay artifact; unattempted reviews cannot cite one"
+            )
+        return self
 
 
 class AuthorizedParticipant(BaseModel):
@@ -214,7 +224,12 @@ class PilotMeasurement(BaseModel):
             if any(
                 not reference.reference.startswith("protected://")
                 for review in self.reviews
-                for reference in (review.baseline_source, review.pilot_source)
+                for reference in (
+                    review.draw_packet,
+                    review.baseline_source,
+                    review.pilot_source,
+                    *([review.independent_replay] if review.independent_replay else []),
+                )
             ):
                 raise ValueError("authorized study sources require protected references")
         if self.classification == "SYNTHETIC_SCENARIO" and self.authorization is not None:
@@ -222,7 +237,12 @@ class PilotMeasurement(BaseModel):
         if self.classification == "SYNTHETIC_SCENARIO" and any(
             not reference.reference.startswith("ref:")
             for review in self.reviews
-            for reference in (review.baseline_source, review.pilot_source)
+            for reference in (
+                review.draw_packet,
+                review.baseline_source,
+                review.pilot_source,
+                *([review.independent_replay] if review.independent_replay else []),
+            )
         ):
             raise ValueError("synthetic study sources must use ref: placeholders")
         return self
@@ -265,6 +285,29 @@ def summarize(packet: PilotMeasurement):
         "incomplete_review_count": sum(item.completeness == "incomplete" for item in records),
         "reproduced_before_deadline_count": reproduced,
         "reproducibility_rate": reproduced / denominator,
+        "review_artifact_links": [
+            {
+                "review_ref": record.review_ref,
+                "review_type": record.review_type,
+                "draw_packet_reference": record.draw_packet.reference,
+                "draw_packet_sha256": record.draw_packet.sha256,
+                "baseline_source_reference": record.baseline_source.reference,
+                "baseline_source_sha256": record.baseline_source.sha256,
+                "pilot_source_reference": record.pilot_source.reference,
+                "pilot_source_sha256": record.pilot_source.sha256,
+                "independent_replay_reference": (
+                    record.independent_replay.reference
+                    if record.independent_replay
+                    else None
+                ),
+                "independent_replay_sha256": (
+                    record.independent_replay.sha256
+                    if record.independent_replay
+                    else None
+                ),
+            }
+            for record in records
+        ],
         "metric_summaries": {},
         "scope": "DECLARED_MEASURES_AND_REFERENCES_ONLY; NO_SOURCE_AUTHENTICATION_OR_ACCEPTANCE",
         "institutional_acceptance": False,

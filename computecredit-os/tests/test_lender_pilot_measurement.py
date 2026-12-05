@@ -40,8 +40,14 @@ def packet():
                     "borrower_resubmissions": 0,
                     "borrower_evidence_seconds": 200,
                 },
+                "draw_packet": reference(f"ref:synthetic-draw-{index + 1}"),
                 "baseline_source": reference(f"ref:synthetic-baseline-{index + 1}"),
                 "pilot_source": reference(f"ref:synthetic-pilot-{index + 1}"),
+                "independent_replay": (
+                    reference(f"ref:synthetic-replay-{index + 1}")
+                    if index != 1
+                    else None
+                ),
                 "reproduction": {
                     "attempted": index != 1,
                     "rack_calls_match": index != 2 if index != 1 else None,
@@ -76,6 +82,8 @@ def test_summary_includes_incomplete_reviews_and_reports_metric_coverage():
     }
     assert report["institutional_acceptance"] is False
     assert report["classification"] == "SYNTHETIC_SCENARIO"
+    assert report["review_artifact_links"][0]["draw_packet_sha256"] == DIGEST
+    assert report["review_artifact_links"][0]["independent_replay_reference"] == "ref:synthetic-replay-1"
 
 
 def test_missing_metric_is_not_counted_as_zero():
@@ -123,8 +131,11 @@ def test_authorized_study_requires_protected_authorization_reference():
         ],
     }
     for index, review in enumerate(data["reviews"]):
+        review["draw_packet"] = reference(f"protected://draw/{index + 1}")
         review["baseline_source"] = reference(f"protected://baseline/{index + 1}")
         review["pilot_source"] = reference(f"protected://pilot/{index + 1}")
+        if review["reproduction"]["attempted"]:
+            review["independent_replay"] = reference(f"protected://replay/{index + 1}")
     approved = PilotMeasurement.model_validate(data)
     assert approved.classification == "AUTHORIZED_INSTITUTIONAL_RECORDS"
     report = summarize(approved)
@@ -173,6 +184,17 @@ def test_authorized_study_requires_protected_authorization_reference():
     ]
     data["reviews"][0]["pilot_source"] = reference("ref:unprotected-pilot-source")
     with pytest.raises(ValidationError, match="authorized study sources require protected references"):
+        PilotMeasurement.model_validate(data)
+
+
+def test_replay_attempt_must_match_replay_artifact_presence():
+    data = packet()
+    data["reviews"][0]["independent_replay"] = None
+    with pytest.raises(ValidationError, match="attempted reviews require a replay artifact"):
+        PilotMeasurement.model_validate(data)
+    data = packet()
+    data["reviews"][1]["independent_replay"] = reference("ref:synthetic-unexpected-replay")
+    with pytest.raises(ValidationError, match="unattempted reviews cannot cite one"):
         PilotMeasurement.model_validate(data)
 
 

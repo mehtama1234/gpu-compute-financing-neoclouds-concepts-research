@@ -31,8 +31,10 @@
         "borrower_resubmissions": 0,
         "borrower_evidence_seconds": 1200
       },
+      "draw_packet": {"reference": "ref:synthetic-draw-clean", "sha256": "1111111111111111111111111111111111111111111111111111111111111111"},
       "baseline_source": {"reference": "ref:synthetic-baseline-clean", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
       "pilot_source": {"reference": "ref:synthetic-pilot-clean", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+      "independent_replay": {"reference": "ref:synthetic-replay-clean", "sha256": "2222222222222222222222222222222222222222222222222222222222222222"},
       "reproduction": {"attempted": true, "rack_calls_match": true, "exposure_match": true, "required_actions_match": true, "source_citations_match": true, "before_deadline": true}
     },
     {
@@ -61,6 +63,7 @@
         "borrower_resubmissions": 1,
         "borrower_evidence_seconds": 3000
       },
+      "draw_packet": {"reference": "ref:synthetic-draw-delay", "sha256": "3333333333333333333333333333333333333333333333333333333333333333"},
       "baseline_source": {"reference": "ref:synthetic-baseline-delay", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
       "pilot_source": {"reference": "ref:synthetic-pilot-delay", "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
       "reproduction": {"attempted": false}
@@ -91,8 +94,10 @@
         "borrower_resubmissions": 1,
         "borrower_evidence_seconds": 1800
       },
+      "draw_packet": {"reference": "ref:synthetic-draw-waiver", "sha256": "4444444444444444444444444444444444444444444444444444444444444444"},
       "baseline_source": {"reference": "ref:synthetic-baseline-waiver", "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
       "pilot_source": {"reference": "ref:synthetic-pilot-waiver", "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
+      "independent_replay": {"reference": "ref:synthetic-replay-waiver", "sha256": "5555555555555555555555555555555555555555555555555555555555555555"},
       "reproduction": {"attempted": true, "rack_calls_match": false, "exposure_match": true, "required_actions_match": true, "source_citations_match": false, "before_deadline": true}
     }
   ]
