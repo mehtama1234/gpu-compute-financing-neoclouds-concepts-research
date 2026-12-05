@@ -64,10 +64,14 @@ For repository mechanics, run `make verify-synthetic-tenant-isolation` from
 each synthetic workspace, rejects both cross-binding attempts, accepts a
 matching short-lived signed assertion plus exact deal grant in each direction,
 rejects cross-workspace assertions before the handler, and rejects an ungranted
-same-workspace deal before the handler. The report uses an in-process memory
-audit sink and explicitly labels institutional acceptance false. This is a
-quick regression of database-binding and request-gate code; it does not test a
-real identity gateway, PostgreSQL credentials, network or deployment routing,
+same-workspace deal before the handler. In CI, the same rehearsal also runs
+with `--postgres-url "$TEST_DATABASE_URL"`: it creates two randomly named,
+disposable PostgreSQL databases, checks each binding and both cross-binding
+denials, and drops the databases. This optional mode needs `CREATEDB` on the
+ephemeral test role; it must only target a dedicated test PostgreSQL server.
+The report uses an in-process memory audit sink and explicitly labels
+institutional acceptance false. The synthetic check does not test a real
+identity gateway, production credentials, network or deployment routing,
 handler data queries, audit delivery, backup scope, or institution acceptance.
 
 ## Evidence record

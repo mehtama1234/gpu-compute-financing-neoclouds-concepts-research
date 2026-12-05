@@ -40,6 +40,8 @@ npm --prefix apps/web start
 
 The local default is a SQLite file. To run PostgreSQL locally, set `DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST:5432/DATABASE` before migration, seeding and API startup. `WEB_ORIGINS` is a comma-separated list of permitted web origins. Set `NEXT_PUBLIC_API_URL` before building the browser bundle if the API origin changes. The optional TimescaleDB conversion script is in `migrations/optional_timescale.sql`. Production uses a fresh, dedicated database per workspace. First startup refuses to bind a database that already contains application records; after binding, the immutable workspace row rejects a different workspace ID pointed at that database. This is a single-workspace deployment boundary and does not provide row-level tenant isolation.
 
+`make verify-synthetic-tenant-isolation` exercises workspace binding with temporary SQLite databases and signed synthetic requests. CI also creates and drops two disposable PostgreSQL databases to test the same binding rule on PostgreSQL. That rehearsal requires a local test URL whose database name ends in `_test`, never runs when `COMPUTECREDIT_MODE=production`, and does not prove deployed cross-institution isolation or institutional acceptance.
+
 ## Workspaces
 
 | Workspace | How to exercise it |

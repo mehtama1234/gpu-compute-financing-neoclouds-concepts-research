@@ -9,6 +9,9 @@ from apps.api.security.workspace import (
     bind_database_to_workspace,
     validate_production_database_role,
 )
+from tools.synthetic_tenant_isolation_rehearsal import (
+    _validate_postgres_rehearsal_url,
+)
 
 
 def _sqlite_session_factory(path: Path):
@@ -67,6 +70,28 @@ def test_workspace_database_binding_rejects_missing_or_oversized_workspace(
             bind_database_to_workspace(workspace_id, session_factory=sessions)
         )
     asyncio.run(engine.dispose())
+
+
+def test_postgres_isolation_rehearsal_requires_local_test_database(monkeypatch):
+    url = _validate_postgres_rehearsal_url(
+        "postgresql+asyncpg://tester:secret@localhost:5432/credit_test"
+    )
+    assert url.database == "credit_test"
+
+    with pytest.raises(ValueError, match="local test server"):
+        _validate_postgres_rehearsal_url(
+            "postgresql+asyncpg://tester:secret@db.example.com:5432/credit_test"
+        )
+    with pytest.raises(ValueError, match="name ending in _test"):
+        _validate_postgres_rehearsal_url(
+            "postgresql+asyncpg://tester:secret@localhost:5432/credit"
+        )
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    with pytest.raises(ValueError, match="disabled in production mode"):
+        _validate_postgres_rehearsal_url(
+            "postgresql+asyncpg://tester:secret@localhost:5432/credit_test"
+        )
 
 
 class _Result:

@@ -22,6 +22,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from apps.api.db import Base
@@ -134,6 +136,95 @@ def _database_checks(directory: Path) -> dict[str, bool]:
             asyncio.run(engine.dispose())
 
 
+def _postgres_database_checks(database_url: str) -> dict[str, bool]:
+    """Bind two disposable PostgreSQL databases and reject cross-binding.
+
+    The supplied database is used only to create and drop randomly named test
+    databases. Application tables and bindings live only in those disposable
+    databases; no existing database is migrated, truncated, or modified.
+    """
+    url = _validate_postgres_rehearsal_url(database_url)
+    database_names = {
+        label: f"cc_iso_{label}_{secrets.token_hex(8)}" for label in WORKSPACES
+    }
+
+    async def run() -> dict[str, bool]:
+        admin_engine = create_async_engine(url, pool_pre_ping=True)
+        tenant_engines = []
+        created = []
+        try:
+            async with admin_engine.connect() as connection:
+                connection = await connection.execution_options(
+                    isolation_level="AUTOCOMMIT"
+                )
+                for name in database_names.values():
+                    await connection.execute(text(f'CREATE DATABASE "{name}"'))
+                    created.append(name)
+
+            factories = {}
+            for label, workspace_id in WORKSPACES.items():
+                engine = create_async_engine(
+                    url.set(database=database_names[label]), pool_pre_ping=True
+                )
+                tenant_engines.append(engine)
+
+                async with engine.begin() as connection:
+                    await connection.run_sync(Base.metadata.create_all)
+
+                factory = async_sessionmaker(engine, expire_on_commit=False)
+                factories[label] = factory
+                await bind_database_to_workspace(
+                    workspace_id, session_factory=factory
+                )
+
+            checks = {}
+            for owner, other in (("alpha", "beta"), ("beta", "alpha")):
+                try:
+                    await bind_database_to_workspace(
+                        WORKSPACES[other], session_factory=factories[owner]
+                    )
+                    checks[f"{owner}_postgres_database_rejects_{other}_binding"] = False
+                except RuntimeError as exc:
+                    checks[f"{owner}_postgres_database_rejects_{other}_binding"] = (
+                        "different workspace" in str(exc)
+                    )
+            return checks
+        finally:
+            for engine in tenant_engines:
+                await engine.dispose()
+            if created:
+                async with admin_engine.connect() as connection:
+                    connection = await connection.execution_options(
+                        isolation_level="AUTOCOMMIT"
+                    )
+                    for name in created:
+                        await connection.execute(
+                            text(
+                                "SELECT pg_terminate_backend(pid) "
+                                "FROM pg_stat_activity "
+                                "WHERE datname = :name AND pid <> pg_backend_pid()"
+                            ),
+                            {"name": name},
+                        )
+                        await connection.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            await admin_engine.dispose()
+
+    return asyncio.run(run())
+
+
+def _validate_postgres_rehearsal_url(database_url: str):
+    if os.getenv("COMPUTECREDIT_MODE", "").strip().lower() == "production":
+        raise ValueError("PostgreSQL rehearsal is disabled in production mode")
+    url = make_url(database_url)
+    if url.get_backend_name() != "postgresql":
+        raise ValueError("PostgreSQL isolation rehearsal requires a PostgreSQL URL")
+    if url.host not in {"localhost", "127.0.0.1", "::1", "postgres"}:
+        raise ValueError("PostgreSQL rehearsal only accepts a local test server")
+    if not (url.database or "").endswith("_test"):
+        raise ValueError("PostgreSQL rehearsal requires a database name ending in _test")
+    return url
+
+
 def _request_check(
     *, configured_workspace: str, assertion: str, deal_id: str, expected_status: int
 ) -> tuple[bool, bool]:
@@ -171,7 +262,7 @@ def _request_check(
     return response.status_code == expected_status, bool(dispatched)
 
 
-def rehearse() -> dict:
+def rehearse(postgres_url: str | None = None) -> dict:
     private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
     assertions = {
         label: _assertion(
@@ -210,24 +301,30 @@ def rehearse() -> dict:
 
     with tempfile.TemporaryDirectory(prefix="computecredit-tenant-isolation-") as temporary:
         database_checks = _database_checks(Path(temporary))
+    if postgres_url:
+        database_checks.update(_postgres_database_checks(postgres_url))
 
     checks = {**database_checks, **request_checks}
     return {
-        "format": "computecredit-synthetic-tenant-isolation-rehearsal/1",
+        "format": "computecredit-synthetic-tenant-isolation-rehearsal/2",
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "status": "SYNTHETIC_REHEARSAL_PASSED" if all(checks.values()) else "SYNTHETIC_REHEARSAL_FAILED",
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_IN_PROCESS_SIGNED_REQUEST_GATES_ONLY; NO_REAL_GATEWAY_NETWORK_DEPLOYMENT_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_IN_PROCESS_SIGNED_REQUEST_GATES; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING; NO_REAL_GATEWAY_NETWORK_DEPLOYMENT_OR_AUDIT_SINK_TESTED",
     }
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args(argv)
-    report = rehearse()
+    parser.add_argument(
+        "--postgres-url",
+        help="optional PostgreSQL URL with permission to create and drop temporary databases",
+    )
+    args = parser.parse_args(argv)
+    report = rehearse(args.postgres_url)
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["status"] == "SYNTHETIC_REHEARSAL_PASSED" else 1
 
