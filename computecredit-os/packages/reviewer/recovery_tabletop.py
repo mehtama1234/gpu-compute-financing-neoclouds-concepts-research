@@ -6,6 +6,7 @@ participants, permissions, evidence sources, or institutional acceptance.
 
 import argparse
 from datetime import date, datetime
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -16,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 FORMAT = "computecredit-recovery-tabletop/1"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+MAX_EVIDENCE_BYTES = 32 * 1024 * 1024
+MAX_EVIDENCE_TOTAL_BYTES = 256 * 1024 * 1024
 REQUIRED_ROLES = {
     "lender_incident_lead",
     "site_representative",
@@ -39,6 +42,15 @@ class EvidenceReference(BaseModel):
 
     reference: str = Field(min_length=1, max_length=500)
     sha256: str
+
+    @field_validator("reference")
+    @classmethod
+    def opaque_reference(cls, value):
+        if not (value.startswith("protected://") or value.startswith("ref:")):
+            raise ValueError("evidence references must use protected:// or ref: identifiers")
+        if ".." in value.split("/") or "\\" in value:
+            raise ValueError("evidence references cannot contain filesystem paths")
+        return value
 
     @field_validator("sha256")
     @classmethod
@@ -188,16 +200,63 @@ class RecoveryTabletopPacket(BaseModel):
         return self
 
 
-def verify(value: object) -> dict:
-    """Return structural results without asserting authority or acceptance."""
+def _evidence_digests(packet: RecoveryTabletopPacket) -> set[str]:
+    refs = [item.authority_evidence for item in packet.participants]
+    if packet.authorization_evidence:
+        refs.append(packet.authorization_evidence)
+    for handoff in packet.handoffs:
+        refs.extend(handoff.evidence)
+    for gate in packet.gates:
+        refs.extend(gate.evidence)
+    for finding in packet.findings:
+        if finding.closure_evidence:
+            refs.append(finding.closure_evidence)
+    return {item.sha256 for item in refs}
+
+
+def _check_evidence_artifacts(digests: set[str], values: list[str]) -> tuple[int, int]:
+    supplied = {}
+    for value in values:
+        digest, separator, path = value.partition("=")
+        if not separator or not SHA256.fullmatch(digest) or not path:
+            raise ValueError("Evidence artifacts must use SHA256=PATH")
+        if digest in supplied:
+            raise ValueError("An evidence digest was supplied more than once")
+        if digest not in digests:
+            raise ValueError("A supplied evidence artifact is not referenced by this packet")
+        supplied[digest] = Path(path)
+    total_bytes = 0
+    for digest, path in supplied.items():
+        hasher = hashlib.sha256()
+        size = 0
+        with path.open("rb") as source:
+            while chunk := source.read(1024 * 1024):
+                size += len(chunk)
+                total_bytes += len(chunk)
+                if size > MAX_EVIDENCE_BYTES:
+                    raise ValueError("An evidence artifact exceeds the 32 MiB per-file limit")
+                if total_bytes > MAX_EVIDENCE_TOTAL_BYTES:
+                    raise ValueError("Evidence artifacts exceed the 256 MiB total limit")
+                hasher.update(chunk)
+        if hasher.hexdigest() != digest:
+            raise ValueError("Evidence artifact digest mismatch")
+    return len(supplied), len(digests - set(supplied))
+
+
+def verify(value: object, evidence_artifacts: list[str] | None = None) -> dict:
+    """Check structure and optional evidence bytes, never authority or acceptance."""
     packet = RecoveryTabletopPacket.model_validate(value)
+    digests = _evidence_digests(packet)
+    verified_artifacts, missing_artifacts = _check_evidence_artifacts(
+        digests, evidence_artifacts or []
+    )
     unresolved = sorted(
         item.blocker_id for item in packet.findings if item.status != "CLOSED"
     )
     incomplete_gates = sorted(
         item.gate for item in packet.gates if item.outcome != "CONFIRMED"
     )
-    ready = not unresolved and not incomplete_gates
+    ready = not unresolved and not incomplete_gates and missing_artifacts == 0
     return {
         "format": FORMAT,
         "exercise_id": packet.exercise_id,
@@ -207,6 +266,9 @@ def verify(value: object) -> dict:
         "handoff_count": len(packet.handoffs),
         "confirmed_gate_count": sum(g.outcome == "CONFIRMED" for g in packet.gates),
         "required_gate_count": len(REQUIRED_GATES),
+        "evidence_artifact_count": len(digests),
+        "evidence_artifacts_verified": verified_artifacts,
+        "evidence_artifacts_missing": missing_artifacts,
         "open_blockers": unresolved,
         "incomplete_gates": incomplete_gates,
         "status": (
@@ -225,12 +287,21 @@ def verify(value: object) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packet", type=Path, help="path to a JSON tabletop packet")
+    parser.add_argument(
+        "--evidence-artifact",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="hash an evidence file in place; may be repeated",
+    )
     args = parser.parse_args(argv)
     try:
         raw = args.packet.read_bytes()
         if len(raw) > 4 * 1024 * 1024:
             raise ValueError("recovery tabletop packet exceeds 4 MiB")
-        report = verify(json.loads(raw.decode("utf-8")))
+        report = verify(
+            json.loads(raw.decode("utf-8")), evidence_artifacts=args.evidence_artifact
+        )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         print(json.dumps({"structure_valid": False, "error": str(exc)}), file=sys.stderr)
         return 2

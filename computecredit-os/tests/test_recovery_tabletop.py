@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from pydantic import ValidationError
 from packages.reviewer.recovery_tabletop import (
     REQUIRED_GATES,
     RecoveryTabletopPacket,
+    _evidence_digests,
     main,
     verify,
 )
@@ -94,6 +96,31 @@ def packet(classification="SYNTHETIC_SCENARIO"):
     }
 
 
+def evidence_artifacts(value, tmp_path):
+    files = {}
+    references = []
+    for participant in value["participants"]:
+        references.append(participant["authority_evidence"])
+    if value["authorization_evidence"]:
+        references.append(value["authorization_evidence"])
+    for handoff in value["handoffs"]:
+        references.extend(handoff["evidence"])
+    for gate in value["gates"]:
+        references.extend(gate["evidence"])
+    for finding in value["findings"]:
+        if finding.get("closure_evidence"):
+            references.append(finding["closure_evidence"])
+    for item in references:
+        raw = item["reference"].encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        item["sha256"] = digest
+        if digest not in files:
+            path = tmp_path / digest
+            path.write_bytes(raw)
+            files[digest] = path
+    return [f"{digest}={path}" for digest, path in files.items()]
+
+
 def test_synthetic_tabletop_never_reports_institutional_acceptance():
     report = verify(packet())
     assert report["status"] == "SYNTHETIC_ONLY"
@@ -102,10 +129,14 @@ def test_synthetic_tabletop_never_reports_institutional_acceptance():
     assert report["institutional_acceptance"] is False
 
 
-def test_authorized_packet_is_only_ready_for_human_review():
-    report = verify(packet("PARTNER_AUTHORIZED"))
+def test_authorized_packet_is_only_ready_for_human_review(tmp_path):
+    value = packet("PARTNER_AUTHORIZED")
+    artifacts = evidence_artifacts(value, tmp_path)
+    report = verify(value, artifacts)
     assert report["status"] == "READY_FOR_HUMAN_REVIEW"
     assert report["institutional_acceptance"] is False
+    assert report["evidence_artifacts_missing"] == 0
+    assert report["evidence_artifacts_verified"] == len(_evidence_digests(RecoveryTabletopPacket.model_validate(value)))
 
 
 def test_open_blocker_and_unconfirmed_gate_keep_packet_incomplete():
@@ -147,6 +178,28 @@ def test_unknown_blocker_reference_is_rejected():
     )
     with pytest.raises(ValidationError, match="unknown blocker"):
         verify(value)
+
+
+@pytest.mark.parametrize("reference", ["/tmp/protected.pdf", "protected://../secret"])
+def test_evidence_reference_cannot_be_a_local_path(reference):
+    value = packet()
+    value["participants"][0]["authority_evidence"]["reference"] = reference
+    with pytest.raises(ValidationError, match="evidence reference"):
+        verify(value)
+
+
+def test_partner_packet_requires_all_referenced_bytes(tmp_path):
+    value = packet("PARTNER_AUTHORIZED")
+    artifacts = evidence_artifacts(value, tmp_path)
+    report = verify(value, artifacts[:-1])
+    assert report["status"] == "INCOMPLETE"
+    assert report["evidence_artifacts_missing"] == 1
+
+    bad = artifacts[0].split("=", 1)
+    wrong = tmp_path / "wrong-evidence"
+    wrong.write_bytes(b"not the referenced evidence")
+    with pytest.raises(ValueError, match="digest mismatch"):
+        verify(value, [bad[0] + "=" + str(wrong)])
 
 
 def test_published_schema_matches_packet_model():
