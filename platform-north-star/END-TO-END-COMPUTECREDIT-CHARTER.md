@@ -488,3 +488,7 @@ The same coverage check rejects institution-scoped replay or baseline evidence w
 ### Bind recovery evidence to one tabletop exercise — December 5, 2026
 
 The recovery gate now requires an opaque exercise reference on each party-authority record, partner acceptance, timed handoff, evidence handoff, and blocker closure record. Gate coverage rejects a declared exercise assembled from artifacts assigned to different exercises. This enforces one coherent tabletop evidence set; the reference and declarations still do not authenticate participant authority, exercise occurrence, or human acceptance.
+
+### Bind recovery timing and evidence to the same parties — December 5, 2026
+
+For each recovery dependency, the gate now requires the timed handoff and the evidence handoff to name at least one identical source/recipient role pair. Both roles must also have authority and partner-acceptance records in that exercise. This prevents measured and evidenced handoffs from being stitched across unrelated parties; it remains a check of declared references and does not verify actual authority, elapsed time, or transfer occurrence.

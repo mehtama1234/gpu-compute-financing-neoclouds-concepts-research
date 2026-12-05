@@ -148,8 +148,8 @@ def register_with_declared_acceptance():
                 evidence(
                     "evidence_handoff_records",
                     handoff_gate=handoff,
-                    from_party_role="site_operator",
-                    to_party_role="collateral_agent",
+                    from_party_role="lender",
+                    to_party_role="backup_operator",
                 )
                 for handoff in handoffs
             ]
@@ -483,6 +483,35 @@ def test_recovery_acceptance_requires_party_roles_every_handoff_and_closed_block
     )
     blocker["blocker_status"] = "OPEN"
     with pytest.raises(ValidationError, match="requires a closed blocker"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_recovery_timed_and_evidence_handoffs_must_bind_the_same_accepted_parties():
+    raw = register_with_declared_acceptance()
+    recovery = next(gate for gate in raw["gates"] if gate["gate_id"] == "recovery_operations")
+    evidence_handoff = next(
+        item
+        for item in recovery["evidence"]
+        if item["category"] == "evidence_handoff_records"
+        and item["handoff_gate"] == "cash_posting"
+    )
+    evidence_handoff["to_party_role"] = "insurer"
+    with pytest.raises(ValidationError, match="handoff_party_pair_mismatch:cash_posting"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    recovery = next(gate for gate in raw["gates"] if gate["gate_id"] == "recovery_operations")
+    timed_handoff = next(
+        item
+        for item in recovery["evidence"]
+        if item["category"] == "timed_handoff_records"
+        and item["handoff_gate"] == "cash_posting"
+    )
+    timed_handoff["to_party_role"] = "insurer"
+    with pytest.raises(
+        ValidationError,
+        match="timed_handoff_records:cash_posting:party_lacks_authority_or_acceptance",
+    ):
         EvidenceRegister.model_validate(raw)
 
 

@@ -732,6 +732,8 @@ def missing_recovery_coverage(record: GateRecord):
     if not {"counsel", "insurer"}.intersection(acceptance_roles):
         missing.append("partner_acceptance:counsel_or_insurer")
 
+    authorized_roles = authority_roles & acceptance_roles
+    handoff_parties = {}
     for category in ("timed_handoff_records", "evidence_handoff_records"):
         observed = {
             item.handoff_gate
@@ -741,6 +743,25 @@ def missing_recovery_coverage(record: GateRecord):
         missing.extend(
             f"{category}:{handoff}" for handoff in sorted(required_handoffs - observed)
         )
+        handoff_parties[category] = {
+            gate: {
+                (item.from_party_role, item.to_party_role)
+                for item in record.evidence
+                if item.category == category and item.handoff_gate == gate
+            }
+            for gate in required_handoffs
+        }
+        for gate in required_handoffs:
+            for source_role, recipient_role in handoff_parties[category][gate]:
+                if source_role not in authorized_roles or recipient_role not in authorized_roles:
+                    missing.append(f"{category}:{gate}:party_lacks_authority_or_acceptance")
+
+    for handoff in required_handoffs:
+        if not (
+            handoff_parties["timed_handoff_records"][handoff]
+            & handoff_parties["evidence_handoff_records"][handoff]
+        ):
+            missing.append(f"handoff_party_pair_mismatch:{handoff}")
     if not any(
         item.category == "blocker_closure_evidence"
         and item.blocker_status == "CLOSED"
