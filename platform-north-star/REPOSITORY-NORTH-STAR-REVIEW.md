@@ -71,6 +71,8 @@ The three body-resolved authorization-ordering changes and their denial-path reg
 
 ## Current checkpoint
 
-The immediate repository-side priority is independent reproduction of the Stage 0 package from a clean checkout with the pinned trust material, followed by a separate human reviewer record kept outside the source checkout. The current runner reproduces synthetic artifacts and rejects tampering, but explicitly reports `reviewer_independence: NOT_ESTABLISHED` and `institutional_acceptance: false`. Until a permitted independent reviewer records the review, this gate stays open.
+An isolated engineering rehearsal reproduced the Stage 0 package from clean checkout `5ff118bf675be009d232a8ab2ffddde94a4bf9a0`. A fresh CPython 3.12.14 environment installed the review dependency lock with `pip --require-hashes`; the lock check covered 14 direct requirements and 47 hashed packages. The runner reproduced four dossier components, matched both servicing snapshots, and rejected tampering in the facility component, servicing CSV, and signed draw replay. It recorded `source_worktree_clean: true` and `status: REPRODUCED_SYNTHETIC_ONLY`.
+
+This rehearsal was run by the repository contributor and does not count as independent human review. The report explicitly returns `reviewer_independence: NOT_ESTABLISHED`, `human_independent_review: NOT_PERFORMED_BY_THIS_TOOL`, and `institutional_acceptance: false`. The next internal acceptance dependency is a permitted independent reviewer running and assessing the package, with the review record retained outside the source checkout; the internal reproducibility gate remains open until then.
 
 External gates still require authorized partner data and approval, deployment-specific control review, named recovery participants, and institution decision use. The repo can prepare a bounded intake packet and keep strengthening offline/operator paths; it cannot close those gates with synthetic fixtures or CI.
