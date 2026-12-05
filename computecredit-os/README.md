@@ -247,12 +247,14 @@ python -m packages.reviewer.lifecycle_dossier create \
   --decision-replay aster-signed-draw-replay.zip \
   --decision-replay-trust-bundle-sha256 <independently-delivered-draw-trust-digest> \
   --facility-receipt <receipt-review-sha256>=/private/receipt.bin \
+  --facility-recovery-receipt <recovery-receipt-review-sha256>=/private/recovery-receipt.bin \
   --cash-receipt <abs-receipt-sha256>=/private/receipt.bin \
   --output aster-synthetic-lifecycle.zip
 
 python -m packages.reviewer.lifecycle_dossier verify aster-synthetic-lifecycle.zip \
   --decision-replay-trust-bundle-sha256 <independently-delivered-draw-trust-digest> \
   --facility-receipt <receipt-review-sha256>=/private/receipt.bin \
+  --facility-recovery-receipt <recovery-receipt-review-sha256>=/private/recovery-receipt.bin \
   --cash-receipt <abs-receipt-sha256>=/private/receipt.bin
 ```
 
@@ -260,7 +262,7 @@ Repeat `--facility-file` for every facility in the ABS pool, `--oracle-bundle` f
 
 Create the lifecycle archive only after the reviewer has locked their signed response: it includes the saved outcome and is for post-review verification, not for blind handoff. Before that point, give the reviewer only the source-only challenge. An optional signed draw replay is embedded only when its challenge names an exact included deal ID and recorded draw reference, date, policy, rack/order pairs, requested cents, and source excerpts. The signed preparer call, exposure, required actions, and citations must agree with that saved facility draw. The lifecycle verifier checks the replay archive digest, separately pinned draw trust bundle, both response signatures, and exact source linkage, then replays the comparison offline. This links a draw decision to servicing, recovery, ABS, and oracle artifacts in one archive. It does not prove that a person was independent, that the declared review time is true, or that any source, cash, or outcome is authentic. The checked-in [Stage 0 v3 reference dossier](fixtures/synthetic-lifecycle-dossier-stage0-v3.zip) embeds one signed synthetic Aster Draw 04 replay and links it to the exact facility ID, draw reference, date, policy, racks, and source excerpts. The pinned replay trust-bundle digest is in [the sidecar](fixtures/synthetic-lifecycle-dossier-stage0-v3-replay-trust.sha256); `make verify-review` passes that pin to the offline verifier. The fixture responses match, but both keys are generated synthetic fixture keys and do not establish human identity or reviewer independence. The separate [Cobalt source-only challenge](fixtures/synthetic-blind-draw-challenge-v1.json) remains the input for an actual blinded exercise.
 
-The lifecycle verification report also includes a derived `cash_evidence_summary`. It lists facility repayment references and integer-cent totals, reported unverified receipt claim amounts, receipt artifact byte checks, ABS remittance cash totals split by receipt status, recovery receipt review states, and matched ABS-to-facility cash source amounts. Facility posting dollars and ABS cash dollars remain separate totals; a matched link identifies only the subset tied by event reference, cents, receipt digest, and status. A byte-matched artifact remains unverified evidence, and no total promotes a posted ledger repayment or ABS input into independently authenticated settlement.
+The lifecycle verification report also includes a derived `cash_evidence_summary`. It lists facility repayment references and integer-cent totals, reported unverified receipt claim amounts, servicing and recovery receipt artifact byte checks, ABS remittance cash totals split by receipt status, recovery receipt review states, and matched ABS-to-facility cash source amounts. Facility posting dollars and ABS cash dollars remain separate totals; a matched link identifies only the subset tied by event reference, cents, receipt digest, and status. A byte-matched artifact remains unverified evidence, and no total promotes a posted ledger repayment or ABS input into independently authenticated settlement.
 
 
 For permissioned recovery-sale witness checks, the offline verifier also accepts private sale-record artifacts: repeat `--sale-record SHA256=PATH` alongside any `--permission-record SHA256=PATH` arguments. It verifies supplied bytes against the sale evidence digest in each witness observation, rejects unrelated artifacts and mismatches, and reports missing artifacts separately. A digest match establishes byte correspondence only; it does not authenticate the source, prove buyer independence, validate sale terms, or establish data rights. Keep sale receipts and permission documents in an approved private channel and only pass them to a verifier authorized to review them.
