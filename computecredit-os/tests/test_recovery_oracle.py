@@ -298,6 +298,7 @@ def test_recovery_sale_observations_build_resale_print(
         assert verified_witness["recovery_witness_verified"] is True
         assert verified_witness["recomputed_value"] == settled.json()["value"]
         assert verified_witness["proceeds_cost_status"] == "GROSS_COSTS_RECONCILED"
+        assert verified_witness["source_artifact_bytes_status"] == "NOT_SUPPLIED_OR_INCOMPLETE"
         assert all(
             item["status"] == "PERMISSION_ARTIFACT_NOT_SUPPLIED"
             for item in verified_witness["permission_artifact_checks"]
@@ -306,12 +307,23 @@ def test_recovery_sale_observations_build_resale_print(
             item["status"] == "SALE_EVIDENCE_NOT_SUPPLIED"
             for item in verified_witness["sale_evidence_artifact_checks"]
         )
+        with pytest.raises(ValueError, match="Required permission and sale source artifacts"):
+            verify_recovery_witness(
+                bundle,
+                witness,
+                trusted_pubkeys=trusted,
+                require_source_artifacts=True,
+            )
         verified_with_artifacts = verify_recovery_witness(
             bundle,
             witness,
             trusted_pubkeys=trusted,
             permission_artifacts={permission_digest: permission_path},
             sale_artifacts=sale_evidence_artifacts,
+            require_source_artifacts=True,
+        )
+        assert verified_with_artifacts["source_artifact_bytes_status"] == (
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
         )
         assert all(
             item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
@@ -339,6 +351,7 @@ def test_recovery_sale_observations_build_resale_print(
             str(trusted_keys_path),
             "--permission-record",
             f"{permission_digest}={permission_path}",
+            "--require-source-artifacts",
         ]
         for digest, path in sale_evidence_artifacts.items():
             cli_args.extend(("--sale-record", f"{digest}={path}"))

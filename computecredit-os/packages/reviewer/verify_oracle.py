@@ -263,6 +263,7 @@ def verify_recovery_witness(
     trust_bundle: dict | None = None,
     permission_artifacts: dict[str, object] | None = None,
     sale_artifacts: dict[str, object] | None = None,
+    require_source_artifacts: bool = False,
 ) -> dict:
     """Recompute a private recovery print witness against its signed public bundle."""
     verified_bundle = verify_oracle_bundle(
@@ -374,6 +375,19 @@ def verify_recovery_witness(
     sale_evidence_artifact_checks = check_sale_evidence_artifacts(
         selected, sale_artifacts
     )
+    source_artifacts_matched = (
+        permission_status == "REVIEWED_PERMISSION_CLAIM"
+        and len(permission_artifact_checks) == len(selected)
+        and len(sale_evidence_artifact_checks) == len(selected)
+        and all(
+            item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for item in [*permission_artifact_checks, *sale_evidence_artifact_checks]
+        )
+    )
+    if require_source_artifacts and not source_artifacts_matched:
+        raise ValueError(
+            "Required permission and sale source artifacts must all be supplied and digest-matched"
+        )
     sale_day = date.fromisoformat(witness["day"])
     participants = set()
     days = set()
@@ -593,6 +607,11 @@ def verify_recovery_witness(
         "day": witness["day"],
         "recomputed_value": float(value),
         "observation_count": len(source_ids),
+        "source_artifact_bytes_status": (
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+            if source_artifacts_matched
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+        ),
     }
     if permission_artifact_checks:
         result["permission_artifact_checks"] = permission_artifact_checks

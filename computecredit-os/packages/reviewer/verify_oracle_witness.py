@@ -33,6 +33,11 @@ def main(argv=None):
         metavar="SHA256=PATH",
         help="Optionally check private sale-record bytes against a witness digest; this does not verify source authority or sale terms.",
     )
+    parser.add_argument(
+        "--require-source-artifacts",
+        action="store_true",
+        help="Fail unless every selected permission record and sale record is supplied with matching bytes; this does not authenticate legal rights, source authority, or sale terms.",
+    )
     args = parser.parse_args(argv)
     try:
         if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
@@ -76,6 +81,7 @@ def main(argv=None):
             trust_bundle=trust_bundle,
             permission_artifacts=permission_artifacts,
             sale_artifacts=sale_artifacts,
+            require_source_artifacts=args.require_source_artifacts,
         )
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
