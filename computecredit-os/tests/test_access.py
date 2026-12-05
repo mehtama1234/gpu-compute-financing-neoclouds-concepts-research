@@ -1710,6 +1710,268 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert events[draws_denied_id].response_status == 403
 
 
+def test_signed_production_assertion_drives_draw_authorization_and_servicing(
+    monkeypatch, client
+):
+    from sqlalchemy import select
+    from apps.api import deals, draws, facility
+    from apps.api.db import (
+        AccessAuditAttempt,
+        AccessAuditEvent,
+        AccessAuditResourceLink,
+        Session,
+        engine,
+    )
+
+    existing_deals = client.get("/api/v1/deals").json()
+    assert len(existing_deals) >= 2
+    other_deal_id = existing_deals[0]["id"]
+    private_key = _configure_identity(monkeypatch)
+    create_assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "analyst",
+            resource_grants=[
+                {
+                    "resource_type": "workspace",
+                    "resource_id": "institution-001",
+                    "actions": ["create_deal"],
+                }
+            ],
+        ),
+    )
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+    app.include_router(deals.router, prefix="/api/v1")
+    app.include_router(draws.router, prefix="/api/v1")
+    app.include_router(facility.router, prefix="/api/v1")
+    client.portal.call(engine.dispose)
+    locked_deals = []
+    original_lock = facility.lock_deal
+
+    async def observe_lock(session, deal_id):
+        locked_deals.append(deal_id)
+        return await original_lock(session, deal_id)
+
+    monkeypatch.setattr(facility, "lock_deal", observe_lock)
+    with TestClient(app) as scoped_client:
+        created = scoped_client.post(
+            "/api/v1/deals",
+            headers={"X-Workspace-Assertion": create_assertion},
+            json={
+                "name": "ZZZZ Signed draw servicing " + secrets.token_hex(6),
+                "principal": 100_000,
+                "annual_revenue": 50_000,
+                "tenor_months": 12,
+                "rate": 0.10,
+            },
+        )
+        deal_id = created.json()["id"] if created.status_code == 201 else ""
+        draw_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": deal_id,
+                        "actions": [
+                            "record_facility_opening",
+                            "attach_draw_evidence",
+                            "create_draw",
+                            "read_draws",
+                            "authorize_draw",
+                            "post_servicing",
+                        ],
+                    }
+                ],
+            ),
+        )
+        analyst_draw_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "analyst",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": deal_id,
+                        "actions": [
+                            "attach_draw_evidence",
+                            "create_draw",
+                            "read_draws",
+                        ],
+                    }
+                ],
+            ),
+        )
+        opening = scoped_client.post(
+            f"/api/v1/deals/{deal_id}/facility-opening",
+            headers={"X-Workspace-Assertion": draw_assertion},
+            json={
+                "redraw_policy": "revolving",
+                "as_of": "2020-01-01",
+                "commitment_cents": 10_000,
+                "outstanding_cents": 2_000,
+                "external_reserved_cents": 1_000,
+                "encumbered_racks": ["PRIOR"],
+                "source": "Synthetic opening ledger",
+            },
+        )
+        evidence_responses = []
+        for kind, fact_date in [
+            ("signed_order", "2020-03-01"),
+            ("shipment", "2020-01-02"),
+            ("site_schedule", "2020-02-15"),
+        ]:
+            evidence = {
+                "kind": kind,
+                "rack": "R",
+                "order": "ORDER",
+                "fact_date": fact_date,
+                "issued_on": "2020-01-02",
+                "available_on": "2020-01-02",
+                "text": "synthetic source " + fact_date,
+                "excerpt": fact_date,
+                "title": kind,
+                "issuer": "Synthetic issuer",
+            }
+            if kind == "signed_order":
+                evidence["milestone"] = "shipment"
+            evidence_responses.append(
+                scoped_client.post(
+                    f"/api/v1/deals/{deal_id}/draw-evidence",
+                    headers={"X-Workspace-Assertion": analyst_draw_assertion},
+                    json=evidence,
+                )
+            )
+        draw_review = scoped_client.post(
+            f"/api/v1/deals/{deal_id}/draws",
+            headers={"X-Workspace-Assertion": analyst_draw_assertion},
+            json={
+                "reference": "Signed access draw " + secrets.token_hex(5),
+                "as_of": "2020-02-01",
+                "racks": [{"rack": "R", "order": "ORDER", "requested_cents": 5_000}],
+            },
+        )
+        draw_id = draw_review.json()["id"] if draw_review.status_code == 201 else ""
+        authorization_url = f"/api/v1/deals/{deal_id}/draws/{draw_id}/authorization"
+        preview = scoped_client.get(
+            authorization_url, headers={"X-Workspace-Assertion": draw_assertion}
+        )
+        authorization = scoped_client.post(
+            authorization_url,
+            headers={"X-Workspace-Assertion": draw_assertion},
+            json={
+                "preview_hash": preview.json().get("preview_hash", ""),
+                "hold_all": False,
+                "rationale": "Synthetic source review passed",
+            },
+        )
+        servicing_url = f"/api/v1/deals/{deal_id}/draws/{draw_id}/servicing"
+        servicing_state = scoped_client.get(
+            servicing_url, headers={"X-Workspace-Assertion": draw_assertion}
+        )
+        posting = scoped_client.post(
+            servicing_url,
+            headers={"X-Workspace-Assertion": draw_assertion},
+            json={
+                "version": servicing_state.json().get("version", ""),
+                "rack": "R",
+                "action": "book",
+                "amount_cents": 5_000,
+                "reference": "SIGNED-ACCESS-BOOK-" + secrets.token_hex(5),
+            },
+        )
+        denied = scoped_client.post(
+            f"/api/v1/deals/{other_deal_id}/draws/{draw_id}/servicing",
+            headers={"X-Workspace-Assertion": draw_assertion},
+            json={
+                "version": servicing_state.json().get("version", ""),
+                "rack": "R",
+                "action": "book",
+                "amount_cents": 1,
+                "reference": "DENIED-CROSS-DEAL",
+            },
+        )
+
+        async def read_audit():
+            async with Session() as session:
+                request_ids = [
+                    opening.headers["x-request-id"],
+                    draw_review.headers["x-request-id"],
+                    authorization.headers["x-request-id"],
+                    posting.headers["x-request-id"],
+                    denied.headers["x-request-id"],
+                ]
+                events = (
+                    await session.execute(
+                        select(AccessAuditEvent).where(
+                            AccessAuditEvent.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                attempts = (
+                    await session.execute(
+                        select(AccessAuditAttempt).where(
+                            AccessAuditAttempt.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                links = (
+                    await session.execute(
+                        select(AccessAuditResourceLink).where(
+                            AccessAuditResourceLink.request_id.in_(request_ids)
+                        )
+                    )
+                ).scalars().all()
+                return (
+                    {row.request_id: row for row in events},
+                    {row.request_id: row for row in attempts},
+                    links,
+                )
+
+        events, attempts, links = scoped_client.portal.call(read_audit)
+        scoped_client.portal.call(engine.dispose)
+
+    assert created.status_code == 201, created.text
+    assert opening.status_code == 201, opening.text
+    assert all(
+        response.status_code == 201 for response in evidence_responses
+    ), [(response.status_code, response.text) for response in evidence_responses]
+    assert draw_review.status_code == 201, draw_review.text
+    assert preview.status_code == 200, preview.text
+    assert authorization.status_code == 200, authorization.text
+    assert posting.status_code == 200, posting.text
+    assert denied.status_code == 403
+    assert locked_deals.count(deal_id) == 3
+    assert other_deal_id not in locked_deals
+    assert events[opening.headers["x-request-id"]].decision == "ALLOW"
+    assert any(
+        link.request_id == draw_review.headers["x-request-id"]
+        and link.resource_type == "deal"
+        and link.resource_id == deal_id
+        and link.action == "create_draw_review"
+        for link in links
+    )
+    assert any(
+        link.request_id == authorization.headers["x-request-id"]
+        and link.resource_type == "deal"
+        and link.resource_id == deal_id
+        and link.action == "authorize_draw"
+        for link in links
+    )
+    assert any(
+        link.request_id == posting.headers["x-request-id"]
+        and link.resource_type == "deal"
+        and link.resource_id == deal_id
+        and link.action == "servicing_book"
+        for link in links
+    )
+    denied_id = denied.headers["x-request-id"]
+    assert events[denied_id].decision == "DENY"
+    assert attempts[denied_id].decision == "DENY"
+
+
 def test_workspace_scoped_creation_routes_have_an_explicit_capability():
     from apps.api.main import app
 
