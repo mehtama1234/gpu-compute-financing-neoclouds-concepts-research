@@ -183,6 +183,9 @@ with sync_playwright() as p:
     page.get_by_label("Rack ID").fill("SMOKE-RACK")
     page.get_by_label("Order reference").fill("SAMPLE-ORDER")
     page.get_by_label("Requested USD").fill("12.34")
+    page.get_by_label("Preparer decision rationale for SMOKE-RACK").fill(
+        "No supporting evidence is recorded for this rack."
+    )
     page.get_by_role("button", name="Evaluate and save").click()
     row = page.get_by_role("row").filter(
         has=page.get_by_role("button", name="SMOKE-RACK")
@@ -438,6 +441,9 @@ with sync_playwright() as p:
     page.get_by_text("Evidence saved.", exact=False).wait_for()
     page.get_by_role("button", name="Re-evaluate these racks").click()
     page.get_by_label("Decision date").fill("2020-02-01")
+    page.get_by_label("Preparer decision rationale for M1").fill(
+        "Borrower inventory conflicts with the opening encumbrance."
+    )
     page.get_by_role("button", name="Evaluate and save").click()
     conflict = page.get_by_role("table", name="Source conflicts")
     conflict.locator("summary").filter(has_text="Opening servicing statement").click()

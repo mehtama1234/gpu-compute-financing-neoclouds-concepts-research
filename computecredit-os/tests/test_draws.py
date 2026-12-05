@@ -193,6 +193,75 @@ def test_independent_replay_compares_decision_source_citations(client, tmp_path)
         verify_independent_replays(rationale_tampered_draw)
 
 
+def test_preparer_rationale_is_revealed_after_blind_replay_and_sealed(client):
+    from packages.reviewer.verify import verify_independent_replays
+
+    deals = client.get("/api/v1/deals").json()
+    deal = next(item for item in deals if "Aster" in item["name"])
+    base = f"/api/v1/deals/{deal['id']}"
+    rationale = "The rack remains on hold because no dated support is recorded."
+    prepared = client.post(
+        base + "/draws",
+        json={
+            "reference": "Rationale seal regression",
+            "as_of": "2020-11-20",
+            "racks": [
+                {
+                    "rack": "RATIONALE-01",
+                    "order": "ORDER-01",
+                    "requested_cents": 100,
+                    "rationale": rationale,
+                }
+            ],
+        },
+    )
+    assert prepared.status_code == 201, prepared.text
+    packet = prepared.json()
+    assert packet["racks"][0]["preparer_rationale"] == rationale
+
+    replay = client.post(
+        base + f"/draws/{packet['id']}/independent-review",
+        json={
+            "racks": [
+                {
+                    "rack": "RATIONALE-01",
+                    "call": "HOLD",
+                    "rationale": "No qualifying evidence supports release.",
+                    "required_actions": sorted(
+                        check["name"]
+                        for check in packet["racks"][0]["checks"]
+                        if not check["passed"]
+                    ),
+                    "cited_evidence_ids": [],
+                }
+            ],
+            "fund_cents": 0,
+            "hold_cents": 100,
+        },
+    )
+    assert replay.status_code == 201, replay.text
+    assert replay.json()["preparer_rationales"] == {"RATIONALE-01": rationale}
+
+    sealed = client.post(base + "/facility-files", json={})
+    assert sealed.status_code == 201, sealed.text
+    artifact = client.get(base + f"/facility-files/{sealed.json()['id']}").json()
+    sealed_draw = next(
+        draw
+        for draw in artifact["record"]["draws"]
+        if draw["id"] == packet["id"]
+    )
+    verify_independent_replays(sealed_draw)
+
+    altered = json.loads(json.dumps(sealed_draw))
+    altered["independent_replays"][0]["data"]["preparer_rationales"][
+        "RATIONALE-01"
+    ] = "Substituted after review."
+    with pytest.raises(
+        ValueError, match="Independent replay preparer rationale link differs"
+    ):
+        verify_independent_replays(altered)
+
+
 def test_policy_boundaries():
     line = {"rack": "R", "order": "O", "requested_cents": 37}
     req = DrawRequest(reference="X", as_of="2020-04-05", racks=[line])

@@ -130,6 +130,10 @@ async def prepare(session, deal_id, body, actor, follow_up=None):
         tuple_(DrawEvidence.rack, DrawEvidence.order_ref).in_(pairs),
     )
     data = evaluate(body, [source(x) for x in await session.scalars(stmt)])
+    rationales = {line.rack: line.rationale for line in body.racks if line.rationale}
+    for line in data["racks"]:
+        if line["rack"] in rationales:
+            line["preparer_rationale"] = rationales[line["rack"]]
     sources = data.pop("evidence")
     if body.deadline_at:
         data["deadline_at"] = body.deadline_at.isoformat()
@@ -538,6 +542,11 @@ async def record_independent_review(
         ),
         "completed_before_deadline": completed_before_deadline,
         "racks": [submitted[rack] for rack in expected],
+        "preparer_rationales": {
+            rack: item["preparer_rationale"]
+            for rack, item in expected.items()
+            if item.get("preparer_rationale")
+        },
         "fund_cents": replay_fund,
         "hold_cents": replay_hold,
         "matches_original": not differences,

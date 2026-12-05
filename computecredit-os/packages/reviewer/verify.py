@@ -551,6 +551,16 @@ def verify_independent_replays(draw, workspace_id=None):
             and {line.get("rack") for line in submitted} == set(rack_inputs),
             "Independent replay rack coverage differs",
         )
+        preparer_rationales = {
+            rack: line["preparer_rationale"]
+            for rack, line in rack_inputs.items()
+            if line.get("preparer_rationale")
+        }
+        if preparer_rationales or "preparer_rationales" in data:
+            require(
+                data.get("preparer_rationales") == preparer_rationales,
+                "Independent replay preparer rationale link differs",
+            )
         comparison_version = data.get("comparison_version", 1)
         require(
             isinstance(comparison_version, int)
@@ -742,6 +752,19 @@ def verify(
             ],
         )
         result = evaluate(req, d["evidence"], policy=d["policy"])
+        for line in result["racks"]:
+            saved = next(
+                (item for item in d["racks"] if item["rack"] == line["rack"]), {}
+            )
+            if "preparer_rationale" in saved:
+                rationale = saved["preparer_rationale"]
+                require(
+                    isinstance(rationale, str)
+                    and bool(rationale.strip())
+                    and len(rationale) <= 4000,
+                    "Preparer rationale is missing or invalid",
+                )
+                line["preparer_rationale"] = rationale
         core = {k: v for k, v in result.items() if k != "evidence"}
         # Replay timing metadata is part of the persisted packet when present.
         # Preserve compatibility with older packets that predate this field.

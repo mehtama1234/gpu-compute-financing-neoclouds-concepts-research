@@ -60,6 +60,12 @@ class RackLine(RequestModel):
     rack: Identifier
     order: Identifier
     requested_cents: Cents
+    # Optional for compatibility with historical API clients. New operator
+    # workflows require it and the value is sealed into the packet.
+    rationale: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+    ] | None = Field(default=None, exclude=True)
 
 
 class DrawRequest(RequestModel):

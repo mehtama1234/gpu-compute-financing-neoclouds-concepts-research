@@ -10,7 +10,12 @@ import {
 import FacilityAuthorization from "./facility-authorization";
 import { Metric, RequestError } from "./shared";
 
-type Line = { rack: string; order: string; requested_cents: number };
+type Line = {
+  rack: string;
+  order: string;
+  requested_cents: number;
+  preparer_rationale?: string;
+};
 type Check = {
   name: string;
   passed: boolean;
@@ -56,7 +61,7 @@ type Packet = Summary & {
   racks: Rack[];
   evidence: Evidence[];
 };
-type DraftLine = { rack: string; order: string; amount: string };
+type DraftLine = { rack: string; order: string; amount: string; rationale: string };
 type ReplayInput = { rack: string; order: string; requested_cents: number };
 type ReplayPacket = {
   review_id: string;
@@ -83,6 +88,7 @@ type ReplayResult = {
     required_actions: string[];
     cited_evidence_ids: string[];
   }[];
+  preparer_rationales?: Record<string, string>;
   fund_cents?: number;
   hold_cents?: number;
   session_started_at?: string | null;
@@ -106,7 +112,12 @@ const dollars = (n: number) =>
     minimumFractionDigits: n % 100 ? 2 : 0,
     maximumFractionDigits: 2,
   }).format(n / 100);
-const blankLine = (): DraftLine => ({ rack: "", order: "", amount: "" });
+const blankLine = (): DraftLine => ({
+  rack: "",
+  order: "",
+  amount: "",
+  rationale: "",
+});
 const today = () => new Date().toISOString().slice(0, 10);
 
 function cents(value: string) {
@@ -392,7 +403,13 @@ function IndependentReplay({
             <p key={index}>{item.rack ? item.rack + ": " : ""}{item.field} differs</p>
           ))}
           {result.racks?.map((row) => (
-            <p key={row.rack}><strong>{row.rack} rationale:</strong> {row.rationale}</p>
+            <div key={row.rack}>
+              <p><strong>{row.rack} reviewer rationale:</strong> {row.rationale}</p>
+              {result.preparer_rationales?.[row.rack] && (
+                <p><strong>{row.rack} original preparer rationale:</strong>{" "}
+                  {result.preparer_rationales[row.rack]}</p>
+              )}
+            </div>
           ))}
         </div>
       ) : (
@@ -528,6 +545,7 @@ export function DrawReview({
             rack: l.rack,
             order: l.order,
             amount: (l.requested_cents / 100).toFixed(2),
+            rationale: l.preparer_rationale || "",
           }))
         : [blankLine()],
     );
@@ -547,6 +565,7 @@ export function DrawReview({
           rack: l.rack.trim(),
           order: l.order.trim(),
           requested_cents: cents(l.amount),
+          rationale: l.rationale,
         })),
       });
       show(p);
@@ -648,39 +667,57 @@ export function DrawReview({
             </label>
           </div>
           {lines.map((line, i) => (
-            <div className="row" key={i}>
-              {(["rack", "order", "amount"] as const).map((k) => (
-                <label key={k}>
-                  {
+            <div className="panel" key={i}>
+              <div className="row">
+                {(["rack", "order", "amount"] as const).map((k) => (
+                  <label key={k}>
                     {
-                      rack: "Rack ID",
-                      order: "Order reference",
-                      amount: "Requested USD",
-                    }[k]
-                  }{" "}
-                  <input
-                    required
-                    inputMode={k === "amount" ? "decimal" : "text"}
-                    maxLength={100}
-                    value={line[k]}
-                    onChange={(e) =>
-                      setLines(
-                        lines.map((v, j) =>
-                          j === i ? { ...v, [k]: e.target.value } : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-              ))}
-              {lines.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setLines(lines.filter((_, j) => j !== i))}
-                >
-                  Remove rack
-                </button>
-              )}
+                      {
+                        rack: "Rack ID",
+                        order: "Order reference",
+                        amount: "Requested USD",
+                      }[k]
+                    }{" "}
+                    <input
+                      required
+                      inputMode={k === "amount" ? "decimal" : "text"}
+                      maxLength={100}
+                      value={line[k]}
+                      onChange={(e) =>
+                        setLines(
+                          lines.map((v, j) =>
+                            j === i ? { ...v, [k]: e.target.value } : v,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                ))}
+                {lines.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setLines(lines.filter((_, j) => j !== i))}
+                  >
+                    Remove rack
+                  </button>
+                )}
+              </div>
+              <label>
+                Preparer decision rationale for {line.rack || `rack ${i + 1}`}
+                <textarea
+                  required
+                  minLength={1}
+                  maxLength={4000}
+                  value={line.rationale}
+                  onChange={(e) =>
+                    setLines(
+                      lines.map((v, j) =>
+                        j === i ? { ...v, rationale: e.target.value } : v,
+                      ),
+                    )
+                  }
+                />
+              </label>
             </div>
           ))}
           <div className="actions">
@@ -871,6 +908,12 @@ export function DrawReview({
                         )}
                         {r.checks.find((c) => !c.passed)?.reason ||
                           "Applicable funding conditions evidenced."}
+                        {r.preparer_rationale && (
+                          <p>
+                            <strong>Preparer rationale:</strong>{" "}
+                            {r.preparer_rationale}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   ))}
