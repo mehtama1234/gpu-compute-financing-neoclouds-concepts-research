@@ -109,7 +109,8 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         ]
     cases = []
     dispositions = {
-        d.case_id: d.data for d in await records(RecoveryDisposition)
+        d.case_id: {**d.data, "reference": d.reference}
+        for d in await records(RecoveryDisposition)
     }
     for case in await records(Case):
         c = await recovery_details(case.id, s)
