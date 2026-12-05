@@ -581,6 +581,35 @@ def test_oracle_permission_must_cover_sale_date():
     with pytest.raises(ValidationError, match="sale date"):
         EvidenceRegister.model_validate(raw)
 
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    sale = next(item for item in oracle["evidence"] if item["category"] == "arm_length_sale_records")
+    sale["captured_on"] = "2026-12-02"
+    with pytest.raises(ValidationError, match="cannot be captured before the sale date"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_oracle_institution_decision_requires_prior_sale_and_offline_verification():
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    decision = next(item for item in oracle["evidence"] if item["category"] == "institution_decision_use")
+    decision["decision_on"] = "2026-12-02"
+    with pytest.raises(
+        ValidationError,
+        match="institution_decision_predates_sale:sale:record-001:decision:facility-review-001",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    offline = next(item for item in oracle["evidence"] if item["category"] == "offline_verification")
+    offline["captured_on"] = "2026-12-05"
+    with pytest.raises(
+        ValidationError,
+        match="offline_verification_after_decision:sale:record-001:decision:facility-review-001",
+    ):
+        EvidenceRegister.model_validate(raw)
+
 
 def test_oracle_permission_must_include_credit_decision_use():
     raw = register_with_declared_acceptance()

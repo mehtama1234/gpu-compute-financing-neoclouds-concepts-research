@@ -492,3 +492,7 @@ The recovery gate now requires an opaque exercise reference on each party-author
 ### Bind recovery timing and evidence to the same parties — December 5, 2026
 
 For each recovery dependency, the gate now requires the timed handoff and the evidence handoff to name at least one identical source/recipient role pair. Both roles must also have authority and partner-acceptance records in that exercise. This prevents measured and evidenced handoffs from being stitched across unrelated parties; it remains a check of declared references and does not verify actual authority, elapsed time, or transfer occurrence.
+
+### Preserve oracle decision chronology — December 5, 2026
+
+Oracle evidence must now date the arm's-length sale no later than its source capture, and the institution decision must occur on or after the sale and after the matching print's offline-verification record. This closes a chronology gap where a future sale or future verification could be used to support a past decision. The validator checks declared dates only; it does not establish when a sale occurred or what material the institution actually reviewed.

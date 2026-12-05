@@ -362,6 +362,8 @@ class EvidenceArtifact(ProtectedArtifact):
         if self.category == "arm_length_sale_records":
             if not all((self.sale_ref, self.buyer_ref, self.seller_ref, self.sale_on)):
                 raise ValueError("arm's-length sale evidence requires sale, buyer, seller, and sale date")
+            if self.sale_on > self.captured_on:
+                raise ValueError("sale evidence cannot be captured before the sale date")
             if self.buyer_ref == self.seller_ref:
                 raise ValueError("arm's-length sale buyer and seller must differ")
             if self.quantity is None or self.net_proceeds_cents is None:
@@ -868,6 +870,19 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
         if linked_prints and not linked_decisions:
             missing.append(f"institution_decision_use:{sale_ref}")
         for decision in linked_decisions:
+            if decision.decision_on < sales_by_ref[sale_ref].sale_on:
+                missing.append(
+                    f"institution_decision_predates_sale:{sale_ref}:{decision.decision_ref}"
+                )
+            if not any(
+                item.sale_ref == sale_ref
+                and item.print_ref == decision.print_ref
+                and item.captured_on <= decision.decision_on
+                for item in offline_checks
+            ):
+                missing.append(
+                    f"offline_verification_after_decision:{sale_ref}:{decision.decision_ref}"
+                )
             decision_permissions = [
                 item for item in permissions if item.sale_ref == sale_ref
             ]
