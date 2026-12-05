@@ -263,7 +263,7 @@ def verify_recovery_witness(
     trust_bundle: dict | None = None,
     permission_artifacts: dict[str, object] | None = None,
     sale_artifacts: dict[str, object] | None = None,
-    require_source_artifacts: bool = False,
+    require_source_artifacts: bool = True,
 ) -> dict:
     """Recompute a private recovery print witness against its signed public bundle."""
     verified_bundle = verify_oracle_bundle(

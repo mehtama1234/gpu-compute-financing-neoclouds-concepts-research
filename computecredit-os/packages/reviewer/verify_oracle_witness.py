@@ -34,9 +34,9 @@ def main(argv=None):
         help="Optionally check private sale-record bytes against a witness digest; this does not verify source authority or sale terms.",
     )
     parser.add_argument(
-        "--require-source-artifacts",
+        "--allow-missing-source-artifacts",
         action="store_true",
-        help="Fail unless every selected permission record and sale record is supplied with matching bytes; this does not authenticate legal rights, source authority, or sale terms.",
+        help="Inspection only: report a reconstruction even when permission or sale bytes are missing. This does not make the result evidence-ready.",
     )
     args = parser.parse_args(argv)
     try:
@@ -81,7 +81,7 @@ def main(argv=None):
             trust_bundle=trust_bundle,
             permission_artifacts=permission_artifacts,
             sale_artifacts=sale_artifacts,
-            require_source_artifacts=args.require_source_artifacts,
+            require_source_artifacts=not args.allow_missing_source_artifacts,
         )
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)

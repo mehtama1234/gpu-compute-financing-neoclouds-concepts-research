@@ -301,7 +301,10 @@ def test_recovery_sale_observations_build_resale_print(
         assert witness_response.status_code == 200, witness_response.text
         witness = witness_response.json()
         verified_witness = verify_recovery_witness(
-            bundle, witness, trusted_pubkeys=trusted
+            bundle,
+            witness,
+            trusted_pubkeys=trusted,
+            require_source_artifacts=False,
         )
         assert verified_witness["recovery_witness_verified"] is True
         assert verified_witness["recomputed_value"] == settled.json()["value"]
@@ -320,7 +323,6 @@ def test_recovery_sale_observations_build_resale_print(
                 bundle,
                 witness,
                 trusted_pubkeys=trusted,
-                require_source_artifacts=True,
             )
         verified_with_artifacts = verify_recovery_witness(
             bundle,
@@ -328,7 +330,6 @@ def test_recovery_sale_observations_build_resale_print(
             trusted_pubkeys=trusted,
             permission_artifacts={permission_digest: permission_path},
             sale_artifacts=sale_evidence_artifacts,
-            require_source_artifacts=True,
         )
         assert verified_with_artifacts["source_artifact_bytes_status"] == (
             "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
@@ -352,6 +353,14 @@ def test_recovery_sale_observations_build_resale_print(
             json.dumps(client.get("/api/v1/attestations/public-keys").json()),
             encoding="utf-8",
         )
+        incomplete_cli_args = [
+            str(bundle_path),
+            str(witness_path),
+            "--trusted-keys",
+            str(trusted_keys_path),
+        ]
+        assert verify_witness_cli(incomplete_cli_args) == 1
+        assert "Required permission and sale source artifacts" in capsys.readouterr().err
         cli_args = [
             str(bundle_path),
             str(witness_path),
@@ -359,7 +368,6 @@ def test_recovery_sale_observations_build_resale_print(
             str(trusted_keys_path),
             "--permission-record",
             f"{permission_digest}={permission_path}",
-            "--require-source-artifacts",
         ]
         for digest, path in sale_evidence_artifacts.items():
             cli_args.extend(("--sale-record", f"{digest}={path}"))
