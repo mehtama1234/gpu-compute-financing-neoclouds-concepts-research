@@ -24,6 +24,14 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None, *
         "institution_authorizations",
         "paired_baseline_metrics",
         "institution_acceptance",
+        "identity_lifecycle_review",
+        "tenant_resource_isolation_review",
+        "signing_key_custody_review",
+        "audit_delivery_review",
+        "retention_deletion_review",
+        "incident_response_review",
+        "database_roles_review",
+        "backup_restore_review",
     } and institution is None:
         institution = "institution:test"
     if category in {
@@ -164,6 +172,11 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     assert "timed_handoff_records:cash_posting" in recovery[
         "missing_coverage_requirements"
     ]
+    production = next(gate for gate in report["gates"] if gate["gate_id"] == "production_controls")
+    assert "tenant_resource_isolation_review" in production["missing_evidence_categories"]
+    assert "production_review_institution_reference" in production[
+        "missing_coverage_requirements"
+    ]
 
 
 def test_every_gate_must_appear_exactly_once():
@@ -258,4 +271,26 @@ def test_recovery_acceptance_requires_party_roles_every_handoff_and_closed_block
     )
     blocker["blocker_status"] = "OPEN"
     with pytest.raises(ValidationError, match="requires a closed blocker"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_production_controls_require_every_area_for_one_institution():
+    raw = register_with_declared_acceptance()
+    production = next(gate for gate in raw["gates"] if gate["gate_id"] == "production_controls")
+    production["evidence"] = [
+        item
+        for item in production["evidence"]
+        if item.get("category") != "tenant_resource_isolation_review"
+    ]
+    with pytest.raises(ValidationError, match="missing required evidence categories"):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    production = next(gate for gate in raw["gates"] if gate["gate_id"] == "production_controls")
+    next(
+        item
+        for item in production["evidence"]
+        if item.get("category") == "tenant_resource_isolation_review"
+    )["institution_ref"] = "institution:other"
+    with pytest.raises(ValidationError, match="all_production_controls_must_target_the_same_institution"):
         EvidenceRegister.model_validate(raw)

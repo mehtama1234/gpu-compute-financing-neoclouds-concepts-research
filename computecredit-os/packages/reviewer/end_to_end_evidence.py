@@ -34,11 +34,13 @@ GATE_REQUIREMENTS = {
         "institution_acceptance",
     },
     "production_controls": {
-        "identity_and_tenant_isolation_review",
+        "identity_lifecycle_review",
+        "tenant_resource_isolation_review",
         "signing_key_custody_review",
-        "audit_retention_and_deletion_review",
+        "audit_delivery_review",
+        "retention_deletion_review",
         "incident_response_review",
-        "database_role_review",
+        "database_roles_review",
         "backup_restore_review",
         "institution_acceptance",
     },
@@ -84,11 +86,13 @@ EvidenceCategory = Literal[
     "second_officer_replay",
     "servicing_reconciliation",
     "repeat_facility_or_payment",
-    "identity_and_tenant_isolation_review",
+    "identity_lifecycle_review",
+    "tenant_resource_isolation_review",
     "signing_key_custody_review",
-    "audit_retention_and_deletion_review",
+    "audit_delivery_review",
+    "retention_deletion_review",
     "incident_response_review",
-    "database_role_review",
+    "database_roles_review",
     "backup_restore_review",
     "party_authority_records",
     "timed_handoff_records",
@@ -181,6 +185,14 @@ class EvidenceArtifact(ProtectedArtifact):
             "institution_authorizations",
             "paired_baseline_metrics",
             "institution_acceptance",
+            "identity_lifecycle_review",
+            "tenant_resource_isolation_review",
+            "signing_key_custody_review",
+            "audit_delivery_review",
+            "retention_deletion_review",
+            "incident_response_review",
+            "database_roles_review",
+            "backup_restore_review",
         }
         scenario_scoped = {
             "clean_draw_delay_waiver_replays",
@@ -267,6 +279,7 @@ class GateRecord(BaseModel):
                 )
             coverage_gaps = missing_historical_coverage(self)
             coverage_gaps.extend(missing_recovery_coverage(self))
+            coverage_gaps.extend(missing_production_coverage(self))
             if coverage_gaps:
                 raise ValueError(
                     "gate is missing required scoped evidence coverage: "
@@ -315,7 +328,9 @@ def summarize(register: EvidenceRegister):
                 "evidence_category_count": len(categories),
                 "missing_evidence_categories": missing,
                 "missing_coverage_requirements": (
-                    missing_historical_coverage(record) + missing_recovery_coverage(record)
+                    missing_historical_coverage(record)
+                    + missing_recovery_coverage(record)
+                    + missing_production_coverage(record)
                 ),
                 "declaration_requires_external_human_validation": (
                     record.status == "ACCEPTANCE_DECLARED"
@@ -436,6 +451,30 @@ def missing_recovery_coverage(record: GateRecord):
         for item in record.evidence
     ):
         missing.append("at_least_one_owned_closed_blocker")
+    return missing
+
+
+def missing_production_coverage(record: GateRecord):
+    if record.gate_id != "production_controls":
+        return []
+    control_categories = GATE_REQUIREMENTS["production_controls"] - {"institution_acceptance"}
+    institutions = {
+        item.institution_ref
+        for item in record.evidence
+        if item.category in control_categories and item.institution_ref
+    }
+    missing = []
+    if not institutions:
+        return ["production_review_institution_reference"]
+    if len(institutions) > 1:
+        missing.append("all_production_controls_must_target_the_same_institution")
+    target_institution = sorted(institutions)[0]
+    if not any(
+        item.category == "institution_acceptance"
+        and item.institution_ref == target_institution
+        for item in record.evidence
+    ):
+        missing.append(f"institution_acceptance:{target_institution}")
     return missing
 
 
