@@ -119,7 +119,17 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         key["public_key_hex"]
         for key in client.get("/api/v1/attestations/public-keys").json()["keys"]
     }
-    summary = verify_abs_package(pkg, trusted_pubkeys=trusted)
+    facility_packages = []
+    for base in (base_1, base_2):
+        sealed_id = client.post(base + "/facility-files", json={}).json()["id"]
+        facility_packages.append(
+            client.get(base + "/facility-files/" + sealed_id).json()
+        )
+    summary = verify_abs_package(
+        pkg,
+        trusted_pubkeys=trusted,
+        facility_packages=facility_packages,
+    )
     assert summary["verified"] is True
     assert summary["signer_trust_established"] is True
     assert summary["periods_verified"] == 2
@@ -127,6 +137,8 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["collected_cash_cents"] == 0
     assert summary["receipt_status_cents"] == {}
     assert summary["cash_source_manifests_bound"] == 2
+    assert summary["cross_component_cash_links"]["facility_packages_supplied"] == 2
+    assert summary["cross_component_cash_links"]["cash_source_count"] == 0
 
     # Tampering with a single cent in the sealed remittance must fail offline replay.
     tampered = deepcopy(pkg)

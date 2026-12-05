@@ -53,6 +53,147 @@ def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dic
     return checks
 
 
+def cross_reconcile_cash_sources(
+    abs_record: dict, facility_packages: list[dict]
+) -> dict:
+    """Match ABS sources to included servicing postings by deal, posting ref, and cents.
+
+    This checks byte-integrity-protected internal links only. It does not establish
+    who produced a record, whether a receipt settled, or whether a source was authorized.
+    """
+    facilities = {}
+    for package in facility_packages:
+        record = package["record"]
+        deal_id = (record.get("facility") or {}).get("id")
+        if not deal_id:
+            deal_id = record.get("deal_id") or package.get("deal_id")
+        if not isinstance(deal_id, str) or not deal_id:
+            raise ValueError("Facility package is missing its deal ID")
+        if deal_id in facilities:
+            raise ValueError("Duplicate facility package supplied for cash linkage")
+        facilities[deal_id] = record
+
+    links = []
+    used_targets = set()
+    for remittance in abs_record.get("remittances", []):
+        for source in remittance.get("cash_sources") or []:
+            deal_id = source.get("deal_id")
+            source_type = source.get("source_type")
+            if source_type not in {
+                "servicing_repay",
+                "recovery_proceeds",
+                "rvi_payout",
+            }:
+                status = "SOURCE_TYPE_NOT_LINKED"
+                match = None
+            elif deal_id not in facilities:
+                status = "FACILITY_PACKAGE_NOT_SUPPLIED"
+                match = None
+            else:
+                reference_field, target_amount, target_records = {
+                    "servicing_repay": (
+                        "posting_reference",
+                        lambda item: item.get("amount_cents"),
+                        [
+                            event
+                            for event in facilities[deal_id].get("servicing", [])
+                            if event.get("action") == "repay"
+                        ],
+                    ),
+                    "recovery_proceeds": (
+                        "disposition_reference",
+                        lambda item: (item.get("command") or {}).get("proceeds_cents"),
+                        [
+                            case.get("disposition")
+                            for case in facilities[deal_id].get("recovery", [])
+                            if isinstance(case.get("disposition"), dict)
+                        ],
+                    ),
+                    "rvi_payout": (
+                        "remark_reference",
+                        lambda item: (item.get("rvi_claim") or {}).get("rvi_payout_cents"),
+                        facilities[deal_id].get("collateral_remarks", []),
+                    ),
+                }[source_type]
+                source_reference = source.get(reference_field)
+                if not isinstance(source_reference, str) or not source_reference:
+                    status = "SOURCE_REFERENCE_MISSING"
+                    match = None
+                else:
+                    matches = [
+                        item for item in target_records
+                        if (
+                            ((item.get("command") or {}).get("reference"))
+                            if source_type == "recovery_proceeds"
+                            else item.get("reference")
+                        ) == source_reference
+                    ]
+                    if not matches:
+                        status = "NO_MATCHING_FACILITY_EVENT"
+                        match = None
+                    elif len(matches) > 1:
+                        status = "AMBIGUOUS_FACILITY_EVENT"
+                        match = None
+                    else:
+                        match = matches[0]
+                        target = (deal_id, source_type, source_reference)
+                        if target in used_targets:
+                            status = "FACILITY_EVENT_LINK_REUSED"
+                        else:
+                            used_targets.add(target)
+                            status = (
+                                "REFERENCE_AND_AMOUNT_MATCHED"
+                                if source.get("amount_cents") == target_amount(match)
+                                else "EVENT_AMOUNT_MISMATCH"
+                            )
+            links.append(
+                {
+                    "deal_id": deal_id,
+                    "source_type": source.get("source_type"),
+                    "receipt_reference": source.get("reference"),
+                    "facility_event_reference": next(
+                        (
+                            source.get(field)
+                            for field in (
+                                "posting_reference",
+                                "disposition_reference",
+                                "remark_reference",
+                            )
+                            if source.get(field)
+                        ),
+                        None,
+                    ),
+                    "amount_cents": source.get("amount_cents"),
+                    "receipt_status": source.get("receipt_status"),
+                    "facility_event_cents": (
+                        (
+                            match.get("amount_cents")
+                            if source_type == "servicing_repay"
+                            else (match.get("command") or {}).get("proceeds_cents")
+                            if source_type == "recovery_proceeds"
+                            else (match.get("rvi_claim") or {}).get("rvi_payout_cents")
+                        )
+                        if match is not None
+                        else None
+                    ),
+                    "status": status,
+                }
+            )
+    counts = {}
+    for link in links:
+        counts[link["status"]] = counts.get(link["status"], 0) + 1
+    return {
+        "facility_packages_supplied": len(facility_packages),
+        "cash_source_count": len(links),
+        "status_counts": counts,
+        "links": links,
+        "scope": (
+            "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT_MATCHES_ONLY; "
+            "SOURCE_AUTHORITY_SETTLEMENT_AND_CASH_CUSTODY_NOT_ESTABLISHED"
+        ),
+    }
+
+
 def verify_abs_package(
     pkg: dict,
     trusted_pubkeys: set[str] | None = None,
@@ -60,6 +201,7 @@ def verify_abs_package(
     require_quorum: bool = False,
     required_roles: set[str] | None = None,
     cash_receipt_artifacts: dict[str, object] | None = None,
+    facility_packages: list[dict] | None = None,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
@@ -192,6 +334,18 @@ def verify_abs_package(
     )
     if receipt_artifact_checks:
         result["cash_receipt_artifact_checks"] = receipt_artifact_checks
+    if facility_packages is not None:
+        from packages.reviewer.verify import verify as verify_facility
+
+        for facility_package in facility_packages:
+            verify_facility(
+                facility_package,
+                trusted_pubkeys=trusted_pubkeys,
+                trust_bundle=trust_bundle,
+            )
+        result["cross_component_cash_links"] = cross_reconcile_cash_sources(
+            record, facility_packages
+        )
     return result
 
 
@@ -216,6 +370,13 @@ if __name__ == "__main__":
         default=[],
         metavar="SHA256=PATH",
         help="Optionally compare private cash receipt bytes with receipt digests in the package",
+    )
+    parser.add_argument(
+        "--facility-file",
+        action="append",
+        default=[],
+        type=Path,
+        help="Optionally include and verify facility exports for cross-component servicing, recovery, and RVI reference/cents checks; repeat as needed",
     )
     args = parser.parse_args()
     if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
@@ -251,12 +412,16 @@ if __name__ == "__main__":
         if digest in cash_receipt_artifacts:
             parser.error("Each cash-receipt digest may be supplied only once")
         cash_receipt_artifacts[digest] = Path(path)
+    facility_packages = [
+        json.loads(path.read_text(encoding="utf-8")) for path in args.facility_file
+    ]
     result = verify_abs_package(
         json.loads(args.package.read_text(encoding="utf-8")),
         trusted_pubkeys=trusted_pubkeys,
         trust_bundle=trust_bundle,
         require_quorum=args.require_quorum,
         cash_receipt_artifacts=cash_receipt_artifacts,
+        facility_packages=facility_packages if args.facility_file else None,
     )
     if trust_bundle_digest:
         result["trust_bundle_sha256"] = trust_bundle_digest
