@@ -55,6 +55,13 @@ def evidence(category=None, day="2026-12-04", institution=None, scenario=None, *
     }
     if category is None:
         result.pop("category")
+    if category in {
+        "stage0_replay_report",
+        "independent_draw_replay",
+        "tamper_rejection_results",
+        "independent_review_acceptance",
+    }:
+        result["replay_package_ref"] = "replayset:stage0-v3"
     if institution:
         result["institution_ref"] = institution
     if scenario:
@@ -227,6 +234,10 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     assert report["goal_complete"] is False
     assert report["human_review_required"] is True
     assert all(gate["missing_evidence_categories"] for gate in report["gates"])
+    internal = next(gate for gate in report["gates"] if gate["gate_id"] == "internal_reproducibility")
+    assert "internal_reproducibility_package_reference" in internal[
+        "missing_coverage_requirements"
+    ]
     historical = next(gate for gate in report["gates"] if gate["gate_id"] == "historical_lender_replay")
     assert "at_least_two_distinct_institution_authorizations" in historical[
         "missing_coverage_requirements"
@@ -312,6 +323,23 @@ def test_declared_acceptance_requires_every_gate_evidence_category():
     raw = register_with_declared_acceptance()
     raw["gates"][0]["evidence"].pop()
     with pytest.raises(ValidationError, match="missing required evidence categories"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_internal_reproducibility_evidence_must_bind_to_one_replay_package():
+    raw = register_with_declared_acceptance()
+    internal = next(gate for gate in raw["gates"] if gate["gate_id"] == "internal_reproducibility")
+    internal["evidence"][1]["replay_package_ref"] = "replayset:other-package"
+    with pytest.raises(
+        ValidationError,
+        match="all_internal_reproducibility_evidence_must_target_one_package",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+    raw = register_with_declared_acceptance()
+    internal = next(gate for gate in raw["gates"] if gate["gate_id"] == "internal_reproducibility")
+    internal["evidence"][0].pop("replay_package_ref")
+    with pytest.raises(ValidationError, match="requires a replay package reference"):
         EvidenceRegister.model_validate(raw)
 
 
@@ -700,12 +728,14 @@ def test_protected_artifact_checker_reports_byte_match_without_claiming_authenti
     gate["evidence"] = [
         {
             "category": "stage0_replay_report",
+            "replay_package_ref": "replayset:stage0-v3",
             "reference": "protected://review/stage0-report",
             "sha256": digest,
             "captured_on": "2026-12-05",
         },
         {
             "category": "independent_draw_replay",
+            "replay_package_ref": "replayset:stage0-v3",
             "reference": "protected://review/draw-replay",
             "sha256": digest,
             "captured_on": "2026-12-05",
@@ -737,6 +767,7 @@ def test_protected_artifact_checker_rejects_changed_or_unreferenced_bytes(tmp_pa
     gate["evidence"] = [
         {
             "category": "stage0_replay_report",
+            "replay_package_ref": "replayset:stage0-v3",
             "reference": "protected://review/stage0-report",
             "sha256": digest,
             "captured_on": "2026-12-05",

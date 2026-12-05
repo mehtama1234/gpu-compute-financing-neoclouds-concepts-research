@@ -500,3 +500,7 @@ Oracle evidence must now date the arm's-length sale no later than its source cap
 The oracle gate also rejects multiple arm's-length sale records that reuse one `sale_ref`. A declared sale reference must identify one transaction record so permission, independent review, print verification, and institutional use cannot be attached to an ambiguous or conflicting pair of records. This uniqueness check validates register structure only.
 
 Each print's offline-verification record must also be dated after an independent review of its source sale. That prevents a later review from being used to justify an earlier published print. The register checks the declared chronology but not whether the reviewer inspected authentic sale evidence or whether the institution actually relied on that print.
+
+### Bind internal reproducibility artifacts to one replay package — December 5, 2026
+
+The internal reproducibility gate now requires its Stage 0 report, independent draw replay, tamper-rejection results, and independent review to identify the same replay package. This prevents acceptance from being assembled from checks against unrelated dossiers. The package reference is structural metadata; it does not authenticate the evidence or establish an independent review.

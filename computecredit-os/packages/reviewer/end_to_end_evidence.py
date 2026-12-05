@@ -65,6 +65,12 @@ GATE_REQUIREMENTS = {
         "institution_acceptance",
     },
 }
+REPRODUCIBILITY_CATEGORIES = {
+    "stage0_replay_report",
+    "independent_draw_replay",
+    "tamper_rejection_results",
+    "independent_review_acceptance",
+}
 GateId = Literal[
     "internal_reproducibility",
     "historical_lender_replay",
@@ -163,6 +169,12 @@ class ProtectedArtifact(BaseModel):
 
 class EvidenceArtifact(ProtectedArtifact):
     category: EvidenceCategory
+    replay_package_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^replayset:[A-Za-z0-9._:-]+$",
+    )
     institution_ref: str | None = Field(
         default=None,
         min_length=1,
@@ -255,6 +267,10 @@ class EvidenceArtifact(ProtectedArtifact):
 
     @model_validator(mode="after")
     def required_coverage_fields(self):
+        if self.category in REPRODUCIBILITY_CATEGORIES and not self.replay_package_ref:
+            raise ValueError(f"{self.category} evidence requires a replay package reference")
+        if self.replay_package_ref is not None and self.category not in REPRODUCIBILITY_CATEGORIES:
+            raise ValueError("replay package reference is only valid on internal reproducibility evidence")
         institution_scoped = {
             "institution_authorizations",
             "paired_baseline_metrics",
@@ -451,6 +467,7 @@ class GateRecord(BaseModel):
                     + ", ".join(sorted(missing))
                 )
             coverage_gaps = missing_historical_coverage(self)
+            coverage_gaps.extend(missing_internal_reproducibility_coverage(self))
             coverage_gaps.extend(missing_live_shadow_coverage(self))
             coverage_gaps.extend(missing_recovery_coverage(self))
             coverage_gaps.extend(missing_production_coverage(self))
@@ -515,6 +532,7 @@ def summarize(register: EvidenceRegister):
                 "missing_evidence_categories": missing,
                 "missing_coverage_requirements": (
                     missing_historical_coverage(record)
+                + missing_internal_reproducibility_coverage(record)
                     + missing_live_shadow_coverage(record)
                     + missing_recovery_coverage(record)
                     + missing_production_coverage(record)
@@ -540,6 +558,21 @@ def summarize(register: EvidenceRegister):
         "scope": "PROTECTED_REFERENCES_AND_OPERATOR_DECLARATIONS_ONLY; SOURCE_AUTHORITY_AND_HUMAN_ACCEPTANCE_NOT_AUTHENTICATED",
         "human_review_required": True,
     }
+
+
+def missing_internal_reproducibility_coverage(record: GateRecord):
+    if record.gate_id != "internal_reproducibility":
+        return []
+    refs = {
+        item.replay_package_ref
+        for item in record.evidence
+        if item.category in REPRODUCIBILITY_CATEGORIES and item.replay_package_ref
+    }
+    if not refs:
+        return ["internal_reproducibility_package_reference"]
+    if len(refs) > 1:
+        return ["all_internal_reproducibility_evidence_must_target_one_package"]
+    return []
 
 
 def missing_live_shadow_coverage(record: GateRecord):
