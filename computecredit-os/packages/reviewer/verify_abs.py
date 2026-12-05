@@ -7,6 +7,7 @@ does not claim signer trust. Supply one with --trusted-public-keys to verify it.
 import hashlib
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from apps.api.abs_trustee import CASH_SOURCE_RECEIPT_STATUSES, verify_remittance_chain
@@ -202,6 +203,7 @@ def verify_abs_package(
     required_roles: set[str] | None = None,
     cash_receipt_artifacts: dict[str, object] | None = None,
     facility_packages: list[dict] | None = None,
+    require_cash_receipt_artifacts: bool = False,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
@@ -253,6 +255,22 @@ def verify_abs_package(
     receipt_artifact_checks = check_cash_receipt_artifacts(
         pkg, cash_receipt_artifacts
     )
+    cash_sources = [
+        source
+        for remit in record["remittances"]
+        for source in (remit.get("cash_sources") or [])
+    ]
+    cash_artifact_bytes_matched = (
+        len(receipt_artifact_checks) == len(cash_sources)
+        and all(
+            item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+            for item in receipt_artifact_checks
+        )
+    )
+    if require_cash_receipt_artifacts and not cash_artifact_bytes_matched:
+        raise ValueError(
+            "Required cash receipt artifacts must all be supplied and digest-matched"
+        )
     attestation_info = None
     verified_attestations = []
     quorum_info = None
@@ -331,6 +349,13 @@ def verify_abs_package(
         attestations=verified_attestations,
         quorum_status=pkg.get("quorum_status"),
         quorum=quorum_info,
+        cash_receipt_artifact_bytes_status=(
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+            if cash_sources and cash_artifact_bytes_matched
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+            if cash_sources
+            else "NO_CASH_RECEIPT_ARTIFACTS_REQUIRED"
+        ),
     )
     if receipt_artifact_checks:
         result["cash_receipt_artifact_checks"] = receipt_artifact_checks
@@ -349,7 +374,7 @@ def verify_abs_package(
     return result
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Verify an ABS investor package")
     parser.add_argument("package", type=Path)
     parser.add_argument("--trust-bundle", type=Path)
@@ -369,7 +394,12 @@ if __name__ == "__main__":
         action="append",
         default=[],
         metavar="SHA256=PATH",
-        help="Optionally compare private cash receipt bytes with receipt digests in the package",
+        help="Compare private cash receipt bytes with receipt digests in the package; required by default when cash receipts are referenced",
+    )
+    parser.add_argument(
+        "--allow-missing-cash-receipts",
+        action="store_true",
+        help="Inspection only: permit referenced receipt bytes to be absent",
     )
     parser.add_argument(
         "--facility-file",
@@ -378,7 +408,7 @@ if __name__ == "__main__":
         type=Path,
         help="Optionally include and verify facility exports for cross-component servicing, recovery, and RVI reference/cents checks; repeat as needed",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if bool(args.trust_bundle) != bool(args.trust_bundle_sha256):
         parser.error("--trust-bundle and --trust-bundle-sha256 must be supplied together")
     trust_bundle = None
@@ -415,14 +445,24 @@ if __name__ == "__main__":
     facility_packages = [
         json.loads(path.read_text(encoding="utf-8")) for path in args.facility_file
     ]
-    result = verify_abs_package(
-        json.loads(args.package.read_text(encoding="utf-8")),
-        trusted_pubkeys=trusted_pubkeys,
-        trust_bundle=trust_bundle,
-        require_quorum=args.require_quorum,
-        cash_receipt_artifacts=cash_receipt_artifacts,
-        facility_packages=facility_packages if args.facility_file else None,
-    )
-    if trust_bundle_digest:
-        result["trust_bundle_sha256"] = trust_bundle_digest
-    print(json.dumps(result, indent=2))
+    try:
+        result = verify_abs_package(
+            json.loads(args.package.read_text(encoding="utf-8")),
+            trusted_pubkeys=trusted_pubkeys,
+            trust_bundle=trust_bundle,
+            require_quorum=args.require_quorum,
+            cash_receipt_artifacts=cash_receipt_artifacts,
+            facility_packages=facility_packages if args.facility_file else None,
+            require_cash_receipt_artifacts=not args.allow_missing_cash_receipts,
+        )
+        if trust_bundle_digest:
+            result["trust_bundle_sha256"] = trust_bundle_digest
+        print(json.dumps(result, indent=2))
+        return 0
+    except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

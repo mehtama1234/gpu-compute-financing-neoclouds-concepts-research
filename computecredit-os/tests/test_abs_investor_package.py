@@ -7,7 +7,7 @@ import hashlib
 import json
 import pytest
 
-from packages.reviewer.verify_abs import verify_abs_package
+from packages.reviewer.verify_abs import main as verify_abs_cli, verify_abs_package
 from test_credit_controls import _seed_locked_oracle_print
 from apps.api.db import Print, Session
 from test_facility import post_command, reserved_draw
@@ -189,7 +189,9 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         verify_abs_package(tampered)
 
 
-def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(client, monkeypatch):
+def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(
+    client, monkeypatch, tmp_path, capsys
+):
     monkeypatch.setenv("CUSTODIANS", json.dumps({"settlement-reviewer": "review-token"}))
     base, _, _, _ = reserved_draw(client)
     second_base, _, _, _ = reserved_draw(client)
@@ -419,3 +421,32 @@ def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(client, monkeypat
     assert verified["cross_component_cash_links"]["status_counts"] == {
         "REFERENCE_AND_AMOUNT_MATCHED": 1
     }
+
+    package_path = tmp_path / "abs-package.json"
+    package_path.write_text(json.dumps(package), encoding="utf-8")
+    assert verify_abs_cli([str(package_path)]) == 1
+    assert "Required cash receipt artifacts" in capsys.readouterr().err
+    assert verify_abs_cli(
+        [str(package_path), "--allow-missing-cash-receipts"]
+    ) == 0
+    inspection_result = json.loads(capsys.readouterr().out)
+    assert inspection_result["cash_receipt_artifact_bytes_status"] == (
+        "NOT_SUPPLIED_OR_INCOMPLETE"
+    )
+
+    receipt_path = tmp_path / "cash-receipt.bin"
+    receipt_path.write_bytes(receipt_bytes)
+    args = [
+        str(package_path),
+        "--cash-receipt",
+        f"{hashlib.sha256(receipt_bytes).hexdigest()}={receipt_path}",
+    ]
+    for facility_package in facility_packages:
+        facility_path = tmp_path / f"facility-{len(list(tmp_path.glob('facility-*.json')))}.json"
+        facility_path.write_text(json.dumps(facility_package), encoding="utf-8")
+        args.extend(["--facility-file", str(facility_path)])
+    assert verify_abs_cli(args) == 0
+    cli_result = json.loads(capsys.readouterr().out)
+    assert cli_result["cash_receipt_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    )
