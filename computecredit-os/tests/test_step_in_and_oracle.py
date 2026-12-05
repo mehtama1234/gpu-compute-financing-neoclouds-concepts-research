@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import date, timedelta
 from hashlib import sha256
+import asyncio
 import json
 import pytest
 
@@ -195,7 +196,7 @@ def test_signed_oracle_index_bundle_offline_verification_and_tamper_rejection(cl
     legacy = deepcopy(bundle)
     legacy["record"]["ticks"][0].pop("synthetic")
     legacy["sha256"] = sha256(canonical(legacy["record"])).hexdigest()
-    legacy["attestation"] = sign_digest(legacy["sha256"], "trustee")
+    legacy["attestation"] = asyncio.run(sign_digest(legacy["sha256"], "trustee"))
     assert verify_oracle_bundle(legacy, trusted_pubkeys=trusted)["data_status"] == (
         "UNCLASSIFIED_LEGACY_DATA"
     )
@@ -203,7 +204,7 @@ def test_signed_oracle_index_bundle_offline_verification_and_tamper_rejection(cl
     mislabeled = deepcopy(bundle)
     mislabeled["record"]["ticks"][0]["synthetic"] = False
     mislabeled["sha256"] = sha256(canonical(mislabeled["record"])).hexdigest()
-    mislabeled["attestation"] = sign_digest(mislabeled["sha256"], "trustee")
+    mislabeled["attestation"] = asyncio.run(sign_digest(mislabeled["sha256"], "trustee"))
     with pytest.raises(ValueError, match="without reviewed source observations"):
         verify_oracle_bundle(mislabeled, trusted_pubkeys=trusted)
 

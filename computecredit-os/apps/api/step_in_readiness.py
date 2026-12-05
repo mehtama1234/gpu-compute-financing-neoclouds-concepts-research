@@ -147,7 +147,7 @@ async def bind_risk_transfer_policy(
         "status": "BOUND",
     }
     digest = sha256(canonical(certificate)).hexdigest()
-    attestation = sign_digest(digest, role="collateral_agent")
+    attestation = await sign_digest(digest, role="collateral_agent")
     stored = {
         **certificate,
         "sha256": digest,

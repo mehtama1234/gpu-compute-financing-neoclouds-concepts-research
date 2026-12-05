@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from hashlib import sha256
+import asyncio
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -24,8 +25,8 @@ def test_cosigner_identity_is_signed_and_must_be_distinct(monkeypatch):
 
     digest = "a" * 64
     subject_hash = sha256(b"reviewer-17").hexdigest()
-    original = sign_digest(
-        digest, role="credit_officer", signer_subject_hash=subject_hash
+    original = asyncio.run(
+        sign_digest(digest, role="credit_officer", signer_subject_hash=subject_hash)
     )
     assert verify_attestation(digest, original)["signer_subject_hash"] == subject_hash
 
@@ -34,8 +35,8 @@ def test_cosigner_identity_is_signed_and_must_be_distinct(monkeypatch):
     with pytest.raises(ValueError, match="Invalid Ed25519 attestation signature"):
         verify_attestation(digest, altered)
 
-    duplicate_identity = sign_digest(
-        digest, role="collateral_agent", signer_subject_hash=subject_hash
+    duplicate_identity = asyncio.run(
+        sign_digest(digest, role="collateral_agent", signer_subject_hash=subject_hash)
     )
     with pytest.raises(ValueError, match="Duplicate signer identity"):
         verify_quorum(digest, [original, duplicate_identity], min_signers=2)
@@ -140,14 +141,15 @@ def test_production_signing_requires_configured_role_keys(monkeypatch):
 
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     for role in ("credit_officer", "collateral_agent", "trustee"):
+        monkeypatch.delenv(f"ATTESTATION_KMS_KEY_ID_{role.upper()}", raising=False)
         monkeypatch.delenv(f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX", raising=False)
     monkeypatch.delenv("ATTESTATION_PRIVATE_KEY_HEX", raising=False)
     _signing_key.cache_clear()
     try:
-        with pytest.raises(RuntimeError, match="required in production"):
+        with pytest.raises(RuntimeError, match="required for production signing"):
             validate_signing_key_config()
         for role in ("credit_officer", "collateral_agent", "trustee"):
-            with pytest.raises(RuntimeError, match="required in production"):
+            with pytest.raises(RuntimeError, match="disabled in production"):
                 _signing_key(role)
     finally:
         _signing_key.cache_clear()
@@ -160,23 +162,56 @@ def test_production_signing_roles_require_distinct_keys(monkeypatch):
     )
 
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
-    same_key = bytes(range(32)).hex()
     for role in ("credit_officer", "collateral_agent", "trustee"):
-        monkeypatch.setenv(f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX", same_key)
+        monkeypatch.setenv(
+            f"ATTESTATION_KMS_KEY_ID_{role.upper()}",
+            "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-4000-8000-000000000001",
+        )
     monkeypatch.delenv("ATTESTATION_PRIVATE_KEY_HEX", raising=False)
     _signing_key.cache_clear()
     try:
-        with pytest.raises(RuntimeError, match="distinct signing keys"):
+        with pytest.raises(RuntimeError, match="distinct KMS key IDs"):
             validate_signing_key_config()
         for index, role in enumerate(("credit_officer", "collateral_agent", "trustee")):
             monkeypatch.setenv(
-                f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX",
-                bytes(range(index, index + 32)).hex(),
+                f"ATTESTATION_KMS_KEY_ID_{role.upper()}",
+                f"arn:aws:kms:us-east-1:123456789012:key/"
+                f"00000000-0000-4000-8000-{index + 1:012d}",
             )
         _signing_key.cache_clear()
         validate_signing_key_config()
     finally:
         _signing_key.cache_clear()
+
+
+def test_production_attestations_are_signed_by_kms_and_remain_offline_ed25519(
+    monkeypatch,
+):
+    from apps.api.security.attestation import (
+        sign_digest,
+        validate_signing_key_config,
+        verify_attestation,
+    )
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    validate_signing_key_config()
+
+    digest = "b" * 64
+    attestation = asyncio.run(sign_digest(digest, "trustee"))
+
+    assert attestation["algorithm"] == "Ed25519"
+    assert attestation["key_id"]
+    assert verify_attestation(digest, attestation)["verified"] is True
+
+
+def test_production_startup_rejects_application_private_signing_keys(monkeypatch):
+    from apps.api.security.attestation import validate_signing_key_config
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    monkeypatch.setenv("ATTESTATION_PRIVATE_KEY_TRUSTEE_HEX", "a" * 64)
+
+    with pytest.raises(RuntimeError, match="must not be supplied as application configuration"):
+        validate_signing_key_config()
 
 
 def test_nonproduction_signing_can_generate_demo_role_keys(monkeypatch):

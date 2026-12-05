@@ -656,7 +656,7 @@ async def export_investor_package(
         resource_type="abs_investor_package",
         resource_id=f"{pool_row.id}:{digest}",
     )
-    trustee_att = sign_digest(digest, role="trustee")
+    trustee_att = await sign_digest(digest, role="trustee")
     stored_cosigns = await load_cosignatures(
         s, "abs_investor_package", pool_row.id, digest
     )
@@ -721,7 +721,7 @@ async def cosign_investor_package(
         stored_cosigns,
         original_actor=record.get("sealed_by"),
     )
-    cosig = sign_digest(
+    cosig = await sign_digest(
         digest, role=body.role, signer_subject_hash=subject_hash
     )
     cosig["signed_at"] = utc().isoformat()
@@ -761,7 +761,7 @@ async def cosign_investor_package(
         )
     stored_cosigns.append(cosig)
 
-    trustee_att = sign_digest(digest, role="trustee")
+    trustee_att = await sign_digest(digest, role="trustee")
     attestations = [trustee_att, *stored_cosigns]
     distinct_roles = {
         a.get("signer_role") for a in attestations if a.get("signer_role")

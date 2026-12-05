@@ -2,8 +2,10 @@
 
 from functools import lru_cache
 from hashlib import sha256
+import asyncio
 import json
 import os
+import re
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -13,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from cryptography.hazmat.primitives.serialization import (
     Encoding,
     PublicFormat,
+    load_der_public_key,
 )
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import text
@@ -21,10 +24,16 @@ router = APIRouter(prefix="/attestations")
 
 
 ROLES = ("credit_officer", "collateral_agent", "trustee")
+KMS_KEY_SPEC = "ECC_NIST_EDWARDS25519"
+KMS_SIGNING_ALGORITHM = "ED25519_SHA_512"
 
 
 @lru_cache(maxsize=16)
 def _signing_key(role: str = "credit_officer") -> Ed25519PrivateKey:
+    if role not in ROLES:
+        raise ValueError("Unsupported attestation signer role")
+    if os.getenv("COMPUTECREDIT_MODE") == "production":
+        raise RuntimeError("Local signing keys are disabled in production")
     raw_hex = os.getenv(f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX", "").strip()
     if not raw_hex and role == "credit_officer":
         raw_hex = os.getenv("ATTESTATION_PRIVATE_KEY_HEX", "").strip()
@@ -36,14 +45,65 @@ def _signing_key(role: str = "credit_officer") -> Ed25519PrivateKey:
             raise RuntimeError(
                 f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX must contain a valid Ed25519 private key"
             ) from exc
-    if os.getenv("COMPUTECREDIT_MODE") == "production":
-        raise RuntimeError(
-            f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX is required in production"
-        )
     return Ed25519PrivateKey.generate()
 
 
+def _kms_key_id(role: str) -> str:
+    if role not in ROLES:
+        raise ValueError("Unsupported attestation signer role")
+    key_id = os.getenv(f"ATTESTATION_KMS_KEY_ID_{role.upper()}", "").strip()
+    if not key_id:
+        raise RuntimeError(
+            f"ATTESTATION_KMS_KEY_ID_{role.upper()} is required for production signing"
+        )
+    if not re.fullmatch(
+        r"arn:[a-z0-9-]+:kms:[a-z0-9-]+:\d{12}:key/[0-9a-f-]{36}", key_id
+    ):
+        raise RuntimeError(
+            f"ATTESTATION_KMS_KEY_ID_{role.upper()} must be an immutable KMS key ARN"
+        )
+    return key_id
+
+
+@lru_cache(maxsize=4)
+def _kms_client(region: str):
+    import boto3
+
+    return boto3.client("kms", region_name=region)
+
+
+@lru_cache(maxsize=16)
+def _kms_public_key_info(role: str, key_id: str) -> dict:
+    try:
+        region = key_id.split(":")[3]
+        response = _kms_client(region).get_public_key(KeyId=key_id)
+        if (
+            response.get("KeyId") != key_id
+            or response.get("KeySpec") != KMS_KEY_SPEC
+            or response.get("KeyUsage") != "SIGN_VERIFY"
+            or KMS_SIGNING_ALGORITHM not in response.get("SigningAlgorithms", [])
+        ):
+            raise ValueError("KMS key is not configured for Ed25519 signing")
+        key = load_der_public_key(response["PublicKey"])
+        if not isinstance(key, Ed25519PublicKey):
+            raise ValueError("KMS returned a non-Ed25519 public key")
+        pub_bytes = key.public_bytes(Encoding.Raw, PublicFormat.Raw)
+    except Exception:
+        raise RuntimeError(
+            f"Could not load the configured KMS signing key for {role}"
+        ) from None
+    pub_hex = pub_bytes.hex()
+    return {
+        "role": role,
+        "algorithm": "Ed25519",
+        "key_id": sha256(pub_bytes).hexdigest()[:16],
+        "public_key_hex": pub_hex,
+    }
+
+
 def public_key_info(role: str = "credit_officer") -> dict:
+    if os.getenv("COMPUTECREDIT_MODE") == "production":
+        return _kms_public_key_info(role, _kms_key_id(role))
     pub_bytes = _signing_key(role).public_key().public_bytes(
         encoding=Encoding.Raw, format=PublicFormat.Raw
     )
@@ -57,19 +117,32 @@ def public_key_info(role: str = "credit_officer") -> dict:
 
 
 def validate_signing_key_config() -> None:
-    """Fail production startup if any signer role is missing or shares a key."""
+    """Fail production startup unless each role has a distinct Ed25519 KMS key."""
     if os.getenv("COMPUTECREDIT_MODE") != "production":
         return
+    for role in ROLES:
+        if os.getenv(f"ATTESTATION_PRIVATE_KEY_{role.upper()}_HEX", "").strip():
+            raise RuntimeError(
+                "Production signing private keys must not be supplied as application configuration"
+            )
+    if os.getenv("ATTESTATION_PRIVATE_KEY_HEX", "").strip():
+        raise RuntimeError(
+            "Production signing private keys must not be supplied as application configuration"
+        )
+    configured = [_kms_key_id(role) for role in ROLES]
+    if len(set(configured)) != len(ROLES):
+        raise RuntimeError("Production attestation roles must use distinct KMS key IDs")
     keys = [public_key_info(role) for role in ROLES]
     key_ids = [key["key_id"] for key in keys]
     if len(set(key_ids)) != len(ROLES):
         raise RuntimeError("Production attestation roles must use distinct signing keys")
 
 
-def sign_digest(
+async def sign_digest(
     digest_hex: str, role: str, signer_subject_hash: str | None = None
 ) -> dict:
-    key = _signing_key(role)
+    if role not in ROLES:
+        raise ValueError("Unsupported attestation signer role")
     info = public_key_info(role)
     message_value = f"{role}:{digest_hex}"
     if signer_subject_hash is not None:
@@ -79,7 +152,21 @@ def sign_digest(
             raise ValueError("signer_subject_hash must be a SHA-256 hex digest")
         message_value += f":{signer_subject_hash}"
     message = message_value.encode("utf-8")
-    sig = key.sign(message)
+    if os.getenv("COMPUTECREDIT_MODE") == "production":
+        key_id = _kms_key_id(role)
+        try:
+            signed = await asyncio.to_thread(
+                _kms_client(key_id.split(":")[3]).sign,
+                KeyId=key_id,
+                Message=message,
+                MessageType="RAW",
+                SigningAlgorithm=KMS_SIGNING_ALGORITHM,
+            )
+            sig = signed["Signature"]
+        except Exception:
+            raise RuntimeError(f"KMS signing failed for {role}") from None
+    else:
+        sig = _signing_key(role).sign(message)
     result = dict(
         algorithm=info["algorithm"],
         key_id=info["key_id"],

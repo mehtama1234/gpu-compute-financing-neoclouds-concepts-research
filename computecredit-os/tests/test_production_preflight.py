@@ -11,10 +11,6 @@ from tools.production_preflight import evaluate, main, read_env_file
 
 
 def _valid_environment():
-    private_keys = {
-        role: Ed25519PrivateKey.from_private_bytes(bytes([value]) * 32)
-        for role, value in zip(("CREDIT_OFFICER", "COLLATERAL_AGENT", "TRUSTEE"), (1, 2, 3))
-    }
     public_key = Ed25519PrivateKey.from_private_bytes(bytes([4]) * 32).public_key()
     identity_key = public_key.public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
     return {
@@ -27,8 +23,12 @@ def _valid_environment():
         "CUSTODIANS": "{}",
         "WEB_ORIGINS": "https://credit.example.test",
         **{
-            f"ATTESTATION_PRIVATE_KEY_{role}_HEX": key.private_bytes_raw().hex()
-            for role, key in private_keys.items()
+            f"ATTESTATION_KMS_KEY_ID_{role}": (
+                f"arn:aws:kms:us-east-1:123456789012:key/00000000-0000-4000-8000-{index:012d}"
+            )
+            for index, role in enumerate(
+                ("CREDIT_OFFICER", "COLLATERAL_AGENT", "TRUSTEE"), start=1
+            )
         },
     }
 
@@ -58,6 +58,21 @@ def test_preflight_fails_unsafe_or_incomplete_configuration_without_echoing_secr
     assert any("static CUSTODIANS" in item for item in report["configuration_failures"])
     assert "top-secret-value" not in json.dumps(report)
     assert "secret" not in json.dumps(report)
+
+
+def test_preflight_rejects_application_private_signing_material_and_duplicate_kms_arns():
+    env = _valid_environment()
+    env["ATTESTATION_PRIVATE_KEY_TRUSTEE_HEX"] = "a" * 64
+    env["ATTESTATION_KMS_KEY_ID_TRUSTEE"] = env[
+        "ATTESTATION_KMS_KEY_ID_CREDIT_OFFICER"
+    ]
+
+    report = evaluate(env)
+
+    assert report["status"] == "CONFIGURATION_BLOCKED"
+    assert any("must use distinct KMS key ARNs" in failure for failure in report["configuration_failures"])
+    assert any("private keys must not be configured" in failure for failure in report["configuration_failures"])
+    assert "a" * 64 not in json.dumps(report)
 
 
 def test_env_file_parser_reads_literal_values_and_rejects_duplicates(tmp_path):
@@ -118,11 +133,9 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
         assert len(contents) == expected["bytes"]
         assert hashlib.sha256(contents).hexdigest() == expected["sha256"]
         assert b"private-db-password" not in contents
-        assert all(
-            key.encode() not in contents
-            for key in _valid_environment()
-            if key.startswith("ATTESTATION_PRIVATE_KEY_")
-        )
+        for role in ("CREDIT_OFFICER", "COLLATERAL_AGENT", "TRUSTEE"):
+            assert _valid_environment()[f"ATTESTATION_KMS_KEY_ID_{role}"].encode() not in contents
+        assert b"ATTESTATION_PRIVATE_KEY" not in contents
 
     with pytest.raises(FileExistsError):
         create_packet(output, env=_valid_environment())

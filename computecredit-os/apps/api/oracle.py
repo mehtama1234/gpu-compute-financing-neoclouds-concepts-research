@@ -822,7 +822,7 @@ async def signed_index_bundle(
         "ticks": ticks,
     }
     digest = sha256(canonical(record)).hexdigest()
-    attestation = sign_digest(digest, role="trustee")
+    attestation = await sign_digest(digest, role="trustee")
     link_request_resource(
         s,
         request,

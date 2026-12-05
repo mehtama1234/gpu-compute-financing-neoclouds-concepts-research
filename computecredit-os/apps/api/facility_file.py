@@ -330,7 +330,7 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         if os.getenv("COMPUTECREDIT_MODE") == "production"
         else None
     )
-    attestation = sign_digest(
+    attestation = await sign_digest(
         digest,
         role="credit_officer",
         signer_subject_hash=signer_subject_hash,
@@ -469,7 +469,7 @@ async def cosign(
         existing,
         original_actor=row.data["record"].get("sealed_by"),
     )
-    cosig = sign_digest(
+    cosig = await sign_digest(
         digest, role=body.role, signer_subject_hash=subject_hash
     )
     cosig["signed_at"] = utc().isoformat()

@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy.engine import make_url
 
@@ -110,17 +110,27 @@ def evaluate(env: dict[str, str]) -> dict:
 
     signing_ids = []
     for role in ROLES:
-        value = env.get(f"ATTESTATION_PRIVATE_KEY_{role}_HEX", "").strip()
-        _check(bool(value), f"signing key for {role.lower()} is required", failures)
-        try:
-            private_bytes = bytes.fromhex(value)
-            private_key = Ed25519PrivateKey.from_private_bytes(private_bytes)
-            public_bytes = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-            signing_ids.append(public_bytes)
-        except (ValueError, TypeError):
-            failures.append(f"signing key for {role.lower()} is not a valid Ed25519 private key")
+        value = env.get(f"ATTESTATION_KMS_KEY_ID_{role}", "").strip()
+        _check(bool(value), f"KMS signing key ID for {role.lower()} is required", failures)
+        if value:
+            _check(
+                bool(
+                    re.fullmatch(
+                        r"arn:[a-z0-9-]+:kms:[a-z0-9-]+:\d{12}:key/[0-9a-f-]{36}",
+                        value,
+                    )
+                ),
+                f"KMS signing key for {role.lower()} must use a full immutable key ARN",
+                failures,
+            )
+            signing_ids.append(value)
     if len(signing_ids) == len(ROLES):
-        _check(len(set(signing_ids)) == len(ROLES), "signing roles must use distinct keys", failures)
+        _check(len(set(signing_ids)) == len(ROLES), "signing roles must use distinct KMS key ARNs", failures)
+    if any(
+        env.get(f"ATTESTATION_PRIVATE_KEY_{role}_HEX", "").strip()
+        for role in ROLES
+    ) or env.get("ATTESTATION_PRIVATE_KEY_HEX", "").strip():
+        failures.append("application signing private keys must not be configured in production")
 
     origins = [origin.strip() for origin in env.get("WEB_ORIGINS", "").split(",") if origin.strip()]
     _check(bool(origins), "WEB_ORIGINS must explicitly list allowed origins", failures)

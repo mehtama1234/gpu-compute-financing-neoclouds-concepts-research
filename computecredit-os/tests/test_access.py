@@ -1386,8 +1386,6 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
     assert len(available) >= 2
     allowed_id, denied_resource_id = available[0]["id"], available[1]["id"]
     private_key = _configure_identity(monkeypatch)
-    monkeypatch.setenv("ATTESTATION_PRIVATE_KEY_TRUSTEE_HEX", bytes(range(32)).hex())
-    monkeypatch.setenv("ATTESTATION_PRIVATE_KEY_HEX", bytes(range(32)).hex())
     assertion = _workspace_assertion(
         private_key,
         _claims(
