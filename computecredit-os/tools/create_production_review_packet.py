@@ -21,14 +21,15 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
 CHECKLIST = (
-    ("identity_lifecycle", "identity-provider ownership, revocation, MFA, and outage procedure"),
-    ("database_privileges", "database grant review and evidence that runtime roles are not overprivileged"),
-    ("tenant_isolation", "cross-workspace isolation and object-substitution review in the deployed boundary"),
-    ("signing_keys", "signing-key custody, rotation, compromise response, and independently delivered trust material"),
-    ("audit_retention", "audit delivery, retention, access review, and deletion procedure"),
-    ("backup_restore", "backup isolation and a witnessed restore exercise"),
-    ("incident_data_handling", "incident response, data retention, and deletion acceptance"),
-    ("institutional_acceptance", "institution-specific production-control review and written acceptance"),
+    ("identity_lifecycle_review", "identity-provider ownership, revocation, MFA, and outage procedure"),
+    ("database_roles_review", "database grant review and evidence that runtime roles are not overprivileged"),
+    ("tenant_resource_isolation_review", "cross-workspace isolation and object-substitution review in the deployed boundary"),
+    ("signing_key_custody_review", "signing-key custody, rotation, compromise response, and independently delivered trust material"),
+    ("audit_delivery_review", "audit delivery, access review, and evidence completeness"),
+    ("retention_deletion_review", "retention schedule, deletion authority, and verified deletion procedure"),
+    ("backup_restore_review", "backup isolation and a witnessed restore exercise"),
+    ("incident_response_review", "incident response, containment, notification authority, and recovery exercise"),
+    ("institution_acceptance", "institution-specific production-control review and written acceptance"),
 )
 
 PACKET_README = """# ComputeCredit production control review packet

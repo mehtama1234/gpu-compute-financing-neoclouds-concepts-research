@@ -148,7 +148,18 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert packet["preflight_status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
     assert os.stat(output).st_mode & 0o777 == 0o700
     checklist = json.loads((output / "review-checklist.json").read_text())
-    assert len(checklist["gates"]) == 8
+    assert len(checklist["gates"]) == 9
+    assert {gate["id"] for gate in checklist["gates"]} == {
+        "identity_lifecycle_review",
+        "database_roles_review",
+        "tenant_resource_isolation_review",
+        "signing_key_custody_review",
+        "audit_delivery_review",
+        "retention_deletion_review",
+        "backup_restore_review",
+        "incident_response_review",
+        "institution_acceptance",
+    }
     assert {gate["status"] for gate in checklist["gates"]} == {"OPEN"}
     assert all(gate["evidence_reference"] is None for gate in checklist["gates"])
     drill_copy = output / "backup-restore-drill.md"

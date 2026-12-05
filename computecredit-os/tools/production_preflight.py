@@ -22,9 +22,10 @@ MANUAL_GATES = (
     "database grant review and evidence that runtime roles are not overprivileged",
     "cross-workspace isolation and object-substitution review in the deployed boundary",
     "signing-key custody, rotation, compromise response, and independently delivered trust material",
-    "audit delivery, retention, access review, and deletion procedure",
+    "audit delivery, access review, and evidence completeness",
+    "retention schedule, deletion authority, and verified deletion procedure",
     "backup isolation and a witnessed restore exercise",
-    "incident response, data retention, and deletion acceptance",
+    "incident response, containment, notification authority, and recovery exercise",
     "institution-specific production-control review and written acceptance",
 )
 
