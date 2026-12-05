@@ -367,7 +367,12 @@ with sync_playwright() as p:
     # operator workflow.
     page.goto(web + "/radar")
     page.get_by_role("heading", name="Multi-facility GPU ABS waterfall").wait_for()
-    page.get_by_role("button", name="Collect ledger remittance").click()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/collect")
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        page.get_by_role("button", name="Collect ledger remittance").click()
     with httpx.Client(base_url=api, timeout=15) as backend:
         remittances = backend.get(
             f"/api/v1/portfolio/abs-pools/{recovery_pool.json()['id']}/remittances"
