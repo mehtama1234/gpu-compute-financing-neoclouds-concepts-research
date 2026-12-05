@@ -1,0 +1,264 @@
+"""Validate the north-star evidence register without claiming gate acceptance."""
+
+import argparse
+from datetime import date
+import json
+from pathlib import Path
+import re
+import sys
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+FORMAT = "computecredit-end-to-end-evidence-register/1"
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+GATE_REQUIREMENTS = {
+    "internal_reproducibility": {
+        "stage0_replay_report",
+        "independent_draw_replay",
+        "tamper_rejection_results",
+        "independent_review_acceptance",
+    },
+    "historical_lender_replay": {
+        "institution_authorizations",
+        "clean_draw_delay_waiver_replays",
+        "paired_baseline_metrics",
+        "second_officer_replay_results",
+        "institution_acceptance",
+    },
+    "live_shadow_and_repeat_use": {
+        "authorized_shadow_packet",
+        "second_officer_replay",
+        "servicing_reconciliation",
+        "repeat_facility_or_payment",
+        "institution_acceptance",
+    },
+    "production_controls": {
+        "identity_and_tenant_isolation_review",
+        "signing_key_custody_review",
+        "audit_retention_and_deletion_review",
+        "incident_response_review",
+        "database_role_review",
+        "backup_restore_review",
+        "institution_acceptance",
+    },
+    "recovery_operations": {
+        "party_authority_records",
+        "timed_handoff_records",
+        "evidence_handoff_records",
+        "blocker_closure_evidence",
+        "partner_acceptance",
+    },
+    "permissioned_oracle": {
+        "arm_length_sale_records",
+        "provenance_and_permission_records",
+        "independent_review",
+        "offline_verification",
+        "institution_decision_use",
+    },
+    "repeat_commercial_use": {
+        "repeat_workflow_or_payment",
+        "institution_acceptance",
+    },
+}
+GateId = Literal[
+    "internal_reproducibility",
+    "historical_lender_replay",
+    "live_shadow_and_repeat_use",
+    "production_controls",
+    "recovery_operations",
+    "permissioned_oracle",
+    "repeat_commercial_use",
+]
+EvidenceCategory = Literal[
+    "stage0_replay_report",
+    "independent_draw_replay",
+    "tamper_rejection_results",
+    "independent_review_acceptance",
+    "institution_authorizations",
+    "clean_draw_delay_waiver_replays",
+    "paired_baseline_metrics",
+    "second_officer_replay_results",
+    "institution_acceptance",
+    "authorized_shadow_packet",
+    "second_officer_replay",
+    "servicing_reconciliation",
+    "repeat_facility_or_payment",
+    "identity_and_tenant_isolation_review",
+    "signing_key_custody_review",
+    "audit_retention_and_deletion_review",
+    "incident_response_review",
+    "database_role_review",
+    "backup_restore_review",
+    "party_authority_records",
+    "timed_handoff_records",
+    "evidence_handoff_records",
+    "blocker_closure_evidence",
+    "partner_acceptance",
+    "arm_length_sale_records",
+    "provenance_and_permission_records",
+    "independent_review",
+    "offline_verification",
+    "institution_decision_use",
+    "repeat_workflow_or_payment",
+]
+
+
+class EvidenceArtifact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: EvidenceCategory
+    reference: str = Field(min_length=1, max_length=500)
+    sha256: str
+    captured_on: date
+
+    @field_validator("reference")
+    @classmethod
+    def protected_reference_only(cls, value):
+        if not value.startswith("protected://"):
+            raise ValueError("evidence references must use the protected:// namespace")
+        if ".." in value.split("/") or "\\" in value or "@" in value:
+            raise ValueError("evidence references cannot contain paths or email addresses")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def digest_shape(cls, value):
+        if not SHA256.fullmatch(value):
+            raise ValueError("sha256 must be 64 lowercase hexadecimal characters")
+        return value
+
+
+class HumanAcceptance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prepared_by: str = Field(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$")
+    accepted_by: str = Field(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$")
+    reviewer: str = Field(min_length=1, max_length=100, pattern=r"^participant:[A-Za-z0-9._:-]+$")
+    accepted_on: date
+    acceptance_record: EvidenceArtifact
+
+    @model_validator(mode="after")
+    def independent_acceptance(self):
+        if self.prepared_by == self.accepted_by:
+            raise ValueError("the preparer cannot accept their own gate evidence")
+        if self.prepared_by == self.reviewer:
+            raise ValueError("the reviewer must be distinct from the preparer")
+        if self.acceptance_record.category not in {
+            "institution_acceptance",
+            "partner_acceptance",
+            "independent_review_acceptance",
+        }:
+            raise ValueError("acceptance record must use an acceptance evidence category")
+        if self.acceptance_record.captured_on > self.accepted_on:
+            raise ValueError("acceptance record cannot be dated after its declared acceptance")
+        return self
+
+
+class GateRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    gate_id: GateId
+    status: Literal["OPEN", "ACCEPTANCE_DECLARED"] = "OPEN"
+    evidence: list[EvidenceArtifact] = Field(default_factory=list, max_length=1000)
+    acceptance: HumanAcceptance | None = None
+
+    @model_validator(mode="after")
+    def status_matches_declared_evidence(self):
+        if self.status == "OPEN" and self.acceptance is not None:
+            raise ValueError("open gates cannot include an acceptance declaration")
+        if self.status == "ACCEPTANCE_DECLARED":
+            if self.acceptance is None:
+                raise ValueError("declared acceptance requires a human acceptance record")
+            categories = {item.category for item in self.evidence}
+            categories.add(self.acceptance.acceptance_record.category)
+            missing = GATE_REQUIREMENTS[self.gate_id] - categories
+            if missing:
+                raise ValueError(
+                    "declared acceptance is missing required evidence categories: "
+                    + ", ".join(sorted(missing))
+                )
+            if any(item.captured_on > self.acceptance.accepted_on for item in self.evidence):
+                raise ValueError("gate evidence cannot be dated after its declared acceptance")
+        return self
+
+
+class EvidenceRegister(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    format: Literal["computecredit-end-to-end-evidence-register/1"]
+    updated_on: date
+    gates: list[GateRecord] = Field(min_length=len(GATE_REQUIREMENTS), max_length=len(GATE_REQUIREMENTS))
+
+    @model_validator(mode="after")
+    def exact_gate_set(self):
+        ids = [gate.gate_id for gate in self.gates]
+        if len(ids) != len(set(ids)) or set(ids) != set(GATE_REQUIREMENTS):
+            raise ValueError("register must contain each north-star acceptance gate exactly once")
+        if any(
+            artifact.captured_on > self.updated_on
+            for gate in self.gates
+            for artifact in gate.evidence
+        ):
+            raise ValueError("evidence capture date cannot be after the register update date")
+        if any(
+            gate.acceptance and gate.acceptance.accepted_on > self.updated_on
+            for gate in self.gates
+        ):
+            raise ValueError("gate acceptance date cannot be after the register update date")
+        return self
+
+
+def summarize(register: EvidenceRegister):
+    gates = []
+    for record in register.gates:
+        categories = {item.category for item in record.evidence}
+        if record.acceptance:
+            categories.add(record.acceptance.acceptance_record.category)
+        missing = sorted(GATE_REQUIREMENTS[record.gate_id] - categories)
+        gates.append(
+            {
+                "gate_id": record.gate_id,
+                "declared_status": record.status,
+                "evidence_category_count": len(categories),
+                "missing_evidence_categories": missing,
+                "declaration_requires_external_human_validation": (
+                    record.status == "ACCEPTANCE_DECLARED"
+                ),
+            }
+        )
+    open_gates = [item["gate_id"] for item in gates if item["declared_status"] == "OPEN"]
+    declared = len(gates) - len(open_gates)
+    return {
+        "format": FORMAT,
+        "updated_on": register.updated_on.isoformat(),
+        "gate_count": len(gates),
+        "open_gate_count": len(open_gates),
+        "open_gate_ids": open_gates,
+        "acceptance_declared_gate_count": declared,
+        "gates": gates,
+        "goal_complete": False,
+        "scope": "PROTECTED_REFERENCES_AND_OPERATOR_DECLARATIONS_ONLY; SOURCE_AUTHORITY_AND_HUMAN_ACCEPTANCE_NOT_AUTHENTICATED",
+        "human_review_required": True,
+    }
+
+
+def verify(path):
+    raw = Path(path).read_text(encoding="utf-8")
+    register = EvidenceRegister.model_validate_json(raw)
+    return summarize(register)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("register", type=Path)
+    args = parser.parse_args()
+    try:
+        print(json.dumps(verify(args.register), indent=2, sort_keys=True))
+    except Exception as exc:
+        print(f"End-to-end evidence register rejected: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
+
+
+if __name__ == "__main__":
+    main()

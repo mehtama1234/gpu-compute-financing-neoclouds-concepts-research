@@ -1,0 +1,13 @@
+{
+  "format": "computecredit-end-to-end-evidence-register/1",
+  "updated_on": "2026-12-05",
+  "gates": [
+    {"gate_id": "internal_reproducibility", "status": "OPEN", "evidence": []},
+    {"gate_id": "historical_lender_replay", "status": "OPEN", "evidence": []},
+    {"gate_id": "live_shadow_and_repeat_use", "status": "OPEN", "evidence": []},
+    {"gate_id": "production_controls", "status": "OPEN", "evidence": []},
+    {"gate_id": "recovery_operations", "status": "OPEN", "evidence": []},
+    {"gate_id": "permissioned_oracle", "status": "OPEN", "evidence": []},
+    {"gate_id": "repeat_commercial_use", "status": "OPEN", "evidence": []}
+  ]
+}
