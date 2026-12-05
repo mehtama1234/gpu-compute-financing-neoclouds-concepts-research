@@ -134,6 +134,10 @@ Independence from dossier author (describe):
 Archive SHA-256 observed:
 Verifier version / source commit:
 Operating system and Python version:
+Source worktree clean: yes / no / unavailable
+Verifier source SHA-256:
+Review runner SHA-256:
+Requirements lock SHA-256:
 Verifier exit status:
 Component count / servicing source count:
 Source replay results:

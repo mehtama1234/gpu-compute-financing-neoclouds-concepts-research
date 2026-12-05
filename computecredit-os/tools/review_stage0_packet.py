@@ -6,6 +6,9 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import platform
+import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -18,6 +21,50 @@ TAMPER_TARGETS = {
     "servicing_source": "sources/servicing-b6908a0ab6b7767ff50c46f6533f4f2c2b8c85e192a243443159bc9197699cb7.csv",
     "decision_replay": "decision-replays/blind-draw-01.zip",
 }
+
+
+def _sha256_file(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def _review_environment() -> dict:
+    app_root = Path(__file__).resolve().parents[1]
+    repository_root = app_root.parent
+    try:
+        revision = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repository_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        working_tree_clean = not subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=repository_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        revision = None
+        working_tree_clean = None
+    return {
+        "python_version": platform.python_version(),
+        "python_implementation": platform.python_implementation(),
+        "platform": sys.platform,
+        "source_revision": revision,
+        "source_worktree_clean": working_tree_clean,
+        "verifier_source_sha256": _sha256_file(
+            app_root / "packages/reviewer/lifecycle_dossier.py"
+        ),
+        "review_runner_sha256": _sha256_file(Path(__file__).resolve()),
+        "requirements_lock_sha256": _sha256_file(
+            app_root / "requirements-review.lock"
+        ),
+    }
 
 
 def _tampered_copy(source: Path, destination: Path, target: str) -> None:
@@ -110,6 +157,7 @@ def review(dossier: Path, replay_trust_sha256: str, expected_archive_sha256: str
         "source_authenticity": report["source_authenticity"],
         "scope": report["scope"],
         "tamper_checks": tamper_checks,
+        "review_environment": _review_environment(),
         "human_independent_review": "NOT_PERFORMED_BY_THIS_TOOL",
         "institutional_acceptance": False,
     }
