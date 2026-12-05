@@ -504,3 +504,7 @@ Each print's offline-verification record must also be dated after an independent
 ### Bind internal reproducibility artifacts to one replay package — December 5, 2026
 
 The internal reproducibility gate now requires its Stage 0 report, independent draw replay, tamper-rejection results, and independent review to identify the same replay package. This prevents acceptance from being assembled from checks against unrelated dossiers. The package reference is structural metadata; it does not authenticate the evidence or establish an independent review.
+
+### Bind live shadow evidence to one facility — December 5, 2026
+
+The live-shadow gate now binds its authorized shadow packet, second-officer replay, servicing reconciliation, repeat-use record, and institution acceptance to both the same institution and the same facility. This enforces facility continuity through the customer-facing proof chain instead of permitting unrelated facilities to be combined under one institution. The facility identifier is a declared reference and does not authenticate the records or prove actual institutional use.

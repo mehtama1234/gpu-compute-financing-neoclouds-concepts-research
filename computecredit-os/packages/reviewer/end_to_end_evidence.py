@@ -169,6 +169,12 @@ class ProtectedArtifact(BaseModel):
 
 class EvidenceArtifact(ProtectedArtifact):
     category: EvidenceCategory
+    facility_ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^facility:[A-Za-z0-9._:-]+$",
+    )
     replay_package_ref: str | None = Field(
         default=None,
         min_length=1,
@@ -267,6 +273,10 @@ class EvidenceArtifact(ProtectedArtifact):
 
     @model_validator(mode="after")
     def required_coverage_fields(self):
+        if self.category in LIVE_SHADOW_CATEGORIES - {"institution_acceptance"} and not self.facility_ref:
+            raise ValueError(f"{self.category} evidence requires a facility reference")
+        if self.facility_ref is not None and self.category not in LIVE_SHADOW_CATEGORIES:
+            raise ValueError("facility reference is only valid on live-shadow evidence")
         if self.category in REPRODUCIBILITY_CATEGORIES and not self.replay_package_ref:
             raise ValueError(f"{self.category} evidence requires a replay package reference")
         if self.replay_package_ref is not None and self.category not in REPRODUCIBILITY_CATEGORIES:
@@ -583,18 +593,30 @@ def missing_live_shadow_coverage(record: GateRecord):
         for item in record.evidence
         if item.category in LIVE_SHADOW_CATEGORIES and item.institution_ref
     }
-    if not institutions:
-        return ["live_shadow_institution_reference"]
     missing = []
+    if not institutions:
+        missing.append("live_shadow_institution_reference")
     if len(institutions) > 1:
         missing.append("all_live_shadow_evidence_must_target_one_institution")
+    facilities = {
+        item.facility_ref
+        for item in record.evidence
+        if item.category in LIVE_SHADOW_CATEGORIES and item.facility_ref
+    }
+    if not facilities:
+        missing.append("live_shadow_facility_reference")
+    if len(facilities) > 1:
+        missing.append("all_live_shadow_evidence_must_target_one_facility")
     for institution in sorted(institutions):
-        for category in sorted(LIVE_SHADOW_CATEGORIES):
-            if not any(
-                item.category == category and item.institution_ref == institution
-                for item in record.evidence
-            ):
-                missing.append(f"{category}:{institution}")
+        for facility in sorted(facilities):
+            for category in sorted(LIVE_SHADOW_CATEGORIES):
+                if not any(
+                    item.category == category
+                    and item.institution_ref == institution
+                    and item.facility_ref == facility
+                    for item in record.evidence
+                ):
+                    missing.append(f"{category}:{institution}:{facility}")
     return missing
 
 

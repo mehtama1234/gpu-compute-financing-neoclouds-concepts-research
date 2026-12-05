@@ -91,6 +91,16 @@ def register_with_declared_acceptance():
         if gate_id == "production_controls":
             for item in items:
                 item["deployment_ref"] = "deployment:computecredit-prod-01"
+        if gate_id == "live_shadow_and_repeat_use":
+            for item in items:
+                if item["category"] in {
+                    "authorized_shadow_packet",
+                    "second_officer_replay",
+                    "servicing_reconciliation",
+                    "repeat_facility_or_payment",
+                    "institution_acceptance",
+                }:
+                    item["facility_ref"] = "facility:computecredit-shadow-01"
         if gate_id == "historical_lender_replay":
             institutions = ("institution:alpha", "institution:beta")
             items = [
@@ -255,6 +265,7 @@ def test_checked_in_register_keeps_all_north_star_gates_open():
     ]
     shadow = next(gate for gate in report["gates"] if gate["gate_id"] == "live_shadow_and_repeat_use")
     assert "live_shadow_institution_reference" in shadow["missing_coverage_requirements"]
+    assert "live_shadow_facility_reference" in shadow["missing_coverage_requirements"]
     commercial = next(gate for gate in report["gates"] if gate["gate_id"] == "repeat_commercial_use")
     assert "repeat_commercial_use_institution_reference" in commercial[
         "missing_coverage_requirements"
@@ -393,6 +404,20 @@ def test_live_shadow_gate_requires_one_institution_across_all_evidence():
     with pytest.raises(
         ValidationError,
         match="all_live_shadow_evidence_must_target_one_institution",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_live_shadow_evidence_must_follow_one_facility_through_reconciliation_and_repeat_use():
+    raw = register_with_declared_acceptance()
+    shadow = next(gate for gate in raw["gates"] if gate["gate_id"] == "live_shadow_and_repeat_use")
+    reconciliation = next(
+        item for item in shadow["evidence"] if item["category"] == "servicing_reconciliation"
+    )
+    reconciliation["facility_ref"] = "facility:different-shadow-02"
+    with pytest.raises(
+        ValidationError,
+        match="all_live_shadow_evidence_must_target_one_facility",
     ):
         EvidenceRegister.model_validate(raw)
 
