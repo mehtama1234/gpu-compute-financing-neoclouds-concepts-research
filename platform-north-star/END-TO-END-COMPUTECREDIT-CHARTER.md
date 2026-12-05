@@ -512,3 +512,7 @@ The live-shadow gate now binds its authorized shadow packet, second-officer repl
 ### Restrict runtime migration metadata writes — December 5, 2026
 
 The production startup guard now requires the application role to read `alembic_version` but rejects `INSERT`, `UPDATE`, and `DELETE` on it; schema migration remains the separate migration role's responsibility. Regression cases cover missing read access and an excess write grant. This strengthens the code-level role boundary but does not prove an institution provisioned or reviewed its deployed roles.
+
+### Classify runtime table grants explicitly — December 5, 2026
+
+The production PostgreSQL role guard now divides application tables into explicitly mutable, trigger-protected append-only, read-only migration metadata, and one-use assertion cleanup classes. It rejects any unclassified table, even when default privileges would grant it DML. This closes a path for a future migration to silently inherit broad runtime writes and reduces update/delete grants on existing immutable evidence. The application allowlists do not certify a deployed grant set or institution approval; both remain required.

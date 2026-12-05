@@ -7,7 +7,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.engine import make_url
 
-from apps.api.security.workspace import validate_production_database_role
+from apps.api.security.workspace import (
+    APPEND_ONLY_RUNTIME_TABLES,
+    validate_production_database_role,
+)
 from tools.production_database_role_probe import probe as probe_database_role
 
 
@@ -23,9 +26,11 @@ from tools.production_database_role_probe import probe as probe_database_role
         "database_create",
         "schema_create",
         "owns_table",
+        "unclassified_table",
         "missing_table_dml",
         "missing_append_only_table_privilege",
         "mutable_append_only_table",
+        "mutable_immutable_business_table",
         "missing_read_only_table_privilege",
         "mutable_read_only_table",
         "unneeded_table_privilege",
@@ -41,9 +46,11 @@ from tools.production_database_role_probe import probe as probe_database_role
         "database-create",
         "schema-create",
         "owns-table",
+        "unclassified-table",
         "missing-table-dml",
         "missing-append-only-table-privilege",
         "mutable-append-only-table",
+        "mutable-immutable-business-table",
         "missing-read-only-table-privilege",
         "mutable-read-only-table",
         "unneeded-table-privilege",
@@ -104,14 +111,13 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                         f'IN SCHEMA "{schema_name}" TO "{role_name}"'
                     )
                 )
+                immutable_tables = ", ".join(
+                    f'"{schema_name}"."{name}"'
+                    for name in APPEND_ONLY_RUNTIME_TABLES
+                )
                 await connection.execute(
                     text(
-                        f'REVOKE UPDATE, DELETE ON '
-                        f'"{schema_name}"."workspace_database_binding", '
-                        f'"{schema_name}"."workspace_access_audit", '
-                        f'"{schema_name}"."workspace_access_attempts", '
-                        f'"{schema_name}"."workspace_access_resource_links", '
-                        f'"{schema_name}"."workspace_access_idempotency" '
+                        f'REVOKE UPDATE, DELETE ON {immutable_tables} '
                         f'FROM "{role_name}"'
                     )
                 )
@@ -119,6 +125,13 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     text(
                         f'REVOKE INSERT, UPDATE, DELETE ON '
                         f'"{schema_name}"."alembic_version" FROM "{role_name}"'
+                    )
+                )
+                await connection.execute(
+                    text(
+                        f'REVOKE UPDATE ON '
+                        f'"{schema_name}"."custodian_assertion_uses" '
+                        f'FROM "{role_name}"'
                     )
                 )
                 await connection.execute(
@@ -145,6 +158,13 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     await connection.execute(
                         text(
                             f'GRANT UPDATE ON "{schema_name}"."workspace_access_attempts" '
+                            f'TO "{role_name}"'
+                        )
+                    )
+                elif capability == "mutable_immutable_business_table":
+                    await connection.execute(
+                        text(
+                            f'GRANT DELETE ON "{schema_name}"."draw_reviews" '
                             f'TO "{role_name}"'
                         )
                     )
@@ -229,6 +249,16 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                             f'REVOKE CREATE ON SCHEMA "{schema_name}" FROM "{role_name}"'
                         )
                     )
+                elif capability == "unclassified_table":
+                    await connection.execute(
+                        text(f'CREATE TABLE "{table_name}" (id integer)')
+                    )
+                    await connection.execute(
+                        text(
+                            f'GRANT SELECT, INSERT, UPDATE, DELETE ON '
+                            f'"{table_name}" TO "{role_name}"'
+                        )
+                    )
 
             role_url = make_url(database_url).set(
                 username=role_name,
@@ -261,7 +291,7 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 await role_engine.dispose()
             if role_created:
                 async with admin_engine.begin() as connection:
-                    if capability == "owns_table" and table_name:
+                    if capability in {"owns_table", "unclassified_table"} and table_name:
                         await connection.execute(
                             text(f'DROP TABLE IF EXISTS "{table_name}"')
                         )

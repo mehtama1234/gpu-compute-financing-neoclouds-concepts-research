@@ -5,7 +5,44 @@ from sqlalchemy.exc import IntegrityError
 
 from ..db import Base, Session, WorkspaceDatabaseBinding
 
+MUTABLE_RUNTIME_TABLES = (
+    "deals",
+    "offtake_contracts",
+    "colocation_licenses",
+    "bom_items",
+    "insurance_policies",
+    "gpu_assets",
+    "documents",
+    "cluster_telemetry",
+    "ar_invoice_ledger",
+    "recovery_cases",
+    "escrow_vault",
+)
 APPEND_ONLY_RUNTIME_TABLES = (
+    "compute_index_ticks",
+    "recovery_audit",
+    "escrow_approvals",
+    "draw_evidence",
+    "draw_reviews",
+    "facility_openings",
+    "draw_authorizations",
+    "servicing_events",
+    "facility_statements",
+    "statement_dispositions",
+    "facility_files",
+    "hold_plans",
+    "opening_releases",
+    "recovery_dispositions",
+    "collateral_remarks",
+    "draw_gate_snapshots",
+    "abs_pools",
+    "abs_remittances",
+    "recovery_sale_observations",
+    "recovery_observation_reviews",
+    "draw_replay_reviews",
+    "draw_replay_sessions",
+    "servicing_receipt_reviews",
+    "rvi_receipt_reviews",
     "workspace_database_binding",
     "workspace_access_audit",
     "workspace_access_attempts",
@@ -13,6 +50,7 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "workspace_access_idempotency",
 )
 READ_ONLY_RUNTIME_TABLES = ("alembic_version",)
+DELETE_CLEANUP_RUNTIME_TABLES = ("custodian_assertion_uses",)
 
 
 async def bind_database_to_workspace(workspace_id: str, *, session_factory=Session) -> None:
@@ -66,8 +104,18 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
             raise RuntimeError("Production application database must use PostgreSQL")
         append_only = ", ".join(f"'{name}'" for name in APPEND_ONLY_RUNTIME_TABLES)
         read_only = ", ".join(f"'{name}'" for name in READ_ONLY_RUNTIME_TABLES)
-        restricted = ", ".join(
-            f"'{name}'" for name in (*APPEND_ONLY_RUNTIME_TABLES, *READ_ONLY_RUNTIME_TABLES)
+        mutable = ", ".join(f"'{name}'" for name in MUTABLE_RUNTIME_TABLES)
+        delete_cleanup = ", ".join(
+            f"'{name}'" for name in DELETE_CLEANUP_RUNTIME_TABLES
+        )
+        classified = ", ".join(
+            f"'{name}'"
+            for name in (
+                *MUTABLE_RUNTIME_TABLES,
+                *APPEND_ONLY_RUNTIME_TABLES,
+                *READ_ONLY_RUNTIME_TABLES,
+                *DELETE_CLEANUP_RUNTIME_TABLES,
+            )
         )
         result = await session.execute(
             text(
@@ -101,7 +149,10 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                                      (c.relname IN ({append_only})
                                          AND has_table_privilege(current_user, c.oid, 'INSERT'))
                                      OR c.relname IN ({read_only})
-                                     OR (c.relname NOT IN ({restricted})
+                                     OR (c.relname IN ({delete_cleanup})
+                                         AND has_table_privilege(current_user, c.oid, 'INSERT')
+                                         AND has_table_privilege(current_user, c.oid, 'DELETE'))
+                                     OR (c.relname IN ({mutable})
                                          AND has_table_privilege(current_user, c.oid, 'INSERT')
                                          AND has_table_privilege(current_user, c.oid, 'UPDATE')
                                          AND has_table_privilege(current_user, c.oid, 'DELETE')
@@ -155,6 +206,11 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                                          OR has_table_privilege(current_user, c.oid, 'DELETE')
                                      )
                                  )
+                                 OR (
+                                     c.relname IN ({delete_cleanup})
+                                     AND has_table_privilege(current_user, c.oid, 'UPDATE')
+                                 )
+                                 OR c.relname NOT IN ({classified})
                              )
                        ) AS has_unneeded_table_privileges,
                        EXISTS (
@@ -181,6 +237,6 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 "runtime role without superuser, BYPASSRLS, CREATEDB, CREATEROLE, "
                 "REPLICATION, CREATE, or application-object ownership, and grant only "
                 "mutable-table DML, SELECT/INSERT on append-only control tables, "
-                "SELECT only on read-only version metadata, and the documented "
-                "sequence privileges"
+                "SELECT only on read-only version metadata, narrowly scoped cleanup "
+                "writes, and the documented sequence privileges"
             )
