@@ -14,6 +14,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 from packages.reviewer.blind_draw_review import (
     _canonical_json,
     _digest,
+    _strict_json_loads,
     compare,
     load_pinned_trust_bundle,
     validate_trust_bundle,
@@ -66,7 +67,7 @@ def create_dossier(
         }
     if sum(len(value) for value in components.values()) > MAX_ARCHIVE_BYTES:
         raise ValueError("Replay dossier exceeds the 16 MiB size limit")
-    challenge = json.loads(components["challenge.json"].decode("utf-8"))
+    challenge = _strict_json_loads(components["challenge.json"].decode("utf-8"))
     source_digests = [
         hashlib.sha256(_canonical_json(source)).hexdigest()
         for source in challenge["sources"]
@@ -132,8 +133,8 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
     ) as exc:
         raise ValueError("Replay dossier is not a readable ZIP archive") from exc
     try:
-        manifest = json.loads(members["manifest.json"].decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        manifest = _strict_json_loads(members["manifest.json"].decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("Replay dossier manifest is not valid UTF-8 JSON") from exc
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
         raise ValueError("Unsupported blind-draw replay dossier format")
@@ -159,10 +160,10 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
     if _digest(members["trust-bundle.json"]) != trust_bundle_sha256:
         raise ValueError("Replay dossier trust bundle differs from the external pin")
     try:
-        challenge = json.loads(members["challenge.json"].decode("utf-8"))
-        answer_key = json.loads(members["answer-key.json"].decode("utf-8"))
-        bundle = json.loads(members["trust-bundle.json"].decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        challenge = _strict_json_loads(members["challenge.json"].decode("utf-8"))
+        answer_key = _strict_json_loads(members["answer-key.json"].decode("utf-8"))
+        bundle = _strict_json_loads(members["trust-bundle.json"].decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("Replay dossier contains malformed JSON") from exc
     validate_trust_bundle(bundle)
     pinned = _digest(members["trust-bundle.json"])
@@ -198,8 +199,8 @@ def verify_dossier(archive_path: Path, trust_bundle_sha256: str) -> dict:
             directory / "trust-bundle.json",
             trust_bundle_sha256,
         )
-        recorded = json.loads(members["comparison.json"].decode("utf-8"))
-        regenerated = json.loads(regenerated_report.read_text(encoding="utf-8"))
+        recorded = _strict_json_loads(members["comparison.json"].decode("utf-8"))
+        regenerated = _strict_json_loads(regenerated_report.read_text(encoding="utf-8"))
         if recorded != regenerated:
             raise ValueError("Replay dossier comparison does not match offline replay")
     return {

@@ -91,6 +91,27 @@ def _canonical_json(value: dict) -> bytes:
     ).encode("utf-8")
 
 
+def _reject_duplicate_json_keys(pairs):
+    values = {}
+    for key, value in pairs:
+        if key in values:
+            raise ValueError(f"Duplicate JSON object key: {key}")
+        values[key] = value
+    return values
+
+
+def _reject_nonstandard_json_constant(value):
+    raise ValueError(f"Non-standard JSON number: {value}")
+
+
+def _strict_json_loads(value):
+    return json.loads(
+        value,
+        object_pairs_hook=_reject_duplicate_json_keys,
+        parse_constant=_reject_nonstandard_json_constant,
+    )
+
+
 def validate_trust_bundle(trust_bundle: dict) -> dict:
     if not isinstance(trust_bundle, dict) or trust_bundle.get("format") != TRUST_FORMAT:
         raise ValueError("Unsupported blind-draw trust bundle")
@@ -154,8 +175,8 @@ def load_pinned_trust_bundle(path: Path, expected_sha256: str) -> tuple[dict, st
     if actual != expected_sha256:
         raise ValueError("Blind-draw trust bundle digest differs from the supplied pin")
     try:
-        trust_bundle = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        trust_bundle = _strict_json_loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("Blind-draw trust bundle must be valid UTF-8 JSON") from exc
     validate_trust_bundle(trust_bundle)
     return trust_bundle, actual
@@ -295,8 +316,8 @@ def verify_response_signature(response: DrawResponse, trust_bundle: dict) -> dic
 def _load_response(path: Path) -> tuple[bytes, DrawResponse]:
     raw = path.read_bytes()
     try:
-        payload = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        payload = _strict_json_loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("Response must be valid UTF-8 JSON") from exc
     return raw, DrawResponse.model_validate(payload)
 
@@ -362,7 +383,7 @@ def prepare(
     prepared_at = datetime.now(timezone.utc)
     if response.locked_at > prepared_at:
         raise ValueError("Preparer response lock time must precede answer-key creation")
-    preparer_response = json.loads(response_raw.decode("utf-8"))
+    preparer_response = _strict_json_loads(response_raw.decode("utf-8"))
     key = {
         "format": KEY_FORMAT,
         "evidence_classification": "SYNTHETIC_SCENARIO",
@@ -391,7 +412,7 @@ def prepare(
 
 def _load_challenge(path: Path) -> tuple[bytes, BlindDrawChallenge]:
     raw = path.read_bytes()
-    payload = json.loads(raw.decode("utf-8"))
+    payload = _strict_json_loads(raw.decode("utf-8"))
     return raw, BlindDrawChallenge.model_validate(payload)
 
 
@@ -415,8 +436,8 @@ def compare(
     if answer_key_sha256 != expected_answer_key_sha256:
         raise ValueError("Answer key digest differs from the value recorded at preparation")
     try:
-        key = json.loads(key_raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        key = _strict_json_loads(key_raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("Answer key must be valid UTF-8 JSON") from exc
     accepted_key_fields = {
         "format", "evidence_classification", "challenge_sha256",
@@ -553,8 +574,8 @@ def main(argv=None) -> int:
             result = sign_response(args.response, args.private_key, args.output)
         elif args.command == "trust-bundle":
             bundle = create_trust_bundle(
-                json.loads(args.preparer_public.read_text(encoding="utf-8")),
-                json.loads(args.reviewer_public.read_text(encoding="utf-8")),
+                _strict_json_loads(args.preparer_public.read_text(encoding="utf-8")),
+                _strict_json_loads(args.reviewer_public.read_text(encoding="utf-8")),
             )
             raw = _write_private(args.output, bundle)
             result = {"format": TRUST_FORMAT, "trust_bundle_sha256": _digest(raw)}

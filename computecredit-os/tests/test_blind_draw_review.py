@@ -15,6 +15,7 @@ import pytest
 from packages.reviewer.blind_draw_review import prepare, compare
 from packages.reviewer.blind_draw_review import (
     DrawResponse,
+    _strict_json_loads,
     load_pinned_trust_bundle,
     sign_response,
     verify_response_signature,
@@ -25,6 +26,15 @@ from packages.reviewer.blind_draw_dossier import create_dossier, verify_dossier
 
 ROOT = Path(__file__).resolve().parents[1]
 CHALLENGE = ROOT / "fixtures/synthetic-blind-draw-challenge-v1.json"
+
+
+def test_strict_json_parser_rejects_duplicate_keys_and_nonstandard_numbers():
+    with pytest.raises(ValueError, match="Duplicate JSON object key"):
+        _strict_json_loads('{"role":"PREPARER","role":"INDEPENDENT_REVIEWER"}')
+    with pytest.raises(ValueError, match="Non-standard JSON number: NaN"):
+        _strict_json_loads('{"exposure":NaN}')
+    with pytest.raises(ValueError, match="Non-standard JSON number: Infinity"):
+        _strict_json_loads('{"exposure":Infinity}')
 
 
 def _challenge():
@@ -242,6 +252,27 @@ def test_signed_responses_flow_through_pinned_prepare_and_compare(tmp_path):
     assert payload["signatures"]["identity_scope"].startswith("PINNED_KEY_REFERENCE_ONLY")
     assert {item["field"] for item in payload["differences"]} >= {"call", "rationale"}
 
+    duplicate_response = tmp_path / "duplicate-reviewer-response.json"
+    duplicate_response.write_bytes(
+        signed_paths["INDEPENDENT_REVIEWER"]
+        .read_bytes()
+        .replace(
+            b'"respondent_role": "INDEPENDENT_REVIEWER"',
+            b'"respondent_role": "PREPARER",\n  "respondent_role": "INDEPENDENT_REVIEWER"',
+            1,
+        )
+    )
+    with pytest.raises(ValueError, match="Response must be valid UTF-8 JSON"):
+        compare(
+            CHALLENGE,
+            answer_key,
+            prepared["answer_key_sha256"],
+            duplicate_response,
+            tmp_path / "duplicate-comparison.json",
+            trust_path,
+            trust_sha,
+        )
+
     dossier = tmp_path / "signed-replay.zip"
     created = create_dossier(
         CHALLENGE,
@@ -257,6 +288,23 @@ def test_signed_responses_flow_through_pinned_prepare_and_compare(tmp_path):
     verified_dossier = verify_dossier(dossier, trust_sha)
     assert verified_dossier["verified"] is True
     assert verified_dossier["reviewer_independence"] == "NOT_ESTABLISHED"
+
+    duplicate_manifest_dossier = tmp_path / "duplicate-manifest-replay.zip"
+    with ZipFile(dossier, "r") as source, ZipFile(
+        duplicate_manifest_dossier, "w", compression=ZIP_DEFLATED
+    ) as target:
+        for item in source.infolist():
+            content = source.read(item.filename)
+            if item.filename == "manifest.json":
+                marker = b'"format": "computecredit-blind-draw-replay-dossier/1",'
+                content = content.replace(
+                    marker,
+                    marker + b'\n  "format": "computecredit-blind-draw-replay-dossier/1",',
+                    1,
+                )
+            target.writestr(item.filename, content)
+    with pytest.raises(ValueError, match="manifest is not valid UTF-8 JSON"):
+        verify_dossier(duplicate_manifest_dossier, trust_sha)
 
     legacy_dossier = tmp_path / "legacy-replay.zip"
     with ZipFile(dossier, "r") as source, ZipFile(
