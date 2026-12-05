@@ -10,6 +10,7 @@ from ..db import (
     AccessAuditAttempt,
     AccessAuditEvent,
     AccessAuditResourceLink,
+    AccessIdempotencyReservation,
     db,
 )
 
@@ -66,6 +67,7 @@ async def access_audit(
     request_ids = [row.request_id for row in attempts]
     events = {}
     links_by_request = {}
+    reserved_request_ids = set()
     if request_ids:
         events = {
             row.request_id: row
@@ -98,6 +100,14 @@ async def access_audit(
                     "occurred_at": row.occurred_at,
                 }
             )
+        reserved_request_ids = set(
+            await session.scalars(
+                select(AccessIdempotencyReservation.request_id).where(
+                    AccessIdempotencyReservation.workspace_id == workspace_id,
+                    AccessIdempotencyReservation.request_id.in_(request_ids),
+                )
+            )
+        )
 
     records = []
     for attempt in attempts:
@@ -115,6 +125,8 @@ async def access_audit(
                 "response_status": event.response_status if event else None,
                 "socket_close_code": event.socket_close_code if event else None,
                 "completed_at": event.occurred_at if event else None,
+                # Export presence only; the key digest is never operator data.
+                "idempotency_reserved": attempt.request_id in reserved_request_ids,
                 "resource_links": links_by_request.get(attempt.request_id, []),
             }
         )

@@ -1,0 +1,44 @@
+import asyncio
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from fastapi import Response
+
+from apps.api.security.audit_export import access_audit
+
+
+def test_access_audit_export_marks_reserved_requests_without_exporting_digest():
+    now = datetime.now(timezone.utc)
+    attempt = SimpleNamespace(
+        request_id="request-1",
+        principal="operator-1",
+        workspace_id="institution-001",
+        method="POST",
+        resource="/api/v1/deals",
+        decision="allow",
+        policy_version="1",
+        occurred_at=now,
+    )
+
+    class Session:
+        results = [[attempt], [], [], ["request-1"]]
+
+        async def scalars(self, _statement):
+            return self.results.pop(0)
+
+    request = SimpleNamespace(state=SimpleNamespace(workspace_id="institution-001"))
+    response = Response()
+    result = asyncio.run(
+        access_audit(
+            request,
+            response,
+            limit=100,
+            before=None,
+            before_request_id=None,
+            session=Session(),
+        )
+    )
+
+    assert result["records"][0]["idempotency_reserved"] is True
+    assert "key_digest" not in result["records"][0]
+    assert response.headers["cache-control"] == "no-store"
