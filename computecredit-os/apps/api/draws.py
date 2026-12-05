@@ -253,11 +253,29 @@ async def detail(
 
 
 @router.get("/draws/{review_id}/replay-packet")
-async def replay_packet(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
+async def replay_packet(
+    deal_id: str,
+    review_id: str,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
     """Return frozen inputs and sources without disclosing the original call."""
     row = await s.get(DrawReview, review_id)
     if row is None or row.deal_id != deal_id:
         raise HTTPException(404, "Draw review not found for this deal")
+    production_workspace = getattr(request.state, "workspace_id", None) is not None
+    if production_workspace:
+        reviewer = getattr(request.state, "actor", None)
+        if reviewer == row.data.get("prepared_by"):
+            raise HTTPException(409, "The original preparer cannot access the independent replay packet")
+        replay_session = await s.scalar(
+            select(DrawReplaySession).where(
+                DrawReplaySession.review_id == review_id,
+                DrawReplaySession.reviewer == reviewer,
+            )
+        )
+        if replay_session is None:
+            raise HTTPException(409, "Start the replay session before viewing the frozen packet")
     ids = row.data["evidence_ids"]
     refs = {
         item.id: source(item)

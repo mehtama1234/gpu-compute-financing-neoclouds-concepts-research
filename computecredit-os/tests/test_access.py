@@ -2115,6 +2115,7 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
                             "attach_draw_evidence",
                             "create_draw",
                             "read_draws",
+                            "start_independent_draw_review",
                             "authorize_draw",
                             "post_servicing",
                         ],
@@ -2135,6 +2136,20 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
                             "create_draw",
                             "read_draws",
                         ],
+                    }
+                ],
+            ),
+        )
+        preparer_officer_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                sub="institution-member-analyst",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": deal_id,
+                        "actions": ["read_draws"],
                     }
                 ],
             ),
@@ -2189,6 +2204,25 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
             },
         )
         draw_id = draw_review.json()["id"] if draw_review.status_code == 201 else ""
+        replay_packet_url = (
+            f"/api/v1/deals/{deal_id}/draws/{draw_id}/replay-packet"
+        )
+        premature_packet = scoped_client.get(
+            replay_packet_url,
+            headers={"X-Workspace-Assertion": draw_assertion},
+        )
+        preparer_packet = scoped_client.get(
+            replay_packet_url,
+            headers={"X-Workspace-Assertion": preparer_officer_assertion},
+        )
+        replay_session = scoped_client.post(
+            f"/api/v1/deals/{deal_id}/draws/{draw_id}/replay-session",
+            headers={"X-Workspace-Assertion": draw_assertion},
+        )
+        replay_packet = scoped_client.get(
+            replay_packet_url,
+            headers={"X-Workspace-Assertion": draw_assertion},
+        )
         authorization_url = f"/api/v1/deals/{deal_id}/draws/{draw_id}/authorization"
         preview = scoped_client.get(
             authorization_url, headers={"X-Workspace-Assertion": draw_assertion}
@@ -2274,6 +2308,11 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
         response.status_code == 201 for response in evidence_responses
     ), [(response.status_code, response.text) for response in evidence_responses]
     assert draw_review.status_code == 201, draw_review.text
+    assert premature_packet.status_code == 409, premature_packet.text
+    assert preparer_packet.status_code == 409, preparer_packet.text
+    assert replay_session.status_code == 201, replay_session.text
+    assert replay_packet.status_code == 200, replay_packet.text
+    assert replay_packet.json()["review_id"] == draw_id
     assert preview.status_code == 200, preview.text
     assert authorization.status_code == 200, authorization.text
     assert posting.status_code == 200, posting.text
