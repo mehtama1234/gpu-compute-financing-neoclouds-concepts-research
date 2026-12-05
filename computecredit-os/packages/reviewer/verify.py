@@ -237,6 +237,45 @@ def referenced_servicing_receipt_artifact_digests(statements, repayment_events=N
     return digests
 
 
+def check_recovery_receipt_artifacts(recovery, supplied_receipts=None):
+    supplied = supplied_receipts or {}
+    referenced = []
+    for case in recovery:
+        for event in case.get("history", []):
+            review = event.get("receipt_review") or {}
+            digest = review.get("evidence_sha256") if isinstance(review, dict) else None
+            if (
+                isinstance(review, dict)
+                and event.get("action") == "recovery proceeds receipt reviewed"
+                and review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+                and isinstance(digest, str)
+                and SOURCE_SHA256.fullmatch(digest)
+            ):
+                referenced.append((case, review, digest))
+    known_digests = {digest for _, _, digest in referenced}
+    require(
+        set(supplied) <= known_digests,
+        "A supplied recovery receipt artifact is not referenced by this facility file",
+    )
+    checks = []
+    for case, review, digest in referenced:
+        status = "RECOVERY_RECEIPT_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            require(
+                file_sha256(supplied[digest]) == digest,
+                "Recovery receipt artifact digest differs",
+            )
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append({
+            "case_id": case.get("case_id"),
+            "receipt_reference": review.get("receipt_reference"),
+            "evidence_sha256": digest,
+            "status": status,
+            "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_VERIFIED",
+        })
+    return checks
+
+
 def replay_ledger(record, reviews):
     opening = record["opening"]
     if not opening:
@@ -615,6 +654,7 @@ def verify(
     authorization_artifacts=None,
     servicing_receipt_artifacts=None,
     require_servicing_receipt_artifacts=True,
+    recovery_receipt_artifacts=None,
 ):
     r = file["record"]
     require(
@@ -740,6 +780,9 @@ def verify(
     ]
     servicing_receipt_artifact_checks = check_servicing_receipt_artifacts(
         r["statements"], servicing_receipt_artifacts, r["servicing"]
+    )
+    recovery_receipt_artifact_checks = check_recovery_receipt_artifacts(
+        r.get("recovery", []), recovery_receipt_artifacts
     )
     servicing_receipt_artifacts_matched = (
         len(servicing_receipt_artifact_checks)
@@ -1436,11 +1479,24 @@ def verify(
             if reported_unverified_receipt_claims or reviewed_repayment_receipts
             else "NO_RECEIPT_ARTIFACTS_REQUIRED"
         ),
+        recovery_receipt_artifact_bytes_status=(
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+            if recovery_receipt_artifact_checks
+            and all(
+                item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+                for item in recovery_receipt_artifact_checks
+            )
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+            if recovery_receipt_artifact_checks
+            else "NO_RECOVERY_RECEIPT_ARTIFACTS_REQUIRED"
+        ),
     )
     if authorization_artifact_checks:
         result["statement_authorization_artifact_checks"] = authorization_artifact_checks
     if servicing_receipt_artifact_checks:
         result["statement_receipt_artifact_checks"] = servicing_receipt_artifact_checks
+    if recovery_receipt_artifact_checks:
+        result["recovery_receipt_artifact_checks"] = recovery_receipt_artifact_checks
     return result
 
 

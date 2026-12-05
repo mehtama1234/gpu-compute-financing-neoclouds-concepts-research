@@ -184,6 +184,37 @@ def test_recovery_witness_links_sale_observations_to_facility_disposition():
         cross_reconcile_recovery_witness_facilities(wrong_sku, [facility_package])
 
 
+def test_recovery_receipt_bytes_are_checked_without_claiming_settlement(tmp_path):
+    from packages.reviewer.verify import check_recovery_receipt_artifacts
+
+    receipt = tmp_path / "recovery-receipt.txt"
+    receipt.write_bytes(b"synthetic recovery receipt bytes\n")
+    digest = sha256(receipt.read_bytes()).hexdigest()
+    recovery = [{
+        "case_id": "case-001",
+        "history": [{
+            "action": "recovery proceeds receipt reviewed",
+            "receipt_review": {
+                "status": "REVIEWER_ATTESTATION_RECORDED",
+                "receipt_reference": "receipt-001",
+                "evidence_sha256": digest,
+            },
+        }],
+    }]
+
+    missing = check_recovery_receipt_artifacts(recovery)
+    assert missing[0]["status"] == "RECOVERY_RECEIPT_ARTIFACT_NOT_SUPPLIED"
+    matched = check_recovery_receipt_artifacts(recovery, {digest: receipt})
+    assert matched[0]["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+    assert "CASH_SETTLEMENT_NOT_VERIFIED" in matched[0]["scope"]
+    altered = tmp_path / "altered-recovery-receipt.txt"
+    altered.write_bytes(b"different receipt bytes\n")
+    with pytest.raises(ValueError, match="Recovery receipt artifact digest differs"):
+        check_recovery_receipt_artifacts(recovery, {digest: altered})
+    with pytest.raises(ValueError, match="not referenced"):
+        check_recovery_receipt_artifacts(recovery, {"b" * 64: receipt})
+
+
 def test_witness_cli_requires_pinned_trust_for_facility_package(tmp_path, capsys):
     from packages.reviewer.verify_oracle_witness import main as verify_witness_cli
 
@@ -201,6 +232,93 @@ def test_witness_cli_requires_pinned_trust_for_facility_package(tmp_path, capsys
         ])
     assert error.value.code == 2
     assert "requires a pinned --trust-bundle" in capsys.readouterr().err
+
+
+def test_witness_cli_verifies_facility_package_against_pinned_role_bundle(
+    tmp_path, client, monkeypatch, capsys
+):
+    import hashlib
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    from apps.api.security.attestation import ROLES
+    from packages.reviewer.signing_trust import create_bundle
+    import packages.reviewer.verify_oracle_witness as witness_cli
+
+    private_keys = {}
+    public_keys = []
+    for index, role in enumerate(ROLES, start=1):
+        private = Ed25519PrivateKey.from_private_bytes(bytes([index + 30]) * 32)
+        public = private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        key_id = hashlib.sha256(public).hexdigest()[:16]
+        private_keys[role] = private
+        public_keys.append({
+            "role": role,
+            "algorithm": "Ed25519",
+            "key_id": key_id,
+            "public_key_hex": public.hex(),
+        })
+    trust_bundle = create_bundle({"keys": public_keys})
+    trust_path = tmp_path / "trust.json"
+    trust_path.write_text(json.dumps(trust_bundle), encoding="utf-8")
+    trust_digest = sha256(trust_path.read_bytes()).hexdigest()
+
+    deal = client.post(
+        "/api/v1/deals",
+        json={
+            "name": "Synthetic verifier test",
+            "principal": 1000,
+            "annual_revenue": 1000,
+            "tenor_months": 12,
+            "rate": 0.1,
+        },
+    ).json()
+    base = f"/api/v1/deals/{deal['id']}"
+    created = client.post(base + "/facility-files", json={})
+    assert created.status_code == 201, created.text
+    package = client.get(base + "/facility-files/" + created.json()["id"]).json()
+    package.pop("attestations", None)
+    role = "credit_officer"
+    public = private_keys[role].public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw
+    )
+    digest = package["sha256"]
+    package["attestation"] = {
+        "algorithm": "Ed25519",
+        "key_id": hashlib.sha256(public).hexdigest()[:16],
+        "public_key_hex": public.hex(),
+        "signer_role": role,
+        "signed_digest": digest,
+        "signature_hex": private_keys[role].sign(f"{role}:{digest}".encode()).hex(),
+    }
+
+    bundle_path = tmp_path / "oracle.json"
+    witness_path = tmp_path / "witness.json"
+    package_path = tmp_path / "facility.json"
+    bundle_path.write_text("{}", encoding="utf-8")
+    witness_path.write_text("{}", encoding="utf-8")
+    package_path.write_text(json.dumps(package), encoding="utf-8")
+    monkeypatch.setattr(
+        witness_cli,
+        "verify_recovery_witness",
+        lambda *args, **kwargs: {"recovery_witness_verified": True},
+    )
+    monkeypatch.setattr(
+        witness_cli,
+        "cross_reconcile_recovery_witness_facilities",
+        lambda *args, **kwargs: {"links": []},
+    )
+
+    assert witness_cli.main([
+        str(bundle_path), str(witness_path),
+        "--trust-bundle", str(trust_path),
+        "--trust-bundle-sha256", trust_digest,
+        "--facility-package", str(package_path),
+    ]) == 0
+    report = json.loads(capsys.readouterr().out)
+    facility_report = report["facility_package_verifications"][0]
+    assert facility_report["record_integrity_status"] == "DIGEST_AND_REPLAY_VERIFIED"
+    assert facility_report["attestation"]["trust_status"] == "active"
+    assert facility_report["attestation"]["signer_role"] == role
 
 
 def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():

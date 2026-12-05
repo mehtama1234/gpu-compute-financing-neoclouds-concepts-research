@@ -11,6 +11,7 @@ from packages.reviewer.verify_oracle import (
 )
 from packages.reviewer.verify import (
     SOURCE_SHA256,
+    check_recovery_receipt_artifacts,
     referenced_servicing_receipt_artifact_digests,
     verify as verify_facility_package,
 )
@@ -47,6 +48,13 @@ def main(argv=None):
         default=[],
         metavar="SHA256=PATH",
         help="Servicing receipt bytes for facility package verification; repeat as needed.",
+    )
+    parser.add_argument(
+        "--recovery-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Recovery proceeds receipt bytes for facility package verification; repeat as needed.",
     )
     parser.add_argument(
         "--allow-missing-facility-receipt-records",
@@ -126,6 +134,14 @@ def main(argv=None):
             if digest in facility_receipts:
                 parser.error("Each receipt digest may be supplied only once")
             facility_receipts[digest] = Path(path)
+        recovery_receipts = {}
+        for value in args.recovery_receipt:
+            digest, separator, path = value.partition("=")
+            if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+                parser.error("--recovery-receipt must use SHA256=PATH")
+            if digest in recovery_receipts:
+                parser.error("Each recovery receipt digest may be supplied only once")
+            recovery_receipts[digest] = Path(path)
         result = verify_recovery_witness(
             bundle,
             witness,
@@ -143,6 +159,7 @@ def main(argv=None):
             facility_verifications = []
             all_source_digests = set()
             all_receipt_digests = set()
+            all_recovery_receipt_digests = set()
             for package in facility_packages:
                 record = package["record"]
                 source_digests = {
@@ -156,8 +173,15 @@ def main(argv=None):
                 receipt_digests = referenced_servicing_receipt_artifact_digests(
                     record.get("statements", []), record.get("servicing", [])
                 )
+                recovery_receipt_digests = {
+                    item["evidence_sha256"]
+                    for item in check_recovery_receipt_artifacts(
+                        record.get("recovery", [])
+                    )
+                }
                 all_source_digests.update(source_digests)
                 all_receipt_digests.update(receipt_digests)
+                all_recovery_receipt_digests.update(recovery_receipt_digests)
                 facility_verifications.append(
                     verify_facility_package(
                         package,
@@ -172,6 +196,11 @@ def main(argv=None):
                             for digest, path in facility_receipts.items()
                             if digest in receipt_digests
                         },
+                        recovery_receipt_artifacts={
+                            digest: path
+                            for digest, path in recovery_receipts.items()
+                            if digest in recovery_receipt_digests
+                        },
                         require_servicing_receipt_artifacts=(
                             not args.allow_missing_facility_receipt_records
                         ),
@@ -184,6 +213,10 @@ def main(argv=None):
             if set(facility_receipts) - all_receipt_digests:
                 raise ValueError(
                     "A supplied servicing receipt artifact is not referenced by any facility package"
+                )
+            if set(recovery_receipts) - all_recovery_receipt_digests:
+                raise ValueError(
+                    "A supplied recovery receipt artifact is not referenced by any facility package"
                 )
             result["facility_recovery_links"] = (
                 cross_reconcile_recovery_witness_facilities(
@@ -203,6 +236,9 @@ def main(argv=None):
                     ],
                     "servicing_receipt_artifact_bytes_status": report[
                         "servicing_receipt_artifact_bytes_status"
+                    ],
+                    "recovery_receipt_artifact_bytes_status": report[
+                        "recovery_receipt_artifact_bytes_status"
                     ],
                     "scope": (
                         "FACILITY_DIGEST_REPLAY_AND_PINNED_SIGNER_ROLE_TRUST_CHECKED; "
