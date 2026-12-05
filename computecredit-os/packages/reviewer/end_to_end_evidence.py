@@ -827,6 +827,25 @@ def missing_recovery_coverage(record: GateRecord):
         for item in record.evidence
     ):
         missing.append("at_least_one_owned_closed_blocker")
+
+    operational_completion_dates = [
+        item.captured_on
+        for item in record.evidence
+        if item.category
+        in {
+            "timed_handoff_records",
+            "evidence_handoff_records",
+            "blocker_closure_evidence",
+        }
+    ]
+    if operational_completion_dates:
+        completion_date = max(operational_completion_dates)
+        if any(
+            item.captured_on < completion_date
+            for item in record.evidence
+            if item.category == "partner_acceptance"
+        ):
+            missing.append("partner_acceptance_precedes_exercise_completion")
     return missing
 
 

@@ -284,6 +284,21 @@ def test_repeat_commercial_use_and_acceptance_must_share_institution():
         EvidenceRegister.model_validate(raw)
 
 
+def test_recovery_partner_acceptance_must_follow_handoffs_and_blocker_closure():
+    raw = register_with_declared_acceptance()
+    recovery = next(gate for gate in raw["gates"] if gate["gate_id"] == "recovery_operations")
+    partner_acceptance = next(
+        item for item in recovery["evidence"] if item["category"] == "partner_acceptance"
+    )
+    partner_acceptance["captured_on"] = "2026-12-03"
+
+    with pytest.raises(
+        ValidationError,
+        match="partner_acceptance_precedes_exercise_completion",
+    ):
+        EvidenceRegister.model_validate(raw)
+
+
 def test_production_control_acceptance_requires_one_deployment():
     raw = register_with_declared_acceptance()
     production = next(gate for gate in raw["gates"] if gate["gate_id"] == "production_controls")
