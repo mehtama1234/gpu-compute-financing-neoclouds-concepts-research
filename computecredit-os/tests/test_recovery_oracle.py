@@ -2,6 +2,7 @@ from copy import deepcopy
 from datetime import date, timedelta
 from hashlib import sha256
 import json
+from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 from apps.api.draws import canonical
@@ -12,6 +13,7 @@ from apps.api.oracle import (
     permission_covers_sale_evidence,
 )
 from packages.reviewer.verify_oracle import (
+    cross_reconcile_recovery_witness_facilities,
     is_real_recovery_disposition,
     observation_evidence_metadata_matches,
     permission_covers_recovery_window,
@@ -100,6 +102,86 @@ def test_offline_oracle_binds_evidence_identity_and_eligibility_claims():
     assert not observation_evidence_metadata_matches(
         evidence, dict(submitted_input, share_permission=False)
     )
+
+
+def test_recovery_witness_links_sale_observations_to_facility_disposition():
+    case_id = "case-001"
+    deal_id = "deal-001"
+    disposition_id = str(uuid5(NAMESPACE_URL, "recovery-disposition/" + case_id))
+    disposition_data = {
+        "case_id": case_id,
+        "deal_id": deal_id,
+        "synthetic": False,
+        "proceeds_status": "REPORTED_UNVERIFIED",
+        "source_sha256": "a" * 64,
+        "command": {
+            "reference": "sale-001",
+            "serials": ["gpu-001"],
+            "proceeds_cents": 500,
+        },
+    }
+    record = {
+        "format": "computecredit-facility/1",
+        "facility": {"id": deal_id},
+        "collateral": [{"serial": "gpu-001", "sku": "H100"}],
+        "recovery": [
+            {"case_id": case_id, "deal_id": deal_id, "disposition": disposition_data}
+        ],
+    }
+    facility_package = {
+        "record": record,
+        "sha256": sha256(canonical(record)).hexdigest(),
+    }
+    witness = {
+        "format": "computecredit-recovery-witness/1",
+        "source_observation_ids": ["observation-001"],
+        "reconciliation": {
+            "dispositions": [
+                {
+                    "id": disposition_id,
+                    "reference": "sale-001",
+                    "data": disposition_data,
+                }
+            ],
+            "observations": [
+                {
+                    "id": "observation-001",
+                    "disposition_id": disposition_id,
+                    "sku": "H100",
+                    "serials": ["gpu-001"],
+                    "synthetic": False,
+                }
+            ],
+        },
+    }
+
+    report = cross_reconcile_recovery_witness_facilities(
+        witness, [facility_package]
+    )
+    assert report["recovery_disposition_count"] == 1
+    assert report["links"][0]["deal_id"] == deal_id
+    assert report["links"][0]["disposition_source_sha256"] == "a" * 64
+    assert report["links"][0]["status"] == "FACILITY_DISPOSITION_AND_COLLATERAL_LINKED"
+
+    tampered_record = dict(record)
+    tampered_record["recovery"] = [
+        {
+            "case_id": case_id,
+            "deal_id": deal_id,
+            "disposition": dict(disposition_data, source_sha256="b" * 64),
+        }
+    ]
+    tampered_package = {
+        "record": tampered_record,
+        "sha256": sha256(canonical(tampered_record)).hexdigest(),
+    }
+    with pytest.raises(ValueError, match="differs from facility disposition"):
+        cross_reconcile_recovery_witness_facilities(witness, [tampered_package])
+
+    wrong_sku = deepcopy(witness)
+    wrong_sku["reconciliation"]["observations"][0]["sku"] = "H200"
+    with pytest.raises(ValueError, match="serials do not match facility collateral SKU"):
+        cross_reconcile_recovery_witness_facilities(wrong_sku, [facility_package])
 
 
 def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():

@@ -5,7 +5,10 @@ import json
 import sys
 from pathlib import Path
 
-from packages.reviewer.verify_oracle import verify_recovery_witness
+from packages.reviewer.verify_oracle import (
+    cross_reconcile_recovery_witness_facilities,
+    verify_recovery_witness,
+)
 
 
 def main(argv=None):
@@ -19,6 +22,13 @@ def main(argv=None):
     )
     parser.add_argument("--trust-bundle", type=Path)
     parser.add_argument("--trust-bundle-sha256")
+    parser.add_argument(
+        "--facility-package",
+        action="append",
+        default=[],
+        type=Path,
+        help="Optionally bind selected recovery sales to exact facility dispositions and serial/SKU records; package signature trust must be checked separately.",
+    )
     parser.add_argument(
         "--permission-record",
         action="append",
@@ -83,6 +93,16 @@ def main(argv=None):
             sale_artifacts=sale_artifacts,
             require_source_artifacts=not args.allow_missing_source_artifacts,
         )
+        if args.facility_package:
+            facility_packages = [
+                json.loads(path.read_text(encoding="utf-8"))
+                for path in args.facility_package
+            ]
+            result["facility_recovery_links"] = (
+                cross_reconcile_recovery_witness_facilities(
+                    witness, facility_packages
+                )
+            )
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1

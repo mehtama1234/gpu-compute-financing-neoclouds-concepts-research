@@ -4,6 +4,7 @@ from hashlib import sha256
 import re
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import NAMESPACE_URL, uuid5
 
 from apps.api.draws import canonical
 from apps.api.security.attestation import verify_attestation
@@ -56,6 +57,161 @@ def observation_evidence_metadata_matches(data: dict, evidence_input: dict) -> b
         and data.get("share_permission") is True
         and evidence_input.get("share_permission") is True
     )
+
+
+def cross_reconcile_recovery_witness_facilities(
+    witness: dict, facility_packages: list[dict]
+) -> dict:
+    """Join a verified recovery witness to exact facility disposition and serial records.
+
+    Facility package digests and internal links are checked here. Callers must run
+    the facility verifier separately to establish signature/key trust; neither this
+    join nor a digest match establishes source authority or sale truth.
+    """
+    if not isinstance(witness, dict) or witness.get("format") != "computecredit-recovery-witness/1":
+        raise ValueError("Unsupported recovery witness format for facility linkage")
+    reconciliation = witness.get("reconciliation")
+    if not isinstance(reconciliation, dict):
+        raise ValueError("Recovery witness lacks its reconciliation packet")
+    observations = reconciliation.get("observations")
+    dispositions = reconciliation.get("dispositions")
+    selected_ids = witness.get("source_observation_ids")
+    if (
+        not isinstance(observations, list)
+        or not isinstance(dispositions, list)
+        or not isinstance(selected_ids, list)
+        or not selected_ids
+        or any(not isinstance(item, str) or not item for item in selected_ids)
+        or len(set(selected_ids)) != len(selected_ids)
+    ):
+        raise ValueError("Recovery witness facility linkage inputs are invalid")
+
+    facilities_by_deal = {}
+    cases_by_id = {}
+    collateral_by_deal = {}
+    for package in facility_packages:
+        if not isinstance(package, dict) or not isinstance(package.get("record"), dict):
+            raise ValueError("Facility package is malformed")
+        record = package["record"]
+        if record.get("format") != "computecredit-facility/1":
+            raise ValueError("Facility package has an unsupported format")
+        if package.get("sha256") != sha256(canonical(record)).hexdigest():
+            raise ValueError("Facility package digest differs")
+        deal_id = (record.get("facility") or {}).get("id")
+        if not isinstance(deal_id, str) or not deal_id or deal_id in facilities_by_deal:
+            raise ValueError("Facility packages have a missing or duplicate deal ID")
+        facilities_by_deal[deal_id] = record
+        serials = {}
+        for asset in record.get("collateral", []):
+            if not isinstance(asset, dict):
+                raise ValueError("Facility collateral entry is malformed")
+            serial = asset.get("serial")
+            sku = asset.get("sku")
+            if not isinstance(serial, str) or not serial or serial in serials:
+                raise ValueError("Facility collateral serial is missing or duplicated")
+            serials[serial] = sku
+        collateral_by_deal[deal_id] = serials
+        for case in record.get("recovery", []):
+            if not isinstance(case, dict):
+                raise ValueError("Facility recovery case is malformed")
+            case_id = case.get("case_id")
+            if not isinstance(case_id, str) or not case_id or case_id in cases_by_id:
+                raise ValueError("Facility recovery case ID is missing or duplicated")
+            cases_by_id[case_id] = (deal_id, case)
+
+    dispositions_by_id = {}
+    for disposition in dispositions:
+        if not isinstance(disposition, dict):
+            raise ValueError("Recovery witness disposition is malformed")
+        disposition_id = disposition.get("id")
+        if not isinstance(disposition_id, str) or not disposition_id or disposition_id in dispositions_by_id:
+            raise ValueError("Recovery witness disposition ID is missing or duplicated")
+        dispositions_by_id[disposition_id] = disposition
+
+    observations_by_id = {}
+    for observation in observations:
+        if not isinstance(observation, dict):
+            raise ValueError("Recovery witness observation is malformed")
+        observation_id = observation.get("id")
+        if not isinstance(observation_id, str) or not observation_id or observation_id in observations_by_id:
+            raise ValueError("Recovery witness observation ID is missing or duplicated")
+        observations_by_id[observation_id] = observation
+    if not set(selected_ids).issubset(observations_by_id):
+        raise ValueError("Recovery witness facility linkage is missing selected observations")
+
+    links = {}
+    for observation_id in selected_ids:
+        observation = observations_by_id[observation_id]
+        disposition_id = observation.get("disposition_id")
+        disposition = dispositions_by_id.get(disposition_id)
+        data = (disposition or {}).get("data")
+        if not isinstance(data, dict):
+            raise ValueError("Selected recovery observation has no matching disposition")
+        case_id = data.get("case_id")
+        deal_id = data.get("deal_id")
+        facility_link = cases_by_id.get(case_id)
+        if facility_link is None:
+            raise ValueError("Recovery disposition case is absent from supplied facilities")
+        facility_deal_id, case = facility_link
+        if (
+            deal_id != facility_deal_id
+            or deal_id not in facilities_by_deal
+            or case.get("deal_id") != facility_deal_id
+        ):
+            raise ValueError("Recovery disposition deal differs from its facility case")
+        if not is_real_recovery_disposition(disposition):
+            raise ValueError("Recovery witness disposition is not explicitly real and source-bound")
+        expected_disposition_id = str(
+            uuid5(NAMESPACE_URL, "recovery-disposition/" + case_id)
+        )
+        facility_disposition = case.get("disposition")
+        if (
+            disposition_id != expected_disposition_id
+            or not isinstance(facility_disposition, dict)
+            or canonical(data) != canonical(facility_disposition)
+            or disposition.get("reference")
+            != (facility_disposition.get("command") or {}).get("reference")
+        ):
+            raise ValueError("Recovery witness disposition differs from facility disposition")
+        serial_map = collateral_by_deal[deal_id]
+        serial_list = observation.get("serials")
+        if (
+            observation.get("synthetic") is not False
+            or not isinstance(serial_list, list)
+            or not serial_list
+            or len(serial_list) != len(set(serial_list))
+            or any(
+                serial not in serial_map or serial_map[serial] != observation.get("sku")
+                for serial in serial_list
+            )
+        ):
+            raise ValueError("Recovery observation serials do not match facility collateral SKU")
+        key = (deal_id, case_id, disposition_id)
+        links.setdefault(key, set()).add(observation_id)
+
+    result_links = [
+        {
+            "deal_id": deal_id,
+            "case_id": case_id,
+            "disposition_id": disposition_id,
+            "disposition_source_sha256": (
+                dispositions_by_id[disposition_id].get("data", {}).get("source_sha256")
+            ),
+            "observation_ids": sorted(observation_ids),
+            "status": "FACILITY_DISPOSITION_AND_COLLATERAL_LINKED",
+        }
+        for (deal_id, case_id, disposition_id), observation_ids in sorted(links.items())
+    ]
+    return {
+        "facility_packages_supplied": len(facility_packages),
+        "recovery_disposition_count": len(result_links),
+        "observation_count": len(selected_ids),
+        "links": result_links,
+        "scope": (
+            "FACILITY_PACKAGE_DIGEST_AND_CASE_DISPOSITION_SERIAL_SKU_LINKS_ONLY; "
+            "FACILITY_SIGNATURE_TRUST_SOURCE_AUTHORITY_AND_SALE_TRUTH_NOT_ESTABLISHED_BY_THIS_JOIN"
+        ),
+    }
 
 
 def check_permission_artifacts(observations, supplied_permission_artifacts=None):
