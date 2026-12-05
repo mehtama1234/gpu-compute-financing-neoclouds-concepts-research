@@ -842,6 +842,8 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
 
     @app.post("/api/v1/deals")
     async def fail_deal_write(request: Request, s=Depends(db)):
+        if request.headers.get("x-test-body-deny") == "true":
+            raise HTTPException(403, "Simulated resource-level denial")
         s.add(Deal(name="rolled-back resource link test"))
         link_request_resource(
             s,
@@ -876,16 +878,22 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                 "/api/v1/deals",
                 headers={"X-Workspace-Assertion": assertion},
             )
+            body_denied_write = await http_client.post(
+                "/api/v1/deals",
+                headers={
+                    "X-Workspace-Assertion": assertion,
+                    "X-Test-Body-Deny": "true",
+                },
+            )
             unauthenticated = await http_client.get("/api/v1/deals")
-            return allowed, denied, rejected_write, unauthenticated
+            return allowed, denied, rejected_write, body_denied_write, unauthenticated
 
-    allowed, denied, rejected_write, unauthenticated = client.portal.call(
-        make_requests
-    )
+    allowed, denied, rejected_write, body_denied_write, unauthenticated = client.portal.call(make_requests)
 
     assert allowed.status_code == 200
     assert denied.status_code == 403
     assert rejected_write.status_code == 409
+    assert body_denied_write.status_code == 403
     assert unauthenticated.status_code == 401
     assert allowed.headers["x-request-id"]
     assert "x-request-id" in allowed.headers["access-control-expose-headers"].lower()
@@ -902,6 +910,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
                                 allowed.headers["x-request-id"],
                                 denied.headers["x-request-id"],
                                 rejected_write.headers["x-request-id"],
+                                body_denied_write.headers["x-request-id"],
                                 unauthenticated.headers["x-request-id"],
                             ]
                         )
@@ -936,6 +945,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     allow_event = events[allowed.headers["x-request-id"]]
     deny_event = events[denied.headers["x-request-id"]]
     rejected_event = events[rejected_write.headers["x-request-id"]]
+    body_denied_event = events[body_denied_write.headers["x-request-id"]]
     unauthenticated_event = events[unauthenticated.headers["x-request-id"]]
     assert (allow_event.principal, allow_event.workspace_id) == (
         "institution-member-analyst",
@@ -961,6 +971,12 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         rejected_event.decision,
         rejected_event.response_status,
     ) == ("ALLOW", 409)
+    assert (
+        body_denied_event.decision,
+        body_denied_event.response_status,
+    ) == ("DENY", 403)
+    assert attempts[body_denied_write.headers["x-request-id"]].decision == "ALLOW"
+    assert body_denied_write.headers["x-request-id"] not in links
     assert (
         attempts[allowed.headers["x-request-id"]].decision,
         attempts[allowed.headers["x-request-id"]].resource,
