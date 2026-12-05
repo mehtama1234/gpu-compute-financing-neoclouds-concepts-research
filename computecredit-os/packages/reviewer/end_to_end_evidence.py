@@ -822,6 +822,10 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
     sales_by_ref = {
         item.sale_ref: item for item in sale_records if item.sale_ref is not None
     }
+    sale_ref_counts = {}
+    for item in sale_records:
+        if item.sale_ref is not None:
+            sale_ref_counts[item.sale_ref] = sale_ref_counts.get(item.sale_ref, 0) + 1
     sale_refs = sorted(sales_by_ref)
     if not sale_refs:
         return ["at_least_one_arm_length_sale_record"]
@@ -835,6 +839,11 @@ def missing_oracle_coverage(record: GateRecord, *, as_of: date | None = None):
     offline_checks = [item for item in record.evidence if item.category == "offline_verification"]
     decisions = [item for item in record.evidence if item.category == "institution_decision_use"]
     missing = []
+    missing.extend(
+        f"duplicate_arm_length_sale_reference:{sale_ref}"
+        for sale_ref, count in sorted(sale_ref_counts.items())
+        if count > 1
+    )
     print_refs = set()
     for sale_ref in sale_refs:
         if not any(item.sale_ref == sale_ref for item in permissions):

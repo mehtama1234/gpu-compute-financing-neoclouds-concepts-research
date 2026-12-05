@@ -545,6 +545,8 @@ def test_oracle_gate_requires_linked_permission_review_print_and_decision():
     with pytest.raises(ValidationError, match="offline_verification:sale:record-001"):
         EvidenceRegister.model_validate(raw)
 
+
+
     raw = register_with_declared_acceptance()
     oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
     permission = next(
@@ -559,6 +561,23 @@ def test_oracle_gate_requires_linked_permission_review_print_and_decision():
     review = next(item for item in oracle["evidence"] if item["category"] == "independent_review")
     review["reviewer_ref"] = review["prepared_by"]
     with pytest.raises(ValidationError, match="reviewer must be distinct"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_oracle_gate_rejects_duplicate_sale_references():
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    sale = next(item for item in oracle["evidence"] if item["category"] == "arm_length_sale_records")
+    duplicate = dict(sale)
+    duplicate["reference"] = "protected://gate-evidence/duplicate-sale-record"
+    duplicate["sha256"] = "b" * 64
+    duplicate["net_proceeds_cents"] += 1
+    oracle["evidence"].append(duplicate)
+
+    with pytest.raises(
+        ValidationError,
+        match="duplicate_arm_length_sale_reference:sale:record-001",
+    ):
         EvidenceRegister.model_validate(raw)
 
 

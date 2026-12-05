@@ -496,3 +496,5 @@ For each recovery dependency, the gate now requires the timed handoff and the ev
 ### Preserve oracle decision chronology — December 5, 2026
 
 Oracle evidence must now date the arm's-length sale no later than its source capture, and the institution decision must occur on or after the sale and after the matching print's offline-verification record. This closes a chronology gap where a future sale or future verification could be used to support a past decision. The validator checks declared dates only; it does not establish when a sale occurred or what material the institution actually reviewed.
+
+The oracle gate also rejects multiple arm's-length sale records that reuse one `sale_ref`. A declared sale reference must identify one transaction record so permission, independent review, print verification, and institutional use cannot be attached to an ambiguous or conflicting pair of records. This uniqueness check validates register structure only.
