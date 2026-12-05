@@ -102,6 +102,26 @@ def test_missing_metric_is_not_counted_as_zero():
     ] == {"observed_count": 3, "median": -1}
 
 
+def test_complete_review_requires_all_measures_and_an_independent_replay():
+    data = packet()
+    data["reviews"][0]["pilot"].pop("analyst_seconds")
+    with pytest.raises(ValidationError, match="complete reviews require baseline and pilot values"):
+        PilotMeasurement.model_validate(data)
+
+    data = packet()
+    data["reviews"][0]["reproduction"] = {"attempted": False}
+    data["reviews"][0]["independent_replay"] = None
+    with pytest.raises(ValidationError, match="complete reviews require an attempted independent replay"):
+        PilotMeasurement.model_validate(data)
+
+    data = packet()
+    data["reviews"][0]["completeness"] = "incomplete"
+    data["reviews"][0]["pilot"].pop("analyst_seconds")
+    data["reviews"][0]["reproduction"] = {"attempted": False}
+    data["reviews"][0]["independent_replay"] = None
+    PilotMeasurement.model_validate(data)
+
+
 def test_authorized_study_requires_protected_authorization_reference():
     data = packet()
     data["classification"] = "AUTHORIZED_INSTITUTIONAL_RECORDS"

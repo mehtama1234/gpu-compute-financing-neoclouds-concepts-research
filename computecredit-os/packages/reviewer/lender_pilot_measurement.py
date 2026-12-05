@@ -129,6 +129,19 @@ class ReviewRecord(BaseModel):
             raise ValueError(
                 "attempted reviews require a replay artifact; unattempted reviews cannot cite one"
             )
+        if self.completeness == "complete":
+            missing = [
+                name
+                for name in METRICS
+                if getattr(self.baseline, name) is None or getattr(self.pilot, name) is None
+            ]
+            if missing:
+                raise ValueError(
+                    "complete reviews require baseline and pilot values for every metric: "
+                    + ", ".join(missing)
+                )
+            if not self.reproduction.attempted:
+                raise ValueError("complete reviews require an attempted independent replay")
         return self
 
 
