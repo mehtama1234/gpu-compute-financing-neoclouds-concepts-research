@@ -14,6 +14,7 @@ from packages.reviewer.blind_draw_review import (
     prepare as prepare_draw_review,
     sign_response,
 )
+from packages.reviewer import lifecycle_dossier
 from packages.reviewer.lifecycle_dossier import (
     _decision_replay_analysis,
     create_dossier,
@@ -37,6 +38,47 @@ def _tamper_entry(source: Path, destination: Path, entry_name: str, addition: by
             if entry.filename == entry_name:
                 data += addition
             changed.writestr(entry, data)
+
+
+def test_lifecycle_facility_component_receives_only_referenced_recovery_bytes(
+    monkeypatch, tmp_path
+):
+    receipt = tmp_path / "recovery-receipt.bin"
+    receipt.write_bytes(b"synthetic recovery receipt bytes")
+    digest = hashlib.sha256(receipt.read_bytes()).hexdigest()
+    package = {
+        "record": {
+            "format": "computecredit-facility/1",
+            "recovery": [
+                {
+                    "history": [
+                        {
+                            "action": "recovery proceeds receipt reviewed",
+                            "receipt_review": {
+                                "status": "REVIEWER_ATTESTATION_RECORDED",
+                                "evidence_sha256": digest,
+                            },
+                        }
+                    ]
+                }
+            ],
+        }
+    }
+    captured = {}
+
+    def fake_verify_facility(value, **kwargs):
+        captured.update(kwargs)
+        return {"record_integrity_status": "DIGEST_AND_REPLAY_VERIFIED"}
+
+    monkeypatch.setattr(lifecycle_dossier, "verify_facility", fake_verify_facility)
+    lifecycle_dossier._component_report(
+        "facility",
+        package,
+        trusted_pubkeys=None,
+        servicing_sources={},
+        facility_recovery_receipt_artifacts={digest: receipt},
+    )
+    assert captured["recovery_receipt_artifacts"] == {digest: receipt}
 
 
 def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
@@ -77,6 +119,11 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
             "matched_unverified": 0,
             "not_supplied": 0,
         },
+        "recovery_receipt_artifact_checks": {
+            "total": 0,
+            "matched_unverified": 0,
+            "not_supplied": 0,
+        },
         "abs_receipts_reconciled": 0,
         "abs_collected_cash_cents": 0,
         "abs_receipt_status_counts": {},
@@ -100,6 +147,15 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
         "COMPONENTS_AND_SERVICING_SOURCE_SNAPSHOTS_REPLAYED; "
         "NOT_INSTITUTIONAL_EVIDENCE"
     )
+    unused_recovery_receipt = tmp_path / "unreferenced-recovery-receipt.bin"
+    unused_recovery_receipt.write_bytes(b"synthetic receipt bytes")
+    with pytest.raises(ValueError, match="not referenced by an included facility"):
+        verify_dossier(
+            FIXTURE,
+            facility_recovery_receipt_artifacts={
+                hashlib.sha256(unused_recovery_receipt.read_bytes()).hexdigest(): unused_recovery_receipt
+            },
+        )
     source_checks = [
         check
         for item in report["verification"]

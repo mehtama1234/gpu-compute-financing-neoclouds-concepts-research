@@ -237,6 +237,22 @@ def referenced_servicing_receipt_artifact_digests(statements, repayment_events=N
     return digests
 
 
+def referenced_recovery_receipt_artifact_digests(recovery):
+    digests = set()
+    for case in recovery:
+        for event in case.get("history", []):
+            review = event.get("receipt_review") or {}
+            digest = review.get("evidence_sha256") if isinstance(review, dict) else None
+            if (
+                event.get("action") == "recovery proceeds receipt reviewed"
+                and isinstance(digest, str)
+                and SOURCE_SHA256.fullmatch(digest)
+                and review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+            ):
+                digests.add(digest)
+    return digests
+
+
 def check_recovery_receipt_artifacts(recovery, supplied_receipts=None):
     supplied = supplied_receipts or {}
     referenced = []
