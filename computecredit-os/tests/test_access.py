@@ -1461,6 +1461,20 @@ def test_workspace_assertion_rejects_invalid_claims(monkeypatch, overrides):
     assert exc.value.status_code == 401
 
 
+def test_workspace_assertion_rejects_not_before_after_expiration(monkeypatch):
+    private_key = _configure_identity(monkeypatch)
+    now = int(time.time())
+    assertion = _workspace_assertion(
+        private_key,
+        _claims(nbf=now + 20, exp=now + 10),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        verified_workspace_identity(assertion)
+
+    assert exc.value.status_code == 401
+
+
 def test_workspace_assertion_rejects_tampering_and_unknown_key(monkeypatch):
     private_key = _configure_identity(monkeypatch)
     assertion = _workspace_assertion(private_key, _claims())

@@ -191,6 +191,7 @@ def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
                     or not_before > now + 30
                 )
             )
+            or (not_before is not None and not_before > expires_at)
             or expires_at <= now
             or expires_at <= issued_at
             or expires_at - issued_at > 300
@@ -309,6 +310,7 @@ def verified_workspace_identity_context(
                     or not_before > now + 30
                 )
             )
+            or (not_before is not None and not_before > expires_at)
             or expires_at <= now
             or expires_at <= issued_at
             or expires_at - issued_at > 300

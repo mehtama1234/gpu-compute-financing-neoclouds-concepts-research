@@ -128,6 +128,19 @@ def test_production_custodian_rejects_invalid_assertions(monkeypatch, client, cl
     assert exc.value.status_code == status
 
 
+def test_production_custodian_rejects_not_before_after_expiration(monkeypatch, client):
+    private_key, claims = _configure(monkeypatch)
+    now = int(time.time())
+    claims["nbf"] = now + 20
+    claims["exp"] = now + 10
+    assertion = _assertion(private_key, claims)
+
+    with pytest.raises(HTTPException) as exc:
+        client.portal.call(_call_custodian, assertion)
+
+    assert exc.value.status_code == 401
+
+
 def test_production_custodian_rejects_static_credentials(monkeypatch):
     monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
     monkeypatch.setenv("CUSTODIANS", '{"reviewer":"long-lived-token"}')
