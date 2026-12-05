@@ -1,6 +1,6 @@
 # ComputeCredit OS repository review and persistent plan
 
-**Reviewed:** December 4, 2026  
+**Reviewed:** December 5, 2026
 **Repository:** `gpu-compute-financing-neoclouds-concepts-research`  
 **Working branch:** `feat/institutional-workflow-verification`  
 **Evidence boundary:** Repository code, tests, fixtures, architecture documents, and recorded CI only. No partner data or institutional outcome was available for this review.
@@ -26,6 +26,14 @@ The codebase is a broad, unusually connected prototype rather than a narrow demo
 | Workflow and evidence | `platform-north-star/END-TO-END-COMPUTECREDIT-CHARTER.md`, synthetic dossier and independent-review packet | Stage 0 has a reproducible fictional lifecycle dossier and source-only draw challenge. The repo records that separate review and blinded replay are still open. |
 
 The dominant product gap is therefore **external proof and workflow fit**, not another broad module. The dominant technical gap is making the record operationally safe and useful at the seams where lender source evidence, servicing cash, access decisions, and disposition authority enter. Resist expanding into syndication, generalized telemetry, or price-index breadth until a pilot owner confirms those flows matter.
+
+## Current status update — December 5, 2026
+
+The latest reviewed branch head is `294cb19` (`Verify north star docs in CI`); hosted CI run [47566521410](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47566521410) passed the database, lifecycle, policy-inventory, web-build, and browser-smoke checks. The workflow now runs a local Markdown path/heading-fragment check and triggers for `platform-north-star/**` changes, so control-review material receives CI coverage as well as application code.
+
+The production review packet now contains separate [identity lifecycle and revocation](IDENTITY-LIFECYCLE-REVIEW.md) and [tenant/resource isolation](TENANT-RESOURCE-ISOLATION-DRILL.md) procedures. They reflect the actual prototype boundary: offline assertions last at most five minutes without a live revocation lookup, and each institutional workspace uses a dedicated database rather than row-level tenant filters. These procedures prepare deployment review; neither establishes tested identity-provider behavior, cross-workspace deployment isolation, or institutional acceptance.
+
+The machine-checkable end-to-end register still reports **seven open gates and zero evidence records**. Internal replay tests and CI remain engineering evidence. No authorized historical lender packets, live-shadow records, accepted control review, named partner tabletop, institution-used oracle print, or repeat paid workflow has been added. Continue closing repository-side gaps while keeping all institution-facing gates open until their evidence and independent acceptance are recorded.
 
 ## Immediate code-review finding
 
