@@ -41,14 +41,18 @@ def _b64url(value):
     return base64.urlsafe_b64encode(value).decode().rstrip("=")
 
 
-def _workspace_assertion(private_key, claims, key_id="gateway-2026"):
+def _workspace_assertion_json(private_key, payload_json, key_id="gateway-2026"):
     header = {"alg": "EdDSA", "typ": "JWT", "kid": key_id}
-    signing_input = ".".join(
-        _b64url(json.dumps(value, separators=(",", ":")).encode())
-        for value in (header, claims)
-    )
+    header_segment = _b64url(json.dumps(header, separators=(",", ":")).encode())
+    payload_segment = _b64url(payload_json.encode())
+    signing_input = f"{header_segment}.{payload_segment}"
     signature = private_key.sign(signing_input.encode("ascii"))
     return signing_input + "." + _b64url(signature)
+
+
+def _workspace_assertion(private_key, claims, key_id="gateway-2026"):
+    payload_json = json.dumps(claims, separators=(",", ":"))
+    return _workspace_assertion_json(private_key, payload_json, key_id=key_id)
 
 
 def _claims(role="officer", **overrides):
@@ -1468,6 +1472,18 @@ def test_workspace_assertion_rejects_not_before_after_expiration(monkeypatch):
         private_key,
         _claims(nbf=now + 20, exp=now + 10),
     )
+
+    with pytest.raises(HTTPException) as exc:
+        verified_workspace_identity(assertion)
+
+    assert exc.value.status_code == 401
+
+
+def test_workspace_assertion_rejects_duplicate_claim_keys(monkeypatch):
+    private_key = _configure_identity(monkeypatch)
+    payload = json.dumps(_claims(), separators=(",", ":"))
+    payload = payload.replace('"role":"officer"', '"role":"officer","role":"admin"')
+    assertion = _workspace_assertion_json(private_key, payload)
 
     with pytest.raises(HTTPException) as exc:
         verified_workspace_identity(assertion)

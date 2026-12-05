@@ -142,13 +142,31 @@ def _decode_segment(segment: str) -> bytes:
     )
 
 
+def _reject_duplicate_json_keys(pairs):
+    claims = {}
+    for key, value in pairs:
+        if key in claims:
+            raise ValueError("Duplicate JSON object key")
+        claims[key] = value
+    return claims
+
+
+def _decode_json_object(segment: str):
+    value = json.loads(
+        _decode_segment(segment), object_pairs_hook=_reject_duplicate_json_keys
+    )
+    if not isinstance(value, dict):
+        raise ValueError("JWT segment must be a JSON object")
+    return value
+
+
 def _verified_custodian_claims(assertion: str) -> tuple[str, str, int]:
     try:
         if len(assertion) > 8192:
             raise ValueError("Assertion is too large")
         header_segment, claims_segment, signature_segment = assertion.split(".")
-        header = json.loads(_decode_segment(header_segment))
-        claims = json.loads(_decode_segment(claims_segment))
+        header = _decode_json_object(header_segment)
+        claims = _decode_json_object(claims_segment)
         issuer, workspace_id, keys = _production_assertion_keys()
         if not isinstance(header, dict) or header.get("alg") != "EdDSA" or header.get("typ") != "JWT":
             raise ValueError("Unsupported assertion header")
@@ -256,8 +274,8 @@ def verified_workspace_identity_context(
         if len(assertion) > 8192:
             raise ValueError("Assertion is too large")
         header_segment, claims_segment, signature_segment = assertion.split(".")
-        header = json.loads(_decode_segment(header_segment))
-        claims = json.loads(_decode_segment(claims_segment))
+        header = _decode_json_object(header_segment)
+        claims = _decode_json_object(claims_segment)
         issuer, workspace_id, keys = _production_assertion_keys()
         if (
             not isinstance(header, dict)

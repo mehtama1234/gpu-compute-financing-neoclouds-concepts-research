@@ -21,12 +21,17 @@ def _segment(value):
     ).rstrip(b"=").decode()
 
 
-def _assertion(private_key, claims, key_id="gateway-2026"):
+def _assertion_json(private_key, payload_json, key_id="gateway-2026"):
     header = _segment({"alg": "EdDSA", "typ": "JWT", "kid": key_id})
-    payload = _segment(claims)
+    payload = base64.urlsafe_b64encode(payload_json.encode()).rstrip(b"=").decode()
     signing_input = f"{header}.{payload}".encode("ascii")
     signature = base64.urlsafe_b64encode(private_key.sign(signing_input)).rstrip(b"=").decode()
     return f"{header}.{payload}.{signature}"
+
+
+def _assertion(private_key, claims, key_id="gateway-2026"):
+    payload_json = json.dumps(claims, separators=(",", ":"))
+    return _assertion_json(private_key, payload_json, key_id=key_id)
 
 
 def _tamper_signature(token):
@@ -134,6 +139,18 @@ def test_production_custodian_rejects_not_before_after_expiration(monkeypatch, c
     claims["nbf"] = now + 20
     claims["exp"] = now + 10
     assertion = _assertion(private_key, claims)
+
+    with pytest.raises(HTTPException) as exc:
+        client.portal.call(_call_custodian, assertion)
+
+    assert exc.value.status_code == 401
+
+
+def test_production_custodian_rejects_duplicate_claim_keys(monkeypatch, client):
+    private_key, claims = _configure(monkeypatch)
+    payload = json.dumps(claims, separators=(",", ":"))
+    payload = payload.replace('"sub":"person-123"', '"sub":"person-123","sub":"attacker"')
+    assertion = _assertion_json(private_key, payload)
 
     with pytest.raises(HTTPException) as exc:
         client.portal.call(_call_custodian, assertion)
