@@ -125,6 +125,17 @@ class ServicingEvent(Record):
     )
 
 
+class ServicingReceiptReview(Record):
+    __tablename__ = "servicing_receipt_reviews"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)
+    posting_reference = Column(String(160), nullable=False)
+    receipt_reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "posting_reference", name="uq_servicing_receipt_posting"),
+        UniqueConstraint("deal_id", "receipt_reference", name="uq_servicing_receipt_reference"),
+    )
+
+
 class FacilityOpening(Record):
     __tablename__ = "facility_openings"
     id = Column(ForeignKey("deals.id"), primary_key=True)

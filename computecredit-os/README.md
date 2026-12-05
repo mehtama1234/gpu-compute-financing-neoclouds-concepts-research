@@ -206,6 +206,8 @@ A newly seeded Aster facility is revolving. Repayment restores availability on r
 
 GET the draw's **/servicing** endpoint for the current version, facility balances, racks and receipt history. POST to the same endpoint with the version, rack, action (book, release or repay), amount_cents and reference. Posting references are unique per facility. An identical retry by the same officer returns the original receipt. Refresh after a stale version conflict. A rack can qualify for a new reservation once its prior reservation and booked principal both reach zero.
 
+A repayment posting remains `POSTED_UNVERIFIED` until a separate settlement custodian reviews its receipt using `POST /api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt`. The review must bind the full integer-cent amount, receipt reference, source identity/authority, evidence digest, and settlement time; it is stored in an append-only record and cannot be authored by the posting officer. ABS collection ignores unreviewed repayments. The status `REVIEWER_ATTESTATION_RECORDED` means a distinct application identity made this assertion; it does not automatically prove a bank source, settlement, signer authority, or institutional acceptance. Keep actual receipt material in the institution's approved evidence system and pass only authorized metadata to the application.
+
 The ledger services reservations recorded here. External opening balances, amendments, accrued interest and cash transfers stay in the lender's servicing system. Reconcile each posted line with that system.
 
 ### Reconcile and independently review a facility

@@ -282,6 +282,44 @@ def test_servicing_events_are_immutable(client):
             client.portal.call(attempt, statement)
 
 
+def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from hashlib import sha256
+    import json
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"reviewer": "review-token"}))
+    base, _, url, _ = reserved_draw(client)
+    client.post(url, json=post_command(client, url, "book", 1000, "book-review")).raise_for_status()
+    client.post(url, json=post_command(client, url, "repay", 500, "repay-review")).raise_for_status()
+    response = client.post(
+        f"{base}/servicing/repay-review/verify-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json={
+            "receipt_reference": "receipt-review",
+            "source_identity": "synthetic source",
+            "source_authority": "synthetic test",
+            "evidence_sha256": sha256(b"synthetic receipt").hexdigest(),
+            "settled_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            "amount_cents": 500,
+        },
+    )
+    assert response.status_code == 201, response.text
+
+    async def attempt(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE servicing_receipt_reviews SET receipt_reference=receipt_reference",
+        "DELETE FROM servicing_receipt_reviews",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt, statement)
+
+
 def test_legacy_opening_and_two_racks(client):
     from apps.api.db import FacilityOpening, Session
 

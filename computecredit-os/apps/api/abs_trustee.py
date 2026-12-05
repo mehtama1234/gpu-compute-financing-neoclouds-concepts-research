@@ -14,6 +14,7 @@ from .db import (
     AbsRemittance,
     CollateralRemark,
     DrawGateSnapshot,
+    ServicingReceiptReview,
     db,
     utc,
 )
@@ -26,7 +27,13 @@ from .security.audit import link_request_resource
 router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
 CASH_SOURCE_RECEIPT_STATUSES = {
-    "servicing_repay": frozenset({"INDEPENDENTLY_VERIFIED", "PAID_VERIFIED"}),
+    "servicing_repay": frozenset(
+        {
+            "INDEPENDENTLY_VERIFIED",
+            "PAID_VERIFIED",
+            "REVIEWER_ATTESTATION_RECORDED",
+        }
+    ),
     "recovery_proceeds": frozenset({"REVIEWER_ATTESTATION_RECORDED"}),
     "rvi_payout": frozenset({"PAID_VERIFIED"}),
 }
@@ -408,7 +415,38 @@ async def collect_and_post_remittance(
             .order_by(ServicingEvent.id)
         )
         for ev in events:
-            receipt = _verified_receipt_fields(ev.data, "receipt_status", "officer")
+            receipt_review = await s.scalar(
+                select(ServicingReceiptReview).where(
+                    ServicingReceiptReview.deal_id == deal_id,
+                    ServicingReceiptReview.posting_reference == ev.reference,
+                )
+            )
+            if receipt_review is not None and receipt_review.data.get("amount_cents") != ev.data.get("amount_cents"):
+                raise HTTPException(422, "Reviewed receipt amount differs from the servicing posting")
+            receipt_record = (
+                {
+                    **receipt_review.data,
+                    "receipt_source_identity": receipt_review.data.get("source_identity"),
+                    "receipt_source_authority": receipt_review.data.get("source_authority"),
+                    "receipt_source_sha256": receipt_review.data.get("evidence_sha256"),
+                    "receipt_settled_at": receipt_review.data.get("settled_at"),
+                    "receipt_verified_by": receipt_review.data.get("verified_by"),
+                    "receipt_verified_at": receipt_review.data.get("verified_at"),
+                }
+                if receipt_review
+                else ev.data
+            )
+            receipt_status_field = "status" if receipt_review else "receipt_status"
+            expected_receipt_status = (
+                "REVIEWER_ATTESTATION_RECORDED" if receipt_review else "INDEPENDENTLY_VERIFIED"
+            )
+            receipt_actor_field = "recorded_by" if receipt_review else "officer"
+            receipt = _verified_receipt_fields(
+                receipt_record,
+                receipt_status_field,
+                receipt_actor_field,
+                expected_status=expected_receipt_status,
+            )
             if (
                 ev.data.get("action") == "repay"
                 and receipt

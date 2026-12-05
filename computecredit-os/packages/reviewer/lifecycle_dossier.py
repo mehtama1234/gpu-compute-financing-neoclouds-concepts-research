@@ -980,6 +980,12 @@ def verify_dossier(
                                 "repayment_postings", []
                             )
                         ],
+                        "receipt_review_statuses": [
+                            entry.get("receipt_review_status")
+                            for entry in item["verification"].get(
+                                "repayment_postings", []
+                            )
+                        ],
                     }
                     for item in facility_components
                 ],
@@ -990,6 +996,14 @@ def verify_dossier(
                 "facility_repayment_statuses": sorted(
                     {
                         report.get("repayment_cash_evidence_status", "UNKNOWN")
+                        for report in facility_reports
+                    }
+                ),
+                "facility_receipt_review_statuses": sorted(
+                    {
+                        report.get(
+                            "repayment_receipt_review_status", "UNKNOWN"
+                        )
                         for report in facility_reports
                     }
                 ),

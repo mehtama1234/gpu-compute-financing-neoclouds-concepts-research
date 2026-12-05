@@ -26,6 +26,7 @@ from .db import (
     OpeningRelease,
     RecoveryDisposition,
     FacilityOpening,
+    ServicingReceiptReview,
     Event,
     db,
     utc,
@@ -83,6 +84,27 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
     balances = None
     if opening:
         _, postings, balances, _ = await ledger(s, deal_id, opening.data)
+        receipt_reviews = list(
+            await s.scalars(
+                select(ServicingReceiptReview).where(
+                    ServicingReceiptReview.deal_id == deal_id
+                )
+            )
+        )
+        reviews_by_reference = {
+            review.posting_reference: review.data for review in receipt_reviews
+        }
+        postings = [
+            {
+                **posting,
+                **(
+                    {"receipt_review": reviews_by_reference[posting["reference"]]}
+                    if posting.get("reference") in reviews_by_reference
+                    else {}
+                ),
+            }
+            for posting in postings
+        ]
     cases = []
     dispositions = {
         d.case_id: d.data for d in await records(RecoveryDisposition)

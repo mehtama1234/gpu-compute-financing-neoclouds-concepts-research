@@ -1093,6 +1093,26 @@ def verify(
     repayment_postings = [
         event for event in r["servicing"] if event.get("action") == "repay"
     ]
+    for event in repayment_postings:
+        receipt_review = event.get("receipt_review")
+        if receipt_review is None:
+            continue
+        source_event = {key: value for key, value in event.items() if key != "receipt_review"}
+        require(
+            receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+            and receipt_review.get("posting_reference") == event.get("reference")
+            and receipt_review.get("posting_sha256")
+            == hashlib.sha256(canonical(source_event)).hexdigest()
+            and receipt_review.get("amount_cents") == event.get("amount_cents")
+            and receipt_review.get("recorded_by") == event.get("officer")
+            and receipt_review.get("verified_by")
+            and receipt_review.get("verified_by") != event.get("officer")
+            and receipt_review.get("receipt_reference")
+            and receipt_review.get("source_identity")
+            and receipt_review.get("source_authority")
+            and SOURCE_SHA256.fullmatch(receipt_review.get("evidence_sha256", "")),
+            "Servicing receipt review does not match its immutable repayment posting",
+        )
     reported_unverified_receipt_claims = [
         record
         for statement in r["statements"]
@@ -1107,6 +1127,11 @@ def verify(
         and record.get("action") == "repay"
     ]
     repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
+    receipt_review_statuses = [
+        (event.get("receipt_review") or {}).get("status")
+        for event in repayment_postings
+        if event.get("receipt_review") is not None
+    ]
     if not repayment_statuses:
         cash_evidence_status = "NO_REPAYMENT_POSTINGS"
     elif all(status == "POSTED_UNVERIFIED" for status in repayment_statuses):
@@ -1210,6 +1235,13 @@ def verify(
             }
         ),
         repayment_cash_evidence_status=cash_evidence_status,
+        repayment_receipt_review_status=(
+            "NO_SEPARATE_RECEIPT_REVIEWS"
+            if not receipt_review_statuses
+            else "ALL_REPAYMENTS_REVIEWER_ATTESTED"
+            if len(receipt_review_statuses) == len(repayment_postings)
+            else "PARTIAL_REPAYMENT_REVIEW_COVERAGE"
+        ),
         repayment_posting_count=len(repayment_postings),
         repayment_posted_cents=sum(
             event.get("amount_cents", 0) for event in repayment_postings
@@ -1219,6 +1251,9 @@ def verify(
                 "reference": event.get("reference"),
                 "amount_cents": event.get("amount_cents"),
                 "receipt_status": event.get("receipt_status"),
+                "receipt_review_status": (
+                    event.get("receipt_review") or {}
+                ).get("status"),
                 "sequence": event.get("sequence"),
             }
             for event in repayment_postings

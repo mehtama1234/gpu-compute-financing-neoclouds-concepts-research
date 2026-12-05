@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 from datetime import date, timedelta
+from datetime import datetime, timezone
+import hashlib
 import json
 import pytest
 
@@ -13,7 +15,10 @@ from test_facility import post_command, reserved_draw
 def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     client, monkeypatch
 ):
-    monkeypatch.setenv("CUSTODIANS", json.dumps({"collector": "test-sensor"}))
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({"collector": "test-sensor", "local officer": "poster-token"}),
+    )
     # 1. Two live facilities with active reserved draws
     base_1, _, url_1, _ = reserved_draw(client)
     base_2, _, url_2, _ = reserved_draw(client)
@@ -47,7 +52,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     ).json()
     remit_base = f"/api/v1/portfolio/abs-pools/{pool['id']}/remittances"
 
-    # 3. Period 1: Exclude reported repayments until independent receipts are verified.
+    # 3. Period 1 excludes unreviewed internal postings.
     p1 = client.post(
         remit_base + "/collect",
         json=dict(
@@ -66,6 +71,35 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert r1["rapid_amortization"] is False
     assert r1["waterfall"]["super_senior_principal_paid_cents"] == 0
     assert r1["waterfall"]["equity_distribution_paid_cents"] == 0
+
+    # A separate settlement custodian records a receipt review against each exact posting.
+    review_headers = {"Authorization": "Bearer test-sensor"}
+    for base, posting_reference, amount_cents in [
+        (base_1, "repay-abs-1", 1500),
+        (base_2, "repay-abs-2", 2500),
+    ]:
+        receipt_bytes = f"synthetic receipt for {posting_reference}".encode()
+        review_body = dict(
+            receipt_reference=f"receipt-{posting_reference}",
+            source_identity="SYNTHETIC-DEMO-BANK",
+            source_authority="SYNTHETIC-TEST-FIXTURE",
+            evidence_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=amount_cents,
+        )
+        review_url = f"{base}/servicing/{posting_reference}/verify-receipt"
+        self_review = client.post(
+            review_url,
+            headers={"Authorization": "Bearer poster-token"},
+            json=review_body,
+        )
+        assert self_review.status_code == 403
+        response = client.post(review_url, headers=review_headers, json=review_body)
+        assert response.status_code == 201, response.text
+        assert response.json()["status"] == "REVIEWER_ATTESTATION_RECORDED"
+        retry = client.post(review_url, headers=review_headers, json=review_body)
+        assert retry.status_code == 201
+        assert retry.json() == response.json()
 
     # 4. Period 2: Record an oracle-pinned re-mark with an LTV breach and a modeled 1500-cent RVI claim.
     day = str(date.today() - timedelta(days=25))
@@ -102,11 +136,14 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert p2.status_code == 201, p2.text
     r2 = p2.json()
-    assert r2["collected_cash_cents"] == 0
-    assert r2["cash_sources"] == []
+    assert r2["collected_cash_cents"] == 4000
+    assert {source["posting_reference"] for source in r2["cash_sources"]} == {
+        "repay-abs-1",
+        "repay-abs-2",
+    }
     assert r2["rapid_amortization"] is True
     assert r2["waterfall"]["equity_distribution_paid_cents"] == 0
-    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 0
+    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 4000
 
     # 5. Export sealed computecredit-abs-trustee/1 Investor Package & verify offline!
     pkg = client.get(remit_base + "/investor-package").json()
@@ -133,12 +170,16 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["verified"] is True
     assert summary["signer_trust_established"] is True
     assert summary["periods_verified"] == 2
-    assert summary["receipts_reconciled"] == 0
-    assert summary["collected_cash_cents"] == 0
-    assert summary["receipt_status_cents"] == {}
+    assert summary["receipts_reconciled"] == 2
+    assert summary["collected_cash_cents"] == 4000
+    assert summary["receipt_status_cents"] == {
+        "REVIEWER_ATTESTATION_RECORDED": 4000
+    }
     assert summary["cash_source_manifests_bound"] == 2
     assert summary["cross_component_cash_links"]["facility_packages_supplied"] == 2
-    assert summary["cross_component_cash_links"]["cash_source_count"] == 0
+    assert summary["cross_component_cash_links"]["status_counts"] == {
+        "REFERENCE_AND_AMOUNT_MATCHED": 2
+    }
 
     # Tampering with a single cent in the sealed remittance must fail offline replay.
     tampered = deepcopy(pkg)
