@@ -1057,6 +1057,13 @@ def verify_dossier(
                 "recovery_receipt_review_statuses": sorted(
                     {review.get("status", "UNKNOWN") for review in recovery_reviews}
                 ),
+                "rvi_receipt_review_statuses": sorted(
+                    {
+                        status
+                        for report in facility_reports
+                        for status in report.get("rvi_receipt_review_statuses", [])
+                    }
+                ),
                 "interpretation": (
                     "REPLAYED_COMPONENT_TOTALS_ONLY; FACILITY_POSTINGS_ARE_INTERNAL_LEDGER_EVENTS; "
                     "RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "

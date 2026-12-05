@@ -1030,6 +1030,22 @@ def verify(
             and all(rm[k] == replayed[k] for k in replayed),
             "Collateral re-mark differs",
         )
+        receipt_review = rm.get("receipt_review")
+        if receipt_review is not None:
+            require(
+                receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+                and receipt_review.get("remark_reference") == rm.get("reference")
+                and receipt_review.get("remark_sha256") == rm.get("remark_sha256")
+                and receipt_review.get("amount_cents") == rvi.get("rvi_payout_cents")
+                and receipt_review.get("recorded_by") == rm.get("recorded_by")
+                and receipt_review.get("verified_by")
+                and receipt_review.get("verified_by") != rm.get("recorded_by")
+                and receipt_review.get("receipt_reference")
+                and receipt_review.get("source_identity")
+                and receipt_review.get("source_authority")
+                and SOURCE_SHA256.fullmatch(receipt_review.get("evidence_sha256", "")),
+                "RVI receipt review does not match its immutable collateral re-mark",
+            )
     for gate in r.get("draw_gates", []):
         replayed = evaluate_draw_gate(gate.get("critical_path"), gate["monitoring"])
         core = dict(
@@ -1269,6 +1285,11 @@ def verify(
             "INTERNAL_LEDGER_REPLAY; DOES NOT AUTHENTICATE CASH SETTLEMENT"
         ),
         collateral_remarks=len(r.get("collateral_remarks", [])),
+        rvi_receipt_review_statuses=[
+            (remark.get("receipt_review") or {}).get("status")
+            for remark in r.get("collateral_remarks", [])
+            if remark.get("rvi_claim")
+        ],
         recovery_proceeds_receipt_reviews=recovery_receipt_reviews,
         draw_gates=len(r.get("draw_gates", [])),
         attestation=attestation_info,

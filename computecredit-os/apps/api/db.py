@@ -332,6 +332,17 @@ class CollateralRemark(Linked):
     __table_args__ = (UniqueConstraint("deal_id", "reference"),)
 
 
+class RviReceiptReview(Record):
+    __tablename__ = "rvi_receipt_reviews"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)
+    remark_reference = Column(String(160), nullable=False)
+    receipt_reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "remark_reference", name="uq_rvi_receipt_remark"),
+        UniqueConstraint("deal_id", "receipt_reference", name="uq_rvi_receipt_reference"),
+    )
+
+
 class DrawGateSnapshot(Linked):
     __tablename__ = "draw_gate_snapshots"
     reference = Column(String(160), nullable=False)

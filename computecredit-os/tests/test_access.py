@@ -2293,6 +2293,7 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
         ("POST", "/api/v1/deals/d-1/draws/r-1/authorization", ("deal", "d-1", "authorize_draw")),
         ("POST", "/api/v1/deals/d-1/draws/r-1/servicing", ("deal", "d-1", "post_servicing")),
         ("POST", "/api/v1/deals/d-1/servicing/repay-1/verify-receipt", ("deal", "d-1", "verify_servicing_receipt")),
+        ("POST", "/api/v1/deals/d-1/collateral-remarks/rm-1/verify-rvi-receipt", ("deal", "d-1", "verify_rvi_receipt")),
         ("POST", "/api/v1/deals/d-1/facility-opening", ("deal", "d-1", "record_facility_opening")),
         ("GET", "/api/v1/deals/d-1/statements", ("deal", "d-1", "read_statements")),
         ("POST", "/api/v1/deals/d-1/statements", ("deal", "d-1", "import_statement")),

@@ -14,6 +14,7 @@ from .db import (
     AbsRemittance,
     CollateralRemark,
     DrawGateSnapshot,
+    RviReceiptReview,
     ServicingReceiptReview,
     db,
     utc,
@@ -35,7 +36,9 @@ CASH_SOURCE_RECEIPT_STATUSES = {
         }
     ),
     "recovery_proceeds": frozenset({"REVIEWER_ATTESTATION_RECORDED"}),
-    "rvi_payout": frozenset({"PAID_VERIFIED"}),
+    "rvi_payout": frozenset(
+        {"PAID_VERIFIED", "REVIEWER_ATTESTATION_RECORDED"}
+    ),
 }
 
 
@@ -539,16 +542,47 @@ async def collect_and_post_remittance(
         )
         for rm in remarks:
             rvi = rm.data.get("rvi_claim")
-            receipt = (
-                _verified_receipt_fields(
+            receipt_review = await s.scalar(
+                select(RviReceiptReview).where(
+                    RviReceiptReview.deal_id == deal_id,
+                    RviReceiptReview.remark_reference == rm.reference,
+                )
+            )
+            receipt = None
+            if receipt_review and rvi:
+                review = receipt_review.data
+                if (
+                    review.get("status") != "REVIEWER_ATTESTATION_RECORDED"
+                    or review.get("amount_cents") != rvi.get("rvi_payout_cents")
+                    or review.get("remark_sha256") != rm.data.get("remark_sha256")
+                    or review.get("remark_reference") != rm.reference
+                    or review.get("recorded_by") != rm.data.get("recorded_by")
+                ):
+                    raise HTTPException(422, "RVI receipt review does not match its collateral remark")
+                reviewed_record = {
+                    **review,
+                    "payment_status": review.get("status"),
+                    "receipt_source_identity": review.get("source_identity"),
+                    "receipt_source_authority": review.get("source_authority"),
+                    "receipt_source_sha256": review.get("evidence_sha256"),
+                    "receipt_settled_at": review.get("settled_at"),
+                    "receipt_verified_by": review.get("verified_by"),
+                    "receipt_verified_at": review.get("verified_at"),
+                    "recorded_by": review.get("recorded_by"),
+                }
+                receipt = _verified_receipt_fields(
+                    reviewed_record,
+                    "payment_status",
+                    "recorded_by",
+                    expected_status="REVIEWER_ATTESTATION_RECORDED",
+                )
+            elif rvi:
+                receipt = _verified_receipt_fields(
                     {**rvi, "recorded_by": rm.data.get("recorded_by")},
                     "payment_status",
                     "recorded_by",
                     expected_status="PAID_VERIFIED",
                 )
-                if rvi
-                else None
-            )
             if (
                 rvi
                 and receipt

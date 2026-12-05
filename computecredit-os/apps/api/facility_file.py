@@ -26,6 +26,7 @@ from .db import (
     OpeningRelease,
     RecoveryDisposition,
     FacilityOpening,
+    RviReceiptReview,
     ServicingReceiptReview,
     Event,
     db,
@@ -322,7 +323,22 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
     )
     from .db import CollateralRemark, DrawGateSnapshot
 
-    remarks = [{"id": r.id, **r.data} for r in await records(CollateralRemark)]
+    rvi_reviews = await records(RviReceiptReview)
+    rvi_reviews_by_reference = {
+        review.remark_reference: review.data for review in rvi_reviews
+    }
+    remarks = [
+        {
+            "id": remark.id,
+            **remark.data,
+            **(
+                {"receipt_review": rvi_reviews_by_reference[remark.reference]}
+                if remark.reference in rvi_reviews_by_reference
+                else {}
+            ),
+        }
+        for remark in await records(CollateralRemark)
+    ]
     gates = [{"id": g.id, **g.data} for g in await records(DrawGateSnapshot)]
     if remarks:
         record["collateral_remarks"] = remarks

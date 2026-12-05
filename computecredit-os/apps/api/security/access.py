@@ -39,6 +39,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/collateral/stress-test": _ANALYST,
     "/api/v1/collateral/size-rvi": _ANALYST,
     "/api/v1/deals/{deal_id}/collateral-remarks": _OFFICER,
+    "/api/v1/deals/{deal_id}/collateral-remarks/{remark_reference}/verify-rvi-receipt": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/covenants/simulate-breach": _ANALYST,
     "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/cure": _OFFICER,
     "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/escalate-default": _OFFICER,
@@ -611,6 +612,14 @@ def _resource_grant_requirement(path, method):
         and method == "POST"
     ):
         return "deal", parts[3], "verify_servicing_receipt"
+    if (
+        len(parts) == 7
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "collateral-remarks"
+        and parts[6] == "verify-rvi-receipt"
+        and method == "POST"
+    ):
+        return "deal", parts[3], "verify_rvi_receipt"
     if (
         len(parts) == 5
         and parts[:3] == ["api", "v1", "deals"]

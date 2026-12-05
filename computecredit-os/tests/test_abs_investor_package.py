@@ -9,6 +9,7 @@ import pytest
 
 from packages.reviewer.verify_abs import verify_abs_package
 from test_credit_controls import _seed_locked_oracle_print
+from apps.api.db import Print, Session
 from test_facility import post_command, reserved_draw
 
 
@@ -186,3 +187,156 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     tampered["record"]["remittances"][0]["collected_cash_cents"] += 1
     with pytest.raises(ValueError, match="digest"):
         verify_abs_package(tampered)
+
+
+def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(client, monkeypatch):
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"settlement-reviewer": "review-token"}))
+    base, _, _, _ = reserved_draw(client)
+    second_base, _, _, _ = reserved_draw(client)
+    deal_id = base.split("/")[-1]
+    second_deal_id = second_base.split("/")[-1]
+    day = str(date.today() - timedelta(days=20))
+    synthetic_sku = "RVI-SYNTHETIC-REJECT"
+    _seed_locked_oracle_print(client, "resale_ltv", synthetic_sku, day, 30.0)
+    synthetic_remark = client.post(
+        base + "/collateral-remarks",
+        json=dict(
+            reference="rvi-synthetic-re-mark",
+            sku=synthetic_sku,
+            oracle_day=day,
+            unit_count=1,
+            sale_proceeds_cents=3000,
+            rvi_floor_cents=4500,
+        ),
+    )
+    assert synthetic_remark.status_code == 201, synthetic_remark.text
+    synthetic_claim = synthetic_remark.json()["rvi_claim"]
+    denied = client.post(
+        f"{base}/collateral-remarks/rvi-synthetic-re-mark/verify-rvi-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json=dict(
+            receipt_reference="synthetic-rvi-receipt",
+            source_identity="SYNTHETIC-SOURCE",
+            source_authority="SYNTHETIC-TEST",
+            evidence_sha256=hashlib.sha256(b"synthetic RVI receipt").hexdigest(),
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=synthetic_claim["rvi_payout_cents"],
+        ),
+    )
+    assert denied.status_code == 409
+
+    sku = "RVI-REVIEWED-PATH"
+
+    async def add_permissioned_print():
+        async with Session() as session:
+            session.add(
+                Print(
+                    family="resale_ltv",
+                    sku=sku,
+                    day=day,
+                    data={
+                        "value": 30.0,
+                        "volume": 100.0,
+                        "participants": 10,
+                        "window_days": 3,
+                        "max_share_pct": 10.0,
+                        "locked": True,
+                        "synthetic": False,
+                        "manifest": "test-permissioned-print-manifest",
+                    },
+                )
+            )
+            await session.commit()
+
+    client.portal.call(add_permissioned_print)
+    remark = client.post(
+        base + "/collateral-remarks",
+        json=dict(
+            reference="rvi-reviewed-re-mark",
+            sku=sku,
+            oracle_day=day,
+            unit_count=1,
+            sale_proceeds_cents=3000,
+            rvi_floor_cents=4500,
+        ),
+    )
+    assert remark.status_code == 201, remark.text
+    claim = remark.json()["rvi_claim"]
+    receipt_bytes = b"synthetic test only: separate RVI receipt"
+    review = client.post(
+        f"{base}/collateral-remarks/rvi-reviewed-re-mark/verify-rvi-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json=dict(
+            receipt_reference="rvi-receipt-reviewed-01",
+            source_identity="SYNTHETIC-TEST-SOURCE",
+            source_authority="SYNTHETIC-TEST-FIXTURE",
+            evidence_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
+            settled_at=(datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            amount_cents=claim["rvi_payout_cents"],
+        ),
+    )
+    assert review.status_code == 201, review.text
+    assert review.json()["status"] == "REVIEWER_ATTESTATION_RECORDED"
+
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    async def attempt_mutation(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE rvi_receipt_reviews SET receipt_reference=receipt_reference",
+        "DELETE FROM rvi_receipt_reviews",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt_mutation, statement)
+
+    pool = client.post(
+        "/api/v1/portfolio/abs-pools",
+        json=dict(
+            reference="RVI-Receipt-Review-ABS-Test",
+            deal_ids=[deal_id, second_deal_id],
+            super_senior_pct=25.0,
+            mezzanine_pct=55.0,
+            equity_pct=20.0,
+            rvi_floor_pct=25.0,
+            stress_loss_pct=80.0,
+        ),
+    )
+    assert pool.status_code == 201, pool.text
+    remit_base = f"/api/v1/portfolio/abs-pools/{pool.json()['id']}/remittances"
+    collected = client.post(
+        remit_base + "/collect",
+        json=dict(period_ref="2026-12", servicing_fee_bps=0, super_senior_coupon_bps=0, mezzanine_coupon_bps=0),
+    )
+    assert collected.status_code == 201, collected.text
+    source = collected.json()["cash_sources"][0]
+    assert source["source_type"] == "rvi_payout"
+    assert source["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
+    assert source["remark_reference"] == "rvi-reviewed-re-mark"
+    assert source["amount_cents"] == claim["rvi_payout_cents"]
+
+    package = client.get(remit_base + "/investor-package").json()
+    trusted = {
+        key["public_key_hex"]
+        for key in client.get("/api/v1/attestations/public-keys").json()["keys"]
+    }
+    facility_packages = []
+    for deal_base in (base, second_base):
+        sealed_id = client.post(deal_base + "/facility-files", json={}).json()["id"]
+        facility_packages.append(
+            client.get(deal_base + "/facility-files/" + sealed_id).json()
+        )
+    verified = verify_abs_package(
+        package,
+        trusted_pubkeys=trusted,
+        facility_packages=facility_packages,
+    )
+    assert verified["receipt_status_cents"] == {
+        "REVIEWER_ATTESTATION_RECORDED": claim["rvi_payout_cents"]
+    }
+    assert verified["cross_component_cash_links"]["status_counts"] == {
+        "REFERENCE_AND_AMOUNT_MATCHED": 1
+    }

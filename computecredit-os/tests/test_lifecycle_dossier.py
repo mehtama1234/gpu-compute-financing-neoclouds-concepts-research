@@ -81,6 +81,7 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
         "abs_receipt_status_counts": {},
         "abs_receipt_status_cents": {},
         "recovery_receipt_review_statuses": ["NO_DISPOSITION"],
+        "rvi_receipt_review_statuses": [],
         "interpretation": (
             "REPLAYED_COMPONENT_TOTALS_ONLY; FACILITY_POSTINGS_ARE_INTERNAL_LEDGER_EVENTS; "
             "RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "

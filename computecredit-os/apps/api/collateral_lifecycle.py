@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field, PositiveInt
+from pydantic import AwareDatetime, Field, PositiveInt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from .db import (
     Deal,
     FacilityOpening,
     Print,
+    RviReceiptReview,
     db,
     utc,
 )
@@ -22,6 +23,8 @@ from .draws import canonical
 from .facility import identity, lock_deal
 from .schema import RequestModel
 from .servicing import ledger
+from .security.audit import link_request_resource
+from .security.kms_escrow import custodian
 
 router = APIRouter(prefix="/deals/{deal_id}")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
@@ -40,6 +43,17 @@ class RemarkRequest(RequestModel):
     rvi_premium_cents: Cents = 0
     oem_warranty_active: bool = True
     has_index_lapse_exclusion: bool = False
+
+
+class RviReceiptReviewRequest(RequestModel):
+    receipt_reference: str = Field(min_length=1, max_length=160)
+    source_identity: str = Field(min_length=1, max_length=200)
+    source_authority: str = Field(min_length=1, max_length=200)
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    settled_at: AwareDatetime
+    amount_cents: Annotated[
+        int, Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    ]
 
 
 def evaluate_remark(
@@ -255,3 +269,140 @@ async def list_remarks(deal_id: str, s: AsyncSession = Depends(db)):
         .order_by(CollateralRemark.id)
     )
     return [{"id": r.id, **r.data} for r in rows]
+
+
+@router.post(
+    "/collateral-remarks/{remark_reference}/verify-rvi-receipt", status_code=201
+)
+async def verify_rvi_receipt(
+    deal_id: str,
+    remark_reference: str,
+    body: RviReceiptReviewRequest,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    """Append a separate review of a paid RVI claim against its immutable remark."""
+    await lock_deal(s, deal_id)
+    remark = await s.scalar(
+        select(CollateralRemark)
+        .where(
+            CollateralRemark.deal_id == deal_id,
+            CollateralRemark.reference == remark_reference,
+        )
+        .with_for_update()
+    )
+    if remark is None:
+        raise HTTPException(404, "Collateral remark not found")
+    claim = remark.data.get("rvi_claim") or {}
+    payout_cents = claim.get("rvi_payout_cents")
+    if type(payout_cents) is not int or payout_cents <= 0:
+        raise HTTPException(409, "Collateral remark has no payable RVI claim")
+    if body.amount_cents != payout_cents:
+        raise HTTPException(422, "Receipt amount must equal the calculated RVI payout")
+    reviewer = actor
+    if reviewer == remark.data.get("recorded_by"):
+        raise HTTPException(403, "The re-mark officer cannot verify its RVI receipt")
+    reviewed_at = utc()
+    if body.settled_at > reviewed_at:
+        raise HTTPException(422, "Receipt settlement time cannot be in the future")
+
+    print_row = await s.scalar(
+        select(Print).where(
+            Print.family == "resale_ltv",
+            Print.sku == remark.data.get("sku"),
+            Print.day == remark.data.get("oracle_day"),
+        )
+    )
+    if print_row is None or print_row.data.get("synthetic") is not False:
+        raise HTTPException(
+            409, "Synthetic or unclassified collateral marks cannot support an RVI receipt"
+        )
+
+    receipt_reference = body.receipt_reference.strip()
+    source_identity = body.source_identity.strip()
+    source_authority = body.source_authority.strip()
+    if not receipt_reference or not source_identity or not source_authority:
+        raise HTTPException(422, "Receipt and source identifiers cannot be blank")
+    existing = await s.scalar(
+        select(RviReceiptReview).where(
+            RviReceiptReview.deal_id == deal_id,
+            RviReceiptReview.remark_reference == remark_reference,
+        )
+    )
+    other_receipt = await s.scalar(
+        select(RviReceiptReview).where(
+            RviReceiptReview.deal_id == deal_id,
+            RviReceiptReview.receipt_reference == receipt_reference,
+        )
+    )
+    if other_receipt is not None and other_receipt.remark_reference != remark_reference:
+        raise HTTPException(409, "Receipt reference is already bound to another re-mark")
+    review_data = {
+        "status": "REVIEWER_ATTESTATION_RECORDED",
+        "receipt_reference": receipt_reference,
+        "amount_cents": body.amount_cents,
+        "source_identity": source_identity,
+        "source_authority": source_authority,
+        "evidence_sha256": body.evidence_sha256,
+        "settled_at": body.settled_at.isoformat(),
+        "recorded_by": remark.data.get("recorded_by"),
+        "verified_by": reviewer,
+        "verified_at": reviewed_at.isoformat(),
+        "remark_reference": remark_reference,
+        "remark_sha256": remark.data.get("remark_sha256"),
+        "access_request_id": getattr(request.state, "request_id", None),
+    }
+    if existing is not None:
+        prior = {
+            key: value
+            for key, value in existing.data.items()
+            if key not in {"verified_at", "access_request_id"}
+        }
+        requested = {
+            key: value
+            for key, value in review_data.items()
+            if key not in {"verified_at", "access_request_id"}
+        }
+        if prior == requested:
+            link_request_resource(
+                s,
+                request,
+                action="verify_rvi_receipt",
+                resource_type="collateral_remark",
+                resource_id=remark.id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action="verify_rvi_receipt",
+                resource_type="deal",
+                resource_id=deal_id,
+            )
+            return existing.data
+        raise HTTPException(409, "An RVI receipt review is already fixed for this re-mark")
+
+    s.add(
+        RviReceiptReview(
+            deal_id=deal_id,
+            remark_reference=remark_reference,
+            receipt_reference=receipt_reference,
+            data=review_data,
+        )
+    )
+    await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="verify_rvi_receipt",
+        resource_type="collateral_remark",
+        resource_id=remark.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="verify_rvi_receipt",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    return review_data
