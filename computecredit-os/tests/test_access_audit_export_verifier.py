@@ -17,6 +17,13 @@ def _record(request_id, attempted_at, *, workspace="workspace-a", outcome=True):
         "response_status": 201 if outcome else None,
         "socket_close_code": None,
         "outcome_decision": "ALLOW" if outcome else None,
+        "outcome_trace": {
+            "principal": "officer-1",
+            "workspace_id": workspace,
+            "method": "POST",
+            "resource": "/api/v1/deals",
+            "policy_version": "workspace-access/1",
+        } if outcome else None,
         "completed_at": "2026-12-05T12:00:05Z" if outcome else None,
         "idempotency_reserved": False,
         "resource_links": [
@@ -120,6 +127,19 @@ def test_verifier_rejects_mismatched_resource_link_identity_and_time():
     assert report["status"] == "INVALID"
     assert any("principal differs" in error for error in report["errors"])
     assert any("follows its outcome" in error for error in report["errors"])
+
+
+def test_verifier_checks_attempt_and_outcome_attribution_and_decision_consistency():
+    pages = [{"cursor": None, "records": [_record("request-1", "2026-12-05T12:00:01Z")], "next_cursor": None}]
+    pages[0]["records"][0]["outcome_trace"]["workspace_id"] = "workspace-b"
+    pages[0]["records"][0]["outcome_decision"] = "DENY"
+    pages[0]["records"][0]["response_status"] = 200
+
+    report = verify_pages(pages)
+
+    assert report["status"] == "INVALID"
+    assert any("outcome workspace_id differs" in error for error in report["errors"])
+    assert any("denied HTTP outcome" in error for error in report["errors"])
 
 
 def test_cli_reads_export_bundle_and_returns_nonzero_for_open_outcomes(tmp_path, capsys):

@@ -131,6 +131,17 @@ async def access_audit(
                 "response_status": event.response_status if event else None,
                 "socket_close_code": event.socket_close_code if event else None,
                 "outcome_decision": event.decision if event else None,
+                "outcome_trace": (
+                    {
+                        "principal": event.principal,
+                        "workspace_id": event.workspace_id,
+                        "method": event.method,
+                        "resource": event.resource,
+                        "policy_version": event.policy_version,
+                    }
+                    if event
+                    else None
+                ),
                 "completed_at": _utc_timestamp(event.occurred_at) if event else None,
                 # Export presence only; the key digest is never operator data.
                 "idempotency_reserved": attempt.request_id in reserved_request_ids,

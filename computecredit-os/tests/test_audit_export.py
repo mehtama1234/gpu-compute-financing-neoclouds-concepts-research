@@ -19,9 +19,21 @@ def test_access_audit_export_marks_reserved_requests_without_exporting_digest():
         policy_version="1",
         occurred_at=now,
     )
+    outcome = SimpleNamespace(
+        request_id="request-1",
+        principal="operator-1",
+        workspace_id="institution-001",
+        method="POST",
+        resource="/api/v1/deals",
+        decision="ALLOW",
+        response_status=201,
+        socket_close_code=None,
+        policy_version="1",
+        occurred_at=now,
+    )
 
     class Session:
-        results = [[attempt], [], [], ["request-1"]]
+        results = [[attempt], [outcome], [], ["request-1"]]
 
         async def scalars(self, _statement):
             return self.results.pop(0)
@@ -43,5 +55,12 @@ def test_access_audit_export_marks_reserved_requests_without_exporting_digest():
     assert "key_digest" not in result["records"][0]
     assert result["cursor"] is None
     assert result["next_cursor"] is None
-    assert result["records"][0]["outcome_decision"] is None
+    assert result["records"][0]["outcome_decision"] == "ALLOW"
+    assert result["records"][0]["outcome_trace"] == {
+        "principal": "operator-1",
+        "workspace_id": "institution-001",
+        "method": "POST",
+        "resource": "/api/v1/deals",
+        "policy_version": "1",
+    }
     assert response.headers["cache-control"] == "no-store"

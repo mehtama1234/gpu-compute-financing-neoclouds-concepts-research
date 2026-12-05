@@ -117,16 +117,31 @@ def verify_pages(pages, *, expected_workspace_id=None):
             socket_close_code = record.get("socket_close_code")
             completed_value = record.get("completed_at")
             outcome_decision = record.get("outcome_decision")
+            outcome_trace = record.get("outcome_trace")
             if (
                 response_status is None
                 and socket_close_code is None
                 and completed_value is None
                 and outcome_decision is None
+                and outcome_trace is None
             ):
                 incomplete_outcomes += 1
             elif completed_value is None or outcome_decision not in {"ALLOW", "DENY"}:
                 errors.append(f"{record_prefix} has a partial outcome event")
             else:
+                expected_trace = {
+                    "principal": record.get("principal"),
+                    "workspace_id": row_workspace,
+                    "method": record.get("method"),
+                    "resource": record.get("resource"),
+                    "policy_version": record.get("policy_version"),
+                }
+                if not isinstance(outcome_trace, dict):
+                    errors.append(f"{record_prefix} has no outcome attribution trace")
+                else:
+                    for field, expected_value in expected_trace.items():
+                        if outcome_trace.get(field) != expected_value:
+                            errors.append(f"{record_prefix} outcome {field} differs from its attempt")
                 is_http_outcome = (
                     isinstance(response_status, int)
                     and not isinstance(response_status, bool)
@@ -141,6 +156,14 @@ def verify_pages(pages, *, expected_workspace_id=None):
                 )
                 if not (is_http_outcome or is_websocket_outcome):
                     errors.append(f"{record_prefix} has an invalid HTTP/WebSocket outcome")
+                if record.get("decision") == "DENY" and outcome_decision != "DENY":
+                    errors.append(f"{record_prefix} denied attempt has a non-denied outcome")
+                if (
+                    outcome_decision == "DENY"
+                    and is_http_outcome
+                    and response_status not in {401, 403, 404}
+                ):
+                    errors.append(f"{record_prefix} denied HTTP outcome has an unexpected status")
                 try:
                     completed = _timestamp(completed_value, "completed_at")
                     if completed < attempted:
