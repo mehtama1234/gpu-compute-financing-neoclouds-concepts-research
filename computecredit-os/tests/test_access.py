@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -23,6 +24,8 @@ from apps.api.security.access import (
     WEBSOCKET_ROLE_POLICIES,
     WorkspaceAccess,
     ROOT_RESOURCE_SCOPE_POLICIES,
+    build_resource_scope_inventory,
+    granted_resource_ids,
     _resource_grant_requirement,
     require_resource_grant,
     roles_for_read,
@@ -1292,6 +1295,76 @@ def test_every_root_api_read_and_write_has_explicit_scope_classification():
 
     assert resource_scope_classification("/api/v1/deals", "POST") == "WORKSPACE_CAPABILITY_CREATE_DEAL"
     assert workspace_grant_requirement("/api/v1/deals", "POST") == "create_deal"
+
+
+def test_generated_access_inventory_is_complete_and_has_resource_actions():
+    from apps.api.main import app
+
+    inventory = build_resource_scope_inventory(app)
+    assert inventory
+    assert all(row["classification"] != "UNCLASSIFIED" for row in inventory)
+    assert {row["scope_kind"] for row in inventory} <= {
+        "PATH_RESOURCE_GRANT",
+        "BODY_RESOLVED_RESOURCE_GRANT",
+        "WORKSPACE_SCOPED_CAPABILITY",
+        "GRANT_FILTERED_COLLECTION",
+        "GRANT_FILTERED_AGGREGATE",
+        "ALL_INCLUDED_RESOURCES_REQUIRE_GRANT",
+        "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION",
+        "PUBLIC_GLOBAL_EXCEPTION",
+    }
+    assert inventory == sorted(inventory, key=lambda row: (row["path"], row["method"]))
+
+    by_route = {(row["method"], row["path"]): row for row in inventory}
+    assert by_route[("POST", "/api/v1/deals")]["workspace_action"] == "create_deal"
+    assert by_route[("POST", "/api/v1/deals/{deal_id}/draws")]["action"] == "create_draw"
+    assert by_route[("GET", "/api/v1/portfolio/abs-pools")]["scope"] == "FILTERED_ABS_POOL_COLLECTION"
+    stress = by_route[("POST", "/api/v1/portfolio/stress-test")]
+    assert stress["scope"] == "GRANT_FILTERED_PORTFOLIO_CALCULATION"
+    assert {item["resource_type"] for item in stress["resource_requirements"]} == {
+        "deal",
+        "oracle_index",
+        "abs_pool",
+    }
+    assert by_route[("POST", "/api/v1/oracle/recovery-ticks")]["resource_requirements"] == [
+        {
+            "resource_type": "recovery_observation",
+            "action": "settle",
+            "resource_id_source": "each observation_id",
+        },
+        {
+            "resource_type": "oracle_index",
+            "action": "publish_recovery_print",
+            "resource_id_source": "resale_ltv/{sku}",
+        },
+    ]
+    assert by_route[("WEBSOCKET", "/api/v1/radar/{key}/stream")]["action"] == "stream_radar"
+    inventory_path = (
+        Path(__file__).resolve().parents[2]
+        / "platform-north-star"
+        / "API-ACCESS-POLICY-INVENTORY.json"
+    )
+    assert json.loads(inventory_path.read_text()) == inventory
+
+
+def test_granted_resource_ids_are_exact_and_production_only(monkeypatch):
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset(
+                {
+                    ("deal", "deal-1", "read_exposure"),
+                    ("deal", "deal-2", "read_deal"),
+                    ("abs_pool", "pool-1", "read"),
+                }
+            )
+        )
+    )
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    assert granted_resource_ids(request, "deal", "read_exposure") == {"deal-1"}
+    assert granted_resource_ids(request, "abs_pool", "read") == {"pool-1"}
+    assert granted_resource_ids(request, "oracle_index", "read") == set()
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "development")
+    assert granted_resource_ids(request, "deal", "read_exposure") is None
 
 
 def test_workspace_scoped_creation_routes_have_an_explicit_capability():

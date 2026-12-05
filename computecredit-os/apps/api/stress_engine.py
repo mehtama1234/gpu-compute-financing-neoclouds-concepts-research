@@ -406,42 +406,53 @@ async def get_stress_presets():
 async def run_stress_test(
     body: StressTestRequest, request: Request, s: AsyncSession = Depends(db)
 ):
-    from .security.access import require_resource_grant
+    from .security.access import granted_resource_ids
 
-    deal_rows = list(await s.scalars(select(Deal).order_by(Deal.name, Deal.id)))
-    for deal in deal_rows:
-        require_resource_grant(
-            request, "deal", deal.id, "read_exposure", hide_existence=True
-        )
-    opening_rows = {
-        o.id: o for o in await s.scalars(select(FacilityOpening))
-    }
-    asset_rows = list(await s.scalars(select(Asset).order_by(Asset.serial)))
-    telemetry_rows = list(
-        await s.scalars(select(Telemetry).order_by(Telemetry.ts.asc(), Telemetry.id.asc()))
+    granted_deal_ids = granted_resource_ids(request, "deal", "read_exposure")
+    deal_query = select(Deal).order_by(Deal.name, Deal.id)
+    if granted_deal_ids is not None:
+        deal_query = deal_query.where(Deal.id.in_(granted_deal_ids))
+    deal_rows = list(await s.scalars(deal_query))
+    scoped_deal_ids = {deal.id for deal in deal_rows}
+
+    opening_query = select(FacilityOpening)
+    asset_query = select(Asset).order_by(Asset.serial)
+    telemetry_query = select(Telemetry).order_by(Telemetry.ts.asc(), Telemetry.id.asc())
+    if granted_deal_ids is not None:
+        opening_query = opening_query.where(FacilityOpening.id.in_(scoped_deal_ids))
+        asset_query = asset_query.where(Asset.deal_id.in_(scoped_deal_ids))
+        telemetry_query = telemetry_query.where(Telemetry.deal_id.in_(scoped_deal_ids))
+    opening_rows = {o.id: o for o in await s.scalars(opening_query)}
+    asset_rows = list(await s.scalars(asset_query))
+    telemetry_rows = list(await s.scalars(telemetry_query))
+
+    print_query = (
+        select(Print)
+        .where(Print.family == "rental_dscr")
+        .order_by(Print.day.asc(), Print.id.asc())
     )
-    print_rows = list(
-        await s.scalars(
-            select(Print)
-            .where(Print.family == "rental_dscr")
-            .order_by(Print.day.asc(), Print.id.asc())
-        )
-    )
-    for sku in sorted({row.sku for row in print_rows}):
-        require_resource_grant(
-            request,
-            "oracle_index",
-            f"rental_dscr/{sku}",
-            "read",
-            hide_existence=True,
-        )
-    pool_rows = list(
-        await s.scalars(select(AbsPool).order_by(AbsPool.reference, AbsPool.id))
-    )
-    for pool in pool_rows:
-        require_resource_grant(
-            request, "abs_pool", pool.id, "read", hide_existence=True
-        )
+    pool_query = select(AbsPool).order_by(AbsPool.reference, AbsPool.id)
+    if granted_deal_ids is not None:
+        granted_index_ids = granted_resource_ids(request, "oracle_index", "read")
+        granted_skus = {
+            resource_id.split("/", 1)[1]
+            for resource_id in granted_index_ids
+            if resource_id.startswith("rental_dscr/")
+        }
+        granted_pool_ids = granted_resource_ids(request, "abs_pool", "read")
+        print_query = print_query.where(Print.sku.in_(granted_skus))
+        pool_query = pool_query.where(AbsPool.id.in_(granted_pool_ids))
+    print_rows = list(await s.scalars(print_query))
+    pool_rows = list(await s.scalars(pool_query))
+    if granted_deal_ids is not None:
+        pool_rows = [
+            pool
+            for pool in pool_rows
+            if {
+                member.get("deal_id")
+                for member in (pool.data or {}).get("members", [])
+            }.issubset(scoped_deal_ids)
+        ]
 
     deals_payload: list[dict] = []
     for d in deal_rows:

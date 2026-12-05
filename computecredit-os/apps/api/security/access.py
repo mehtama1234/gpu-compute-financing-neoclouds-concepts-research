@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 from uuid import uuid4
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
@@ -148,8 +149,43 @@ ROOT_RESOURCE_SCOPE_POLICIES = {
     ("GET", "/api/v1/portfolio/abs-pools"): "FILTERED_ABS_POOL_COLLECTION",
     ("POST", "/api/v1/portfolio/abs-pools"): "BODY_MEMBER_AND_PEER_DEAL_GRANTS",
     ("GET", "/api/v1/portfolio/stress-test/presets"): "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
-    ("POST", "/api/v1/portfolio/stress-test"): "ALL_PORTFOLIO_OBJECT_GRANTS",
+    ("POST", "/api/v1/portfolio/stress-test"): "GRANT_FILTERED_PORTFOLIO_CALCULATION",
     ("GET", "/api/v1/health"): "PUBLIC_HEALTH_CHECK",
+}
+
+ROOT_RESOURCE_SCOPE_REQUIREMENTS = {
+    ("GET", "/api/v1/deals"): [
+        {"resource_type": "deal", "action": "read_deal", "resource_id_source": "stored deal id"}
+    ],
+    ("GET", "/api/v1/portfolio/exposure-graph"): [
+        {"resource_type": "deal", "action": "read_exposure", "resource_id_source": "every included deal"}
+    ],
+    ("POST", "/api/v1/oracle/recovery-observations"): [
+        {"resource_type": "recovery_case", "action": "record_observation", "resource_id_source": "parent case of disposition_id"}
+    ],
+    ("POST", "/api/v1/oracle/recovery-ticks"): [
+        {"resource_type": "recovery_observation", "action": "settle", "resource_id_source": "each observation_id"},
+        {"resource_type": "oracle_index", "action": "publish_recovery_print", "resource_id_source": "resale_ltv/{sku}"},
+    ],
+    ("POST", "/api/v1/oracle/ticks"): [
+        {"resource_type": "oracle_index", "action": "publish_synthetic_print", "resource_id_source": "{family}/{sku}"}
+    ],
+    ("POST", "/api/v1/oracle/risk-transfer/quote"): [
+        {"resource_type": "deal", "action": "read_risk_transfer_quote", "resource_id_source": "body.deal_id"}
+    ],
+    ("GET", "/api/v1/portfolio/abs-pools"): [
+        {"resource_type": "abs_pool", "action": "read", "resource_id_source": "stored pool id"}
+    ],
+    ("POST", "/api/v1/portfolio/abs-pools"): [
+        {"resource_type": "deal", "action": "include_in_abs_pool", "resource_id_source": "each body.deal_ids member"},
+        {"resource_type": "deal", "action": "read_exposure", "resource_id_source": "each member and shared exposure peer"},
+    ],
+    ("POST", "/api/v1/portfolio/stress-test"): [
+        {"resource_type": "deal", "action": "read_exposure", "resource_id_source": "granted deal ids; result inputs are filtered to these ids"},
+        {"resource_type": "oracle_index", "action": "read", "resource_id_source": "rental_dscr/{sku} used by result"},
+        {"resource_type": "abs_pool", "action": "read", "resource_id_source": "pool ids included in result"},
+        {"resource_type": "deal", "action": "read_exposure", "resource_id_source": "every member of an included pool"},
+    ],
 }
 
 
@@ -196,9 +232,139 @@ def workspace_grant_requirement(path, method):
 def resource_scope_classification(path, method):
     if method == "HEAD":
         method = "GET"
-    if _resource_grant_requirement(path, method) is not None:
+    sample_path, _markers = _sample_parameterized_path(path)
+    if _resource_grant_requirement(sample_path, method) is not None:
         return "EXACT_PATH_RESOURCE_GRANT"
     return ROOT_RESOURCE_SCOPE_POLICIES.get((method, path))
+
+
+def _sample_parameterized_path(path):
+    markers = {}
+
+    def replace(match):
+        name = match.group(1)
+        marker = f"INVENTORYPARAM{name}TOKEN"
+        markers[marker] = "{" + name + "}"
+        return marker
+
+    return re.sub(r"\{([^{}]+)\}", replace, path), markers
+
+
+def _resource_scope_kind(classification):
+    if classification == "EXACT_PATH_RESOURCE_GRANT":
+        return "PATH_RESOURCE_GRANT"
+    if classification.startswith("BODY_"):
+        return "BODY_RESOLVED_RESOURCE_GRANT"
+    if classification.startswith("WORKSPACE_CAPABILITY_"):
+        return "WORKSPACE_SCOPED_CAPABILITY"
+    if classification.startswith("FILTERED_"):
+        return "GRANT_FILTERED_COLLECTION"
+    if classification == "GRANT_FILTERED_PORTFOLIO_CALCULATION":
+        return "GRANT_FILTERED_AGGREGATE"
+    if classification == "ALL_DEAL_EXPOSURE_GRANTS":
+        return "ALL_INCLUDED_RESOURCES_REQUIRE_GRANT"
+    if classification == "PUBLIC_HEALTH_CHECK":
+        return "PUBLIC_GLOBAL_EXCEPTION"
+    if classification.startswith(("ROLE_SCOPED_", "WORKSPACE_ROLE_", "WORKSPACE_ADMIN_")):
+        return "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+    return "UNCLASSIFIED"
+
+
+def _iter_websocket_paths(routes, prefix=""):
+    for route in routes:
+        if route.__class__.__name__ == "APIWebSocketRoute":
+            yield prefix.rstrip("/") + route.path
+            continue
+        router = getattr(route, "original_router", None)
+        include_context = getattr(route, "include_context", None)
+        if router is not None and include_context is not None:
+            yield from _iter_websocket_paths(
+                router.routes, prefix + include_context.prefix
+            )
+
+
+def build_resource_scope_inventory(app):
+    """Build a deterministic, generated inventory of API access scopes."""
+    operations = []
+    for path, path_operations in app.openapi()["paths"].items():
+        if not path.startswith("/api/v1/"):
+            continue
+        methods = []
+        if "get" in path_operations:
+            methods.extend(("GET", "HEAD"))
+        if "post" in path_operations:
+            methods.append("POST")
+        for method in methods:
+            scope_path, markers = _sample_parameterized_path(path)
+            requirement = _resource_grant_requirement(scope_path, method)
+            classification = resource_scope_classification(path, method)
+            if classification is None:
+                classification = "UNCLASSIFIED"
+            record = {
+                "method": method,
+                "path": path,
+                "classification": classification,
+                "scope_kind": _resource_scope_kind(classification),
+            }
+            allowed_roles = (
+                roles_for_read(path)
+                if method in {"GET", "HEAD"}
+                else roles_for_write(path)
+            )
+            if allowed_roles is not None:
+                record["roles"] = sorted(allowed_roles)
+            if requirement is not None:
+                resource_type, resource_id, action = requirement
+                for marker, parameter in markers.items():
+                    resource_id = resource_id.replace(marker, parameter)
+                record.update(
+                    resource_type=resource_type,
+                    resource_id_template=resource_id,
+                    action=action,
+                )
+            else:
+                record["scope"] = ROOT_RESOURCE_SCOPE_POLICIES.get(
+                    ("GET" if method == "HEAD" else method, path),
+                    "UNCLASSIFIED",
+                )
+                scope_requirements = ROOT_RESOURCE_SCOPE_REQUIREMENTS.get(
+                    ("GET" if method == "HEAD" else method, path)
+                )
+                if scope_requirements:
+                    record["resource_requirements"] = scope_requirements
+                workspace_action = workspace_grant_requirement(path, method)
+                if workspace_action is not None:
+                    record["workspace_action"] = workspace_action
+            operations.append(record)
+
+    websocket_paths = sorted(set(_iter_websocket_paths(app.routes)))
+    for path in websocket_paths:
+        scope_path, markers = _sample_parameterized_path(path)
+        requirement = _resource_grant_requirement(scope_path, "WEBSOCKET")
+        classification = resource_scope_classification(path, "WEBSOCKET")
+        record = {
+            "method": "WEBSOCKET",
+            "path": path,
+            "classification": classification or "UNCLASSIFIED",
+            "scope_kind": _resource_scope_kind(classification or "UNCLASSIFIED"),
+        }
+        allowed_roles = roles_for_websocket(path)
+        if allowed_roles is not None:
+            record["roles"] = sorted(allowed_roles)
+        if requirement is not None:
+            resource_type, resource_id, action = requirement
+            for marker, parameter in markers.items():
+                resource_id = resource_id.replace(marker, parameter)
+            record.update(
+                resource_type=resource_type,
+                resource_id_template=resource_id,
+                action=action,
+            )
+        else:
+            record["scope"] = "UNCLASSIFIED"
+        operations.append(record)
+
+    return sorted(operations, key=lambda item: (item["path"], item["method"]))
 
 
 def _resource_template(path, scope):
@@ -535,6 +701,18 @@ def visible_resource_ids(request, resource_type, resource_ids, action):
         resource_id
         for resource_id in ids
         if resource_grant_allows(grants, resource_type, resource_id, action)
+    }
+
+
+def granted_resource_ids(request, resource_type, action):
+    """Return exact IDs present in the caller's production grants."""
+    if os.getenv("COMPUTECREDIT_MODE") != "production":
+        return None
+    grants = getattr(request.state, "resource_grants", frozenset())
+    return {
+        resource_id
+        for grant_type, resource_id, grant_action in grants
+        if grant_type == resource_type and grant_action == action
     }
 
 
