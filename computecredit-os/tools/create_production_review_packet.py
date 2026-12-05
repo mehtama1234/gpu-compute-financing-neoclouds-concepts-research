@@ -53,6 +53,11 @@ their author, reviewer, source, or acceptance.
    intended deployment design. Use `backup-restore-drill.md` and
    `incident-retention-deletion-playbook.md` to prepare the corresponding
    institution-specific control reviews and exercises.
+   Separately, an authorized operator can run
+   `python tools/production_database_role_probe.py --env-file PATH` from the
+   application checkout against the deployment's runtime database URL. Retain
+   its sanitized output through the institution's approved evidence channel;
+   it runs the same read-only catalog privilege guard as application startup.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
