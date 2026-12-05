@@ -20,7 +20,7 @@ verify-postgres:
 
 verify-review:
 	python tools/export_access_policy_inventory.py --check
-	python -m packages.reviewer.lifecycle_dossier verify fixtures/synthetic-lifecycle-dossier-stage0-v2.zip
+	python -m packages.reviewer.lifecycle_dossier verify fixtures/synthetic-lifecycle-dossier-stage0-v3.zip --decision-replay-trust-bundle-sha256 "$$(cat fixtures/synthetic-lifecycle-dossier-stage0-v3-replay-trust.sha256)"
 
 verify-web:
 	npm --prefix apps/web run typecheck

@@ -50,6 +50,8 @@ This is the finish line. Repository milestones, synthetic journeys, passing CI, 
 
 - CI now uses `actions/checkout@v5`, `actions/setup-python@v6`, and `actions/setup-node@v6` to move the workflow from the deprecated Node 20 action runtimes to Node 24. Run [47504015897](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47504015897) passed the full SQLite/lifecycle verification, PostgreSQL suite, and browser smoke on `b27bb2a`. This also clears the Node 20 deprecation annotation on that CI run.
 
+- Stage 0 reference dossier v3 now binds a signed synthetic Aster Draw 04 replay to the exact facility draw, pins its nested replay trust bundle, and verifies offline. `make verify-review` passed; three altered archive copies (component, servicing source snapshot, embedded replay) were rejected with the corresponding digest errors. Full local `make verify` passes (256 passed, 12 PostgreSQL-only skipped), including the Stage 0 v3 replay, access-policy inventory, web typecheck, and production build. This strengthens reproducibility only: the same synthetic preparer/reviewer key demonstrates mechanics and leaves human independence unestablished. CI for this increment is pending.
+
 ## Work that continues without partner access
 
 1. Have an independent operator reproduce the now-linked draw-to-servicing/recovery/ABS/oracle dossier from a clean checkout, including the signed replay, trust pin, source checks, and tamper cases; keep the reviewer record outside the source checkout unless publication is authorized.

@@ -8,16 +8,16 @@ The archive contains only fictional and explicitly synthetic material. The sourc
 
 ## Artifact under review
 
-- Archive: [`synthetic-lifecycle-dossier-stage0-v2.zip`](../computecredit-os/fixtures/synthetic-lifecycle-dossier-stage0-v2.zip)
-- SHA-256: `0c031cd83f49500e296a92c6b426a98dc67c20a884f4f7fef054d19bde2342e`
+- Archive: [`synthetic-lifecycle-dossier-stage0-v3.zip`](../computecredit-os/fixtures/synthetic-lifecycle-dossier-stage0-v3.zip)
+- SHA-256: `916e7f08fab9f28278b43f3add0080f7c741f23d72605e5779674796cb94f94f`
 - Format: `computecredit-lifecycle-dossier/2`
-- Scope: two fictional facilities, synthetic servicing statements and source snapshots, synthetic ABS package, and synthetic `resale_ltv/H100` oracle bundle.
+- Scope: two fictional facilities, synthetic servicing statements and source snapshots, synthetic ABS package, synthetic `resale_ltv/H100` oracle bundle, and one signed synthetic Aster Draw 04 replay bound to its exact facility draw. The nested replay trust pin is `9a56e6ebc6bc5b761a3a30aa6d463b8c124c051c283b83235dff4327ad5ab7a6`; the checked-in pin sidecar is for reproducibility only, so obtain the expected digest independently when conducting a review.
 
 Do not use the checked-in verification report as an input to your review. Keep your own captured output and acceptance record separate from the source checkout.
 
 ## What this packet can and cannot close
 
-The archive contains sealed facility exports, including recorded draw and authorization outcomes. Therefore this procedure is an independent reproduction of dossier integrity, servicing source-row mapping, and component linkage; it is **not** a blind credit-decision replay. A reviewer can see the saved outcomes while inspecting the archive. Passing this packet closes only the dossier-reproduction subgate.
+The archive contains sealed facility exports, including recorded draw and authorization outcomes, plus a post-review signed synthetic Aster replay. The replay confirms offline signatures, comparison mechanics, and exact linkage to the saved Aster Draw 04; its `reviewer_matches_preparer` result is true, and `reviewer_independence` is `NOT_ESTABLISHED`. Both response keys are synthetic fixture keys. Therefore this archive is **not** a blind human credit-decision replay. A reviewer can see the saved outcomes while inspecting it. Passing this packet closes only the dossier-reproduction subgate, after an independent operator reproduces and accepts the result.
 
 The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../computecredit-os/fixtures/synthetic-blind-draw-challenge-v1.json), constrained by [`blind-draw-challenge.schema.json`](../computecredit-os/contracts/blind-draw-challenge.schema.json). It contains a fictional Cobalt request and synthetic source excerpts, but no saved call, exposure result, authorization, reviewer output, or answer key. The offline comparator binds responses to the raw challenge digest and checks calls, cents, actions, citations, and rationale. Responses can be Ed25519 signed and checked against a separately pinned trust bundle; a signature proves control of a private key over the response contents, not the named person's identity, authority, or independence. Before this can count as a replay, a separate preparer must record a synthetic original result in a controlled workspace and ensure the reviewer cannot read it. Give the reviewer only the challenge JSON, lock their calls, exposure, cited sources, required actions, and rationale, then compare with that separately saved result. The local demo workspace permits open seeded walkthrough access and cannot enforce this blind boundary; do not use it to claim an independently blinded replay. The previously published Aster outcome is not a blind challenge. No independent reviewer has completed either exercise. Keep Stage 0 open until both the dossier-reproduction subgate and the blinded decision-replay gate are independently accepted.
 
@@ -30,11 +30,14 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
    python -m venv /tmp/computecredit-stage0-review
    . /tmp/computecredit-stage0-review/bin/activate
    python -m pip install -r requirements.txt
-   python -m packages.reviewer.lifecycle_dossier verify fixtures/synthetic-lifecycle-dossier-stage0-v2.zip > /tmp/stage0-review-report.json
+   python -m packages.reviewer.lifecycle_dossier verify \
+  fixtures/synthetic-lifecycle-dossier-stage0-v3.zip \
+  --decision-replay-trust-bundle-sha256 "$(cat fixtures/synthetic-lifecycle-dossier-stage0-v3-replay-trust.sha256)" \
+  > /tmp/stage0-review-report.json
    ```
 
-3. Inspect the report. Confirm that integrity is verified, there are four components and two servicing sources, and both source checks report `SNAPSHOT_AND_ALL_ROWS_MATCHED`. Confirm the report keeps `signer_trust` as `NOT_ESTABLISHED`, `source_authenticity` as `NOT_ESTABLISHED_BY_DOSSIER`, and scope as not institutional evidence. A successful command alone is not acceptance.
-4. Test rejection independently. Make two separate copies of the archive. In the first copy, append a single space to `components/facility-01.json` inside the ZIP. In the second copy, append a line-feed byte to either `sources/servicing-<digest>.csv` entry. Do not update `manifest.json`. Run the verifier against each copy. Each must fail with a digest mismatch. Preserve the exact commands, outputs, and copy hashes with your review record.
+3. Inspect the report. Confirm that integrity is verified, there are four components, two servicing sources, and one decision replay. Both source checks must report `SNAPSHOT_AND_ALL_ROWS_MATCHED`; the replay must report `verified: true`, `reviewer_matches_preparer: true`, `reviewer_independence: NOT_ESTABLISHED`, and `institutional_evidence: false`. Confirm the report keeps `signer_trust` as `NOT_ESTABLISHED`, `source_authenticity` as `NOT_ESTABLISHED_BY_DOSSIER`, and scope as not institutional evidence. A successful command alone is not acceptance.
+4. Test rejection independently. Make three separate copies of the archive. In the first copy, append a single space to `components/facility-01.json` inside the ZIP. In the second copy, append a line-feed byte to a `sources/servicing-<digest>.csv` entry. In the third copy, alter one byte of `decision-replays/blind-draw-01.zip`. Do not update `manifest.json`. Run the verifier against each copy. Each must fail with a digest mismatch. Preserve the exact commands, outputs, and copy hashes with your review record. The third mutation confirms the embedded signed draw replay is covered by the outer dossier manifest.
 5. Complete the acceptance record below. State any difference from the expected behavior, any interpretation you reject, and whether you recommend accepting the dossier-reproduction subgate. Do not recommend closing full Stage 0 on the basis of this packet alone, and do not represent this exercise as institutional evidence.
 
 ## Blinded draw replay procedure
@@ -136,6 +139,7 @@ Component count / servicing source count:
 Source replay results:
 Component tamper result:
 Source snapshot tamper result:
+Signed draw replay tamper result:
 Signer trust / source authenticity conclusions were correctly limited: yes / no
 Evidence outputs retained at:
 Exceptions or interpretation differences:
@@ -147,4 +151,4 @@ Reviewer signature or approved attestation reference:
 
 ## Gate rule
 
-The dossier-reproduction subgate may be marked accepted only after a reviewer independent of the author reproduces the archive from a clean environment, both tamper attempts fail, and the reviewer confirms that hashes/signatures were not described as source authenticity, signer authority, or settled cash. Full Stage 0 also requires the separate blinded decision replay described above. Record each reviewer decision and evidence reference in the charter. An inconclusive or failed review leaves the applicable gate open. Neither Stage 0 subgate satisfies lender, partner, production-control, recovery-tabletop, permissioned-sale, oracle-use, or repeat-payment milestones.
+The dossier-reproduction subgate may be marked accepted only after a reviewer independent of the author reproduces the archive from a clean environment, the component, source snapshot, and signed draw replay tamper attempts fail, and the reviewer confirms that hashes/signatures were not described as source authenticity, signer authority, or settled cash. Full Stage 0 also requires the separate blinded decision replay described above. Record each reviewer decision and evidence reference in the charter. An inconclusive or failed review leaves the applicable gate open. Neither Stage 0 subgate satisfies lender, partner, production-control, recovery-tabletop, permissioned-sale, oracle-use, or repeat-payment milestones.
