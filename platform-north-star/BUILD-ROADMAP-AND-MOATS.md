@@ -2,6 +2,8 @@
 
 This roadmap turns the north star into a sequence of decisions the team can prove. Dates are deliberately omitted: partner access, review capacity, and measured value determine pace. A working prototype is not a customer outcome. Synthetic scenarios can prove mechanics and expose product gaps, but never count as lender, recovery, market, or payment evidence.
 
+The persistent finish-line goal and current gate/blocker state are tracked in [the North-Star Execution Goal and Blocker Ledger](EXECUTION-GOAL-AND-BLOCKER-LEDGER.md). Keep that goal active through the external evidence gates below; do not close it after an internal code milestone.
+
 ## Product thesis
 
 Start with one expensive, recurring lender job: deciding whether a GPU facility draw is supported by evidence available at the decision date. Preserve the source, decision, reviewer, and resulting exposure in a record another officer can reproduce. Extend into servicing and recovery only where the same lender workflow needs the continuity. Build market indices only after permissioned, independently reviewable observations exist.
