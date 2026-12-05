@@ -20,6 +20,7 @@ verify-postgres:
 
 verify-review:
 	python tools/export_access_policy_inventory.py --check
+	python -m tools.check_review_requirements_lock
 	python -m tools.review_stage0_packet
 	$(MAKE) verify-recovery-tabletop
 
