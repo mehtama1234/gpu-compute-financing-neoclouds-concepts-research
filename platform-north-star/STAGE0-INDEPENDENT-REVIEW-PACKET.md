@@ -2,17 +2,18 @@
 
 ## Purpose and boundary
 
-This packet lets a second operator reproduce the local synthetic lifecycle dossier without relying on the author's verification report. Review the supplied archive and record whether its mechanics and limitations are represented correctly. This is a software evidence exercise, not a credit decision, source-authenticity review, cash confirmation, or institutional approval.
+This packet lets a second operator reproduce the local synthetic lifecycle dossier without relying on the author's verification report. The current archive carries one synthetic servicing repayment through receipt review and an ABS remittance, with a byte-matched cross-component link. Review the supplied archive and record whether its mechanics and limitations are represented correctly. This is a software evidence exercise, not a credit decision, source-authenticity review, cash confirmation, or institutional approval.
 
 The archive contains only fictional and explicitly synthetic material. The source snapshots are included so their CSV bytes and every included/excluded row mapping can be replayed. A matching digest proves byte correspondence, not who created the snapshot or whether a transaction settled. Signatures can be cryptographically checked, but their signer trust is not established by embedded keys.
 
 ## Artifact under review
 
-- Archive: [`synthetic-lifecycle-dossier-stage0-v3.zip`](../computecredit-os/fixtures/synthetic-lifecycle-dossier-stage0-v3.zip)
-- Archive file SHA-256: `297e60437a1e16db0ad457b9addddadfc16004a88396041154382c1ac4175c38`
-- Internal dossier manifest SHA-256: `916e7f08fab9f28278b43f3add0080f7c741f23d72605e5779674796cb94f94f`
+- Archive: [`synthetic-lifecycle-dossier-stage0-v4.zip`](../computecredit-os/fixtures/synthetic-lifecycle-dossier-stage0-v4.zip)
+- Archive file SHA-256: `304427f615ea0629326bcca392f5ea6b93b9209f8520d76c072f5d1eedbaad79`
+- Internal dossier manifest SHA-256: `ce7311b1abf7b3cf604a373cb3c799174a21a79d7cc58df5c2e52b6eb8586a7c`
+- Separate synthetic receipt bytes: [`synthetic-stage0-repayment-receipt.bin`](../computecredit-os/fixtures/synthetic-stage0-repayment-receipt.bin), SHA-256 `efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306`
 - Format: `computecredit-lifecycle-dossier/2`
-- Scope: two fictional facilities, synthetic servicing statements and source snapshots, synthetic ABS package, synthetic `resale_ltv/H100` oracle bundle, and one signed synthetic Aster Draw 04 replay bound to its exact facility draw. The nested replay trust pin is `9a56e6ebc6bc5b761a3a30aa6d463b8c124c051c283b83235dff4327ad5ab7a6`; the checked-in pin sidecar is for reproducibility only, so obtain the expected digest independently when conducting a review.
+- Scope: two fictional facilities, synthetic servicing statements and source snapshots, one reviewed synthetic repayment linked by facility ID, posting reference, integer cents, receipt digest and status to an ABS remittance, synthetic ABS package, synthetic `resale_ltv/H100` oracle bundle, and one signed synthetic Aster Draw 04 replay bound to its exact facility draw. Facility postings total 44,000,000 cents; the ABS remittance collects 40,000,000 cents from the linked Aster posting. Both values are synthetic ledger claims and do not prove source authority, cash settlement, or custody. The nested replay trust pin is `9a56e6ebc6bc5b761a3a30aa6d463b8c124c051c283b83235dff4327ad5ab7a6`; the checked-in pin sidecar is for reproducibility only, so obtain the expected digest independently when conducting a review.
 
 Do not use the checked-in verification report as an input to your review. Keep your own captured output and acceptance record separate from the source checkout.
 
@@ -25,7 +26,7 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
 ## Reproduction procedure
 
 1. Obtain the archive from the link above. Verify its SHA-256 independently before opening it. A mismatch means stop and record `REJECTED`.
-2. Use a clean Python 3.12 environment, not the author's working directory or database. From the `computecredit-os` directory, install the pinned dependencies and run the verifier:
+2. Obtain the separately listed synthetic receipt artifact and verify its digest independently. It is deliberately not embedded in the dossier. Use a clean Python 3.12 environment, not the author's working directory or database. From the `computecredit-os` directory, install the pinned dependencies and run the verifier:
 
    ```sh
    python -m venv /tmp/computecredit-stage0-review
@@ -34,8 +35,8 @@ The source-only draw input is [`synthetic-blind-draw-challenge-v1.json`](../comp
    python -m tools.review_stage0_packet > /tmp/stage0-review-report.json
    ```
 
-3. Inspect the report. It includes the exact archive digest, component/source/replay counts, row-level source replay status, signer/source trust limitations, and all three tamper results. Each tamper copy is temporary and deleted automatically. A successful command alone is not acceptance.
-4. Confirm the independent copy matches the packet's archive file SHA-256, which binds the exact ZIP bytes. The tool separately checks the internal dossier manifest SHA-256. It uses the checked-in replay trust digest as a reproducibility input; obtain and compare the expected digest independently for an actual review. Preserve your own captured output and environment details. The third mutation confirms the embedded signed draw replay is covered by the outer dossier manifest.
+3. Inspect the report. It includes the exact archive digest, component/source/replay counts, row-level source replay status, synthetic cash link and distinct totals/statuses, signer/source trust limitations, three archive tamper results, and a separate receipt-byte tamper rejection. Tampered copies are temporary and deleted automatically. A successful command alone is not acceptance.
+4. Confirm the independent copy matches the packet's archive file SHA-256, which binds the exact ZIP bytes. The tool separately checks the internal dossier manifest SHA-256. It uses the checked-in replay trust digest as a reproducibility input; obtain and compare the expected digest independently for an actual review. Preserve your own captured output and environment details. The third archive mutation confirms the embedded signed draw replay is covered by the outer dossier manifest. Receipt byte matching confirms only byte integrity, not who produced the receipt or whether funds settled.
 
 The review lock is compiled for Python 3.12 from the pinned direct dependencies in `requirements.txt`; it pins transitive versions and accepted package hashes. When direct dependencies change, regenerate it from `computecredit-os` with `uv pip compile --python-version 3.12 --generate-hashes requirements.txt -o requirements-review.lock`, review the dependency diff, and rerun the clean review workflow. `make verify-review` checks locally that every direct requirement has the same version in the lock and every locked package has at least one SHA-256 artifact hash. This pins Python package artifacts for the review environment, not the operating system, Python interpreter build, or verifier source checkout.
 5. Complete the acceptance record below. State any difference from the expected behavior, any interpretation you reject, and whether you recommend accepting the dossier-reproduction subgate. Do not recommend closing full Stage 0 on the basis of this packet alone, and do not represent this exercise as institutional evidence.
@@ -155,4 +156,4 @@ Reviewer signature or approved attestation reference:
 
 ## Gate rule
 
-The dossier-reproduction subgate may be marked accepted only after a reviewer independent of the author reproduces the archive from a clean environment, the component, source snapshot, and signed draw replay tamper attempts fail, and the reviewer confirms that hashes/signatures were not described as source authenticity, signer authority, or settled cash. Full Stage 0 also requires the separate blinded decision replay described above. Record each reviewer decision and evidence reference in the charter. An inconclusive or failed review leaves the applicable gate open. Neither Stage 0 subgate satisfies lender, partner, production-control, recovery-tabletop, permissioned-sale, oracle-use, or repeat-payment milestones.
+The dossier-reproduction subgate may be marked accepted only after a reviewer independent of the author reproduces the archive from a clean environment, the component, source snapshot, signed draw replay, and external receipt-byte tamper attempts fail, and the reviewer confirms that hashes/signatures were not described as source authenticity, signer authority, or settled cash. Full Stage 0 also requires the separate blinded decision replay described above. Record each reviewer decision and evidence reference in the charter. An inconclusive or failed review leaves the applicable gate open. Neither Stage 0 subgate satisfies lender, partner, production-control, recovery-tabletop, permissioned-sale, oracle-use, or repeat-payment milestones.

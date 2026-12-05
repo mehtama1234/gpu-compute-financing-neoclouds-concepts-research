@@ -23,8 +23,9 @@ from alembic.script import ScriptDirectory
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE_ID = "SYNTHETIC-RESTORE-DRILL-WORKSPACE"
 BACKUP_FILES = (
-    Path("synthetic-lifecycle-dossier-stage0-v3.zip"),
-    Path("synthetic-lifecycle-dossier-stage0-v3-replay-trust.sha256"),
+    Path("synthetic-lifecycle-dossier-stage0-v4.zip"),
+    Path("synthetic-lifecycle-dossier-stage0-v4-replay-trust.sha256"),
+    Path("synthetic-stage0-repayment-receipt.bin"),
 )
 TABLES = ("deals", "workspace_database_binding")
 
@@ -182,6 +183,10 @@ def run_rehearsal() -> dict:
                 str(restored_storage / BACKUP_FILES[0].name),
                 "--decision-replay-trust-bundle-sha256",
                 trust_digest,
+                "--facility-receipt",
+                f"{hashlib.sha256((restored_storage / BACKUP_FILES[2].name).read_bytes()).hexdigest()}={restored_storage / BACKUP_FILES[2].name}",
+                "--cash-receipt",
+                f"{hashlib.sha256((restored_storage / BACKUP_FILES[2].name).read_bytes()).hexdigest()}={restored_storage / BACKUP_FILES[2].name}",
             ],
             env={**env, "DATABASE_URL": f"sqlite+aiosqlite:///{restored_db}"},
         )
