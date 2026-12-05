@@ -8,7 +8,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from tools.create_production_review_packet import REPOSITORY_ROOT, create_packet
+from packages.reviewer.end_to_end_evidence import GATE_REQUIREMENTS
+from tools.create_production_review_packet import CHECKLIST, REPOSITORY_ROOT, create_packet
 from tools.production_preflight import evaluate, main, read_env_file
 
 
@@ -41,7 +42,10 @@ def test_production_preflight_passes_static_checks_but_keeps_manual_gates_open()
     assert report["status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
     assert report["configuration_failures"] == []
     assert report["checks"]["manual_control_gates"] == "OPEN"
-    assert len(report["manual_control_gates"]) >= 7
+    assert len(report["manual_control_gates"]) == 9
+    assert {gate_id for gate_id, _control in CHECKLIST} == GATE_REQUIREMENTS[
+        "production_controls"
+    ]
     assert report["scope"] == (
         "STATIC_CONFIGURATION_ONLY; NO_SERVICE_CONNECTIONS; NOT_PRODUCTION_ACCEPTANCE"
     )

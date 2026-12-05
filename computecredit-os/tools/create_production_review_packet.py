@@ -45,7 +45,7 @@ tokens, partner records, or confidential evidence.
 The configuration report only checks supplied configuration text. It does not
 connect to a deployment, inspect effective database privileges, prove key
 custody, demonstrate tenant isolation, or establish that an institution
-accepted a control. All eight institution-specific review items start OPEN.
+accepted a control. All nine institution-specific review items start OPEN.
 File hashes show whether these packet files changed; they do not authenticate
 their author, reviewer, source, or acceptance.
 
