@@ -362,7 +362,11 @@ with sync_playwright() as p:
             },
         )
         recovery_pool.raise_for_status()
-    page.goto(web + "/deals/" + deal["id"])
+    # ABS pooling and remittance collection live on the portfolio Radar screen.
+    # Keep the active synthetic facility selected while switching to that
+    # operator workflow.
+    page.goto(web + "/radar")
+    page.get_by_role("heading", name="Multi-facility GPU ABS waterfall").wait_for()
     page.get_by_role("button", name="Collect ledger remittance").click()
     with httpx.Client(base_url=api, timeout=15) as backend:
         remittances = backend.get(
