@@ -4,7 +4,7 @@ Approved evidence files remain outside this repository. For local byte checks ag
 
 Each gate acceptance declaration must identify three separate participants: the evidence preparer, the reviewer, and the acceptor. The validator rejects any role collision; identity and authority still require external human verification.
 
-Permissioned-oracle evidence must include the sale date, and its declared rights period must cover the sale as well as gate acceptance and register update dates.
+Permissioned-oracle evidence must include the sale date and rights for retention, index use, and credit-decision use; its declared rights period must cover the sale as well as gate acceptance and register update dates.
 
 ## Purpose
 
@@ -52,7 +52,7 @@ Link a confirmed exception to a case, exact collateral, lawful site access, powe
 
 ### 4. Permissioned collateral evidence and oracle
 
-Keep rental-rate observations separate from hardware resale observations. Record provenance, serial/quantity linkage, arm's-length status, gross and net proceeds, costs, dates, source independence, and explicit rights for retention and index use. Publish a bounded signed print only after quality and permission gates pass. A verifier must validate the package offline without trusting this service. Institutions must use the print in a real review before it counts as product evidence.
+Keep rental-rate observations separate from hardware resale observations. Record provenance, serial/quantity linkage, arm's-length status, gross and net proceeds, costs, dates, source independence, and explicit rights for retention, index use, and credit-decision use. Publish a bounded signed print only after quality and permission gates pass. A verifier must validate the package offline without trusting this service. Institutions must use the print in a real review before it counts as product evidence.
 
 ### 5. Clearinghouse and capital-markets layer
 

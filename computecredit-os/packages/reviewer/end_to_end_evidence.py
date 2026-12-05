@@ -305,8 +305,11 @@ class EvidenceArtifact(ProtectedArtifact):
             if self.permitted_uses is None or not {
                 "retention",
                 "index_use",
+                "credit_decision",
             }.issubset(self.permitted_uses):
-                raise ValueError("sale permission must cover retention and index use")
+                raise ValueError(
+                    "sale permission must cover retention, index use, and credit decision use"
+                )
             if not self.permission_effective_on <= self.captured_on <= self.permission_valid_until:
                 raise ValueError("permission evidence capture is outside its declared effective period")
         if self.category == "independent_review":
