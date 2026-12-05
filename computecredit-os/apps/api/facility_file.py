@@ -221,6 +221,7 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
                 )
             )
             audit_trace = None
+            packet_access = None
             if audit_link:
                 attempt = await s.get(AccessAuditAttempt, audit_link.request_id)
                 outcome = await s.scalar(
@@ -268,6 +269,70 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
                         else None
                     ),
                 }
+            if replay.data.get("review_packet_sha256"):
+                packet_link = await s.scalar(
+                    select(AccessAuditResourceLink)
+                    .where(
+                        AccessAuditResourceLink.action == "read_independent_draw_packet",
+                        AccessAuditResourceLink.resource_type == "draw_replay_packet",
+                        AccessAuditResourceLink.resource_id
+                        == f"{review.id}:{replay.data['review_packet_sha256']}",
+                        AccessAuditResourceLink.principal == replay.reviewer,
+                    )
+                    .order_by(
+                        AccessAuditResourceLink.occurred_at,
+                        AccessAuditResourceLink.request_id,
+                    )
+                )
+                if packet_link:
+                    packet_attempt = await s.get(
+                        AccessAuditAttempt, packet_link.request_id
+                    )
+                    packet_outcome = await s.scalar(
+                        select(AccessAuditEvent).where(
+                            AccessAuditEvent.request_id == packet_link.request_id
+                        )
+                    )
+                    packet_access = {
+                        "resource_link": {
+                            "request_id": packet_link.request_id,
+                            "workspace_id": packet_link.workspace_id,
+                            "principal": packet_link.principal,
+                            "action": packet_link.action,
+                            "resource_type": packet_link.resource_type,
+                            "resource_id": packet_link.resource_id,
+                            "occurred_at": packet_link.occurred_at.isoformat(),
+                        },
+                        "attempt": (
+                            {
+                                "request_id": packet_attempt.request_id,
+                                "workspace_id": packet_attempt.workspace_id,
+                                "principal": packet_attempt.principal,
+                                "method": packet_attempt.method,
+                                "resource": packet_attempt.resource,
+                                "decision": packet_attempt.decision,
+                                "policy_version": packet_attempt.policy_version,
+                                "occurred_at": packet_attempt.occurred_at.isoformat(),
+                            }
+                            if packet_attempt
+                            else None
+                        ),
+                        "outcome": (
+                            {
+                                "request_id": packet_outcome.request_id,
+                                "workspace_id": packet_outcome.workspace_id,
+                                "principal": packet_outcome.principal,
+                                "method": packet_outcome.method,
+                                "resource": packet_outcome.resource,
+                                "decision": packet_outcome.decision,
+                                "response_status": packet_outcome.response_status,
+                                "policy_version": packet_outcome.policy_version,
+                                "occurred_at": packet_outcome.occurred_at.isoformat(),
+                            }
+                            if packet_outcome
+                            else None
+                        ),
+                    }
             d["independent_replays"].append(
                 {
                     "id": replay.id,
@@ -277,6 +342,7 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
                     "created_at": replay.created_at.isoformat(),
                     "data": replay.data,
                     "access_audit": audit_trace,
+                    "packet_access": packet_access,
                     "session": (
                         {
                             "id": session.id,

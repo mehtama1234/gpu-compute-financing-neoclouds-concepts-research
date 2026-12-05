@@ -7,7 +7,7 @@ import re
 from datetime import date, datetime, timezone
 from uuid import uuid5, NAMESPACE_URL
 from pathlib import Path
-from apps.api.draws import canonical
+from apps.api.draws import canonical, replay_packet_payload
 from apps.api.reconciliation import (
     ConversionManifest,
     bind_conversion_manifest,
@@ -574,7 +574,7 @@ def verify_independent_replays(draw, workspace_id=None):
         require(
             isinstance(comparison_version, int)
             and not isinstance(comparison_version, bool)
-            and comparison_version in {1, 2, 3},
+            and comparison_version in {1, 2, 3, 4},
             "Independent replay comparison version is unsupported",
         )
         differences = []
@@ -692,6 +692,57 @@ def verify_independent_replays(draw, workspace_id=None):
                 == round(max(0.0, (submitted_at - started_at).total_seconds()), 3),
                 "Independent replay session differs",
             )
+            if comparison_version >= 4:
+                viewed_at = timestamp(data["packet_viewed_at"])
+                visible_packet = replay_packet_payload(
+                    draw["id"], draw["deal_id"], draw, draw["evidence"]
+                )
+                visible_packet_sha256 = hashlib.sha256(
+                    canonical(visible_packet)
+                ).hexdigest()
+                packet_access = entry.get("packet_access") or {}
+                packet_link = packet_access.get("resource_link") or {}
+                packet_attempt = packet_access.get("attempt") or {}
+                packet_outcome = packet_access.get("outcome") or {}
+                require(
+                    started_at <= viewed_at <= submitted_at
+                    and data.get("review_packet_sha256")
+                    == visible_packet_sha256,
+                    "Independent replay viewed packet differs",
+                )
+                require(
+                    packet_link.get("request_id")
+                    and packet_link.get("request_id") == packet_attempt.get("request_id")
+                    and packet_link.get("request_id") == packet_outcome.get("request_id")
+                    and packet_link.get("principal") == reviewer
+                    and packet_link.get("workspace_id")
+                    and (workspace_id is None or packet_link.get("workspace_id") == workspace_id)
+                    and packet_link.get("action") == "read_independent_draw_packet"
+                    and packet_link.get("resource_type") == "draw_replay_packet"
+                    and packet_link.get("resource_id")
+                    == f"{draw['id']}:{visible_packet_sha256}"
+                    and packet_attempt.get("principal") == reviewer
+                    and packet_attempt.get("workspace_id") == packet_link.get("workspace_id")
+                    and packet_attempt.get("method") == "GET"
+                    and packet_attempt.get("resource")
+                    == "/api/v1/deals/{deal_id}/draws/{review_id}/replay-packet"
+                    and packet_attempt.get("decision") == "ALLOW"
+                    and packet_attempt.get("policy_version") == "workspace-access/1"
+                    and packet_outcome.get("principal") == reviewer
+                    and packet_outcome.get("workspace_id") == packet_link.get("workspace_id")
+                    and packet_outcome.get("method") == "GET"
+                    and packet_outcome.get("resource")
+                    == "/api/v1/deals/{deal_id}/draws/{review_id}/replay-packet"
+                    and packet_outcome.get("decision") == "ALLOW"
+                    and packet_outcome.get("response_status") == 200
+                    and packet_outcome.get("policy_version") == "workspace-access/1"
+                    and timestamp(packet_link["occurred_at"]) == viewed_at
+                    and timestamp(packet_link["occurred_at"])
+                    >= timestamp(packet_attempt["occurred_at"])
+                    and timestamp(packet_outcome["occurred_at"])
+                    >= timestamp(packet_link["occurred_at"]),
+                    "Independent replay packet-access audit attribution differs",
+                )
         else:
             require(
                 session is None and entry.get("row_session_id") is None

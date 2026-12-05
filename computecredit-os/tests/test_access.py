@@ -2049,7 +2049,7 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
     monkeypatch, client
 ):
     from sqlalchemy import select
-    from apps.api import deals, draws, facility
+    from apps.api import deals, draws, facility, facility_file
     from apps.api.db import (
         AccessAuditAttempt,
         AccessAuditEvent,
@@ -2080,6 +2080,7 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
     app.include_router(deals.router, prefix="/api/v1")
     app.include_router(draws.router, prefix="/api/v1")
     app.include_router(facility.router, prefix="/api/v1")
+    app.include_router(facility_file.router, prefix="/api/v1")
     client.portal.call(engine.dispose)
     locked_deals = []
     original_lock = facility.lock_deal
@@ -2116,8 +2117,10 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
                             "create_draw",
                             "read_draws",
                             "start_independent_draw_review",
+                            "record_independent_draw_review",
                             "authorize_draw",
                             "post_servicing",
+                            "seal_facility_file",
                         ],
                     }
                 ],
@@ -2219,9 +2222,42 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
             f"/api/v1/deals/{deal_id}/draws/{draw_id}/replay-session",
             headers={"X-Workspace-Assertion": draw_assertion},
         )
+        rack_lines = draw_review.json()["racks"]
+        replay_body = {
+            "racks": [
+                {
+                    "rack": item["rack"],
+                    "call": item["call"],
+                    "rationale": "The frozen synthetic evidence supports this independent call.",
+                    "required_actions": sorted(
+                        check["name"] for check in item["checks"] if not check["passed"]
+                    ),
+                    "cited_evidence_ids": sorted(
+                        {
+                            evidence_id
+                            for check in item["checks"]
+                            for evidence_id in check.get("evidence_ids", [])
+                        }
+                    ),
+                }
+                for item in rack_lines
+            ],
+            "fund_cents": draw_review.json()["fund_cents"],
+            "hold_cents": draw_review.json()["hold_cents"],
+        }
+        review_before_packet = scoped_client.post(
+            f"/api/v1/deals/{deal_id}/draws/{draw_id}/independent-review",
+            headers={"X-Workspace-Assertion": draw_assertion},
+            json=replay_body,
+        )
         replay_packet = scoped_client.get(
             replay_packet_url,
             headers={"X-Workspace-Assertion": draw_assertion},
+        )
+        independent_review = scoped_client.post(
+            f"/api/v1/deals/{deal_id}/draws/{draw_id}/independent-review",
+            headers={"X-Workspace-Assertion": draw_assertion},
+            json=replay_body,
         )
         authorization_url = f"/api/v1/deals/{deal_id}/draws/{draw_id}/authorization"
         preview = scoped_client.get(
@@ -2261,6 +2297,28 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
                 "amount_cents": 1,
                 "reference": "DENIED-CROSS-DEAL",
             },
+        )
+        facility_file = scoped_client.post(
+            f"/api/v1/deals/{deal_id}/facility-files",
+            headers={"X-Workspace-Assertion": draw_assertion},
+            json={},
+        )
+        file_read_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "officer",
+                resource_grants=[
+                    {
+                        "resource_type": "facility_file",
+                        "resource_id": facility_file.json().get("id", "missing"),
+                        "actions": ["read"],
+                    }
+                ],
+            ),
+        )
+        sealed_file = scoped_client.get(
+            f"/api/v1/deals/{deal_id}/facility-files/{facility_file.json().get('id', 'missing')}",
+            headers={"X-Workspace-Assertion": file_read_assertion},
         )
 
         async def read_audit():
@@ -2311,8 +2369,32 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
     assert premature_packet.status_code == 409, premature_packet.text
     assert preparer_packet.status_code == 409, preparer_packet.text
     assert replay_session.status_code == 201, replay_session.text
+    assert review_before_packet.status_code == 409, review_before_packet.text
     assert replay_packet.status_code == 200, replay_packet.text
     assert replay_packet.json()["review_id"] == draw_id
+    assert independent_review.status_code == 201, independent_review.text
+    assert independent_review.json()["comparison_version"] == 4
+    assert independent_review.json()["review_packet_sha256"]
+    assert facility_file.status_code == 201, facility_file.text
+    assert sealed_file.status_code == 200, sealed_file.text
+    from packages.reviewer.verify import verify_independent_replays
+
+    sealed_draw = next(
+        item
+        for item in sealed_file.json()["record"]["draws"]
+        if item["id"] == draw_id
+    )
+    verify_independent_replays(sealed_draw)
+    tampered_view = json.loads(json.dumps(sealed_draw))
+    tampered_view["evidence"][0]["text"] += " tampered after review"
+    with pytest.raises(ValueError, match="Independent replay viewed packet differs"):
+        verify_independent_replays(tampered_view)
+    tampered_audit = json.loads(json.dumps(sealed_draw))
+    tampered_audit["independent_replays"][0]["packet_access"]["outcome"][
+        "response_status"
+    ] = 403
+    with pytest.raises(ValueError, match="packet-access audit attribution differs"):
+        verify_independent_replays(tampered_audit)
     assert preview.status_code == 200, preview.text
     assert authorization.status_code == 200, authorization.text
     assert posting.status_code == 200, posting.text

@@ -770,6 +770,10 @@ class WorkspaceAccess:
             or scope["path"] in {"/health", "/api/v1/health", "/health/ready"}
         ):
             return await self.app(scope, receive, send)
+        # Router mounts can rewrite scope['path'] before response middleware
+        # resumes. Freeze the canonical route reference before dispatch so the
+        # request attempt and its later outcome describe the same resource.
+        resource_template = _resource_template(scope["path"], scope)
         headers = dict(scope["headers"])
         assertion = headers.get(b"x-workspace-assertion", b"").decode(
             "ascii", errors="ignore"
@@ -874,7 +878,7 @@ class WorkspaceAccess:
                             principal=actor,
                             workspace_id=workspace_id or None,
                             method=(scope.get("method") or "WEBSOCKET")[:16],
-                            resource=_resource_template(scope["path"], scope),
+                            resource=resource_template,
                             decision=outcome_decision,
                             response_status=response_status,
                             socket_close_code=socket_close_code,
@@ -957,7 +961,7 @@ class WorkspaceAccess:
                 principal=actor,
                 workspace_id=workspace_id or None,
                 method=(scope.get("method") or "WEBSOCKET")[:16],
-                resource=_resource_template(scope["path"], scope),
+                resource=resource_template,
                 decision="ALLOW" if allowed else "DENY",
                 policy_version="workspace-access/1",
             )
@@ -978,7 +982,7 @@ class WorkspaceAccess:
                                     principal=actor,
                                     workspace_id=workspace_id,
                                     method=method,
-                                    resource=_resource_template(scope["path"], scope),
+                                    resource=resource_template,
                                 )
                             )
                             attempt_written = True

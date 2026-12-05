@@ -15,6 +15,8 @@ from .db import (
     DrawReplayReview,
     DrawReplaySession,
     DrawReview,
+    AccessAuditEvent,
+    AccessAuditResourceLink,
     db,
     utc,
 )
@@ -68,6 +70,42 @@ def canonical(value):
     ).encode()
 
 
+def replay_packet_payload(review_id, deal_id, review_data, evidence):
+    """Build the frozen, outcome-redacted view delivered to a second officer."""
+    synthetic_flags = [item.get("synthetic", False) for item in evidence]
+    if not synthetic_flags:
+        source_status = "no_source_evidence"
+    elif all(synthetic_flags):
+        source_status = "synthetic_fixture"
+    elif any(synthetic_flags):
+        source_status = "mixed_synthetic_and_unverified"
+    else:
+        source_status = "provenance_unverified"
+    return {
+        "review_id": review_id,
+        "deal_id": deal_id,
+        "reference": review_data["reference"],
+        "as_of": review_data["as_of"],
+        "policy": review_data["policy"],
+        "deadline_at": review_data.get("deadline_at"),
+        "deadline_source_status": (
+            "operator_supplied_unverified"
+            if review_data.get("deadline_at")
+            else "not_supplied"
+        ),
+        "source_status": source_status,
+        "racks": [
+            {key: item[key] for key in ("rack", "order", "requested_cents")}
+            for item in review_data["racks"]
+        ],
+        "evidence": [
+            {key: value for key, value in item.items() if key != "recorded_by"}
+            for item in evidence
+        ],
+        "instruction": "Submit an independent rack call, exposure, required actions, and cited evidence before comparing with the original decision. A source not marked synthetic is not thereby authenticated or verified.",
+    }
+
+
 def stable_id(model, deal_id, value):
     return str(
         uuid5(
@@ -76,6 +114,10 @@ def stable_id(model, deal_id, value):
             + hashlib.sha256(canonical(value)).hexdigest(),
         )
     )
+
+
+def utc_aware(value):
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 async def insert_once(session, model, deal_id, data, **fields):
@@ -264,6 +306,7 @@ async def replay_packet(
     if row is None or row.deal_id != deal_id:
         raise HTTPException(404, "Draw review not found for this deal")
     production_workspace = getattr(request.state, "workspace_id", None) is not None
+    replay_session = None
     if production_workspace:
         reviewer = getattr(request.state, "actor", None)
         if reviewer == row.data.get("prepared_by"):
@@ -285,39 +328,19 @@ async def replay_packet(
             )
         )
     }
-    racks = [
-        {key: item[key] for key in ("rack", "order", "requested_cents")}
-        for item in row.data["racks"]
-    ]
-    synthetic_flags = [refs[item_id].get("synthetic", False) for item_id in ids]
-    if not synthetic_flags:
-        source_status = "no_source_evidence"
-    elif all(synthetic_flags):
-        source_status = "synthetic_fixture"
-    elif any(synthetic_flags):
-        source_status = "mixed_synthetic_and_unverified"
-    else:
-        source_status = "provenance_unverified"
-    return {
-        "review_id": review_id,
-        "deal_id": deal_id,
-        "reference": row.data["reference"],
-        "as_of": row.data["as_of"],
-        "policy": row.data["policy"],
-        "deadline_at": row.data.get("deadline_at"),
-        "deadline_source_status": (
-            "operator_supplied_unverified"
-            if row.data.get("deadline_at")
-            else "not_supplied"
-        ),
-        "source_status": source_status,
-        "racks": racks,
-        "evidence": [
-            {key: value for key, value in refs[item_id].items() if key != "recorded_by"}
-            for item_id in ids
-        ],
-        "instruction": "Submit an independent rack call, exposure, required actions, and cited evidence before comparing with the original decision. A source not marked synthetic is not thereby authenticated or verified.",
-    }
+    packet = replay_packet_payload(
+        review_id, deal_id, row.data, [refs[item_id] for item_id in ids]
+    )
+    if replay_session is not None:
+        packet_digest = hashlib.sha256(canonical(packet)).hexdigest()
+        link_request_resource(
+            s,
+            request,
+            action="read_independent_draw_packet",
+            resource_type="draw_replay_packet",
+            resource_id=f"{review_id}:{packet_digest}",
+        )
+    return packet
 
 
 @router.post("/draws/{review_id}/replay-session", status_code=201)
@@ -475,6 +498,41 @@ async def record_independent_review(
             )
         )
     )
+    packet_viewed_at = None
+    review_packet_sha256 = None
+    if production_workspace:
+        packet = replay_packet_payload(
+            review_id, deal_id, row.data, [source(item) for item in frozen_sources]
+        )
+        review_packet_sha256 = hashlib.sha256(canonical(packet)).hexdigest()
+        viewed_packet = await s.scalar(
+            select(AccessAuditResourceLink)
+            .where(
+                AccessAuditResourceLink.workspace_id == request.state.workspace_id,
+                AccessAuditResourceLink.principal == reviewer,
+                AccessAuditResourceLink.action == "read_independent_draw_packet",
+                AccessAuditResourceLink.resource_type == "draw_replay_packet",
+                AccessAuditResourceLink.resource_id
+                == f"{review_id}:{review_packet_sha256}",
+                AccessAuditResourceLink.occurred_at >= replay_session.started_at,
+            )
+            .order_by(AccessAuditResourceLink.occurred_at, AccessAuditResourceLink.request_id)
+        )
+        if viewed_packet is None:
+            raise HTTPException(409, "View the frozen packet before submitting the review")
+        view_outcome = await s.scalar(
+            select(AccessAuditEvent).where(
+                AccessAuditEvent.request_id == viewed_packet.request_id,
+                AccessAuditEvent.workspace_id == request.state.workspace_id,
+                AccessAuditEvent.principal == reviewer,
+                AccessAuditEvent.method == "GET",
+                AccessAuditEvent.decision == "ALLOW",
+                AccessAuditEvent.response_status == 200,
+            )
+        )
+        if view_outcome is None:
+            raise HTTPException(409, "A successful audited packet view is required")
+        packet_viewed_at = utc_aware(viewed_packet.occurred_at)
     source_ids_by_rack = {}
     for source_row in frozen_sources:
         source_ids_by_rack.setdefault(source_row.rack, set()).add(source_row.id)
@@ -548,7 +606,7 @@ async def record_independent_review(
         completed_before_deadline = submitted_at <= deadline
     data = {
         "review_id": review_id,
-        "comparison_version": 3,
+        "comparison_version": 4 if production_workspace else 3,
         "reviewer": reviewer,
         "submitted_at": submitted_at.isoformat(),
         "session_id": replay_session.id if replay_session else None,
@@ -571,6 +629,11 @@ async def record_independent_review(
         "differences": differences,
         "original_packet_sha256": row.data["packet_sha256"],
     }
+    if production_workspace:
+        data.update(
+            packet_viewed_at=packet_viewed_at.isoformat(),
+            review_packet_sha256=review_packet_sha256,
+        )
     record_id = stable_id(DrawReplayReview, deal_id, data)
     dialect = (
         postgresql
