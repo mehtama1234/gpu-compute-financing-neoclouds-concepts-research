@@ -608,7 +608,9 @@ with sync_playwright() as p:
         flush=True,
     )
     with httpx.Client(base_url=api, timeout=20) as backend:
-        exercise_blind_draw_replay(browser, web, backend)
+        exercise_blind_draw_replay(
+            browser, web, backend, recovery_receipt_bytes=receipt_bytes
+        )
         exercise_institutional_workflows(page, web, backend)
     assert not errors, errors
     print(

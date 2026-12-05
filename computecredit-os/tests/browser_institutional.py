@@ -73,7 +73,7 @@ def exercise_institutional_workflows(page, web, backend):
     print("PASS full cure and independent default waterfall linked to recovery", flush=True)
 
 
-def exercise_blind_draw_replay(browser, web, backend):
+def exercise_blind_draw_replay(browser, web, backend, recovery_receipt_bytes=None):
     """Exercise a synthetic second-officer replay and verify its sealed record."""
     deals = backend.get("/api/v1/deals").json()
     aster = next(item for item in deals if "Aster" in item["name"])
@@ -174,8 +174,14 @@ def exercise_blind_draw_replay(browser, web, backend):
     with tempfile.TemporaryDirectory(prefix="computecredit-blind-replay-") as directory:
         artifact_path = Path(directory) / "synthetic-facility.json"
         artifact_path.write_text(json.dumps(artifact), encoding="utf-8")
+        command = [sys.executable, "-m", "packages.reviewer.verify", str(artifact_path)]
+        if recovery_receipt_bytes is not None:
+            receipt_path = Path(directory) / "synthetic-recovery-receipt.bin"
+            receipt_path.write_bytes(recovery_receipt_bytes)
+            receipt_digest = hashlib.sha256(recovery_receipt_bytes).hexdigest()
+            command.extend(["--recovery-receipt", f"{receipt_digest}={receipt_path}"])
         verified = subprocess.run(
-            [sys.executable, "-m", "packages.reviewer.verify", str(artifact_path)],
+            command,
             capture_output=True,
             text=True,
             timeout=60,

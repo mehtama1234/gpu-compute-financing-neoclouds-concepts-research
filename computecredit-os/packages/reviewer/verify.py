@@ -1545,6 +1545,13 @@ def main(argv=None):
         help="Supply reported repayment receipt bytes for digest comparison; this does not verify source or settlement.",
     )
     parser.add_argument(
+        "--recovery-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply separately held recovery proceeds receipt bytes for digest comparison; this does not verify source authority or cash settlement.",
+    )
+    parser.add_argument(
         "--allow-missing-receipt-records",
         action="store_true",
         help="Inspection only: permit reported repayment receipt artifacts to be absent",
@@ -1584,6 +1591,14 @@ def main(argv=None):
         if digest in receipt_artifacts:
             parser.error("Each receipt digest may be supplied only once")
         receipt_artifacts[digest] = Path(path)
+    recovery_receipt_artifacts = {}
+    for value in args.recovery_receipt:
+        digest, separator, path = value.partition("=")
+        if not separator or not SOURCE_SHA256.fullmatch(digest) or not path:
+            parser.error("--recovery-receipt must use SHA256=PATH")
+        if digest in recovery_receipt_artifacts:
+            parser.error("Each recovery receipt digest may be supplied only once")
+        recovery_receipt_artifacts[digest] = Path(path)
     result = verify(
         json.loads(args.file.read_text(encoding="utf-8")),
         trust_bundle=trust_bundle,
@@ -1591,6 +1606,7 @@ def main(argv=None):
         authorization_artifacts=authorizations,
         servicing_receipt_artifacts=receipt_artifacts,
         require_servicing_receipt_artifacts=not args.allow_missing_receipt_records,
+        recovery_receipt_artifacts=recovery_receipt_artifacts,
     )
     if trust_bundle_digest:
         result["trust_bundle_sha256"] = trust_bundle_digest
