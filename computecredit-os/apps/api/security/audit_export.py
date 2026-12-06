@@ -116,11 +116,41 @@ async def access_audit(
         )
 
     records = []
+    provenance_fields = (
+        "role",
+        "identity_policy_sha256",
+        "identity_groups_sha256",
+        "resource_grants_sha256",
+        "assertion_jti_sha256",
+        "oidc_signing_key_id",
+        "oidc_id_token_sha256",
+    )
     for attempt in attempts:
         event = events.get(attempt.request_id)
         is_pending_self_export = (
             event is None
             and attempt.request_id == getattr(request.state, "request_id", None)
+        )
+        identity_provenance = {
+            field: getattr(attempt, field)
+            for field in provenance_fields
+            if hasattr(attempt, field)
+        }
+        outcome_trace = (
+            {
+                "principal": event.principal,
+                "workspace_id": event.workspace_id,
+                "method": event.method,
+                "resource": event.resource,
+                "policy_version": event.policy_version,
+                **{
+                    field: getattr(event, field)
+                    for field in provenance_fields
+                    if hasattr(event, field)
+                },
+            }
+            if event
+            else None
         )
         record = {
                 "request_id": attempt.request_id,
@@ -135,15 +165,7 @@ async def access_audit(
                 "socket_close_code": event.socket_close_code if event else None,
                 "outcome_decision": event.decision if event else None,
                 "outcome_trace": (
-                    {
-                        "principal": event.principal,
-                        "workspace_id": event.workspace_id,
-                        "method": event.method,
-                        "resource": event.resource,
-                        "policy_version": event.policy_version,
-                    }
-                    if event
-                    else None
+                    outcome_trace
                 ),
                 "completed_at": _utc_timestamp(event.occurred_at) if event else None,
                 # The audit query runs before its own response outcome can be
@@ -154,6 +176,7 @@ async def access_audit(
                 "idempotency_reserved": attempt.request_id in reserved_request_ids,
                 "resource_links": links_by_request.get(attempt.request_id, []),
             }
+        record.update(identity_provenance)
         if is_pending_self_export:
             record["outcome_snapshot"] = "PENDING_SELF_EXPORT"
         records.append(record)

@@ -36,6 +36,10 @@ class VerifiedPrincipal:
     role: str
     amr: tuple[str, ...]
     resource_grants: tuple[dict, ...] = ()
+    identity_policy_sha256: str | None = None
+    identity_groups_sha256: str | None = None
+    oidc_signing_key_id: str | None = None
+    oidc_id_token_sha256: str | None = None
 
 
 class KmsEd25519JwtSigner:
@@ -144,6 +148,43 @@ async def issue_workspace_assertion(
         or not isinstance(principal.resource_grants, tuple)
         or len(principal.resource_grants) > 1000
         or any(not isinstance(item, dict) for item in principal.resource_grants)
+        or any(
+            value is not None
+            and (not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value))
+            for value in (
+                principal.identity_policy_sha256,
+                principal.identity_groups_sha256,
+                principal.oidc_id_token_sha256,
+            )
+        )
+        or (
+            any(
+                value is not None
+                for value in (
+                    principal.identity_policy_sha256,
+                    principal.identity_groups_sha256,
+                    principal.oidc_signing_key_id,
+                    principal.oidc_id_token_sha256,
+                )
+            )
+            and any(
+                value is None
+                for value in (
+                    principal.identity_policy_sha256,
+                    principal.identity_groups_sha256,
+                    principal.oidc_signing_key_id,
+                    principal.oidc_id_token_sha256,
+                )
+            )
+        )
+        or (
+            principal.oidc_signing_key_id is not None
+            and (
+                not isinstance(principal.oidc_signing_key_id, str)
+                or not principal.oidc_signing_key_id
+                or len(principal.oidc_signing_key_id) > 256
+            )
+        )
         or not isinstance(lifetime_seconds, int)
         or isinstance(lifetime_seconds, bool)
         or not 1 <= lifetime_seconds <= 300
@@ -181,6 +222,14 @@ async def issue_workspace_assertion(
         "amr": list(principal.amr),
         "resource_grants": grants,
     }
+    if principal.identity_policy_sha256 is not None:
+        claims["identity_policy_sha256"] = principal.identity_policy_sha256
+    if principal.identity_groups_sha256 is not None:
+        claims["identity_groups_sha256"] = principal.identity_groups_sha256
+    if principal.oidc_signing_key_id is not None:
+        claims["oidc_signing_key_id"] = principal.oidc_signing_key_id
+    if principal.oidc_id_token_sha256 is not None:
+        claims["oidc_id_token_sha256"] = principal.oidc_id_token_sha256
     header_segment = _b64url(
         json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
     )

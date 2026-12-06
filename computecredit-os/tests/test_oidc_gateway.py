@@ -38,6 +38,8 @@ def test_verified_groups_map_to_one_role_and_exact_resource_grants():
             authentication_methods=("mfa", "pwd"),
             authentication_context=None,
             groups=("computecredit-analyst", "unmapped-group"),
+            signing_key_id="test-key",
+            id_token_sha256="e" * 64,
         )
     )
     assert principal.subject == "stable-subject"
@@ -69,6 +71,8 @@ def test_mapping_rejects_missing_or_ambiguous_role(groups):
                 authentication_methods=("mfa",),
                 authentication_context=None,
                 groups=groups,
+                signing_key_id="test-key",
+                id_token_sha256="e" * 64,
             )
         )
 
@@ -99,7 +103,80 @@ def test_gateway_rejects_overbroad_grants_and_snapshots_mapping_configuration():
             authentication_methods=("mfa",),
             authentication_context=None,
             groups=("computecredit-analyst",),
+            signing_key_id="test-key",
+            id_token_sha256="e" * 64,
         )
     ).role == "analyst"
     with pytest.raises(TypeError):
         gateway.group_role_map["computecredit-analyst"] = "admin"
+
+    jwks = {"keys": [{"kid": "original-key", "key_ops": ["verify"]}]}
+    snapshotted = _gateway(jwks=jwks)
+    jwks["keys"][0]["kid"] = "changed-key"
+    assert snapshotted.jwks["keys"][0]["kid"] == "original-key"
+    with pytest.raises(TypeError):
+        snapshotted.jwks["keys"][0]["kid"] = "changed-key"
+
+
+def test_mapping_policy_digest_is_stable_and_changes_with_authorization_policy():
+    first = _gateway()
+    reordered = _gateway(
+        group_role_map={
+            "computecredit-officer": "credit_officer",
+            "computecredit-analyst": "analyst",
+        },
+        group_resource_grants={
+            "computecredit-analyst": (
+                {
+                    "resource_type": "deal",
+                    "resource_id": "facility-1",
+                    "actions": ["read_deal"],
+                },
+            ),
+        },
+    )
+    changed = _gateway(
+        group_role_map={
+            "computecredit-analyst": "reader",
+            "computecredit-officer": "credit_officer",
+        },
+    )
+    assert first.identity_policy_sha256 == reordered.identity_policy_sha256
+    assert first.identity_policy_sha256 != changed.identity_policy_sha256
+
+
+def test_gateway_merges_exact_grants_from_groups_with_the_same_role():
+    gateway = _gateway(
+        group_role_map={"group-a": "analyst", "group-b": "analyst"},
+        group_resource_grants={
+            "group-a": ({
+                "resource_type": "deal",
+                "resource_id": "facility-1",
+                "actions": ["read_deal"],
+            },),
+            "group-b": ({
+                "resource_type": "deal",
+                "resource_id": "facility-1",
+                "actions": ["read_draws"],
+            },),
+        },
+    )
+    principal = gateway.map_identity(
+        OidcIdentity(
+            issuer="https://id.example.test",
+            subject="stable-subject",
+            authentication_methods=("mfa",),
+            authentication_context=None,
+            groups=("group-a", "group-b"),
+            signing_key_id="test-key",
+            id_token_sha256="e" * 64,
+        )
+    )
+    assert principal.role == "analyst"
+    assert principal.resource_grants == (
+        {
+            "resource_type": "deal",
+            "resource_id": "facility-1",
+            "actions": ["read_deal", "read_draws"],
+        },
+    )

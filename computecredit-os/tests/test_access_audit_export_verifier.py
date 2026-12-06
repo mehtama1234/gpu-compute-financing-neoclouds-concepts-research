@@ -68,6 +68,35 @@ def test_verifier_accepts_contiguous_pages_and_records_open_acceptance_boundary(
     assert report["institutional_acceptance"] is False
 
 
+def test_verifier_binds_identity_provenance_across_attempt_and_outcome():
+    pages = _pages()
+    record = pages[0]["records"][0]
+    provenance = {
+        "role": "credit_officer",
+        "identity_policy_sha256": "a" * 64,
+        "identity_groups_sha256": "b" * 64,
+        "resource_grants_sha256": "c" * 64,
+        "assertion_jti_sha256": "d" * 64,
+        "oidc_signing_key_id": "institution-idp-key",
+        "oidc_id_token_sha256": "e" * 64,
+    }
+    record.update(provenance)
+    record["outcome_trace"].update(provenance)
+    assert verify_pages(pages)["status"] == "STRUCTURE_VALID"
+
+    changed = deepcopy(pages)
+    changed[0]["records"][0]["outcome_trace"]["identity_policy_sha256"] = "e" * 64
+    report = verify_pages(changed)
+    assert report["status"] == "INVALID"
+    assert any("identity_policy_sha256 differs" in error for error in report["errors"])
+
+    malformed = deepcopy(pages)
+    malformed[0]["records"][0]["identity_groups_sha256"] = "not-a-digest"
+    report = verify_pages(malformed)
+    assert report["status"] == "INVALID"
+    assert any("invalid identity_groups_sha256" in error for error in report["errors"])
+
+
 def test_verifier_detects_truncated_or_disconnected_pagination():
     pages = _pages()[:1]
     report = verify_pages(pages)

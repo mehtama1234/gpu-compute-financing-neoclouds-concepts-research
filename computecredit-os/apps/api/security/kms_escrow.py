@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import re
 import secrets
 import time
 from datetime import datetime, timezone
@@ -280,10 +281,19 @@ def _workspace_resource_grants(value):
     return frozenset(grants)
 
 
-def verified_workspace_identity_context(
+def verified_workspace_identity_provenance(
     assertion: str,
-) -> tuple[str, str, frozenset[tuple[str, str, str]], str]:
-    """Verify an MFA-backed workspace assertion and its exact resource grants."""
+) -> tuple[
+    str,
+    str,
+    frozenset[tuple[str, str, str]],
+    str,
+    str | None,
+    str | None,
+    str | None,
+    str | None,
+]:
+    """Verify an assertion and return privacy-preserving OIDC provenance."""
     try:
         if len(assertion) > 8192:
             raise ValueError("Assertion is too large")
@@ -345,9 +355,42 @@ def verified_workspace_identity_context(
         ):
             raise ValueError("Invalid workspace assertion claims")
         grants = _workspace_resource_grants(claims.get("resource_grants"))
-        return subject.strip(), role, grants, claims["jti"]
+        identity_policy_sha256 = claims.get("identity_policy_sha256")
+        identity_groups_sha256 = claims.get("identity_groups_sha256")
+        oidc_signing_key_id = claims.get("oidc_signing_key_id")
+        oidc_id_token_sha256 = claims.get("oidc_id_token_sha256")
+        provenance = (
+            identity_policy_sha256,
+            identity_groups_sha256,
+            oidc_signing_key_id,
+            oidc_id_token_sha256,
+        )
+        if any(value is not None for value in provenance) and (
+            not isinstance(identity_policy_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", identity_policy_sha256)
+            or not isinstance(identity_groups_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", identity_groups_sha256)
+            or not isinstance(oidc_signing_key_id, str)
+            or not oidc_signing_key_id
+            or len(oidc_signing_key_id) > 256
+            or not isinstance(oidc_id_token_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", oidc_id_token_sha256)
+        ):
+            raise ValueError("Invalid identity provenance claims")
+        return (
+            subject.strip(), role, grants, claims["jti"],
+            identity_policy_sha256, identity_groups_sha256,
+            oidc_signing_key_id, oidc_id_token_sha256,
+        )
     except (InvalidSignature, KeyError, TypeError, ValueError, json.JSONDecodeError):
         raise HTTPException(401, "A valid workspace assertion is required") from None
+
+
+def verified_workspace_identity_context(
+    assertion: str,
+) -> tuple[str, str, frozenset[tuple[str, str, str]], str]:
+    """Compatibility verifier returning principal, role, grants, and jti."""
+    return verified_workspace_identity_provenance(assertion)[:4]
 
 
 def verified_workspace_identity(assertion: str) -> tuple[str, str]:

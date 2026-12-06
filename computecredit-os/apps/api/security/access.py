@@ -2,6 +2,7 @@
 
 import logging
 import hashlib
+import json
 import os
 import re
 import tempfile
@@ -18,7 +19,7 @@ from ..db import (
 )
 from .kms_escrow import (
     validate_custodian_auth_config,
-    verified_workspace_identity_context,
+    verified_workspace_identity_provenance,
 )
 
 _logger = logging.getLogger(__name__)
@@ -786,14 +787,31 @@ class WorkspaceAccess:
             assertion = next(
                 (p[7:] for p in tokens if p.startswith("credit.")), ""
             )
+        actor = role = None
+        resource_grants = frozenset()
+        identity_policy_sha256 = identity_groups_sha256 = None
+        oidc_signing_key_id = oidc_id_token_sha256 = None
+        assertion_jti_sha256 = resource_grants_sha256 = None
         try:
-            actor, role, resource_grants, jti = verified_workspace_identity_context(
-                assertion
-            )
-            jti_sha256 = hashlib.sha256(jti.encode("utf-8")).hexdigest()
+            (
+                actor,
+                role,
+                resource_grants,
+                jti,
+                identity_policy_sha256,
+                identity_groups_sha256,
+                oidc_signing_key_id,
+                oidc_id_token_sha256,
+            ) = verified_workspace_identity_provenance(assertion)
+            assertion_jti_sha256 = hashlib.sha256(jti.encode("utf-8")).hexdigest()
+            canonical_grants = json.dumps(
+                [list(item) for item in sorted(resource_grants)],
+                separators=(",", ":"),
+            ).encode("utf-8")
+            resource_grants_sha256 = hashlib.sha256(canonical_grants).hexdigest()
             async with Session() as session:
                 revoked = await session.get(
-                    WorkspaceAssertionRevocation, jti_sha256
+                    WorkspaceAssertionRevocation, assertion_jti_sha256
                 )
             status = (
                 401
@@ -803,9 +821,11 @@ class WorkspaceAccess:
             )
         except HTTPException as exc:
             actor, role, resource_grants = None, None, frozenset()
+            identity_policy_sha256 = identity_groups_sha256 = None
+            oidc_signing_key_id = oidc_id_token_sha256 = None
+            assertion_jti_sha256 = resource_grants_sha256 = None
             status = exc.status_code
         except Exception:
-            actor, role, resource_grants = None, None, frozenset()
             status = 503
         method = scope.get("method")
         if status == 200 and role and method in _WRITE_METHODS:
@@ -861,11 +881,17 @@ class WorkspaceAccess:
         state = scope.setdefault("state", {})
         request_id = str(uuid4())
         state["request_id"] = request_id
-        if status == 200:
+        if actor is not None:
             state["actor"] = actor
             state["role"] = role
             state["workspace_id"] = workspace_id
             state["resource_grants"] = resource_grants
+            state["identity_policy_sha256"] = identity_policy_sha256
+            state["identity_groups_sha256"] = identity_groups_sha256
+            state["resource_grants_sha256"] = resource_grants_sha256
+            state["assertion_jti_sha256"] = assertion_jti_sha256
+            state["oidc_signing_key_id"] = oidc_signing_key_id
+            state["oidc_id_token_sha256"] = oidc_id_token_sha256
 
         response_status = None
         socket_close_code = None
@@ -892,7 +918,14 @@ class WorkspaceAccess:
                         AccessAuditEvent(
                             request_id=request_id,
                             principal=actor,
+                            role=role,
                             workspace_id=workspace_id or None,
+                            identity_policy_sha256=identity_policy_sha256,
+                            identity_groups_sha256=identity_groups_sha256,
+                            resource_grants_sha256=resource_grants_sha256,
+                            assertion_jti_sha256=assertion_jti_sha256,
+                            oidc_signing_key_id=oidc_signing_key_id,
+                            oidc_id_token_sha256=oidc_id_token_sha256,
                             method=(scope.get("method") or "WEBSOCKET")[:16],
                             resource=resource_template,
                             decision=outcome_decision,
@@ -975,7 +1008,14 @@ class WorkspaceAccess:
             return AccessAuditAttempt(
                 request_id=request_id,
                 principal=actor,
+                role=role,
                 workspace_id=workspace_id or None,
+                identity_policy_sha256=identity_policy_sha256,
+                identity_groups_sha256=identity_groups_sha256,
+                resource_grants_sha256=resource_grants_sha256,
+                assertion_jti_sha256=assertion_jti_sha256,
+                oidc_signing_key_id=oidc_signing_key_id,
+                oidc_id_token_sha256=oidc_id_token_sha256,
                 method=(scope.get("method") or "WEBSOCKET")[:16],
                 resource=resource_template,
                 decision="ALLOW" if allowed else "DENY",

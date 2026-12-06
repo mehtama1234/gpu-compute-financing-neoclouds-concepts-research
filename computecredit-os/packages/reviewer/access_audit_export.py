@@ -9,6 +9,7 @@ import argparse
 from datetime import datetime
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 import sys
 from packages.reviewer.strict_json import loads as strict_json_loads
@@ -117,6 +118,34 @@ def verify_pages(pages, *, expected_workspace_id=None):
             if record.get("decision") not in {"ALLOW", "DENY"}:
                 errors.append(f"{record_prefix} has an invalid attempt decision")
 
+            provenance_fields = (
+                "role",
+                "identity_policy_sha256",
+                "identity_groups_sha256",
+                "resource_grants_sha256",
+                "assertion_jti_sha256",
+                "oidc_signing_key_id",
+                "oidc_id_token_sha256",
+            )
+            if any(field in record for field in provenance_fields):
+                for field in provenance_fields:
+                    value = record.get(field)
+                    if field == "role":
+                        if value is not None and (
+                            not isinstance(value, str) or not value or len(value) > 32
+                        ):
+                            errors.append(f"{record_prefix} has an invalid identity role")
+                    elif field == "oidc_signing_key_id":
+                        if value is not None and (
+                            not isinstance(value, str) or not value or len(value) > 256
+                        ):
+                            errors.append(f"{record_prefix} has an invalid OIDC key ID")
+                    elif value is not None and (
+                        not isinstance(value, str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", value)
+                    ):
+                        errors.append(f"{record_prefix} has an invalid {field}")
+
             response_status = record.get("response_status")
             socket_close_code = record.get("socket_close_code")
             completed_value = record.get("completed_at")
@@ -162,9 +191,19 @@ def verify_pages(pages, *, expected_workspace_id=None):
                     "resource": record.get("resource"),
                     "policy_version": record.get("policy_version"),
                 }
+                expected_trace.update(
+                    (field, record[field])
+                    for field in provenance_fields
+                    if field in record
+                )
                 if not isinstance(outcome_trace, dict):
                     errors.append(f"{record_prefix} has no outcome attribution trace")
                 else:
+                    for field in provenance_fields:
+                        if field in outcome_trace and field not in record:
+                            errors.append(
+                                f"{record_prefix} outcome has unpaired {field}"
+                            )
                     for field, expected_value in expected_trace.items():
                         if outcome_trace.get(field) != expected_value:
                             errors.append(f"{record_prefix} outcome {field} differs from its attempt")

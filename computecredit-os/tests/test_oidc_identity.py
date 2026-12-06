@@ -85,6 +85,8 @@ def test_oidc_id_token_verifies_supported_signature_and_claim_contract(algorithm
     assert identity.subject == "stable-person-123"
     assert identity.authentication_methods == ("mfa", "pwd")
     assert identity.authentication_context == "urn:institution:mfa"
+    assert identity.signing_key_id == "institution-key-1"
+    assert len(identity.id_token_sha256) == 64
 
 
 @pytest.mark.parametrize(

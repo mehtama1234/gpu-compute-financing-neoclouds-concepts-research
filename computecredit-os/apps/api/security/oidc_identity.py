@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+from hashlib import sha256
 import json
 import re
 import time
@@ -46,6 +47,8 @@ class OidcIdentity:
     authentication_methods: tuple[str, ...]
     authentication_context: str | None
     groups: tuple[str, ...]
+    signing_key_id: str
+    id_token_sha256: str
 
 
 def _decode_segment(value: str) -> bytes:
@@ -288,4 +291,6 @@ def verify_oidc_id_token(
         authentication_methods=tuple(sorted(set(auth_methods))),
         authentication_context=auth_context,
         groups=tuple(sorted(groups)),
+        signing_key_id=key_id,
+        id_token_sha256=sha256(token.encode("ascii")).hexdigest(),
     )

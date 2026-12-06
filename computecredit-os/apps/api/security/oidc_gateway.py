@@ -7,7 +7,10 @@ session handling, and the mapping configuration remain deployment-owned.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from .identity_gateway import (
@@ -17,6 +20,22 @@ from .identity_gateway import (
 )
 from .kms_escrow import WORKSPACE_ROLES, _workspace_resource_grants
 from .oidc_identity import OidcIdentity, verify_oidc_id_token
+
+
+def _freeze(value):
+    if isinstance(value, dict):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+def _thaw(value):
+    if isinstance(value, Mapping):
+        return {key: _thaw(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True)
@@ -32,10 +51,28 @@ class OidcWorkspaceGateway:
     signer: KmsEd25519JwtSigner
     groups_claim: str = "groups"
     required_mfa_methods: frozenset[str] = frozenset({"mfa"})
+    identity_policy_sha256: str = field(init=False)
 
     def __post_init__(self):
         if (
-            not isinstance(self.workspace_id, str)
+            not isinstance(self.issuer, str)
+            or not self.issuer.startswith("https://")
+            or self.issuer != self.issuer.strip()
+            or len(self.issuer) > 2048
+            or not isinstance(self.client_id, str)
+            or not self.client_id
+            or self.client_id != self.client_id.strip()
+            or len(self.client_id) > 512
+            or not isinstance(self.groups_claim, str)
+            or not self.groups_claim
+            or len(self.groups_claim) > 256
+            or not isinstance(self.required_mfa_methods, frozenset)
+            or not self.required_mfa_methods
+            or any(
+                not isinstance(method, str) or not method
+                for method in self.required_mfa_methods
+            )
+            or not isinstance(self.workspace_id, str)
             or not self.workspace_id
             or self.workspace_id != self.workspace_id.strip()
             or len(self.workspace_id) > 128
@@ -79,9 +116,7 @@ class OidcWorkspaceGateway:
         object.__setattr__(
             self,
             "jwks",
-            MappingProxyType({
-                "keys": tuple(MappingProxyType(dict(key)) for key in self.jwks["keys"])
-            }),
+            _freeze(self.jwks),
         )
         object.__setattr__(self, "group_role_map", MappingProxyType(dict(self.group_role_map)))
         object.__setattr__(
@@ -89,11 +124,46 @@ class OidcWorkspaceGateway:
             "group_resource_grants",
             MappingProxyType(normalized_grants),
         )
+        policy = {
+            "format": "computecredit-oidc-mapping-policy/1",
+            "issuer": self.issuer,
+            "client_id": self.client_id,
+            "workspace_id": self.workspace_id,
+            "groups_claim": self.groups_claim,
+            "required_mfa_methods": sorted(self.required_mfa_methods),
+            "group_role_map": sorted(self.group_role_map.items()),
+            "group_resource_grants": {
+                group: [
+                    {
+                        "resource_type": resource_type,
+                        "resource_id": resource_id,
+                        "actions": list(actions),
+                    }
+                    for resource_type, resource_id, actions in grants
+                ]
+                for group, grants in sorted(normalized_grants.items())
+            },
+        }
+        policy_bytes = json.dumps(
+            policy, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        object.__setattr__(
+            self, "identity_policy_sha256", hashlib.sha256(policy_bytes).hexdigest()
+        )
 
     def map_identity(self, identity: OidcIdentity) -> VerifiedPrincipal:
         if (
             not isinstance(identity, OidcIdentity)
             or identity.issuer != self.issuer
+            or not isinstance(identity.signing_key_id, str)
+            or not identity.signing_key_id
+            or len(identity.signing_key_id) > 256
+            or not isinstance(identity.id_token_sha256, str)
+            or len(identity.id_token_sha256) != 64
+            or any(
+                character not in "0123456789abcdef"
+                for character in identity.id_token_sha256
+            )
             or not self.required_mfa_methods.intersection(
                 identity.authentication_methods
             )
@@ -105,7 +175,7 @@ class OidcWorkspaceGateway:
         }
         if len(matched_roles) != 1:
             raise ValueError("OIDC groups do not map to exactly one workspace role")
-        grants = [
+        declared_grants = [
             {
                 "resource_type": resource_type,
                 "resource_id": resource_id,
@@ -115,22 +185,40 @@ class OidcWorkspaceGateway:
             for resource_type, resource_id, actions
             in self.group_resource_grants.get(group, ())
         ]
-        _workspace_resource_grants(grants)
+        parsed_grants = _workspace_resource_grants(declared_grants)
+        merged_grants = {}
+        for resource_type, resource_id, action in parsed_grants:
+            merged_grants.setdefault((resource_type, resource_id), set()).add(action)
+        grants = tuple(
+            {
+                "resource_type": resource_type,
+                "resource_id": resource_id,
+                "actions": sorted(actions),
+            }
+            for (resource_type, resource_id), actions in sorted(merged_grants.items())
+        )
         authentication_methods = set(identity.authentication_methods)
         authentication_methods.add("mfa")
+        groups_payload = json.dumps(
+            sorted(identity.groups), ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")
         return VerifiedPrincipal(
             subject=identity.subject,
             workspace_id=self.workspace_id,
             role=next(iter(matched_roles)),
             amr=tuple(sorted(authentication_methods)),
-            resource_grants=tuple(grants),
+            resource_grants=grants,
+            identity_policy_sha256=self.identity_policy_sha256,
+            identity_groups_sha256=hashlib.sha256(groups_payload).hexdigest(),
+            oidc_signing_key_id=identity.signing_key_id,
+            oidc_id_token_sha256=identity.id_token_sha256,
         )
 
     async def issue(self, id_token: str, *, nonce: str, now: int | None = None) -> str:
         """Verify a login response, map signed groups, then mint its assertion."""
         identity = verify_oidc_id_token(
             id_token,
-            jwks={"keys": [dict(key) for key in self.jwks["keys"]]},
+            jwks=_thaw(self.jwks),
             issuer=self.issuer,
             client_id=self.client_id,
             nonce=nonce,

@@ -928,6 +928,10 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         private_key,
         _claims(
             "analyst",
+            identity_policy_sha256="a" * 64,
+            identity_groups_sha256="b" * 64,
+            oidc_signing_key_id="institution-idp-key",
+            oidc_id_token_sha256="e" * 64,
             resource_grants=[
                 {
                     "resource_type": "workspace",
@@ -1074,6 +1078,29 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         "institution-member-analyst",
         "institution-001",
     )
+    assert allow_event.role == "analyst"
+    assert attempts[allowed.headers["x-request-id"]].identity_policy_sha256 == "a" * 64
+    assert attempts[allowed.headers["x-request-id"]].identity_groups_sha256 == "b" * 64
+    assert attempts[allowed.headers["x-request-id"]].oidc_signing_key_id == "institution-idp-key"
+    assert attempts[allowed.headers["x-request-id"]].oidc_id_token_sha256 == "e" * 64
+    assert allow_event.identity_policy_sha256 == "a" * 64
+    assert allow_event.identity_groups_sha256 == "b" * 64
+    assert allow_event.oidc_signing_key_id == "institution-idp-key"
+    assert allow_event.oidc_id_token_sha256 == "e" * 64
+    assert re.fullmatch(
+        r"[0-9a-f]{64}",
+        attempts[allowed.headers["x-request-id"]].assertion_jti_sha256,
+    )
+    assert re.fullmatch(
+        r"[0-9a-f]{64}",
+        attempts[allowed.headers["x-request-id"]].resource_grants_sha256,
+    )
+    assert attempts[allowed.headers["x-request-id"]].resource_grants_sha256 == hashlib.sha256(
+        json.dumps(
+            [["workspace", "institution-001", "create_deal"]],
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
     assert (allow_event.resource, allow_event.decision, allow_event.response_status) == (
         "/api/v1/deals",
         "ALLOW",

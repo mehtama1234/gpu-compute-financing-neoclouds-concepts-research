@@ -1,6 +1,8 @@
 import asyncio
 import base64
+from hashlib import sha256
 import json
+import re
 import time
 
 import pytest
@@ -14,7 +16,10 @@ from apps.api.security.identity_gateway import (
     VerifiedPrincipal,
     issue_workspace_assertion,
 )
-from apps.api.security.kms_escrow import verified_workspace_identity_context
+from apps.api.security.kms_escrow import (
+    verified_workspace_identity_context,
+    verified_workspace_identity_provenance,
+)
 from apps.api.security.oidc_gateway import OidcWorkspaceGateway
 
 
@@ -127,6 +132,20 @@ def test_reference_gateway_rejects_unverified_or_overbroad_context(
         )
 
 
+def test_reference_issuer_rejects_partial_oidc_provenance():
+    kms = KmsDouble()
+    signer = KmsEd25519JwtSigner(kms.key_id, kms)
+    with pytest.raises(ValueError, match="incomplete or invalid"):
+        asyncio.run(
+            issue_workspace_assertion(
+                _principal(identity_policy_sha256="a" * 64),
+                issuer="https://identity.example.test",
+                expected_workspace_id="institution-001",
+                signer=signer,
+            )
+        )
+
+
 def test_oidc_to_kms_assertion_to_api_identity_end_to_end(monkeypatch):
     idp_private_key = Ed25519PrivateKey.generate()
     idp_public_key = idp_private_key.public_key().public_bytes(
@@ -194,7 +213,20 @@ def test_oidc_to_kms_assertion_to_api_identity_end_to_end(monkeypatch):
     assertion = asyncio.run(
         gateway.issue(idp_token, nonce="nonce-from-login-start", now=now)
     )
-    subject, role, grants, _ = verified_workspace_identity_context(assertion)
+    (
+        subject,
+        role,
+        grants,
+        _,
+        mapping_policy_sha256,
+        identity_groups_sha256,
+        oidc_signing_key_id,
+        oidc_id_token_sha256,
+    ) = verified_workspace_identity_provenance(assertion)
     assert subject == "opaque-subject-123"
     assert role == "credit_officer"
     assert grants == frozenset({("deal", "facility-123", "read_deal")})
+    assert mapping_policy_sha256 == gateway.identity_policy_sha256
+    assert re.fullmatch(r"[0-9a-f]{64}", identity_groups_sha256)
+    assert oidc_signing_key_id == "institution-idp-key"
+    assert oidc_id_token_sha256 == sha256(idp_token.encode("ascii")).hexdigest()
