@@ -37,10 +37,11 @@ RUNTIME_SURFACES = (
     },
     {
         "surface_id": "external_aws_kms",
-        "source_files": ("apps/api/recovery.py", "apps/api/security/attestation.py"),
+        "source_files": ("apps/api/recovery.py", "apps/api/security/attestation.py", "apps/api/security/identity_gateway.py"),
         "markers": {
             "apps/api/recovery.py": ("boto3.client(", "KMS_KEY_ID", "ciphertext, wrapped = seal("),
             "apps/api/security/attestation.py": ("boto3.client(", "ATTESTATION_KMS_KEY_ID", "KMS_SIGNING_ALGORITHM"),
+            "apps/api/security/identity_gateway.py": ("boto3.client(\"kms\"", "IDENTITY_GATEWAY_KMS_KEY_ARN", "self._kms.sign", "KMS_SIGNING_ALGORITHM"),
         },
         "domains": ("recovery_vault", "signing_identity_material"),
         "storage": "External AWS KMS key material and audit events; recovery ciphertext and wrapped data keys are stored in the application database",

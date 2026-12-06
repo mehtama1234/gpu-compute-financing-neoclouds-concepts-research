@@ -12,6 +12,7 @@ from apps.api.security.kms_escrow import (
     CUSTODIAN_AUDIENCE,
     custodian,
     validate_custodian_auth_config,
+    verified_workspace_identity_context,
 )
 
 
@@ -112,6 +113,20 @@ def test_production_custodian_uses_mfa_signed_subject(monkeypatch, client):
     with pytest.raises(HTTPException) as exc:
         client.portal.call(_call_custodian, _tamper_signature(token))
     assert exc.value.status_code == 401
+
+
+def test_workspace_assertion_rejects_wildcard_resource_grant(monkeypatch):
+    private_key, claims = _configure(monkeypatch)
+    claims["resource_grants"] = [
+        {
+            "resource_type": "deal",
+            "resource_id": "*",
+            "actions": ["read_deal"],
+        }
+    ]
+    with pytest.raises(HTTPException) as rejected:
+        verified_workspace_identity_context(_assertion(private_key, claims))
+    assert rejected.value.status_code == 401
 
 
 @pytest.mark.parametrize(

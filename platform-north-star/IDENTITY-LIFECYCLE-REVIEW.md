@@ -56,6 +56,16 @@ workspace-specific revocation table on every protected request. Any matching
 record returns 401 while the signed assertion is otherwise valid; recording
 expiry is metadata and does not reactivate the token. If the table cannot be
 checked, the API returns 503 and does not dispatch the request.
+
+The repo includes `apps/api/security/identity_gateway.py` as an assertion
+signing component. An upstream adapter may pass it a `VerifiedPrincipal` after
+validating the IdP session and applying the institution-approved role/grant
+mapping; the component signs the short-lived assertion with a distinct
+Ed25519 KMS key. It requires MFA in the verified context, validates every
+resource/action against the API allowlist, and rejects wildcard resource IDs.
+It does not validate upstream OIDC tokens, prove that a `VerifiedPrincipal` was
+authentically produced, or decide which institutional groups deserve access.
+The institution must implement and review those adapter and mapping rules.
 The verifier accepts only the `alg`, `typ`, and `kid` JOSE header fields; it
 rejects critical extensions and key-location headers because it implements
 neither behavior.

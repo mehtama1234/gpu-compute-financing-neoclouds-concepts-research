@@ -263,6 +263,7 @@ def _workspace_resource_grants(value):
             or not isinstance(resource_id, str)
             or not resource_id.strip()
             or resource_id != resource_id.strip()
+            or resource_id == "*"
             or len(resource_id) > 128
             or not isinstance(actions, list)
             or not actions
