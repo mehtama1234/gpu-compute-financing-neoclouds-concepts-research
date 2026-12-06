@@ -1,6 +1,7 @@
 """Phase 3 Endgame: Multi-facility GPU ABS pooling, RVI-floored super-senior waterfall, and independent replay."""
 
 from hashlib import sha256
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,6 +17,20 @@ from .schema import RequestModel
 from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools")
+
+
+def _percentage_cents(total_cents: int, percentage: float) -> int:
+    """Convert a percent of integer cents to cents using exact half-up rounding."""
+    if type(total_cents) is not int or total_cents < 0:
+        raise ValueError("Pool amount must be a non-negative integer number of cents")
+    try:
+        percent = Decimal(str(percentage))
+    except (InvalidOperation, ValueError):
+        raise ValueError("Percentage must be a finite decimal number") from None
+    if not percent.is_finite() or not Decimal(0) <= percent <= Decimal(100):
+        raise ValueError("Percentage must be finite and between 0 and 100")
+    amount = Decimal(total_cents) * percent / Decimal(100)
+    return int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 class AbsPoolRequest(RequestModel):
@@ -49,12 +64,12 @@ def evaluate_abs_waterfall(
     """Pure deterministic integer-cent ABS waterfall (bottom-up loss absorption + RVI floor)."""
     if total_pool_cents <= 0:
         raise ValueError("Pool collateral balance must be positive")
-    super_senior_cents = int(round(total_pool_cents * super_senior_pct / 100.0))
-    mezzanine_cents = int(round(total_pool_cents * mezzanine_pct / 100.0))
+    super_senior_cents = _percentage_cents(total_pool_cents, super_senior_pct)
+    mezzanine_cents = _percentage_cents(total_pool_cents, mezzanine_pct)
     equity_cents = total_pool_cents - super_senior_cents - mezzanine_cents
 
-    gross_loss_cents = int(round(total_pool_cents * stress_loss_pct / 100.0))
-    rvi_floor_cents = int(round(total_pool_cents * rvi_floor_pct / 100.0))
+    gross_loss_cents = _percentage_cents(total_pool_cents, stress_loss_pct)
+    rvi_floor_cents = _percentage_cents(total_pool_cents, rvi_floor_pct)
     # Independent RVI guarantees net liquidation recovery >= rvi_floor_cents.
     max_loss_after_rvi_cents = max(0, total_pool_cents - rvi_floor_cents)
     rvi_payout_cents = max(0, gross_loss_cents - max_loss_after_rvi_cents)

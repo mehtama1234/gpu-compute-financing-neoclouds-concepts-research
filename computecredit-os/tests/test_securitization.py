@@ -3,8 +3,27 @@
 from copy import deepcopy
 import pytest
 
-from apps.api.securitization import verify_abs_pool
+from apps.api.securitization import _percentage_cents, verify_abs_pool
 from test_facility import facility
+
+
+@pytest.mark.parametrize(
+    ("total_cents", "percentage", "expected"),
+    [(2_500, 1.92, 48), (2_500, 1.94, 49), (2_500, 2.04, 51), (5_000, 0.01, 1)],
+)
+def test_pool_percentage_converts_cents_with_exact_half_up_rounding(
+    total_cents, percentage, expected
+):
+    assert _percentage_cents(total_cents, percentage) == expected
+
+
+@pytest.mark.parametrize(
+    ("total_cents", "percentage"),
+    [(True, 1.0), (-1, 1.0), (100, -0.1), (100, float("nan")), (100, float("inf"))],
+)
+def test_pool_percentage_rejects_invalid_money_or_rate(total_cents, percentage):
+    with pytest.raises(ValueError):
+        _percentage_cents(total_cents, percentage)
 
 
 def test_abs_pool_rvi_protected_super_senior_waterfall_and_replay(client):
