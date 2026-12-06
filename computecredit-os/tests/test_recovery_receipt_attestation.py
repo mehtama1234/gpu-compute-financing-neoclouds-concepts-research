@@ -6,17 +6,25 @@ from types import SimpleNamespace
 import pytest
 
 from apps.api.draws import canonical
-from apps.api.security.attestation import ROLES, public_key_info, sign_digest
+from apps.api.security.attestation import (
+    ROLES,
+    public_key_info,
+    sign_digest,
+    sign_reviewer_claim,
+)
 from apps.api.recovery import sign_proceeds_receipt_review
 from packages.reviewer.signing_trust import create_bundle
-from packages.reviewer.verify import verify_recovery_receipt_review_attestation
+from packages.reviewer.verify import (
+    verify_recovery_receipt_review_attestation,
+    verify_signed_receipt_review_attestation,
+)
 
 
-def signed_review():
+def signed_review(reviewer_role="officer"):
     review = {
         "review_version": 2,
         "workspace_id": "institution-001",
-        "reviewer_role": "officer",
+        "reviewer_role": reviewer_role,
         "verified_by": "custodian-reviewer-02",
         "recorded_by": "custodian-disposition-01",
         "receipt_reference": "RECEIPT-001",
@@ -87,6 +95,38 @@ def test_production_receipt_review_signature_binds_authenticated_context(monkeyp
     }
 
 
+def test_production_servicing_receipt_signature_uses_settlement_route(monkeypatch):
+    import apps.api.security.attestation as attestation_module
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+
+    async def record_sign(digest, role, signer_subject_hash):
+        return {
+            "signed_digest": digest,
+            "signer_role": role,
+            "signer_subject_hash": signer_subject_hash,
+        }
+
+    monkeypatch.setattr(attestation_module, "sign_digest", record_sign)
+    request = SimpleNamespace(
+        state=SimpleNamespace(workspace_id="institution-001", role="settlement")
+    )
+    claim = asyncio.run(
+        sign_reviewer_claim(
+            {"posting_reference": "REPAY-001", "amount_cents": 50_000},
+            "settlement-reviewer-02",
+            request,
+            "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt",
+        )
+    )
+    assert claim["review_version"] == 2
+    assert claim["reviewer_role"] == "settlement"
+    assert claim["review_attestation"]["signer_role"] == "credit_officer"
+    assert claim["review_attestation"]["signer_subject_hash"] == hashlib.sha256(
+        b"settlement-reviewer-02"
+    ).hexdigest()
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -102,3 +142,11 @@ def test_recovery_receipt_review_rejects_tampered_claims(change, message):
         verify_recovery_receipt_review_attestation(
             tampered, "institution-001", bundle
         )
+
+
+def test_servicing_receipt_review_accepts_settlement_role_and_verifies_subject():
+    review, bundle = signed_review(reviewer_role="settlement")
+    route = "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt"
+    assert verify_signed_receipt_review_attestation(
+        review, "institution-001", bundle, route
+    ) == "CRYPTOGRAPHICALLY_VALID; TRUSTED_KEY_ACTIVE"

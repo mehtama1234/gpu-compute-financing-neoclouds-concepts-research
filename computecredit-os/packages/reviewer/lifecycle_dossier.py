@@ -1143,6 +1143,13 @@ def verify_dossier(
                                 "repayment_postings", []
                             )
                         ],
+                        "receipt_review_signature_statuses": [
+                            entry.get("receipt_review_signature_status")
+                            for entry in item["verification"].get(
+                                "repayment_postings", []
+                            )
+                            if entry.get("receipt_review_signature_status")
+                        ],
                     }
                     for item in facility_components
                 ],
@@ -1162,6 +1169,15 @@ def verify_dossier(
                             "repayment_receipt_review_status", "UNKNOWN"
                         )
                         for report in facility_reports
+                    }
+                ),
+                "facility_receipt_review_signature_statuses": sorted(
+                    {
+                        status
+                        for report in facility_reports
+                        for status in report.get(
+                            "repayment_receipt_review_signature_statuses", {}
+                        )
                     }
                 ),
                 "reported_unverified_receipt_claim_cents": sum(

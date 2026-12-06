@@ -180,6 +180,40 @@ async def sign_digest(
     return result
 
 
+async def sign_reviewer_claim(
+    claim: dict, reviewer: str, request, route: str, signer_role: str = "credit_officer"
+) -> dict:
+    """Sign an authenticated production reviewer claim for offline attribution."""
+    if os.getenv("COMPUTECREDIT_MODE") != "production":
+        return claim
+    from .access import WRITE_ROLE_POLICIES
+
+    workspace_id = getattr(request.state, "workspace_id", None)
+    reviewer_role = getattr(request.state, "role", None)
+    if (
+        not isinstance(workspace_id, str)
+        or not workspace_id
+        or reviewer_role not in WRITE_ROLE_POLICIES.get(route, frozenset())
+    ):
+        raise HTTPException(403, "Reviewer workspace context is invalid")
+    from apps.api.draws import canonical
+
+    signed_claim = {
+        **claim,
+        "review_version": 2,
+        "workspace_id": workspace_id,
+        "reviewer_role": reviewer_role,
+    }
+    statement_digest = sha256(canonical(signed_claim)).hexdigest()
+    signed_claim["statement_sha256"] = statement_digest
+    signed_claim["review_attestation"] = await sign_digest(
+        statement_digest,
+        role=signer_role,
+        signer_subject_hash=sha256(reviewer.encode("utf-8")).hexdigest(),
+    )
+    return signed_claim
+
+
 def production_cosigner_subject_hash(
     request,
     signer_role: str,

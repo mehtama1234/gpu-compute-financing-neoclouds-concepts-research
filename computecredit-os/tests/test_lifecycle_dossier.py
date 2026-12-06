@@ -113,6 +113,7 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
                 "posted_cents": 40_000_000,
                 "references": ["SYNTH-ASTER-A01-REPAY"],
                 "receipt_review_statuses": [None],
+                    "receipt_review_signature_statuses": [],
             },
             {
                 "deal_id": "f52c43da-13af-55b0-9787-6d72648ab611",
@@ -120,11 +121,13 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
                 "posted_cents": 4_000_000,
                 "references": ["SYNTH-CINDER-C01-REPAY"],
                 "receipt_review_statuses": [None],
+                    "receipt_review_signature_statuses": [],
             },
         ],
         "facility_repayment_posted_cents": 44_000_000,
         "facility_repayment_statuses": ["ALL_REPAYMENT_POSTINGS_UNVERIFIED"],
         "facility_receipt_review_statuses": ["NO_SEPARATE_RECEIPT_REVIEWS"],
+        "facility_receipt_review_signature_statuses": [],
         "reported_unverified_receipt_claim_cents": 0,
         "reported_unverified_receipt_claim_count": 0,
         "reported_receipt_artifact_checks": {

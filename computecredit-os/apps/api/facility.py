@@ -314,6 +314,28 @@ async def servicing_state(s, deal_id, review_id):
         raise HTTPException(404, "Recorded authorization not found for this facility")
     opening = await s.get(FacilityOpening, deal_id)
     positions, events, balance, version = await ledger(s, deal_id, opening.data)
+    receipt_rows = list(
+        await s.scalars(
+            select(ServicingReceiptReview).where(
+                ServicingReceiptReview.deal_id == deal_id
+            )
+        )
+    )
+    reviews_by_posting = {
+        row.posting_reference: row.data for row in receipt_rows
+    }
+    history = [
+        {
+            **event,
+            **(
+                {"receipt_review": reviews_by_posting[event["reference"]]}
+                if event.get("reference") in reviews_by_posting
+                else {}
+            ),
+        }
+        for event in events
+        if event["review_id"] == review_id
+    ]
     return dict(
         review_id=review_id,
         redraw_policy=redraw_policy(opening.data),
@@ -324,7 +346,7 @@ async def servicing_state(s, deal_id, review_id):
             for line in saved.data["racks"]
             if line["approved_cents"]
         ],
-        history=[e for e in events if e["review_id"] == review_id],
+        history=history,
         last_sequence=len(events),
     )
 
@@ -430,16 +452,36 @@ async def verify_servicing_receipt(
         "posting_sha256": sha256(canonical(event.data)).hexdigest(),
         "access_request_id": getattr(request.state, "request_id", None),
     }
+    from .security.attestation import sign_reviewer_claim
+
+    review_data = await sign_reviewer_claim(
+        review_data,
+        reviewer,
+        request,
+        route="/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt",
+    )
     if existing is not None:
         prior_comparable = {
             key: value
             for key, value in existing.data.items()
-            if key not in {"verified_at", "access_request_id"}
+            if key
+            not in {
+                "verified_at",
+                "access_request_id",
+                "statement_sha256",
+                "review_attestation",
+            }
         }
         requested_comparable = {
             key: value
             for key, value in review_data.items()
-            if key not in {"verified_at", "access_request_id"}
+            if key
+            not in {
+                "verified_at",
+                "access_request_id",
+                "statement_sha256",
+                "review_attestation",
+            }
         }
         if prior_comparable == requested_comparable:
             link_request_resource(

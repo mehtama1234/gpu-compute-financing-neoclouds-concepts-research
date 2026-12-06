@@ -192,6 +192,11 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["cross_component_cash_links"]["status_counts"] == {
         "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
     }
+    assert all(
+        package["servicing_receipt_review_signature_statuses"]
+        == ["LEGACY_UNSIGNED_REVIEW"]
+        for package in summary["facility_package_verifications"]
+    )
     package_path = tmp_path / "investor-package.json"
     package_path.write_text(json.dumps(pkg), encoding="utf-8")
     cli_args = [str(package_path)]

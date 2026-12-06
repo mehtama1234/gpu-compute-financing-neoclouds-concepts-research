@@ -34,6 +34,19 @@ type Entry = {
   amount_cents: number;
   reference: string;
   receipt_status?: string;
+  receipt_review?: {
+    status: string;
+    receipt_reference: string;
+    amount_cents: number;
+    source_identity: string;
+    source_authority: string;
+    evidence_sha256: string;
+    settled_at: string;
+    verified_by: string;
+    verified_at: string;
+    review_version?: number;
+    review_attestation?: { signer_role?: string; key_id?: string };
+  };
   officer: string;
   recorded_at: string;
   rack_before: Rack;
@@ -64,6 +77,12 @@ export default function RackServicing({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [retryPath, setRetryPath] = useState<string | null>(null);
+  const [receiptCredential, setReceiptCredential] = useState("");
+  const [receiptReference, setReceiptReference] = useState("");
+  const [receiptSourceIdentity, setReceiptSourceIdentity] = useState("");
+  const [receiptSourceAuthority, setReceiptSourceAuthority] = useState("");
+  const [receiptEvidenceHash, setReceiptEvidenceHash] = useState("");
+  const [receiptSettledAt, setReceiptSettledAt] = useState("");
   useEffect(() => {
     let active = true;
     api(route)
@@ -110,6 +129,44 @@ export default function RackServicing({
       await refresh();
       setAmount("");
       setReference("");
+    } catch (e) {
+      setError(String(e));
+      setRetryPath(retryPathForError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function reviewReceipt(e: FormEvent, posting: Entry) {
+    e.preventDefault();
+    if (busy) return;
+    const reviewPath =
+      route.split("/draws/")[0] +
+      "/servicing/" +
+      encodeURIComponent(posting.reference) +
+      "/verify-receipt";
+    setError("");
+    setRetryPath(null);
+    setBusy(true);
+    try {
+      await api(
+        reviewPath,
+        {
+          receipt_reference: receiptReference.trim(),
+          amount_cents: posting.amount_cents,
+          source_identity: receiptSourceIdentity.trim(),
+          source_authority: receiptSourceAuthority.trim(),
+          evidence_sha256: receiptEvidenceHash.trim(),
+          settled_at: new Date(receiptSettledAt).toISOString(),
+        },
+        receiptCredential,
+      );
+      await refresh();
+      setReceiptReference("");
+      setReceiptSourceIdentity("");
+      setReceiptSourceAuthority("");
+      setReceiptEvidenceHash("");
+      setReceiptSettledAt("");
+      setReceiptCredential("");
     } catch (e) {
       setError(String(e));
       setRetryPath(retryPathForError(e));
@@ -267,7 +324,69 @@ export default function RackServicing({
                     {e.reference} · {e.officer} · {e.recorded_at}
                   </p>
                   {e.action === "repay" && (
-                    <p>Cash receipt status: {e.receipt_status ?? "UNKNOWN"}</p>
+                    <>
+                      <p>Cash receipt status: {e.receipt_status ?? "UNKNOWN"}</p>
+                      {e.receipt_review ? (
+                        <>
+                          <p>
+                            SECOND-PERSON RECEIPT REVIEW RECORDED · {e.receipt_review.receipt_reference} · reviewer {e.receipt_review.verified_by} · {e.receipt_review.verified_at}
+                          </p>
+                          <p role="status">
+                            {e.receipt_review.review_version === 2
+                              ? "SIGNED REVIEW CLAIM · OFFLINE TRUST VERIFICATION REQUIRED"
+                              : "LEGACY UNSIGNED REVIEW CLAIM"}
+                            {e.receipt_review.review_attestation?.signer_role &&
+                              ` · platform key role ${e.receipt_review.review_attestation.signer_role}`}
+                            {e.receipt_review.review_attestation?.key_id &&
+                              ` · key ${e.receipt_review.review_attestation.key_id}`}
+                          </p>
+                          <small>
+                            Receipt SHA-256 <code>{e.receipt_review.evidence_sha256}</code>. The application does not authenticate or store the underlying receipt bytes or prove settlement.
+                          </small>
+                        </>
+                      ) : (
+                        e.receipt_status === "POSTED_UNVERIFIED" && (
+                          <form onSubmit={(event) => void reviewReceipt(event, e)}>
+                            <h5>Review repayment receipt</h5>
+                            <p>
+                              A settlement reviewer other than the posting officer must inspect the receipt artifact outside this application. This form records the review claim; the artifact remains outside the application.
+                            </p>
+                            <label>
+                              Custodian credential or gateway assertion
+                              <input
+                                required
+                                type="password"
+                                value={receiptCredential}
+                                onChange={(event) => setReceiptCredential(event.target.value)}
+                              />
+                            </label>
+                            <label>
+                              Receipt reference
+                              <input required maxLength={160} value={receiptReference} onChange={(event) => setReceiptReference(event.target.value)} />
+                            </label>
+                            <label>
+                              Settlement source identity
+                              <input required maxLength={200} value={receiptSourceIdentity} onChange={(event) => setReceiptSourceIdentity(event.target.value)} />
+                            </label>
+                            <label>
+                              Settlement source authority
+                              <input required maxLength={200} value={receiptSourceAuthority} onChange={(event) => setReceiptSourceAuthority(event.target.value)} />
+                            </label>
+                            <label>
+                              Receipt artifact SHA-256
+                              <input required pattern="[0-9a-f]{64}" value={receiptEvidenceHash} onChange={(event) => setReceiptEvidenceHash(event.target.value)} />
+                            </label>
+                            <label>
+                              Settled at
+                              <input required type="datetime-local" value={receiptSettledAt} onChange={(event) => setReceiptSettledAt(event.target.value)} />
+                            </label>
+                            <button className="button secondary" disabled={busy}>
+                              Record independent receipt review
+                            </button>
+                          </form>
+                        )
+                      )}
+                    </>
                   )}
                   {e.correction && (
                     <p>

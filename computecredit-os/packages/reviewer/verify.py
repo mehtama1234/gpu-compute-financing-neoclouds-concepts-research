@@ -30,7 +30,9 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def verify_recovery_receipt_review_attestation(review, workspace_id, trust_bundle):
+def verify_signed_receipt_review_attestation(
+    review, workspace_id, trust_bundle, route
+):
     require(
         review.get("review_version") == 2,
         "Recovery receipt review version is unsupported",
@@ -47,11 +49,10 @@ def verify_recovery_receipt_review_attestation(review, workspace_id, trust_bundl
     )
     from apps.api.security.access import WRITE_ROLE_POLICIES
 
-    receipt_route = "/api/v1/recovery/{key}/verify-proceeds-receipt"
     require(
         review.get("reviewer_role")
-        in WRITE_ROLE_POLICIES.get(receipt_route, frozenset()),
-        "Recovery receipt reviewer role is not authorized for its route",
+        in WRITE_ROLE_POLICIES.get(route, frozenset()),
+        "Signed receipt reviewer role is not authorized for its route",
     )
     attestation = review.get("review_attestation")
     require(
@@ -78,6 +79,15 @@ def verify_recovery_receipt_review_attestation(review, workspace_id, trust_bundl
         "Recovery receipt review signer differs from its reviewer",
     )
     return f"CRYPTOGRAPHICALLY_VALID; TRUSTED_KEY_{verified['trust_status'].upper()}"
+
+
+def verify_recovery_receipt_review_attestation(review, workspace_id, trust_bundle):
+    return verify_signed_receipt_review_attestation(
+        review,
+        workspace_id,
+        trust_bundle,
+        "/api/v1/recovery/{key}/verify-proceeds-receipt",
+    )
 
 
 def statement_provenance_binding(statement):
@@ -1593,6 +1603,7 @@ def verify(
     repayment_postings = [
         event for event in r["servicing"] if event.get("action") == "repay"
     ]
+    servicing_receipt_signature_statuses = {}
     for event in repayment_postings:
         receipt_review = event.get("receipt_review")
         if receipt_review is None:
@@ -1612,6 +1623,16 @@ def verify(
             and receipt_review.get("source_authority")
             and SOURCE_SHA256.fullmatch(receipt_review.get("evidence_sha256", "")),
             "Servicing receipt review does not match its immutable repayment posting",
+        )
+        servicing_receipt_signature_statuses[event["reference"]] = (
+            verify_signed_receipt_review_attestation(
+                receipt_review,
+                r.get("workspace_id"),
+                trust_bundle,
+                "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt",
+            )
+            if receipt_review.get("review_version") is not None
+            else "LEGACY_UNSIGNED_REVIEW"
         )
     repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
     receipt_review_statuses = [
@@ -1745,10 +1766,17 @@ def verify(
                 "receipt_review_status": (
                     event.get("receipt_review") or {}
                 ).get("status"),
+                "receipt_review_signature_status": servicing_receipt_signature_statuses.get(
+                    event.get("reference")
+                ),
                 "sequence": event.get("sequence"),
             }
             for event in repayment_postings
         ],
+        repayment_receipt_review_signature_statuses={
+            status: list(servicing_receipt_signature_statuses.values()).count(status)
+            for status in sorted(set(servicing_receipt_signature_statuses.values()))
+        },
         reported_unverified_receipt_claim_count=len(
             reported_unverified_receipt_claims
         ),

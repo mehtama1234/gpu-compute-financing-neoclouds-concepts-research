@@ -162,7 +162,40 @@ with sync_playwright() as p:
         )
     page.reload()
     page.get_by_label("Saved review").select_option(demo["id"])
-    servicing.get_by_role("listitem").filter(has_text="SMOKE-A01-repay").wait_for()
+    repayment_item = servicing.get_by_role("listitem").filter(
+        has_text="SMOKE-A01-repay"
+    )
+    repayment_item.wait_for()
+    if repayment_item.get_by_label(
+        "Custodian credential or gateway assertion"
+    ).count():
+        receipt_bytes = b"browser synthetic servicing receipt; not settlement evidence\n"
+        receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+        repayment_item.get_by_label(
+            "Custodian credential or gateway assertion"
+        ).fill("browser-one")
+        repayment_item.get_by_label("Receipt reference").fill(
+            "BROWSER-SERVICING-RECEIPT-1"
+        )
+        repayment_item.get_by_label("Settlement source identity").fill(
+            "SYNTHETIC-TEST-SOURCE"
+        )
+        repayment_item.get_by_label("Settlement source authority").fill(
+            "SYNTHETIC-TEST-FIXTURE"
+        )
+        repayment_item.get_by_label("Receipt artifact SHA-256").fill(receipt_digest)
+        repayment_item.get_by_label("Settled at").fill(
+            (datetime.now().astimezone() - timedelta(hours=1)).strftime(
+                "%Y-%m-%dT%H:%M"
+            )
+        )
+        repayment_item.get_by_role(
+            "button", name="Record independent receipt review"
+        ).click()
+    repayment_item.get_by_text(
+        "SECOND-PERSON RECEIPT REVIEW RECORDED", exact=False
+    ).wait_for()
+    repayment_item.get_by_text("LEGACY UNSIGNED REVIEW CLAIM", exact=True).wait_for()
     assert (
         final_capacity
         in servicing.get_by_role("row", name="Available capacity").inner_text()

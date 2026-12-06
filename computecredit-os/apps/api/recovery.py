@@ -79,34 +79,14 @@ class ProceedsReceiptReview(RequestModel):
 
 
 async def sign_proceeds_receipt_review(review_data, reviewer, request):
-    if os.getenv("COMPUTECREDIT_MODE") != "production":
-        return review_data
-    from .security.attestation import sign_digest
-    from .security.access import WRITE_ROLE_POLICIES
+    from .security.attestation import sign_reviewer_claim
 
-    reviewer_role = getattr(request.state, "role", None)
-    workspace_id = getattr(request.state, "workspace_id", None)
-    route = "/api/v1/recovery/{key}/verify-proceeds-receipt"
-    if (
-        not isinstance(workspace_id, str)
-        or not workspace_id
-        or reviewer_role not in WRITE_ROLE_POLICIES.get(route, frozenset())
-    ):
-        raise HTTPException(403, "Receipt reviewer workspace context is invalid")
-    signed_data = {
-        **review_data,
-        "review_version": 2,
-        "workspace_id": workspace_id,
-        "reviewer_role": reviewer_role,
-    }
-    statement_digest = sha256(canonical(signed_data)).hexdigest()
-    signed_data["statement_sha256"] = statement_digest
-    signed_data["review_attestation"] = await sign_digest(
-        statement_digest,
-        role="credit_officer",
-        signer_subject_hash=sha256(reviewer.encode("utf-8")).hexdigest(),
+    return await sign_reviewer_claim(
+        review_data,
+        reviewer,
+        request,
+        route="/api/v1/recovery/{key}/verify-proceeds-receipt",
     )
-    return signed_data
 
 
 @router.post("/{key}/trigger", status_code=201)

@@ -603,6 +603,15 @@ def verify_abs_package(
                     "receipt_artifact_checks": facility_report.get(
                         "statement_receipt_artifact_checks", []
                     ),
+                    "servicing_receipt_review_signature_statuses": sorted(
+                        {
+                            posting["receipt_review_signature_status"]
+                            for posting in facility_report.get(
+                                "repayment_postings", []
+                            )
+                            if posting.get("receipt_review_signature_status")
+                        }
+                    ),
                     "recovery_receipt_artifact_bytes_status": facility_report.get(
                         "recovery_receipt_artifact_bytes_status"
                     ),

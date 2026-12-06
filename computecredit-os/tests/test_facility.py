@@ -371,6 +371,14 @@ def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
         },
     )
     assert response.status_code == 201, response.text
+    servicing_state = client.get(url)
+    assert servicing_state.status_code == 200, servicing_state.text
+    reviewed_posting = next(
+        item
+        for item in servicing_state.json()["history"]
+        if item["reference"] == "repay-review"
+    )
+    assert reviewed_posting["receipt_review"]["receipt_reference"] == "receipt-review"
 
     async def attempt(statement):
         async with engine.begin() as conn:
