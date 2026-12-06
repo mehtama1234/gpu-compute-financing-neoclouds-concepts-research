@@ -253,6 +253,87 @@ with sync_playwright() as p:
         "PASS book, release, repay, capacity preview and persistent receipt history",
         flush=True,
     )
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from packages.servicing.disbursement_authorization import (
+        MANIFEST_FORMAT,
+        TRUST_FORMAT,
+        authorization_statement,
+        canonical_json,
+    )
+
+    disbursement_statement_reference = (
+        "SMOKE-DISBURSEMENT-" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
+    )
+    disbursement_csv = (
+        "line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+        "SMOKE-DISBURSEMENT-LINE,SMOKE-WIRE-001,100000000,SMOKE-A01-book,A-01,100000000,"
+        + datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        + "\n"
+    )
+    disbursement_digest = hashlib.sha256(disbursement_csv.encode()).hexdigest()
+    source_signing_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    source_public_key = source_signing_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    source_key_id = hashlib.sha256(source_public_key).hexdigest()[:16]
+    authorization_date = datetime.now(timezone.utc).date()
+    source_authorization_manifest = {
+        "format": MANIFEST_FORMAT,
+        "evidence_classification": "PARTNER_AUTHORIZED",
+        "facility_reference": aster["id"],
+        "source_system": "SYNTHETIC-BANK-SOURCE",
+        "source_snapshot_sha256": disbursement_digest,
+        "snapshot_at": datetime.now(timezone.utc).isoformat(),
+        "statement_reference": disbursement_statement_reference,
+        "statement_csv_sha256": disbursement_digest,
+        "authorization_reference": "SMOKE-AUTHORIZATION-001",
+        "authorization_sha256": hashlib.sha256(b"synthetic authorization fixture").hexdigest(),
+        "authorization_claims": {
+            "authorization_reference": "SMOKE-AUTHORIZATION-001",
+            "grantor_reference": "SYNTHETIC-BANK-ENTITY",
+            "recipient_reference": "SYNTHETIC-LENDER-ENTITY",
+            "facility_reference": aster["id"],
+            "source_system": "SYNTHETIC-BANK-SOURCE",
+            "effective_on": (authorization_date - timedelta(days=1)).isoformat(),
+            "valid_until": (authorization_date + timedelta(days=365)).isoformat(),
+            "permitted_uses": ["draw_disbursement_reconciliation"],
+        },
+        "authorization_attestation": {
+            "key_id": source_key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "signature": "0" * 128,
+        },
+    }
+    source_authorization_manifest["authorization_attestation"]["signature"] = (
+        source_signing_key.sign(canonical_json(authorization_statement(source_authorization_manifest))).hex()
+    )
+    disbursement_trust_bundle = {
+        "format": TRUST_FORMAT,
+        "keys": [{
+            "key_id": source_key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "source_system": "SYNTHETIC-BANK-SOURCE",
+            "public_key_hex": source_public_key.hex(),
+            "status": "active",
+        }],
+    }
+    servicing.get_by_label("Statement reference").fill(disbursement_statement_reference)
+    servicing.get_by_label("Source identity").fill("SYNTHETIC-BANK-SOURCE")
+    servicing.get_by_label("Declared authority basis").fill("SYNTHETIC-SMOKE-FIXTURE")
+    servicing.get_by_label("Payment allocation CSV").fill(disbursement_csv)
+    servicing.get_by_label("Optional signed source authorization manifest JSON").fill(
+        json.dumps(source_authorization_manifest)
+    )
+    servicing.get_by_role("button", name="Reconcile disbursement statement").click()
+    servicing.get_by_text(
+        "Disbursement statement reconciled and saved as an immutable observation.", exact=True
+    ).wait_for()
+    servicing.get_by_text(
+        "AUTHORIZATION_SIGNATURE_NOT_CHECKED", exact=False
+    ).wait_for()
+    print("PASS signed disbursement intake remains unchecked in operator UI", flush=True)
+
     page.get_by_role("button", name="New draw").click()
     page.get_by_label("Draw reference").fill("Browser smoke")
     page.get_by_label("Decision date").fill("2020-11-20")
@@ -352,6 +433,12 @@ with sync_playwright() as p:
         download_button.click()
     exported = Path(export.value.path())
     artifact = json.loads(exported.read_text(encoding="utf-8"))
+    disbursement_trust_bundle_path = exported.parent / "browser-disbursement-trust.json"
+    disbursement_trust_bytes = (
+        json.dumps(disbursement_trust_bundle, sort_keys=True, indent=2) + "\n"
+    ).encode()
+    disbursement_trust_bundle_path.write_bytes(disbursement_trust_bytes)
+    disbursement_trust_bundle_sha256 = hashlib.sha256(disbursement_trust_bytes).hexdigest()
     receipt_artifact_path = exported.parent / "browser-servicing-receipt.txt"
     receipt_artifact_path.write_bytes(
         b"browser synthetic servicing receipt; not settlement evidence\n"
@@ -365,14 +452,22 @@ with sync_playwright() as p:
             str(exported),
             "--receipt-record",
             f"{receipt_digest}={receipt_artifact_path}",
+            "--disbursement-authorization-trust-bundle",
+            str(disbursement_trust_bundle_path),
+            "--disbursement-authorization-trust-bundle-sha256",
+            disbursement_trust_bundle_sha256,
         ],
         stdout=subprocess.PIPE,
         text=True,
         timeout=60,
         check=True,
     )
-    assert json.loads(report.stdout)["available_cents"] == int(
+    offline_report = json.loads(report.stdout)
+    assert offline_report["available_cents"] == int(
         final_capacity.replace("$", "").replace(",", "").replace(".", "")
+    )
+    assert offline_report["draw_disbursement_statement_checks"][0]["source_authorization_status"] == (
+        "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED"
     )
     assert artifact["record"]["underwriting"] and artifact["record"]["collateral"]
     assert any(

@@ -438,6 +438,7 @@ type DisbursementStatement = {
   source_identity: string;
   source_authority: string;
   source_sha256: string;
+  authorization_manifest_status: string;
   imported_at: string;
   imported_by: string;
   reconciliation: {
@@ -462,6 +463,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
   const [reference, setReference] = useState("");
   const [sourceIdentity, setSourceIdentity] = useState("");
   const [sourceAuthority, setSourceAuthority] = useState("");
+  const [authorizationManifest, setAuthorizationManifest] = useState("");
   const [csvText, setCsvText] = useState("line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -479,11 +481,20 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
     setError("");
     setNotice("");
     try {
+      let parsedManifest: Record<string, unknown> | undefined;
+      if (authorizationManifest.trim()) {
+        const parsed: unknown = JSON.parse(authorizationManifest);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("Authorization manifest must be a JSON object.");
+        }
+        parsedManifest = parsed as Record<string, unknown>;
+      }
       await api(statementRoute, {
         statement_reference: reference.trim(),
         source_identity: sourceIdentity.trim(),
         source_authority: sourceAuthority.trim(),
         csv_text: csvText,
+        ...(parsedManifest ? { authorization_manifest: parsedManifest } : {}),
       });
       await refreshStatements();
       setNotice("Disbursement statement reconciled and saved as an immutable observation.");
@@ -505,12 +516,14 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
         <label>Declared authority basis<input required maxLength={200} value={sourceAuthority} onChange={(event) => setSourceAuthority(event.target.value)} /></label>
       </div>
       <label>Payment allocation CSV<textarea required rows={5} maxLength={10_000_000} value={csvText} onChange={(event) => setCsvText(event.target.value)} /></label>
+      <label>Optional signed source authorization manifest JSON<textarea rows={4} value={authorizationManifest} onChange={(event) => setAuthorizationManifest(event.target.value)} placeholder="Paste the source-signed manifest defined by the published schema" /></label>
+      <p className="muted">The API checks manifest structure and exact statement bindings. Only offline verification with a separately pinned source trust bundle checks the signature.</p>
       <p className="muted">Required columns: <code>line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at</code>. Keep the original statement bytes with the institution's evidence record.</p>
       <button className="button secondary" disabled={busy}>Reconcile disbursement statement</button>
     </form>
     {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 12, paddingTop: 8 }}>
       <strong>{statement.statement_reference} · {statement.reconciliation.status}</strong>
-      <p>{usd(statement.reconciliation.allocated_cents)} allocated / {usd(statement.reconciliation.booked_cents)} booked · imported {statement.imported_at} by {statement.imported_by} · {statement.source_identity} · {statement.source_authority}</p>
+      <p>{usd(statement.reconciliation.allocated_cents)} allocated / {usd(statement.reconciliation.booked_cents)} booked · imported {statement.imported_at} by {statement.imported_by} · {statement.source_identity} · {statement.source_authority} · source authorization {statement.authorization_manifest_status}</p>
       <code>CSV SHA-256 {statement.source_sha256}</code>
       <ul>{statement.reconciliation.posting_reconciliations.map((posting) => <li key={posting.posting_reference}>{posting.rack} · {posting.posting_reference} · {usd(posting.allocated_cents)} / {usd(posting.booked_cents)} · {posting.status}</li>)}</ul>
       {statement.reconciliation.unplanned_payment_rows.map((row) => <p key={row.line_reference}>Unplanned line {row.line_reference} → {row.posting_reference} · {usd(row.allocated_cents)}</p>)}

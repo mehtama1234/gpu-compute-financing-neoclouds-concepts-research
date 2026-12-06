@@ -352,6 +352,16 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
     from apps.api.draws import canonical
     from packages.reviewer.verify import verify
     import json
+    import hashlib
+    from datetime import datetime, timezone
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from packages.servicing.disbursement_authorization import (
+        TRUST_FORMAT,
+        MANIFEST_FORMAT,
+        authorization_statement,
+        canonical_json,
+    )
 
     base, authorization, servicing_url, saved = reserved_draw(client)
     review_id = authorization.split("/draws/")[1].split("/")[0]
@@ -365,11 +375,61 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
         "line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
         "line-001,wire-001,1000,synthetic-book-01,R,1000,2026-12-01T12:00:00Z\n"
     )
+    private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    key_id = hashlib.sha256(public_key).hexdigest()[:16]
+    deal_id = base.rsplit("/", 1)[1]
+    manifest = {
+        "format": MANIFEST_FORMAT,
+        "evidence_classification": "PARTNER_AUTHORIZED",
+        "facility_reference": deal_id,
+        "source_system": "SYNTHETIC-BORROWER-BANK",
+        "source_snapshot_sha256": hashlib.sha256(csv_text.encode()).hexdigest(),
+        "snapshot_at": datetime(2026, 12, 1, 12, tzinfo=timezone.utc).isoformat(),
+        "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+        "statement_csv_sha256": hashlib.sha256(csv_text.encode()).hexdigest(),
+        "authorization_reference": "SYNTHETIC-AUTHORIZATION-001",
+        "authorization_sha256": "a" * 64,
+        "authorization_claims": {
+            "authorization_reference": "SYNTHETIC-AUTHORIZATION-001",
+            "grantor_reference": "SYNTHETIC-BANK-ENTITY",
+            "recipient_reference": "SYNTHETIC-LENDER-ENTITY",
+            "facility_reference": deal_id,
+            "source_system": "SYNTHETIC-BORROWER-BANK",
+            "effective_on": "2026-11-01",
+            "valid_until": "2027-01-01",
+            "permitted_uses": ["draw_disbursement_reconciliation"],
+        },
+        "authorization_attestation": {
+            "key_id": key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "signature": "0" * 128,
+        },
+    }
+    manifest["authorization_attestation"]["signature"] = private_key.sign(
+        canonical_json(authorization_statement(manifest))
+    ).hex()
+    trust_bundle = {
+        "format": TRUST_FORMAT,
+        "keys": [{
+            "key_id": key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "source_system": "SYNTHETIC-BORROWER-BANK",
+            "public_key_hex": public_key.hex(),
+            "status": "active",
+        }],
+    }
+    trust_bundle_sha256 = hashlib.sha256(
+        json.dumps(trust_bundle, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     body = {
         "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
         "source_identity": "SYNTHETIC-BORROWER-BANK",
         "source_authority": "SYNTHETIC-TEST-FIXTURE",
         "csv_text": csv_text,
+        "authorization_manifest": manifest,
     }
     monkeypatch.setenv("CUSTODIANS", json.dumps({"synthetic-settlement": "settlement-token"}))
     headers = {"Authorization": "Bearer settlement-token"}
@@ -388,13 +448,28 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
         statement_url,
         headers=headers,
         json={**body, "csv_text": csv_text.replace("synthetic-book-01,R,1000", "synthetic-book-01,R,999")},
+    ).status_code == 422
+    assert client.post(
+        statement_url,
+        headers=headers,
+        json={
+            **{key: value for key, value in body.items() if key != "authorization_manifest"},
+            "csv_text": csv_text.replace("synthetic-book-01,R,1000", "synthetic-book-01,R,999"),
+        },
     ).status_code == 409
 
     file_id = client.post(base + "/facility-files", json={}).json()["id"]
     package = client.get(base + "/facility-files/" + file_id).json()
     assert package["record"]["draw_disbursement_statements"][0]["review_id"] == review_id
-    verified = verify(package)
-    assert verified["draw_disbursement_statement_checks"] == [
+    assert package["record"]["draw_disbursement_statements"][0]["authorization_manifest"] == manifest
+    unchecked = verify(package)["draw_disbursement_statement_checks"]
+    assert unchecked[0]["source_authorization_status"] == "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
+    checks = verify(
+        package,
+        disbursement_authorization_trust_bundle=trust_bundle,
+        disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
+    )["draw_disbursement_statement_checks"]
+    assert checks == [
         {
             "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
             "review_id": review_id,
@@ -403,6 +478,14 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
             "booked_cents": 1000,
             "allocated_cents": 1000,
             "exception_count": 0,
+            "source_authorization_status": "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
+            "source_authorization_verification": {
+                "signer_reference": "synthetic-bank-exporter",
+                "key_id": key_id,
+                "trust_bundle_sha256": trust_bundle_sha256,
+                "statement_sha256": hashlib.sha256(canonical_json(authorization_statement(manifest))).hexdigest(),
+                "status": "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
+            },
             "scope": result["reconciliation"]["scope"],
         }
     ]
@@ -412,6 +495,16 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
     tampered["sha256"] = hashlib.sha256(canonical(tampered["record"])).hexdigest()
     with pytest.raises(ValueError, match="reconciliation differs"):
         verify(tampered)
+
+    bad_signature = deepcopy(package)
+    bad_signature["record"]["draw_disbursement_statements"][0]["authorization_manifest"]["authorization_attestation"]["signature"] = "0" * 128
+    bad_signature["sha256"] = hashlib.sha256(canonical(bad_signature["record"])).hexdigest()
+    with pytest.raises(ValueError, match="authorization signature is invalid"):
+        verify(
+            bad_signature,
+            disbursement_authorization_trust_bundle=trust_bundle,
+            disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
+        )
 
 
 def test_draw_disbursement_statements_are_database_immutable(client, monkeypatch):

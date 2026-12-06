@@ -123,6 +123,13 @@ their author, reviewer, source, or acceptance.
    claims, authorization artifact digest, source snapshot, and exact statement
    bytes. A valid signature proves key control only; configure the trust-bundle
    path and independent SHA-256 pin before accepting a partner import.
+   `disbursement-authorization.schema.json` and
+   `disbursement-authorization-trust.schema.json` define the source-signed
+   draw payment statement and separately pinned, source-scoped public-key
+   bundle. The facility endpoint stores manifests as unchecked; offline
+   verification checks the signature only when both the bundle and its
+   independently delivered digest are supplied. This proves a signature under
+   that trust input, not legal authority, payment, or settlement.
    `oracle-permission-trust.schema.json` defines grantor-scoped public keys for
    verifying oracle permission claims. The signature proves key control over
    the declared scope only; legal authority and instrument meaning still need
@@ -301,6 +308,12 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     servicing_authorization_trust_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-authorization-trust.schema.json"
     ).read_bytes()
+    disbursement_authorization_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "disbursement-authorization.schema.json"
+    ).read_bytes()
+    disbursement_authorization_trust_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "disbursement-authorization-trust.schema.json"
+    ).read_bytes()
     oracle_recovery_witness_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-recovery-witness.schema.json"
     ).read_bytes()
@@ -345,6 +358,8 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "identity-lifecycle-review.schema.json": identity_lifecycle_schema_raw,
         "servicing-feed.schema.json": servicing_feed_schema_raw,
         "servicing-authorization-trust.schema.json": servicing_authorization_trust_schema_raw,
+        "disbursement-authorization.schema.json": disbursement_authorization_schema_raw,
+        "disbursement-authorization-trust.schema.json": disbursement_authorization_trust_schema_raw,
         "oracle-recovery-witness.schema.json": oracle_recovery_witness_schema_raw,
         "oracle-permission-trust.schema.json": oracle_permission_trust_schema_raw,
         "oracle-data-rights-claim.schema.json": oracle_data_rights_claim_schema_raw,

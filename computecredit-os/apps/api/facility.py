@@ -78,6 +78,7 @@ class DrawDisbursementStatementRequest(RequestModel):
     source_identity: str = Field(min_length=1, max_length=200)
     source_authority: str = Field(min_length=1, max_length=200)
     csv_text: str = Field(min_length=1, max_length=10_000_000)
+    authorization_manifest: dict | None = None
 
 
 def identity(request):
@@ -424,6 +425,23 @@ async def import_draw_disbursement_statement(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     csv_digest = sha256(body.csv_text.encode("utf-8")).hexdigest()
+    authorization_manifest = body.authorization_manifest
+    if authorization_manifest is not None:
+        from packages.servicing.disbursement_authorization import authorization_statement
+
+        try:
+            authorized_statement = authorization_statement(authorization_manifest)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        expected_bindings = {
+            "facility_reference": deal_id,
+            "source_system": source_identity,
+            "statement_reference": statement_reference,
+            "statement_csv_sha256": csv_digest,
+            "source_snapshot_sha256": csv_digest,
+        }
+        if any(authorized_statement.get(key) != value for key, value in expected_bindings.items()):
+            raise HTTPException(422, "Authorization manifest does not bind this facility, source, statement, and CSV")
     imported_at = utc()
     candidate = {
         "format": "computecredit-draw-disbursement-statement/1",
@@ -431,6 +449,12 @@ async def import_draw_disbursement_statement(
         "source_identity": source_identity,
         "source_authority": source_authority,
         "source_sha256": csv_digest,
+        "authorization_manifest": authorization_manifest,
+        "authorization_manifest_status": (
+            "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
+            if authorization_manifest is not None
+            else "SOURCE_AUTHORIZATION_NOT_SUPPLIED"
+        ),
         "csv_text": body.csv_text,
         "reconciliation": reconciliation,
         "imported_by": actor,

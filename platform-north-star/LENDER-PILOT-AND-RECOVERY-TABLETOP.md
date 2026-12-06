@@ -237,3 +237,11 @@ Complete this section before retaining or reusing any real recovery or sale obse
 | Appraisal and sale documents | | | | | | |
 
 No observation enters a shared index until the required permission, provenance, counterparty independence, and privacy review are documented.
+
+## Signed disbursement evidence intake
+
+The repository supports an optional source authorization manifest next to an immutable draw disbursement CSV. Use [`disbursement-authorization.schema.json`](../computecredit-os/contracts/disbursement-authorization.schema.json) and [`disbursement-authorization-trust.schema.json`](../computecredit-os/contracts/disbursement-authorization-trust.schema.json). The manifest binds the exact CSV digest, source system, statement reference, facility reference, authorization artifact digest, parties, effective dates, and the permitted use `draw_disbursement_reconciliation`. The source signer signs the canonical JSON authorization statement defined by `packages.servicing.disbursement_authorization`; the signature field itself is excluded from the signed statement.
+
+Keep the public-key bundle separate from the facility package and pin its exact file digest through an independently authenticated channel. The bundle must associate each active key with its signer reference and source system. A self-presented public key, signature, or bundle does not create trust. For offline review, pass the pinned bundle and digest to `python -m packages.reviewer.verify FACILITY.json --disbursement-authorization-trust-bundle TRUST.json --disbursement-authorization-trust-bundle-sha256 <sha256>`. The report marks the source authorization signature as checked only after validating the source-scoped active key and exact facility, statement, and CSV bindings. That establishes a signature under the supplied trust input; it does not independently prove the authorization instrument's legal effect, that funds moved, settlement, or institutional acceptance.
+
+Keep source files in the institution-approved location. Use pseudonymous references in review notes, share no confidential bank or borrower records in this repository, and do not label a packet institution-authorized until the institution has authorized the evidence, use, signer trust, and retention terms.

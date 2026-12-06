@@ -996,6 +996,8 @@ def verify(
     authorization_artifacts=None,
     servicing_authorization_trust_bundle=None,
     servicing_authorization_trust_bundle_sha256=None,
+    disbursement_authorization_trust_bundle=None,
+    disbursement_authorization_trust_bundle_sha256=None,
     servicing_receipt_artifacts=None,
     require_servicing_receipt_artifacts=True,
     recovery_receipt_artifacts=None,
@@ -1004,6 +1006,11 @@ def verify(
     telemetry_source_trust_bundle_sha256=None,
     allow_retired_telemetry_source_keys=False,
 ):
+    require(
+        bool(disbursement_authorization_trust_bundle)
+        == bool(disbursement_authorization_trust_bundle_sha256),
+        "Disbursement authorization trust bundle and SHA-256 pin must be supplied together",
+    )
     r = file["record"]
     require(
         file["sha256"] == hashlib.sha256(canonical(r)).hexdigest(),
@@ -1166,6 +1173,55 @@ def verify(
             statement.get("reconciliation") == reconciliation,
             "Draw disbursement statement reconciliation differs",
         )
+        manifest = statement.get("authorization_manifest")
+        authorization_verification = None
+        authorization_status = "SOURCE_AUTHORIZATION_NOT_SUPPLIED"
+        if manifest is not None:
+            from packages.servicing.disbursement_authorization import authorization_statement
+
+            try:
+                authorized_statement = authorization_statement(manifest)
+            except ValueError as exc:
+                raise ValueError("Draw disbursement authorization manifest is invalid") from exc
+            manifest_bindings = {
+                "facility_reference": statement["deal_id"],
+                "source_system": statement["source_identity"],
+                "statement_reference": statement_ref,
+                "statement_csv_sha256": csv_digest,
+                "source_snapshot_sha256": csv_digest,
+            }
+            require(
+                all(authorized_statement.get(key) == value for key, value in manifest_bindings.items()),
+                "Draw disbursement authorization manifest binding differs",
+            )
+            authorization_status = "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
+            if disbursement_authorization_trust_bundle is not None:
+                require(
+                    isinstance(disbursement_authorization_trust_bundle_sha256, str),
+                    "Pinned disbursement authorization trust bundle digest is required",
+                )
+                from packages.servicing.disbursement_authorization import verify_attestation as verify_disbursement_authorization
+
+                try:
+                    authorization_verification = verify_disbursement_authorization(
+                        manifest,
+                        disbursement_authorization_trust_bundle,
+                        expected_bundle_sha256=disbursement_authorization_trust_bundle_sha256,
+                        facility_reference=manifest_bindings["facility_reference"],
+                        source_system=manifest_bindings["source_system"],
+                        statement_reference=manifest_bindings["statement_reference"],
+                        statement_csv_sha256=manifest_bindings["statement_csv_sha256"],
+                    )
+                except ValueError as exc:
+                    raise ValueError("Draw disbursement authorization signature is invalid") from exc
+                authorization_status = authorization_verification["status"]
+        require(
+            statement.get("authorization_manifest_status") == (
+                "SOURCE_AUTHORIZATION_NOT_SUPPLIED" if manifest is None
+                else "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
+            ),
+            "Draw disbursement authorization status differs",
+        )
         disbursement_statement_checks.append({
             "statement_reference": statement_ref,
             "review_id": review_id,
@@ -1177,6 +1233,8 @@ def verify(
                 row.get("status") != "BOOKING_AMOUNT_MATCHED_UNVERIFIED"
                 for row in reconciliation["posting_reconciliations"]
             ) + len(reconciliation["unplanned_payment_rows"]),
+            "source_authorization_status": authorization_status,
+            "source_authorization_verification": authorization_verification,
             "scope": reconciliation["scope"],
         })
     receipts = {e["reference"]: e for e in r["servicing"]}
@@ -2137,6 +2195,12 @@ def main(argv=None):
     )
     parser.add_argument("--servicing-authorization-trust-bundle-sha256")
     parser.add_argument(
+        "--disbursement-authorization-trust-bundle",
+        type=Path,
+        help="Supply a source-scoped lender disbursement authorization key bundle for offline signature verification.",
+    )
+    parser.add_argument("--disbursement-authorization-trust-bundle-sha256")
+    parser.add_argument(
         "--receipt-record",
         action="append",
         default=[],
@@ -2199,6 +2263,24 @@ def main(argv=None):
         servicing_authorization_trust_digest = (
             args.servicing_authorization_trust_bundle_sha256
         )
+    if bool(args.disbursement_authorization_trust_bundle) != bool(
+        args.disbursement_authorization_trust_bundle_sha256
+    ):
+        parser.error(
+            "--disbursement-authorization-trust-bundle and its SHA-256 pin must be supplied together"
+        )
+    disbursement_authorization_trust = None
+    disbursement_authorization_trust_digest = None
+    if args.disbursement_authorization_trust_bundle:
+        from packages.servicing.disbursement_authorization import load_pinned_trust_bundle
+
+        disbursement_authorization_trust = load_pinned_trust_bundle(
+            args.disbursement_authorization_trust_bundle,
+            args.disbursement_authorization_trust_bundle_sha256,
+        )
+        disbursement_authorization_trust_digest = (
+            args.disbursement_authorization_trust_bundle_sha256
+        )
     snapshots = {}
     for value in args.servicing_source:
         digest, separator, path = value.partition("=")
@@ -2238,6 +2320,8 @@ def main(argv=None):
         authorization_artifacts=authorizations,
         servicing_authorization_trust_bundle=servicing_authorization_trust,
         servicing_authorization_trust_bundle_sha256=servicing_authorization_trust_digest,
+        disbursement_authorization_trust_bundle=disbursement_authorization_trust,
+        disbursement_authorization_trust_bundle_sha256=disbursement_authorization_trust_digest,
         servicing_receipt_artifacts=receipt_artifacts,
         require_servicing_receipt_artifacts=not args.allow_missing_receipt_records,
         recovery_receipt_artifacts=recovery_receipt_artifacts,
@@ -2251,6 +2335,10 @@ def main(argv=None):
     if servicing_authorization_trust_digest:
         result["servicing_authorization_trust_bundle_sha256"] = (
             servicing_authorization_trust_digest
+        )
+    if disbursement_authorization_trust_digest:
+        result["disbursement_authorization_trust_bundle_sha256"] = (
+            disbursement_authorization_trust_digest
         )
     if telemetry_source_trust_digest:
         result["telemetry_source_trust_bundle_sha256"] = telemetry_source_trust_digest
