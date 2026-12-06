@@ -5,7 +5,11 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from apps.api.db import Base, Deal, WorkspaceDatabaseBinding
+from apps.api.main import app  # noqa: F401 - imports every ORM model
 from apps.api.security.workspace import (
+    APPEND_ONLY_RUNTIME_TABLES,
+    MUTABLE_RUNTIME_TABLES,
+    READ_ONLY_RUNTIME_TABLES,
     bind_database_to_workspace,
     validate_production_database_role,
 )
@@ -13,6 +17,16 @@ from tools.synthetic_tenant_isolation_rehearsal import (
     _validate_postgres_rehearsal_url,
     rehearse,
 )
+
+
+def test_production_role_catalog_classifies_every_application_table():
+    classified = (
+        set(MUTABLE_RUNTIME_TABLES)
+        | set(APPEND_ONLY_RUNTIME_TABLES)
+        | set(READ_ONLY_RUNTIME_TABLES)
+    )
+    assert set(Base.metadata.tables) <= classified
+    assert "abs_cash_source_allocations" in APPEND_ONLY_RUNTIME_TABLES
 
 
 def _sqlite_session_factory(path: Path):

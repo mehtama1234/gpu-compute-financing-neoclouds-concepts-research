@@ -39,6 +39,7 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "abs_pools",
     "abs_pool_memberships",
     "abs_remittances",
+    "abs_cash_source_allocations",
     "recovery_sale_observations",
     "recovery_observation_reviews",
     "draw_replay_reviews",
