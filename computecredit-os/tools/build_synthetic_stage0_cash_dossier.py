@@ -1,4 +1,4 @@
-"""Build the deterministic Stage 0 fixture with a synthetic servicing-to-ABS receipt."""
+"""Build the deterministic Stage 0 fixture with synthetic servicing cash and ABS payout reconciliation."""
 
 import argparse
 import hashlib
@@ -6,20 +6,31 @@ import json
 from pathlib import Path
 import tempfile
 import zipfile
+from uuid import NAMESPACE_URL, uuid5
 
 from apps.api.abs_trustee import run_monthly_waterfall
 from apps.api.draws import canonical
 from packages.reviewer.lifecycle_dossier import create_dossier
+from packages.reviewer.abs_distribution_statement import (
+    parse_distribution_statement,
+    reconcile_distribution_statement,
+)
 from packages.reviewer.strict_json import loads as strict_json_loads
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DOSSIER = ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v3.zip"
-REPLAY_TRUST_PIN = ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v4-replay-trust.sha256"
+REPLAY_TRUST_PIN = ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v5-replay-trust.sha256"
 RECEIPT_BYTES = b"synthetic reviewed repayment receipt; not settlement evidence\n"
+PAYOUT_STATEMENT_BYTES = (
+    b"line_reference,payment_reference,beneficiary_reference,amount_cents,posted_at\n"
+    b"SYNTHETIC-LINE-001,SYNTHETIC-EQUITY-PAYMENT-001,SYNTHETIC-EQUITY-BENEFICIARY,40000000,2026-12-04T00:04:30Z\n"
+)
 
 
-def build(output: Path, receipt_output: Path) -> dict:
+def build(output: Path, receipt_output: Path, statement_output: Path | None = None) -> dict:
+    if statement_output is None:
+        statement_output = ROOT / "fixtures/synthetic-stage0-payout-statement.csv"
     with zipfile.ZipFile(SOURCE_DOSSIER) as source_archive:
         manifest = strict_json_loads(source_archive.read("manifest.json").decode("utf-8"))
         components = {"facility": [], "abs": [], "oracle": []}
@@ -106,6 +117,8 @@ def build(output: Path, receipt_output: Path) -> dict:
 
         abs_package = components["abs"][0]
         pool = abs_package["record"]["pool"]
+        pool_id = "synthetic-stage0-pool"
+        pool["id"] = pool_id
         cash_source = {
             "deal_id": record["facility"]["id"],
             "source_type": "servicing_repay",
@@ -133,7 +146,8 @@ def build(output: Path, receipt_output: Path) -> dict:
             trigger_reasons=[],
         )
         remittance = {
-            "pool_id": "synthetic-stage0-pool",
+            "id": "synthetic-stage0-remittance-001",
+            "pool_id": pool_id,
             "period_index": 1,
             "period_ref": "SYNTHETIC-2026-12",
             "prev_sha256": pool["pool_sha256"],
@@ -147,9 +161,100 @@ def build(output: Path, receipt_output: Path) -> dict:
             "scheduled_mezz_principal_cents": 0,
             **waterfall,
         }
-        remittance["remittance_sha256"] = hashlib.sha256(canonical(remittance)).hexdigest()
+        remittance_core = {key: value for key, value in remittance.items() if key != "id"}
+        remittance["remittance_sha256"] = hashlib.sha256(canonical(remittance_core)).hexdigest()
         remittance.update(recorded_by="synthetic-trustee", recorded_at="2026-12-04T00:02:00Z")
         abs_package["record"]["remittances"] = [remittance]
+        allocation_source = {
+            "deal_id": cash_source["deal_id"],
+            "source_type": cash_source["source_type"],
+            "reference": cash_source["reference"],
+        }
+        allocation_owner = {
+            "pool_id": pool_id,
+            "remittance_id": remittance["id"],
+            "amount_cents": cash_source["amount_cents"],
+        }
+        witness_core = {
+            "format": "computecredit-abs-cash-allocation-witness/1",
+            "scope_deal_ids": sorted(member["deal_id"] for member in pool["members"]),
+            "entry_count": 1,
+            "entries": [{
+                "source_sha256": hashlib.sha256(canonical(allocation_source)).hexdigest(),
+                "owner_sha256": hashlib.sha256(canonical(allocation_owner)).hexdigest(),
+            }],
+        }
+        abs_record = abs_package["record"]
+        abs_record["cash_allocation_witness"] = {
+            **witness_core,
+            "sha256": hashlib.sha256(canonical(witness_core)).hexdigest(),
+        }
+        remittance_id = remittance["id"]
+        plan_id = str(uuid5(NAMESPACE_URL, f"abs_distribution_plan/{pool_id}/{remittance_id}/1"))
+        plan_core = {
+            "pool_id": pool_id,
+            "remittance_id": remittance_id,
+            "revision": 1,
+            "supersedes_plan_id": None,
+            "period_index": remittance["period_index"],
+            "period_ref": remittance["period_ref"],
+            "plan_reference": "SYNTHETIC-STAGE0-PAYOUT-PLAN-001",
+            "payments": [{
+                "payment_reference": "SYNTHETIC-EQUITY-PAYMENT-001",
+                "component": "equity_distribution",
+                "beneficiary_reference": "SYNTHETIC-EQUITY-BENEFICIARY",
+                "amount_cents": posting["amount_cents"],
+            }],
+            "recorded_by": "synthetic-trustee",
+            "recorded_at": "2026-12-04T00:04:00Z",
+        }
+        plan = {
+            "id": plan_id,
+            "row_binding": {
+                "pool_id": pool_id,
+                "remittance_id": remittance_id,
+                "revision": 1,
+                "supersedes_plan_id": None,
+            },
+            **plan_core,
+            "plan_sha256": hashlib.sha256(canonical(plan_core)).hexdigest(),
+        }
+        statement_sha256 = hashlib.sha256(PAYOUT_STATEMENT_BYTES).hexdigest()
+        statement_lines = parse_distribution_statement(PAYOUT_STATEMENT_BYTES.decode("utf-8"))
+        statement_core = {
+            "format": "computecredit-abs-distribution-statement/1",
+            "pool_id": pool_id,
+            "remittance_id": remittance_id,
+            "period_index": remittance["period_index"],
+            "period_ref": remittance["period_ref"],
+            "plan_id": plan_id,
+            "plan_sha256": plan["plan_sha256"],
+            "statement_reference": "SYNTHETIC-TRUSTEE-STATEMENT-001",
+            "source_identity": "SYNTHETIC-TRUSTEE-FEED",
+            "source_authority": "SYNTHETIC-TEST-FIXTURE",
+            "source_sha256": statement_sha256,
+            "reconciliation": reconcile_distribution_statement(plan, statement_lines),
+            "recorded_by": "synthetic-trustee",
+            "recorded_at": "2026-12-04T00:05:00Z",
+        }
+        statement_id = str(uuid5(NAMESPACE_URL, f"abs_distribution_statement/{remittance_id}/{statement_core['statement_reference']}"))
+        statement = {
+            "id": statement_id,
+            "row_binding": {
+                "pool_id": pool_id,
+                "remittance_id": remittance_id,
+                "plan_id": plan_id,
+                "statement_reference": statement_core["statement_reference"],
+            },
+            **statement_core,
+            "statement_record_sha256": hashlib.sha256(canonical(statement_core)).hexdigest(),
+        }
+        abs_record.update(
+            format="computecredit-abs-trustee/4",
+            distribution_plans=[plan],
+            distribution_receipt_reviews=[],
+            distribution_statements=[statement],
+        )
         for field in ("attestation", "attestations", "quorum_status"):
             abs_package.pop(field, None)
         abs_package["sha256"] = hashlib.sha256(canonical(abs_package["record"])).hexdigest()
@@ -172,6 +277,8 @@ def build(output: Path, receipt_output: Path) -> dict:
             replay_path.write_bytes(source_archive.read(replay_entry["path"]))
             receipt_path = root / "synthetic-stage0-repayment-receipt.bin"
             receipt_path.write_bytes(RECEIPT_BYTES)
+            statement_path = root / "synthetic-stage0-payout-statement.csv"
+            statement_path.write_bytes(PAYOUT_STATEMENT_BYTES)
             dossier_report = create_dossier(
                 component_paths["facility"],
                 component_paths["abs"],
@@ -182,14 +289,19 @@ def build(output: Path, receipt_output: Path) -> dict:
                 decision_replay_trust_bundle_sha256=REPLAY_TRUST_PIN.read_text().strip(),
                 facility_receipt_artifacts={receipt_sha256: receipt_path},
                 cash_receipt_artifacts={receipt_sha256: receipt_path},
+                distribution_statement_artifacts={statement_sha256: statement_path},
             )
             receipt_output.parent.mkdir(parents=True, exist_ok=True)
             receipt_output.write_bytes(RECEIPT_BYTES)
+            statement_output.parent.mkdir(parents=True, exist_ok=True)
+            statement_output.write_bytes(PAYOUT_STATEMENT_BYTES)
     return {
         "archive_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
         "dossier_sha256": dossier_report["dossier_sha256"],
         "receipt_sha256": receipt_sha256,
         "receipt_bytes": len(RECEIPT_BYTES),
+        "distribution_statement_sha256": statement_sha256,
+        "distribution_statement_bytes": len(PAYOUT_STATEMENT_BYTES),
         "output": str(output),
         "receipt_output": str(receipt_output),
         "status": "SYNTHETIC_ONLY",
@@ -201,14 +313,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output", type=Path,
-        default=ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v4.zip",
+        default=ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v5.zip",
     )
     parser.add_argument(
         "--receipt-output", type=Path,
         default=ROOT / "fixtures/synthetic-stage0-repayment-receipt.bin",
     )
+    parser.add_argument(
+        "--distribution-statement-output", type=Path,
+        default=ROOT / "fixtures/synthetic-stage0-payout-statement.csv",
+    )
     args = parser.parse_args()
-    print(json.dumps(build(args.output, args.receipt_output), indent=2, sort_keys=True))
+    print(json.dumps(build(args.output, args.receipt_output, args.distribution_statement_output), indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

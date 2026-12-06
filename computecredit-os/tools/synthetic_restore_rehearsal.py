@@ -23,9 +23,10 @@ from alembic.script import ScriptDirectory
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE_ID = "SYNTHETIC-RESTORE-DRILL-WORKSPACE"
 BACKUP_FILES = (
-    Path("synthetic-lifecycle-dossier-stage0-v4.zip"),
-    Path("synthetic-lifecycle-dossier-stage0-v4-replay-trust.sha256"),
+    Path("synthetic-lifecycle-dossier-stage0-v5.zip"),
+    Path("synthetic-lifecycle-dossier-stage0-v5-replay-trust.sha256"),
     Path("synthetic-stage0-repayment-receipt.bin"),
+    Path("synthetic-stage0-payout-statement.csv"),
 )
 TABLES = ("deals", "workspace_database_binding")
 
@@ -187,6 +188,8 @@ def run_rehearsal() -> dict:
                 f"{hashlib.sha256((restored_storage / BACKUP_FILES[2].name).read_bytes()).hexdigest()}={restored_storage / BACKUP_FILES[2].name}",
                 "--cash-receipt",
                 f"{hashlib.sha256((restored_storage / BACKUP_FILES[2].name).read_bytes()).hexdigest()}={restored_storage / BACKUP_FILES[2].name}",
+                "--distribution-statement",
+                f"{hashlib.sha256((restored_storage / BACKUP_FILES[3].name).read_bytes()).hexdigest()}={restored_storage / BACKUP_FILES[3].name}",
             ],
             env={**env, "DATABASE_URL": f"sqlite+aiosqlite:///{restored_db}"},
         )
@@ -196,6 +199,15 @@ def run_rehearsal() -> dict:
             or dossier.get("evidence_status") != "SYNTHETIC_DEMONSTRATION"
         ):
             raise ValueError("Restored lifecycle dossier did not verify as synthetic")
+        abs_verification = next(
+            item["verification"]
+            for item in dossier.get("verification", [])
+            if item.get("kind") == "abs"
+        )
+        if abs_verification.get("distribution_statement_reconciliation", {}).get(
+            "matched_statement_cents"
+        ) != 40_000_000:
+            raise ValueError("Restored payout statement did not reconcile to the synthetic plan")
         return {
             "format": "computecredit-synthetic-restore-rehearsal/1",
             "status": "SYNTHETIC_RESTORE_REHEARSAL_PASSED",
@@ -204,7 +216,7 @@ def run_rehearsal() -> dict:
                 "database_integrity_and_foreign_keys": "PASS",
                 "isolated_workspace_binding_rejects_rebind": "PASS",
                 "persistent_storage_manifest": "PASS",
-                "offline_lifecycle_dossier_and_pinned_replay": "PASS",
+                "offline_lifecycle_dossier_pinned_replay_and_payout": "PASS",
             },
             "migration_revision": facts["migration_revision"],
             "restored_table_counts": facts["table_counts"],
