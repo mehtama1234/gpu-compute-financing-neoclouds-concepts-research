@@ -1,8 +1,10 @@
 import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
+from apps.api.facility import identity
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
@@ -13,6 +15,18 @@ MIGRATION = (
     / "versions"
     / "0037_abs_distribution_settlement.py"
 )
+
+
+def test_test_actor_override_never_applies_in_production(monkeypatch):
+    request = SimpleNamespace(
+        headers={"X-Test-Actor": "synthetic-reviewer"},
+        state=SimpleNamespace(actor="gateway-officer"),
+    )
+    monkeypatch.setenv("COMPUTECREDIT_TESTING", "1")
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "development")
+    assert identity(request) == "synthetic-reviewer"
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    assert identity(request) == "gateway-officer"
 
 
 def _migration_module():

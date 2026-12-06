@@ -58,19 +58,25 @@ async def lifespan(_app):
 
 app = FastAPI(title="ComputeCredit OS", version="1.0", lifespan=lifespan)
 app.add_middleware(WorkspaceAccess)
+allowed_headers = [
+    "Content-Type",
+    "Authorization",
+    "X-Workspace-Assertion",
+    "X-Custodian-Assertion",
+    "Idempotency-Key",
+]
+if (
+    os.getenv("COMPUTECREDIT_TESTING") == "1"
+    and os.getenv("COMPUTECREDIT_MODE") != "production"
+):
+    allowed_headers.append("X-Test-Actor")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(
         "WEB_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
     ).split(","),
     allow_methods=["GET", "POST"],
-    allow_headers=[
-        "Content-Type",
-        "Authorization",
-        "X-Workspace-Assertion",
-        "X-Custodian-Assertion",
-        "Idempotency-Key",
-    ],
+    allow_headers=allowed_headers,
     expose_headers=["X-Request-ID", "X-Original-Request-ID"],
 )
 API_ROUTER_MODULES = (

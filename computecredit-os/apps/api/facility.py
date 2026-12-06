@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from hashlib import sha256
+import os
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AwareDatetime, Field, model_validator
@@ -69,6 +70,16 @@ class ServicingReceiptReviewRequest(RequestModel):
 
 
 def identity(request):
+    # The browser smoke suite needs to exercise two distinct principals
+    # without configuring a real identity gateway. Never honor this test-only
+    # override in production deployments.
+    if (
+        os.getenv("COMPUTECREDIT_TESTING") == "1"
+        and os.getenv("COMPUTECREDIT_MODE") != "production"
+    ):
+        test_actor = request.headers.get("X-Test-Actor")
+        if test_actor:
+            return test_actor
     return getattr(request.state, "actor", "local officer")
 
 

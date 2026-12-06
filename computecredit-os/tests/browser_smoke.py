@@ -24,11 +24,27 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 980})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on(
-        "response",
-        lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 500 else None,
+        "console",
+        lambda m: errors.append(m.text)
+        if m.type == "error" and not m.text.startswith("Failed to load resource:")
+        else None,
     )
+
+    def capture_failed_response(response):
+        path = urlparse(response.url).path
+        # An absent distribution plan is the expected first-use state for a
+        # remittance. Keep the API's precise 404 contract, but check every
+        # other failed response with its URL rather than Chromium's generic
+        # console message.
+        expected_absent_plan = (
+            response.status == 404
+            and re.search(r"/remittances/\d+/distribution-plan$", path)
+        )
+        if response.status >= 400 and not expected_absent_plan:
+            errors.append(f"{response.status} {response.url}")
+
+    page.on("response", capture_failed_response)
     for route, marker in [
         ("/", "Financing exposures"),
         ("/deals/" + deal["id"], "Capital stack simulator"),
@@ -476,8 +492,81 @@ with sync_playwright() as p:
     ):
         page.get_by_role("button", name="Verify remittance chain").click()
     page.get_by_text("Chain verified", exact=False).wait_for()
+    settlement = page.locator(".panel").filter(
+        has=page.get_by_role("heading", name="Tranche distribution and receipt review")
+    ).last
+    if settlement.get_by_label("Plan reference").count():
+        settlement.get_by_label("Plan reference").fill("BROWSER-SYNTHETIC-DISTRIBUTION-1")
+        settlement.get_by_role("button", name="Add beneficiary split").first.click()
+        first_waterfall = remittances.json()[0]["waterfall"]
+        first_component_amount = next(
+            first_waterfall[key]
+            for key in [
+                "servicing_fee_paid_cents",
+                "super_senior_interest_paid_cents",
+                "mezzanine_interest_paid_cents",
+                "super_senior_principal_paid_cents",
+                "mezzanine_principal_paid_cents",
+                "equity_distribution_paid_cents",
+            ]
+            if first_waterfall[key] > 0
+        )
+        split_left = first_component_amount // 2
+        split_right = first_component_amount - split_left
+        amount_inputs = settlement.get_by_label("Payment amount USD")
+        amount_inputs.nth(0).fill(f"{split_left // 100}.{split_left % 100:02d}")
+        amount_inputs.nth(1).fill(f"{split_right // 100}.{split_right % 100:02d}")
+        for index, beneficiary in enumerate(
+            settlement.get_by_label("Beneficiary reference").all(), start=1
+        ):
+            beneficiary.fill(f"SYNTHETIC-TEST-BENEFICIARY-{index}")
+        settlement.get_by_role("button", name="Record distribution plan").click()
+    settlement.get_by_text("revision 1", exact=False).wait_for()
+    # Use a timestamp after the plan commit but safely behind current wall time;
+    # the API correctly rejects both pre-plan and future settlement timestamps.
+    page.wait_for_timeout(3000)
+    payout = b"browser synthetic tranche payout receipt; not settlement evidence\n"
+    payout_digest = hashlib.sha256(payout).hexdigest()
+    first_payment = settlement.get_by_role("listitem").first.locator("form")
+    if first_payment.count():
+        page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-two')")
+        first_payment.get_by_label("Receipt reference").fill("BROWSER-SYNTHETIC-PAYOUT-1")
+        first_payment.get_by_label("Source identity").fill("SYNTHETIC-TEST-SETTLEMENT-RAIL")
+        first_payment.get_by_label("Authority basis").fill("SYNTHETIC-TEST-FIXTURE")
+        first_payment.get_by_label("Evidence SHA-256").fill(payout_digest)
+        first_payment.get_by_label("Settlement time").fill(
+            (datetime.now().astimezone() - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S")
+        )
+        with page.expect_response(
+            lambda response: response.url.endswith("/verify-receipt")
+            and response.request.method == "POST"
+        ) as payout_review_response:
+            first_payment.get_by_role("button", name="Record independent receipt review").click()
+        assert payout_review_response.value.status == 201, payout_review_response.value.text()
+        settlement.get_by_text("BROWSER-SYNTHETIC-PAYOUT-1", exact=False).wait_for()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        payout_package = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
+        )
+        payout_package.raise_for_status()
+        payout_records = payout_package.json()["record"]
+        assert payout_records["format"] == "computecredit-abs-trustee/3"
+        assert payout_records["distribution_plans"]
+        assert payout_records["distribution_receipt_reviews"]
+        recorded_plan = payout_records["distribution_plans"][-1]
+        first_component = recorded_plan["payments"][0]["component"]
+        beneficiary_splits = [
+            payment
+            for payment in recorded_plan["payments"]
+            if payment["component"] == first_component
+        ]
+        assert len(beneficiary_splits) == 2
+        assert sum(item["amount_cents"] for item in beneficiary_splits) == first_component_amount
+        reviewed_payment = payout_records["distribution_receipt_reviews"][0]
+        assert reviewed_payment["payment_reference"] == beneficiary_splits[0]["payment_reference"]
+        assert reviewed_payment["verified_by"] != recorded_plan["recorded_by"]
     print(
-        "PASS synthetic recovery disposition, receipt review, ABS collection, and pool ledger review",
+        "PASS synthetic recovery, ABS collection, payout planning, receipt review, and portable package",
         flush=True,
     )
     second = browser.new_context()

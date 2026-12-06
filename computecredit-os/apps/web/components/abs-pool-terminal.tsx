@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { usd } from "./credit-money";
+import { parseCents, usd } from "./credit-money";
 import { Pill, RequestError, useError } from "./shared";
 import { Button } from "./ui/button";
 
@@ -27,14 +27,36 @@ type Remittance = {
   mezzanine_principal_cents: number; equity_residual_cents: number;
   closing_balance_cents: number; remittance_sha256: string; cash_sources: Source[];
   trigger_reasons?: string[];
+  waterfall: Record<string, number>;
 };
 type Verification = { verified: boolean; pool_sha256?: string; head_sha256?: string; periods_verified?: number; error?: string };
+type DistributionComponent = "servicing_fee" | "super_senior_interest" | "mezzanine_interest" | "super_senior_principal" | "mezzanine_principal" | "equity_distribution";
+type Payment = { payment_reference: string; component: DistributionComponent; beneficiary_reference: string; amount_cents: number };
+type PaymentDraft = { key: string; component: DistributionComponent; payment_reference: string; beneficiary_reference: string; amount: string };
+type DistributionPlan = {
+  id: string; revision: number; plan_reference: string; recorded_by: string;
+  plan_sha256: string; settlement_status: string; payments: Payment[];
+  payment_statuses: { payment_reference: string; status: string }[];
+  receipt_reviews: { payment_reference: string; receipt_reference: string; source_identity: string; source_authority: string; evidence_sha256: string; settled_at: string; verified_by: string }[];
+};
+const DISTRIBUTIONS: { component: DistributionComponent; label: string; waterfall: string }[] = [
+  { component: "servicing_fee", label: "Servicing fee", waterfall: "servicing_fee_paid_cents" },
+  { component: "super_senior_interest", label: "Super-senior interest", waterfall: "super_senior_interest_paid_cents" },
+  { component: "mezzanine_interest", label: "Mezzanine interest", waterfall: "mezzanine_interest_paid_cents" },
+  { component: "super_senior_principal", label: "Super-senior principal", waterfall: "super_senior_principal_paid_cents" },
+  { component: "mezzanine_principal", label: "Mezzanine principal", waterfall: "mezzanine_principal_paid_cents" },
+  { component: "equity_distribution", label: "Equity distribution", waterfall: "equity_distribution_paid_cents" },
+];
+function centsInput(cents: number) {
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+}
 
 export default function AbsPoolTerminal({ id }: { id: string }) {
   const [pool, setPool] = useState<Pool | null>(null);
   const [remittances, setRemittances] = useState<Remittance[]>([]);
   const [verification, setVerification] = useState<Verification | null>(null);
   const [chainVerification, setChainVerification] = useState<Verification | null>(null);
+  const [plans, setPlans] = useState<Record<number, DistributionPlan | null>>({});
   const { run, error, retryPath, allowNewAttempt } = useError();
   const refresh = useCallback(async () => {
     const [p, r] = await Promise.all([
@@ -42,6 +64,15 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
       api(`/portfolio/abs-pools/${encodeURIComponent(id)}/remittances`),
     ]);
     setPool(p); setRemittances(r);
+    const planResults = await Promise.all(r.map(async (item: Remittance) => {
+      try {
+        return [item.period_index, await api(`/portfolio/abs-pools/${encodeURIComponent(id)}/remittances/${item.period_index}/distribution-plan`)] as const;
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes("(404)")) throw error;
+        return [item.period_index, null] as const;
+      }
+    }));
+    setPlans(Object.fromEntries(planResults));
   }, [id]);
 
   useEffect(() => { void run(refresh); }, [refresh]);
@@ -88,9 +119,124 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
           <p className="muted">Remittance SHA-256: <code>{r.remittance_sha256}</code></p>
           {r.trigger_reasons?.map((reason, i) => <p key={i}>Trigger: {reason}</p>)}
           <h4>Source evidence</h4>{r.cash_sources.length ? <ul>{r.cash_sources.map((s, i) => <li key={`${s.deal_id}:${s.reference}:${i}`}><a href={`/deals/${encodeURIComponent(s.deal_id)}`}>{s.deal_id}</a> · {s.source_type} · {s.reference ?? s.posting_reference ?? s.disposition_reference} · {usd(s.amount_cents)} · {s.receipt_status ?? "status unavailable"}{s.receipt_settled_at ? ` · settled ${s.receipt_settled_at}` : ""}{s.evidence_sha256 ? <> · evidence <code>{s.evidence_sha256}</code></> : ""}</li>)}</ul> : <p className="muted">No eligible cash source receipts in this period.</p>}
+          <DistributionSettlement poolId={id} remittance={r} plan={plans[r.period_index] ?? null} onSaved={refresh} run={run} />
         </section>)}
       </div>
       <p className="muted">Synthetic rehearsals and internal model results are not external evidence, settlement confirmation, or acceptance.</p>
     </>}
   </main>;
+}
+
+function DistributionSettlement({ poolId, remittance, plan, onSaved, run }: {
+  poolId: string; remittance: Remittance; plan: DistributionPlan | null;
+  onSaved: () => Promise<void>; run: (action: () => Promise<unknown>) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(!plan);
+  const [planReference, setPlanReference] = useState("");
+  const [draftPayments, setDraftPayments] = useState<PaymentDraft[] | null>(null);
+  const [review, setReview] = useState<Record<string, { receipt_reference: string; source_identity: string; source_authority: string; evidence_sha256: string; settled_at: string }>>({});
+  const [notice, setNotice] = useState("");
+  const base = `/portfolio/abs-pools/${encodeURIComponent(poolId)}/remittances/${remittance.period_index}/distribution-plan`;
+  const components = DISTRIBUTIONS.map((item) => ({ ...item, amount: remittance.waterfall?.[item.waterfall] ?? 0 })).filter((item) => item.amount > 0);
+  useEffect(() => { setEditing(!plan); }, [plan?.id]);
+  const reviewed = new Set((plan?.receipt_reviews ?? []).map((item) => item.payment_reference));
+  const defaultDrafts = () => components.map((item) => ({
+    key: item.component,
+    component: item.component,
+    payment_reference: `period-${remittance.period_index}-${item.component}`,
+    beneficiary_reference: "",
+    amount: centsInput(item.amount),
+  }));
+  const activeDrafts = draftPayments ?? defaultDrafts();
+  const centsByDraft = (draft: PaymentDraft) => {
+    try { return parseCents(draft.amount); } catch { return 0; }
+  };
+  const payments: Payment[] = activeDrafts.map((draft) => ({
+    payment_reference: draft.payment_reference.trim(),
+    component: draft.component,
+    beneficiary_reference: draft.beneficiary_reference.trim(),
+    amount_cents: centsByDraft(draft),
+  }));
+  const canCreate = payments.length > 0
+    && payments.every((payment) => payment.payment_reference && payment.beneficiary_reference && payment.amount_cents > 0)
+    && new Set(payments.map((payment) => payment.payment_reference)).size === payments.length
+    && components.every((component) => payments.filter((payment) => payment.component === component.component).reduce((total, payment) => total + payment.amount_cents, 0) === component.amount);
+  function updateDraft(key: string, changes: Partial<PaymentDraft>) {
+    setDraftPayments((current) => (current ?? defaultDrafts()).map((item) => item.key === key ? { ...item, ...changes } : item));
+  }
+  async function createPlan(event: FormEvent) {
+    event.preventDefault();
+    if (!canCreate || !planReference.trim()) return;
+    await run(async () => {
+      const body: Record<string, unknown> = { plan_reference: planReference.trim(), payments };
+      if (plan) body.supersedes_plan_id = plan.id;
+      await api(base, body);
+      setEditing(false); setNotice("Distribution plan recorded."); await onSaved();
+    });
+  }
+  async function submitReceipt(event: FormEvent, payment: Payment) {
+    event.preventDefault();
+    const form = review[payment.payment_reference];
+    if (!form) return;
+    await run(async () => {
+      await api(`${base}/${encodeURIComponent(payment.payment_reference)}/verify-receipt`, {
+        ...form, evidence_sha256: form.evidence_sha256.trim().toLowerCase(),
+        settled_at: new Date(form.settled_at).toISOString(), amount_cents: payment.amount_cents,
+      });
+      setNotice(`Receipt review recorded for ${payment.payment_reference}.`); await onSaved();
+    });
+  }
+  return <div className="panel" style={{ marginTop: 16 }}>
+    <h4>Tranche distribution and receipt review</h4>
+    <p className="muted">Plan each positive waterfall obligation exactly. Receipt review records an officer attestation and digest; it does not verify source authority or prove settlement.</p>
+    {plan && <>
+      <p>Plan {plan.plan_reference} · revision {plan.revision} · {plan.settlement_status} · digest <code>{plan.plan_sha256}</code></p>
+      <ul>{plan.payments.map((payment) => {
+        const receipt = plan.receipt_reviews.find((item) => item.payment_reference === payment.payment_reference);
+        return <li key={payment.payment_reference}>
+          <strong>{payment.component.replaceAll("_", " ")}</strong> · {payment.beneficiary_reference} · {usd(payment.amount_cents)} · {payment.payment_reference}
+          {receipt ? <p className="muted">Receipt {receipt.receipt_reference} · source {receipt.source_identity} · reviewed by {receipt.verified_by} · settled {receipt.settled_at} · SHA-256 <code>{receipt.evidence_sha256}</code></p> : <ReceiptReviewForm payment={payment} value={review[payment.payment_reference]} onChange={(value) => setReview((current) => ({ ...current, [payment.payment_reference]: value }))} onSubmit={(event) => void submitReceipt(event, payment)} disabled={reviewed.has(payment.payment_reference)} />}
+        </li>;
+      })}</ul>
+      {!editing && plan.receipt_reviews.length === 0 && <Button variant="secondary" onClick={() => { setPlanReference(`${plan.plan_reference}-rev${plan.revision + 1}`); setDraftPayments(plan.payments.map((payment) => ({ key: payment.payment_reference, ...payment, amount: centsInput(payment.amount_cents) }))); setEditing(true); }}>Prepare revised plan</Button>}
+    </>}
+    {notice && <p role="status">{notice}</p>}
+    {editing && <form onSubmit={(event) => void createPlan(event)}>
+      <p><label>Plan reference <input required value={planReference} onChange={(event) => setPlanReference(event.target.value)} placeholder={`period-${remittance.period_index}-distribution`} /></label></p>
+      {components.length === 0 ? <p className="muted">This waterfall period has no payable obligations.</p> : components.map((item) => {
+        const rows = activeDrafts.filter((draft) => draft.component === item.component);
+        const allocated = rows.reduce((total, draft) => total + centsByDraft(draft), 0);
+        return <div key={item.component} style={{ borderTop: "1px solid var(--border, #ddd)", padding: "8px 0" }}>
+          <strong>{item.label}</strong> · Obligation {usd(item.amount)} · Allocated {usd(allocated)}
+          {rows.map((row) => <div className="row" key={row.key} style={{ gap: 8, flexWrap: "wrap" }}>
+            <label>Payment reference <input required value={row.payment_reference} onChange={(event) => updateDraft(row.key, { payment_reference: event.target.value })} /></label>
+            <label>Beneficiary reference <input required value={row.beneficiary_reference} onChange={(event) => updateDraft(row.key, { beneficiary_reference: event.target.value })} /></label>
+            <label>Payment amount USD <input required inputMode="decimal" value={row.amount} onChange={(event) => updateDraft(row.key, { amount: event.target.value })} /></label>
+            {rows.length > 1 && <Button type="button" variant="secondary" onClick={() => setDraftPayments(activeDrafts.filter((draft) => draft.key !== row.key))}>Remove split</Button>}
+          </div>)}
+          <Button type="button" variant="secondary" onClick={() => setDraftPayments([...activeDrafts, { key: `${item.component}-${globalThis.crypto.randomUUID()}`, component: item.component, payment_reference: `period-${remittance.period_index}-${item.component}-${rows.length + 1}`, beneficiary_reference: "", amount: "" }])}>Add beneficiary split</Button>
+        </div>;
+      })}
+      {components.length > 0 && !canCreate && <p className="muted" role="status">Use distinct payment references and allocate each component to its exact obligation amount.</p>}
+      {components.length > 0 && <Button type="submit" disabled={!canCreate}>{plan ? "Record revised plan" : "Record distribution plan"}</Button>}
+      {plan && <Button type="button" variant="secondary" onClick={() => setEditing(false)}>Cancel revision</Button>}
+    </form>}
+    {!plan && components.length === 0 && <p className="muted">No payable waterfall amounts; no distribution plan is needed.</p>}
+  </div>;
+}
+
+function ReceiptReviewForm({ payment, value, onChange, onSubmit, disabled }: {
+  payment: Payment; value?: { receipt_reference: string; source_identity: string; source_authority: string; evidence_sha256: string; settled_at: string };
+  onChange: (value: { receipt_reference: string; source_identity: string; source_authority: string; evidence_sha256: string; settled_at: string }) => void;
+  onSubmit: (event: FormEvent) => void; disabled: boolean;
+}) {
+  const current = value ?? { receipt_reference: "", source_identity: "", source_authority: "", evidence_sha256: "", settled_at: "" };
+  return <form onSubmit={onSubmit} style={{ borderLeft: "2px solid var(--border, #ddd)", padding: 12, margin: "8px 0" }}>
+    <p>Receipt review · {usd(payment.amount_cents)} · the signed-in officer must be independent of the plan preparer</p>
+    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+      {([ ["receipt_reference", "Receipt reference"], ["source_identity", "Source identity"], ["source_authority", "Authority basis"], ["evidence_sha256", "Evidence SHA-256"] ] as const).map(([key, label]) => <label key={key}>{label} <input required value={current[key]} onChange={(event) => onChange({ ...current, [key]: event.target.value })} /></label>)}
+      <label>Settlement time <input required type="datetime-local" step={1} value={current.settled_at} onChange={(event) => onChange({ ...current, settled_at: event.target.value })} /></label>
+    </div>
+    <Button type="submit" disabled={disabled}>Record independent receipt review</Button>
+  </form>;
 }

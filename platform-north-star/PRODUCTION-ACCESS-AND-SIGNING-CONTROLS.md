@@ -4,6 +4,10 @@
 
 This design records production gaps found while reviewing the current access middleware, recovery custodian credentials, and Ed25519 signing configuration. These are findings about the current code shape and target controls, not a statement that the application has passed a security assessment.
 
+## ABS payout review identity
+
+The trustee pool workbench records exact-cent allocations of each positive waterfall component to one or more beneficiary references. A receipt-review submission takes its reviewer identity from the authenticated workspace principal and must be recorded by someone other than the plan preparer; a digest and source declarations are review metadata, not proof of a settled transfer. In development browser smoke only, `X-Test-Actor` can simulate distinct principals when `COMPUTECREDIT_TESTING=1`; API identity resolution and CORS exposure both disable this override in production mode. The institution still needs to approve trustee roles, signer/key custody, receipt standards, and actual operational separation of preparer and reviewer.
+
 ## Recovery data-rights evidence
 
 New ingestion of every observed recovery sale, in every runtime mode, requires a structured permission claim with a named grantor, permission reference and SHA-256 digest, allowed-use list, and effective/expiry dates. The claim must cover retention, anonymization, index use, and credit-decision use and be active when submitted. Settlement rechecks all four declared rights and their validity for the print date and current publication date. The signed print distinguishes synthetic data, reviewed permission claims, explicit credit-decision and anonymization claims, and legacy permission records that lack those rights; new observations without all four rights cannot enter a print.

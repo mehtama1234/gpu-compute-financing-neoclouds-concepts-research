@@ -125,6 +125,9 @@ export async function apiResponse(
               "X-Workspace-Assertion": sessionStorage.getItem("credit.workspace")!,
             }
           : {}),
+        ...(sessionStorage.getItem("credit.testActor")
+          ? { "X-Test-Actor": sessionStorage.getItem("credit.testActor")! }
+          : {}),
         ...(!form && body !== undefined
           ? { "Content-Type": "application/json" }
           : {}),

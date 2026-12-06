@@ -58,7 +58,7 @@ jobs:
         run: |
           python -m alembic upgrade head
           python -m apps.api.seed
-          CUSTODIANS='{"one":"browser-one","two":"browser-two"}' python -m uvicorn apps.api.main:app --port 8000 &
+          COMPUTECREDIT_TESTING=1 CUSTODIANS='{"one":"browser-one","two":"browser-two"}' python -m uvicorn apps.api.main:app --port 8000 &
           npm --prefix apps/web start &
           for port in 8000/health 3000; do
             curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 "http://localhost:$port" >/dev/null
