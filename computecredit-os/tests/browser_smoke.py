@@ -291,6 +291,10 @@ with sync_playwright() as p:
         and "Amount differs" in discrepancy.inner_text()
     )
     discrepancy.get_by_role("button", name="SMOKE-A01-repay").click()
+    lineage = page.get_by_label("Repayment source and decision links")
+    lineage.get_by_text("No unique declared conversion-manifest row", exact=False).wait_for()
+    decision_link = lineage.get_by_role("link", name="Open associated draw decision")
+    assert "/draws?review_id=" in (decision_link.get_attribute("href") or "")
     if page.get_by_label("Exception disposition").count():
         page.get_by_label("Exception disposition").select_option("escalated")
         page.get_by_label("Confirmed recovery trigger").select_option(

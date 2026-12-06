@@ -11,6 +11,7 @@ type Side = {
   csv_line?: number;
   review_id?: string;
   sequence?: number;
+  reference?: string;
   redraw_policy?: string;
   adjustments?: string[];
 };
@@ -60,7 +61,24 @@ type Statement = {
     included_source_statuses: string[];
     included_records: Array<{
       transaction_reference: string;
+      source_record_reference?: string | null;
+      source_record_sha256?: string | null;
+      rack_reference?: string | null;
+      action?: string | null;
+      amount_cents?: number | null;
       source_status: string;
+      receipt_evidence?: { evidence_sha256: string } | null;
+      receipt_status: string;
+    }>;
+    excluded_records?: Array<{
+      transaction_reference: string;
+      source_record_reference?: string | null;
+      source_record_sha256?: string | null;
+      rack_reference?: string | null;
+      action?: string | null;
+      amount_cents?: number | null;
+      source_status: string;
+      receipt_evidence?: { evidence_sha256: string } | null;
       receipt_status: string;
     }>;
     limitations: string[];
@@ -95,6 +113,12 @@ export default function FacilityRecord({
     [outcome, setOutcome] = useState("explained");
   const statement = statements.find((x) => x.id === current) ?? statements[0],
     line = statement?.lines.find((x) => x.reference === selected);
+  const lineSourceRows = line && statement?.conversion_manifest
+    ? [
+        ...statement.conversion_manifest.included_records.map((row) => ({ ...row, classification: "included" })),
+        ...(statement.conversion_manifest.excluded_records ?? []).map((row) => ({ ...row, classification: "excluded" })),
+      ].filter((row) => row.transaction_reference === line.reference)
+    : [];
   async function load() {
     const [docs, records] = await Promise.all([
       api(base + "/statements"),
@@ -385,6 +409,35 @@ export default function FacilityRecord({
                   {line.ledger.adjustments.join(", ")}
                 </p>
               )}
+              <section aria-label="Repayment source and decision links">
+                <h4>Source and decision lineage</h4>
+                {lineSourceRows.length === 1 ? (
+                  <>
+                    <p>
+                      Manifest {lineSourceRows[0].classification} row · {lineSourceRows[0].source_status} · source record{" "}
+                      {lineSourceRows[0].source_record_reference ?? "reference absent"} · reported row amount{" "}
+                      {lineSourceRows[0].amount_cents != null ? usd(lineSourceRows[0].amount_cents) : "not mapped"}
+                    </p>
+                    <p>Source record SHA-256: <code>{lineSourceRows[0].source_record_sha256 ?? "not mapped"}</code></p>
+                    <p>Statement source snapshot SHA-256: <code>{statement.conversion_manifest?.source_snapshot_sha256}</code></p>
+                  </>
+                ) : lineSourceRows.length > 1 ? (
+                  <p role="alert">Multiple manifest rows claim this transaction reference; source-row mapping is ambiguous.</p>
+                ) : (
+                  <p>No unique declared conversion-manifest row is linked to this transaction.</p>
+                )}
+                {line.ledger?.review_id && (
+                  <p>
+                    <Link href={`${base}/draws?review_id=${encodeURIComponent(line.ledger.review_id)}`}>
+                      Open associated draw decision
+                    </Link>
+                    {" "}· internal facility ledger link; it does not establish lender funding or settlement.
+                  </p>
+                )}
+                <p className="muted">
+                  The manifest and snapshot bind supplied bytes and declared row mappings. They do not authenticate the source authority or prove cash settlement.
+                </p>
+              </section>
               {line.disposition ? (
                 <>
                   <p>

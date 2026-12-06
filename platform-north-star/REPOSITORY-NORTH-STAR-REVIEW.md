@@ -127,3 +127,8 @@ Per-payment ABS evidence now links back to the exact parent remittance and its c
 ### Current checkpoint — December 6, 2026
 
 Repayment entries in the offline facility report now link to reconciled statement rows and the declared conversion-manifest source record. The record preserves CSV line, source/snapshot digests and match status, amount mismatch, affected cents, disposition, and recovery case. Stage 0 reproduces the synthetic 100-cent Aster servicing exception and confirms the source snapshot rows match while keeping authority and settlement unverified. Focused tests pass (11); full local `make verify` passes (585 passed, 22 PostgreSQL-only skipped), including synthetic restore/isolation, docs/access inventories, TypeScript, and production build. The feature improves reviewer navigation across servicing and recovery; it is not institutional evidence or acceptance.
+
+
+### Current checkpoint — December 6, 2026
+
+The facility operator can now inspect a selected statement line's declared manifest source row and open the draw review referenced by its ledger event. Missing and ambiguous source mappings remain explicit, and the draw link is labeled as internal ledger lineage rather than proof of lender funding. Full `make verify` passes (585 passed, 22 PostgreSQL-only skipped), including typecheck and production build. The browser smoke script's new assertions were syntax-checked but the UI flow was not run in a live browser for this checkpoint. All lender evidence and institutional acceptance remain open.

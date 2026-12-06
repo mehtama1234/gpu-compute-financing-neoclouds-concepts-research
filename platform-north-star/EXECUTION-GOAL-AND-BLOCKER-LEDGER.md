@@ -472,3 +472,8 @@ The payout summary now links each current plan payment to its exact remittance a
 ### Current checkpoint — December 6, 2026
 
 Facility repayment reports now include statement-line and declared source-row lineage, including mismatches, source snapshot replay status, and any linked recovery case. The Stage 0 synthetic Aster example preserves its 100-cent servicing discrepancy and source authority/settlement limitations. Focused lifecycle tests: 11 passed. Full local `make verify`: 585 passed, 22 PostgreSQL-only skipped, with docs/access inventories, restore and tenant-isolation rehearsals, web typecheck, and production build passing. Repository workflow continuity improved; authorized institutional replays, live use/payment, production-control acceptance, partner tabletop acceptance, independently permissioned oracle sales, and independent human acceptance remain open.
+
+
+### Current checkpoint — December 6, 2026
+
+The facility statement workbench surfaces declared source-row provenance with missing/ambiguous states and links repayment events to their associated draw review IDs. The UI limits the meaning of this link to internal ledger lineage. `make verify` passes (585 passed, 22 PostgreSQL-only skipped), including web typecheck/build and documentation checks. Browser smoke script syntax check passed; live browser flow not run. Institutional historical replays, live use, settlement proof, production-control acceptance, partner recovery acceptance, permissioned oracle sales, and independent review remain open.
