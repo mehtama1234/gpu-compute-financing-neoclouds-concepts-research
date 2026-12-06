@@ -1,16 +1,19 @@
 """Monthly ABS Trustee Priority-of-Payments Waterfall, Rapid-Amortization Triggers & Hash-Chained Replay."""
 
 from hashlib import sha256
+import json
 from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .db import (
     AbsPool,
+    AbsCashSourceAllocation,
     AbsRemittance,
     CollateralRemark,
     DrawGateSnapshot,
@@ -433,11 +436,15 @@ async def collect_and_post_remittance(
         raise HTTPException(409, "Remittance period already recorded for this pool")
 
     already_collected = set()
-    for pr in prior_rows:
-        for src in pr.data.get("cash_sources", []):
-            already_collected.add(
-                (src["deal_id"], src["source_type"], src["reference"])
-            )
+    allocations = await s.scalars(
+        select(AbsCashSourceAllocation).where(
+            AbsCashSourceAllocation.deal_id.in_(member_ids)
+        )
+    )
+    already_collected.update(
+        (allocation.deal_id, allocation.source_type, allocation.reference)
+        for allocation in allocations
+    )
 
     cash_sources = []
     for deal_id in sorted(member_ids):
@@ -686,6 +693,48 @@ async def collect_and_post_remittance(
     )
     s.add(row)
     await s.flush()
+    for source in cash_sources:
+        source_key = [source["deal_id"], source["source_type"], source["reference"]]
+        source_key_bytes = json.dumps(
+            source_key, ensure_ascii=False, separators=(",", ":")
+        )
+        allocation_id = str(
+            uuid5(
+                NAMESPACE_URL,
+                f"abs-cash-source-allocation/{source_key_bytes}",
+            )
+        )
+        s.add(
+            AbsCashSourceAllocation(
+                id=allocation_id,
+                deal_id=source["deal_id"],
+                source_type=source["source_type"],
+                reference=source["reference"],
+                pool_id=pool_id,
+                remittance_id=row.id,
+                amount_cents=source["amount_cents"],
+            )
+        )
+        link_request_resource(
+            s,
+            request,
+            action="collect_abs_remittance",
+            resource_type="abs_cash_source_allocation",
+            resource_id=allocation_id,
+        )
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        message = str(exc.orig)
+        constraint_name = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if (
+            constraint_name == "uq_abs_cash_source_allocation"
+            or "UNIQUE constraint failed: abs_cash_source_allocations.deal_id" in message
+        ):
+            raise HTTPException(
+                409, "Cash receipt is already allocated to an ABS remittance"
+            ) from exc
+        raise
     link_request_resource(s, request, action="collect_abs_remittance", resource_type="abs_remittance", resource_id=row.id)
     link_request_resource(s, request, action="collect_abs_remittance", resource_type="abs_pool", resource_id=pool_id)
     for deal_id in sorted(member_ids):

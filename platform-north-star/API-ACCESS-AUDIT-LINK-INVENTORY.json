@@ -779,6 +779,10 @@
       "reachable_link_actions": [
         {
           "action": "collect_abs_remittance",
+          "resource_type": "abs_cash_source_allocation"
+        },
+        {
+          "action": "collect_abs_remittance",
           "resource_type": "abs_pool"
         },
         {
@@ -790,7 +794,7 @@
           "resource_type": "deal"
         }
       ],
-      "reachable_link_call_count": 3,
+      "reachable_link_call_count": 4,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {

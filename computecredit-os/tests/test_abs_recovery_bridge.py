@@ -168,6 +168,32 @@ def test_recovery_receipt_flows_through_abs_and_offline_facility_link(
         }
     ]
 
+    duplicate_pool = client.post(
+        "/api/v1/portfolio/abs-pools",
+        json={
+            "reference": "SYNTHETIC-RECOVERY-BRIDGE-ABS-SECOND-POOL",
+            "deal_ids": [deal_id, other_deal_id],
+            "super_senior_pct": 25.0,
+            "mezzanine_pct": 55.0,
+            "equity_pct": 20.0,
+            "rvi_floor_pct": 25.0,
+            "stress_loss_pct": 80.0,
+        },
+    )
+    assert duplicate_pool.status_code == 201, duplicate_pool.text
+    duplicate_attempt = client.post(
+        f"/api/v1/portfolio/abs-pools/{duplicate_pool.json()['id']}/remittances/collect",
+        json={
+            "period_ref": "SYNTHETIC-CROSS-POOL-RECOLLECTION-ATTEMPT",
+            "servicing_fee_bps": 0,
+            "super_senior_coupon_bps": 0,
+            "mezzanine_coupon_bps": 0,
+        },
+    )
+    assert duplicate_attempt.status_code == 201, duplicate_attempt.text
+    assert duplicate_attempt.json()["collected_cash_cents"] == 0
+    assert duplicate_attempt.json()["cash_sources"] == []
+
     package = client.get(remittances + "/investor-package").json()
     facility_files = f"/api/v1/deals/{deal_id}/facility-files"
     sealed = client.post(facility_files, json={})

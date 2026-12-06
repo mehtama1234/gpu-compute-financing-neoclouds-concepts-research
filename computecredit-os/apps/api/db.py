@@ -439,6 +439,30 @@ class AbsRemittance(Record):
     )
 
 
+class AbsCashSourceAllocation(Base):
+    """Globally unique, immutable allocation of a cash receipt to one remittance."""
+
+    __tablename__ = "abs_cash_source_allocations"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    deal_id = Column(ForeignKey("deals.id"), nullable=False)
+    source_type = Column(String(32), nullable=False)
+    reference = Column(String(512), nullable=False)
+    pool_id = Column(ForeignKey("abs_pools.id"), nullable=False)
+    remittance_id = Column(ForeignKey("abs_remittances.id"), nullable=False)
+    amount_cents = Column(BigInteger, nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "deal_id",
+            "source_type",
+            "reference",
+            name="uq_abs_cash_source_allocation",
+        ),
+        CheckConstraint("amount_cents > 0", name="ck_abs_cash_source_allocation_amount"),
+        Index("ix_abs_cash_source_allocations_pool_id", "pool_id"),
+        Index("ix_abs_cash_source_allocations_remittance_id", "remittance_id"),
+    )
+
+
 async def db():
     async with Session() as session:
         async with session.begin():
