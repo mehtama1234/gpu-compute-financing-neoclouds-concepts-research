@@ -151,6 +151,7 @@ export function RequestError({
     const id = encodeURIComponent(resourceId);
     if (resourceType === "deal") return `/deals/${id}`;
     if (resourceType === "recovery_case") return `/recovery/${id}`;
+    if (resourceType === "abs_pool") return `/portfolio/abs-pools/${id}`;
     return null;
   }
 

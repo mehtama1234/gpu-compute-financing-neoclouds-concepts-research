@@ -447,8 +447,20 @@ with sync_playwright() as p:
     assert recovery_sources[0]["amount_cents"] == 100_000
     assert recovery_sources[0]["evidence_sha256"] == receipt_digest
     assert recovery_sources[0]["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
+    pool_id = recovery_pool.json()["id"]
+    page.goto(web + "/portfolio/abs-pools/" + pool_id)
+    page.get_by_role("heading", name="BROWSER-RECOVERY-RECEIPT-ABS").wait_for()
+    page.get_by_role("heading", name="Servicing remittance ledger").wait_for()
+    page.get_by_text("REVIEWER_ATTESTATION_RECORDED", exact=False).wait_for()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/verify")
+        and response.request.method == "POST"
+        and response.status == 200
+    ):
+        page.get_by_role("button", name="Verify remittance chain").click()
+    page.get_by_text("Chain verified", exact=False).wait_for()
     print(
-        "PASS synthetic recovery disposition, receipt review, and ABS collection",
+        "PASS synthetic recovery disposition, receipt review, ABS collection, and pool ledger review",
         flush=True,
     )
     second = browser.new_context()

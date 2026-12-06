@@ -220,7 +220,7 @@ export function CreditControls({ d }: { d: Deal }) {
           pools.map((p) => (
             <div key={p.id} style={{ marginBottom: 10 }}>
               <div className="row between">
-                <strong>{p.reference}</strong>
+                <strong><a href={`/portfolio/abs-pools/${encodeURIComponent(p.id)}`}>{p.reference}</a></strong>
                 <Pill
                   value={p.super_senior_loss_cents === 0 ? "PASS" : "BLOCKER"}
                 />
