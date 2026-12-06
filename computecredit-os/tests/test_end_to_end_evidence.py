@@ -196,7 +196,7 @@ def register_with_declared_acceptance():
                     sale_ref=sale_ref,
                     permission_effective_on="2026-12-01",
                     permission_valid_until="2027-06-30",
-                    permitted_uses=["retention", "index_use", "credit_decision"],
+                    permitted_uses=["retention", "anonymize", "index_use", "credit_decision"],
                 ),
                 evidence(
                     "independent_review",
@@ -765,6 +765,19 @@ def test_oracle_permission_must_include_credit_decision_use():
     )
     permission["permitted_uses"] = ["retention", "index_use"]
     with pytest.raises(ValidationError, match="credit decision use"):
+        EvidenceRegister.model_validate(raw)
+
+
+def test_oracle_permission_must_include_anonymization_use():
+    raw = register_with_declared_acceptance()
+    oracle = next(gate for gate in raw["gates"] if gate["gate_id"] == "permissioned_oracle")
+    permission = next(
+        item
+        for item in oracle["evidence"]
+        if item["category"] == "provenance_and_permission_records"
+    )
+    permission["permitted_uses"] = ["retention", "index_use", "credit_decision"]
+    with pytest.raises(ValidationError, match="anonymization"):
         EvidenceRegister.model_validate(raw)
 
 

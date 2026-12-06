@@ -38,7 +38,7 @@ Build recovery around documented authority and verified dependencies. Keep legal
 
 ### 3. Turn realized outcomes into a permissioned evidence loop
 
-Extend recovery dispositions into outcome observations only when the transaction establishes the sale date, SKU and quantity, gross and net proceeds, costs, buyer independence, evidence provenance, and permission to use the data. Preserve a private link to serial-level source records while publishing only the minimum anonymized observation needed for an index.
+Extend recovery dispositions into outcome observations only when the transaction establishes the sale date, SKU and quantity, gross and net proceeds, costs, buyer independence, evidence provenance, and explicit rights to retain, anonymize, index, and use the data in credit decisions. Preserve a private link to serial-level source records while publishing only the minimum anonymized observation needed for an index.
 
 Deduplicate observations, preserve participant identities in a restricted governance store, enforce the participant cap against stable identities, and retain immutable first-print behavior. Keep rental cash-flow measures separate from resale collateral values. Provide offline verification for published bundles and explicit correction procedures that append a new record without rewriting a locked print.
 

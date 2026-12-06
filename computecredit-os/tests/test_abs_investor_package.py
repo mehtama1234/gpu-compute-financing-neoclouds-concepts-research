@@ -347,6 +347,7 @@ def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(
                         "max_share_pct": 10.0,
                         "permission_status": "REVIEWED_PERMISSION_CLAIM",
                         "credit_decision_use_status": "DECLARED_FOR_ALL_SOURCES",
+                        "anonymize_use_status": "DECLARED_FOR_ALL_SOURCES",
                         "source_observation_ids": ["synthetic-test-observation"],
                         "source_reconciliation_sha256": hashlib.sha256(
                             b"synthetic test reconciliation"

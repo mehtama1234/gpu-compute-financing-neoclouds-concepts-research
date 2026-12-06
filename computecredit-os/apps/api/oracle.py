@@ -70,14 +70,14 @@ class RecoveryDataRights(RequestModel):
 
     @model_validator(mode="after")
     def validate_permission_period(self):
-        required_uses = {"retain", "index", "credit_decision"}
+        required_uses = {"retain", "anonymize", "index", "credit_decision"}
         if self.effective_on > self.expires_on or len(set(self.allowed_uses)) != len(
             self.allowed_uses
         ):
             raise ValueError("Invalid data-rights scope or permission period")
         if not required_uses.issubset(self.allowed_uses):
             raise ValueError(
-                "Observed sale permission must include retention, index, and credit-decision use"
+                "Observed sale permission must include retention, anonymization, index, and credit-decision use"
             )
         return self
 
@@ -376,12 +376,12 @@ async def record_recovery_observation(
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
     permission = body.permission_evidence
     if not body.synthetic:
-        if permission is None or not {"retain", "index", "credit_decision"}.issubset(
+        if permission is None or not {"retain", "anonymize", "index", "credit_decision"}.issubset(
             permission.allowed_uses
         ):
             raise HTTPException(
                 422,
-                "Observed sales require permission claims for retention, index, and credit-decision use",
+                "Observed sales require permission claims for retention, anonymization, index, and credit-decision use",
             )
         today = datetime.now(timezone.utc).date()
         if not permission_covers_sale_and_publication(
@@ -617,11 +617,11 @@ async def settle_recovery_observations(
         else:
             allowed_uses = permission.get("allowed_uses", [])
             if not observation.synthetic and not {
-                "retain", "index", "credit_decision"
+                "retain", "anonymize", "index", "credit_decision"
             }.issubset(allowed_uses):
                 raise HTTPException(
                     422,
-                    "Permission does not cover retention, index, and credit-decision use",
+                    "Permission does not cover retention, anonymization, index, and credit-decision use",
                 )
             effective_on = date.fromisoformat(permission["effective_on"])
             expires_on = date.fromisoformat(permission["expires_on"])
@@ -678,6 +678,18 @@ async def settle_recovery_observations(
             in observation.data["input"]["permission_evidence"].get(
                 "allowed_uses", []
             )
+            for observation in observations
+        )
+        else "NOT_ESTABLISHED_LEGACY_PERMISSION"
+    )
+    result["anonymize_use_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "DECLARED_FOR_ALL_SOURCES"
+        if all(
+            observation.data.get("input", {}).get("permission_evidence")
+            and "anonymize"
+            in observation.data["input"]["permission_evidence"].get("allowed_uses", [])
             for observation in observations
         )
         else "NOT_ESTABLISHED_LEGACY_PERMISSION"

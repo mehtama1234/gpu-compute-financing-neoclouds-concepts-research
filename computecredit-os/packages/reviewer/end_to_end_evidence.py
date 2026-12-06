@@ -167,7 +167,7 @@ RecoveryHandoff = Literal[
     "fees",
     "cash_posting",
 ]
-OracleRight = Literal["retention", "index_use", "credit_decision"]
+OracleRight = Literal["retention", "anonymize", "index_use", "credit_decision"]
 
 
 class ProtectedArtifact(BaseModel):
@@ -434,11 +434,12 @@ class EvidenceArtifact(ProtectedArtifact):
                 raise ValueError("permission effective date follows its expiry")
             if self.permitted_uses is None or not {
                 "retention",
+                "anonymize",
                 "index_use",
                 "credit_decision",
             }.issubset(self.permitted_uses):
                 raise ValueError(
-                    "sale permission must cover retention, index use, and credit decision use"
+                    "sale permission must cover retention, anonymization, index use, and credit decision use"
                 )
             if not self.permission_effective_on <= self.captured_on <= self.permission_valid_until:
                 raise ValueError("permission evidence capture is outside its declared effective period")

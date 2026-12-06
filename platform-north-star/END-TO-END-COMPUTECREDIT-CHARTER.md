@@ -4,7 +4,7 @@ Approved evidence files remain outside this repository. For local byte checks ag
 
 Each gate acceptance declaration must identify three separate participants: the evidence preparer, the reviewer, and the acceptor. The validator rejects any role collision; identity and authority still require external human verification.
 
-Permissioned-oracle evidence must include both sale and institution-decision dates and rights for retention, index use, and credit-decision use; permission must cover both dated events as well as gate acceptance and register update dates.
+Permissioned-oracle evidence must include both sale and institution-decision dates and rights for retention, anonymization, index use, and credit-decision use; permission must cover both dated events as well as gate acceptance and register update dates.
 
 The live-shadow evidence chain must bind its authorized packet, second-officer replay, servicing reconciliation, repeat-use record, and institutional acceptance to one institution.
 
@@ -54,7 +54,7 @@ Link a confirmed exception to a case, exact collateral, lawful site access, powe
 
 ### 4. Permissioned collateral evidence and oracle
 
-Keep rental-rate observations separate from hardware resale observations. Record provenance, serial/quantity linkage, arm's-length status, gross and net proceeds, costs, dates, source independence, and explicit rights for retention, index use, and credit-decision use. Publish a bounded signed print only after quality and permission gates pass. A verifier must validate the package offline without trusting this service. Institutions must use the print in a real review before it counts as product evidence.
+Keep rental-rate observations separate from hardware resale observations. Record provenance, serial/quantity linkage, arm's-length status, gross and net proceeds, costs, dates, source independence, and explicit rights for retention, anonymization, index use, and credit-decision use. Publish a bounded signed print only after quality and permission gates pass. A verifier must validate the package offline without trusting this service. Institutions must use the print in a real review before it counts as product evidence.
 
 ### 5. Clearinghouse and capital-markets layer
 
@@ -140,7 +140,7 @@ New observed-sale ingestion and print settlement in every runtime mode now requi
 
 ### Require explicit credit-decision rights for oracle use — December 6, 2026
 
-The evidence register already required a permission for credit-decision use, but new observation intake and print settlement previously checked only retention and index use. The API now requires all three uses both at intake and again at publication. The signed print records `credit_decision_use_status`, the browser distinguishes an explicit decision-use claim from older rights claims, and the offline witness reports legacy prints as `NOT_ESTABLISHED_LEGACY_PERMISSION` when that right is absent. RVI evidence linkage refuses a print without explicit decision-use status. The signed print and schema-pinned workflow preserve old records for replay while preventing them from satisfying the new decision-use gate. This is a software check of a declared permission scope; it does not authenticate the grantor, validate the underlying instrument, or establish institution use.
+The oracle gate now requires an explicit anonymization right in addition to retention, index, and credit-decision use. Intake and settlement reject new observed sales without all four rights; signed ticks and offline reports label anonymization status, and facility RVI linkage requires the explicit claim. The evidence register and lender-facing permission worksheet use the same four-right scope. Historical records remain replayable, with old claims lacking anonymization labeled as insufficient for this use. This checks declared scope only; it does not authenticate the grantor, validate the underlying instrument, or establish institution use.
 
 The structured permission-claim increment at `d86d733` passed PR workflow [47257806718](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47257806718), including both Python suites, TypeScript typecheck, Next.js production build, and Chromium smoke. This confirms repository integration only; it does not establish legal approval, partner permission, institution-reviewed controls, or use of an oracle print by a lender.
 
