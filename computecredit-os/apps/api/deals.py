@@ -50,9 +50,13 @@ async def create(
 
 @router.get("/deals")
 async def deals(request: Request, s: AsyncSession = Depends(db)):
-    from .security.access import visible_resource_ids
+    from .security.access import granted_resource_ids, visible_resource_ids
 
-    rows = list(await s.scalars(select(Deal).order_by(Deal.name)))
+    query = select(Deal).order_by(Deal.name)
+    granted_ids = granted_resource_ids(request, "deal", "read_deal")
+    if granted_ids is not None:
+        query = query.where(Deal.id.in_(granted_ids))
+    rows = list(await s.scalars(query))
     visible_ids = visible_resource_ids(
         request, "deal", (row.id for row in rows), "read_deal"
     )

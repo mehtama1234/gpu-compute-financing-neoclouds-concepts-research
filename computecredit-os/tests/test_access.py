@@ -2879,6 +2879,10 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
             f"/api/v1/portfolio/abs-pools/{pool_id}",
             headers={"X-Workspace-Assertion": pool_read_assertion},
         )
+        collection = scoped_client.get(
+            "/api/v1/portfolio/abs-pools",
+            headers={"X-Workspace-Assertion": pool_read_assertion},
+        )
         package = scoped_client.get(
             f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package",
             headers={"X-Workspace-Assertion": pool_read_assertion},
@@ -2929,6 +2933,8 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
     assert created.status_code == 201, created.text
     assert allowed.status_code == 200, allowed.text
     assert allowed.json()["id"] == pool_id
+    assert collection.status_code == 200, collection.text
+    assert [row["id"] for row in collection.json()] == [pool_id]
     assert package.status_code == 200, package.text
     assert denied.status_code == 403
     create_id = created.headers["x-request-id"]

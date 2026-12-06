@@ -272,9 +272,13 @@ async def create_pool(
 
 @router.get("")
 async def list_pools(request: Request, s: AsyncSession = Depends(db)):
-    from .security.access import visible_resource_ids
+    from .security.access import granted_resource_ids, visible_resource_ids
 
-    rows = list(await s.scalars(select(AbsPool).order_by(AbsPool.reference)))
+    query = select(AbsPool).order_by(AbsPool.reference)
+    granted_ids = granted_resource_ids(request, "abs_pool", "read")
+    if granted_ids is not None:
+        query = query.where(AbsPool.id.in_(granted_ids))
+    rows = list(await s.scalars(query))
     visible_ids = visible_resource_ids(
         request, "abs_pool", (row.id for row in rows), "read"
     )
