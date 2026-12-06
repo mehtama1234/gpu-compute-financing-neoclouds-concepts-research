@@ -16,7 +16,8 @@ def _manifest():
 
 def test_synthetic_retention_disposition_is_reviewable_but_never_closes_gate():
     report = evaluate(json.dumps(_manifest()))
-    assert report["status"] == "READY_FOR_INDEPENDENT_REVIEW"
+    assert report["status"] == "REVIEW_OPEN"
+    assert report["declared_review_decision"] == "open"
     assert report["evidence_kind"] == "synthetic"
     assert report["class_count"] == 3
     assert report["copy_count"] == 4
@@ -43,6 +44,32 @@ def test_review_must_be_independent_and_cannot_predate_preparation():
     manifest = _manifest()
     manifest["independent_reviewer_ref"] = manifest["prepared_by_ref"]
     with pytest.raises(ValidationError, match="must differ"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_synthetic_manifest_cannot_declare_institutional_acceptance():
+    manifest = _manifest()
+    manifest["review_decision"] = "accepted"
+    with pytest.raises(ValidationError, match="synthetic evidence cannot"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_copy_and_data_class_identifiers_cannot_be_duplicated():
+    manifest = _manifest()
+    manifest["classes"][0]["copies"].append(dict(manifest["classes"][0]["copies"][0]))
+    with pytest.raises(ValidationError, match="copy classes must be unique"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+    manifest = _manifest()
+    manifest["classes"].append(dict(manifest["classes"][0]))
+    with pytest.raises(ValidationError, match="data class identifiers must be unique"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_policy_effective_date_must_cover_the_review_date():
+    manifest = _manifest()
+    manifest["classes"][0]["policy_effective_on"] = "2027-01-01"
+    with pytest.raises(ValidationError, match="after the review date"):
         ReviewManifest.model_validate_json(json.dumps(manifest))
 
 

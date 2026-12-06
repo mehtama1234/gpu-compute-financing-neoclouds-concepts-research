@@ -21,7 +21,7 @@ class StrictModel(BaseModel):
 
 
 class CopyDisposition(StrictModel):
-    copy_class: str = Field(min_length=1, max_length=80)
+    copy_class: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9._-]*$")
     inventory_ref: str
     decision: Literal["retain", "delete", "minimize", "legal_hold", "not_present"]
     decision_ref: str
@@ -48,7 +48,7 @@ class CopyDisposition(StrictModel):
 
 
 class DataClass(StrictModel):
-    class_id: str = Field(min_length=1, max_length=80)
+    class_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9._-]*$")
     record_scope_ref: str
     policy_ref: str
     policy_effective_on: date
@@ -67,6 +67,9 @@ class DataClass(StrictModel):
 
     @model_validator(mode="after")
     def ensure_hold_covers_each_copy(self):
+        copy_ids = [copy.copy_class for copy in self.copies]
+        if len(set(copy_ids)) != len(copy_ids):
+            raise ValueError("copy classes must be unique within a data class")
         if self.legal_hold_decision in {"active", "pending"} and any(
             copy.decision not in {"legal_hold", "not_present"} for copy in self.copies
         ):
@@ -104,6 +107,13 @@ class ReviewManifest(StrictModel):
             raise ValueError("preparer and independent reviewer must differ")
         if self.reviewed_on < self.prepared_on:
             raise ValueError("review cannot predate preparation")
+        class_ids = [item.class_id for item in self.classes]
+        if len(set(class_ids)) != len(class_ids):
+            raise ValueError("data class identifiers must be unique")
+        if any(item.policy_effective_on > self.reviewed_on for item in self.classes):
+            raise ValueError("policy cannot take effect after the review date")
+        if self.evidence_kind == "synthetic" and self.review_decision == "accepted":
+            raise ValueError("synthetic evidence cannot declare institutional review acceptance")
         return self
 
 
@@ -111,9 +121,12 @@ def evaluate(raw: str) -> dict:
     value = ReviewManifest.model_validate_json(raw)
     return {
         "format": FORMAT,
-        "status": "REVIEW_ACCEPTED" if value.review_decision == "accepted" else (
-            "REVIEW_REJECTED" if value.review_decision == "rejected" else "READY_FOR_INDEPENDENT_REVIEW"
+        "status": (
+            "REVIEW_OPEN" if value.review_decision == "open" else
+            "DECLARED_ACCEPTANCE_REQUIRES_EXTERNAL_VALIDATION" if value.review_decision == "accepted" else
+            "DECLARED_REJECTION_REQUIRES_EXTERNAL_VALIDATION"
         ),
+        "declared_review_decision": value.review_decision,
         "evidence_kind": value.evidence_kind,
         "institution_ref": value.institution_ref,
         "deployment_ref": value.deployment_ref,
@@ -130,7 +143,7 @@ def main(argv=None) -> int:
     try:
         report = evaluate(args.manifest.read_text(encoding="utf-8"))
         print(json.dumps(report, indent=2, sort_keys=True))
-        return 0 if report["status"] in {"READY_FOR_INDEPENDENT_REVIEW", "REVIEW_ACCEPTED"} else 1
+        return 0 if report["status"] != "DECLARED_REJECTION_REQUIRES_EXTERNAL_VALIDATION" else 1
     except (OSError, UnicodeDecodeError, ValueError, ValidationError):
         # Validation exceptions may contain rejected field values. Never echo
         # manifest content into terminal or CI logs.

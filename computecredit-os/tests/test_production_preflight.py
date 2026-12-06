@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from packages.reviewer.end_to_end_evidence import GATE_REQUIREMENTS
+from packages.reviewer.retention_disposition import ReviewManifest
 from tools.create_production_review_packet import CHECKLIST, REPOSITORY_ROOT, create_packet
 from tools.production_preflight import evaluate, main, read_env_file
 
@@ -166,6 +167,10 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     }
     assert {gate["status"] for gate in checklist["gates"]} == {"OPEN"}
     assert all(gate["evidence_reference"] is None for gate in checklist["gates"])
+    retention_schema = json.loads(
+        (output / "retention-disposition-review.schema.json").read_text()
+    )
+    assert retention_schema == ReviewManifest.model_json_schema()
     drill_copy = output / "backup-restore-drill.md"
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
@@ -198,6 +203,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "Keep the production control gate `identity_lifecycle_review` **OPEN**" in identity_text
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
+    assert "retention-disposition-review.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
         assert len(contents) == expected["bytes"]

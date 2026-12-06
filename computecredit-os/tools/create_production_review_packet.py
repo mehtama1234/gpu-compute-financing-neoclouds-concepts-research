@@ -16,6 +16,7 @@ from tools.export_access_policy_inventory import (
     build_resource_scope_inventory,
 )
 from tools.production_preflight import MANUAL_GATES, evaluate, read_env_file
+from packages.reviewer.retention_disposition import ReviewManifest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -74,6 +75,11 @@ their author, reviewer, source, or acceptance.
    creates normal KMS audit events; the disposable signatures are verified
    locally and discarded. Do not run it without approval for that account,
    workload identity, and review window.
+   `retention-disposition-review.schema.json` defines the strict, reference-only
+   manifest contract for documenting each data class and each known copy. It
+   is an intake shape, not the institution's retention policy or deletion
+   authority. Any declared acceptance still requires external verification,
+   and synthetic examples cannot declare acceptance.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
@@ -195,6 +201,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         / "platform-north-star"
         / "INCIDENT-RETENTION-DELETION-PLAYBOOK.md"
     ).read_bytes()
+    retention_schema_raw = (
+        json.dumps(ReviewManifest.model_json_schema(), indent=2, sort_keys=True) + "\n"
+    ).encode()
     access_audit_review_raw = (
         REPOSITORY_ROOT / "platform-north-star" / "ACCESS-AUDIT-EXPORT-REVIEW.md"
     ).read_bytes()
@@ -212,6 +221,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "README.md": readme_raw,
         "backup-restore-drill.md": backup_restore_raw,
         "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
+        "retention-disposition-review.schema.json": retention_schema_raw,
         "access-audit-export-review.md": access_audit_review_raw,
         "tenant-resource-isolation-drill.md": tenant_isolation_raw,
         "identity-lifecycle-review.md": identity_lifecycle_raw,
