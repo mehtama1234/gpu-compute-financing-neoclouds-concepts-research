@@ -64,8 +64,9 @@ For repository mechanics, run `make verify-synthetic-tenant-isolation` from
 each synthetic workspace, rejects both cross-binding attempts, and calls the
 production `/api/v1/deals/{key}`, `/api/v1/deals`,
 `/api/v1/deals/{key}/red-flags`, `/api/v1/deals/{deal_id}/draws`, and
-`/api/v1/deals/{deal_id}/statements` handlers with matching short-lived
-signed assertions and exact deal grants in each direction. Each
+`/api/v1/deals/{deal_id}/statements` handlers plus the production
+`/api/v1/recovery/{key}` case detail handler with matching short-lived signed
+assertions and exact facility and case grants in each direction. Each
 database contains one granted and one ungranted synthetic deal. The detail
 handler returns only the granted deal; the collection SQL and response include
 only its ID. Each deal has a synthetic red-flag document; the related-data route
@@ -80,20 +81,26 @@ Statement history includes a synthetic matched repayment line and disposition;
 the drill checks the statement and disposition appear only for the granted
 facility. An ungranted statement-history request must be denied before the
 statement tables are read.
+Recovery detail binds a synthetic case to its facility and disposition. The
+officer assertion must carry a separate `recovery_case/read` grant for that
+case ID; an ungranted peer case must be denied before case, disposition, or
+recovery-audit tables are read.
 In CI, the same rehearsal also runs
 with `--postgres-url "$TEST_DATABASE_URL"`: it creates two randomly named,
 disposable PostgreSQL databases, checks each binding and both cross-binding
-denials, checks all five production handlers against each workspace's two
-synthetic deals, verifies grant-filtered collection and red-flag results plus
-draw-history outcome redaction and statement/disposition linkage, and
+denials, checks all six production handlers against each workspace's synthetic
+facility, evidence, draw, statement, and recovery records, verifies
+grant-filtered collection and red-flag results plus draw-history outcome
+redaction and statement/disposition linkage, and
 confirms cross-workspace and ungranted-resource requests are denied before
 protected `deals`, `documents`, `draw_reviews`, `facility_statements`, or
-`statement_dispositions` table reads; it drops the databases afterwards. This
+`statement_dispositions`, `recovery_cases`, `recovery_dispositions`, or
+`recovery_audit` table reads; it drops the databases afterwards. This
 optional mode needs `CREATEDB` on
 the ephemeral test role; it must only target a dedicated test PostgreSQL server.
 The report uses an in-process memory audit sink and explicitly labels
-institutional acceptance false. This synthetic drill exercises only five
-production deal read routes; it does not cover the other business handlers or
+institutional acceptance false. This synthetic drill exercises only six
+production read routes; it does not cover the other business handlers or
 their query paths. It does not test a real identity gateway, production credentials,
 network or deployment routing, audit delivery, backup scope, or institution
 acceptance.

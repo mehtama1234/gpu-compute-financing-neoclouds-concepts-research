@@ -36,12 +36,16 @@ from apps.api.db import (
     Document,
     DrawReview,
     FacilityStatement,
+    Case,
+    Event,
+    RecoveryDisposition,
     StatementDisposition,
     WorkspaceAssertionRevocation,
 )
 from apps.api.deals import router as deals_router
 from apps.api.draws import router as draws_router
 from apps.api.reconciliation import router as reconciliation_router
+from apps.api.recovery import router as recovery_router
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
 from apps.api.security.workspace import bind_database_to_workspace
@@ -63,6 +67,14 @@ DEALS = {"alpha": "synthetic-deal-alpha", "beta": "synthetic-deal-beta"}
 PEER_DEALS = {
     "alpha": "synthetic-deal-alpha-ungranted",
     "beta": "synthetic-deal-beta-ungranted",
+}
+RECOVERY_CASES = {
+    "alpha": "synthetic-recovery-alpha",
+    "beta": "synthetic-recovery-beta",
+}
+PEER_RECOVERY_CASES = {
+    "alpha": "synthetic-recovery-alpha-hidden",
+    "beta": "synthetic-recovery-beta-hidden",
 }
 
 
@@ -123,9 +135,38 @@ def _claims_from_assertion(assertion: str) -> dict[str, object]:
     )
 
 
-def _assertion(private_key: Ed25519PrivateKey, *, workspace_id: str, deal_id: str) -> str:
+def _assertion(
+    private_key: Ed25519PrivateKey,
+    *,
+    workspace_id: str,
+    deal_id: str,
+) -> str:
     now = int(time.time())
     header = {"alg": "EdDSA", "typ": "JWT", "kid": KEY_ID}
+    resource_grants = [
+        {
+            "resource_type": "deal",
+            "resource_id": deal_id,
+            "actions": [
+                "read_deal",
+                "read_red_flags",
+                "read_draws",
+                "read_statements",
+            ],
+        }
+    ]
+    case_id = next(
+        (RECOVERY_CASES[label] for label in WORKSPACES if DEALS[label] == deal_id),
+        None,
+    )
+    if case_id is not None:
+        resource_grants.append(
+            {
+                "resource_type": "recovery_case",
+                "resource_id": case_id,
+                "actions": ["read"],
+            }
+        )
     claims = {
         "iss": ISSUER,
         "aud": "computecredit-workspace",
@@ -136,18 +177,7 @@ def _assertion(private_key: Ed25519PrivateKey, *, workspace_id: str, deal_id: st
         "iat": now,
         "exp": now + 240,
         "jti": secrets.token_urlsafe(24),
-        "resource_grants": [
-            {
-                "resource_type": "deal",
-                "resource_id": deal_id,
-                "actions": [
-                    "read_deal",
-                    "read_red_flags",
-                    "read_draws",
-                    "read_statements",
-                ],
-            }
-        ],
+        "resource_grants": resource_grants,
     }
     header_segment = _b64url(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     claims_segment = _b64url(json.dumps(claims, separators=(",", ":")).encode("utf-8"))
@@ -211,6 +241,43 @@ def _seed_synthetic_statement(session, label: str) -> None:
             },
         )
     )
+
+
+def _seed_synthetic_recovery(session, label: str) -> None:
+    for deal_id, case_id, marker in (
+        (DEALS[label], RECOVERY_CASES[label], f"synthetic-case-{label}"),
+        (
+            PEER_DEALS[label],
+            PEER_RECOVERY_CASES[label],
+            f"hidden-case-{label}",
+        ),
+    ):
+        session.add(
+            Case(
+                id=case_id,
+                deal_id=deal_id,
+                trigger="borrower_default",
+                step=1,
+                data={"synthetic_marker": marker},
+            )
+        )
+        is_peer = deal_id == PEER_DEALS[label]
+        session.add(
+            RecoveryDisposition(
+                id=f"synthetic-disposition-{label}-{'peer' if is_peer else 'own'}",
+                deal_id=deal_id,
+                case_id=case_id,
+                reference=f"recovery-reference-{case_id}",
+                data={"synthetic_marker": marker, "synthetic": True},
+            )
+        )
+        session.add(
+            Event(
+                id=f"synthetic-event-{label}-{'peer' if is_peer else 'own'}",
+                case_id=case_id,
+                data={"action": "synthetic_recovery_opened", "marker": marker},
+            )
+        )
 
 
 @contextmanager
@@ -324,6 +391,7 @@ def _postgres_database_checks(
                     )
                     session.add(_synthetic_draw_review(label))
                     _seed_synthetic_statement(session, label)
+                    _seed_synthetic_recovery(session, label)
                     session.add(
                         Document(
                             id=f"synthetic-document-peer-{label}",
@@ -423,6 +491,21 @@ def _postgres_database_checks(
                     and database_read
                     and reconciliation == f"synthetic-recon-{label}|explained"
                 )
+                accepted, dispatched, database_read, recovery_result = await _request_check_async(
+                    configured_workspace=workspace_id,
+                    assertion=assertions[label],
+                    deal_id=RECOVERY_CASES[label],
+                    expected_status=200,
+                    recovery=True,
+                    session_factory=factories[label],
+                )
+                checks[f"{label}_postgres_recovery_case_and_disposition_scoped"] = (
+                    accepted
+                    and dispatched
+                    and database_read
+                    and recovery_result
+                    == f"{RECOVERY_CASES[label]}|synthetic-case-{label}|synthetic-case-{label}"
+                )
 
             revoked_assertion = _assertion(
                 Ed25519PrivateKey.from_private_bytes(bytes(range(32))),
@@ -519,6 +602,17 @@ def _postgres_database_checks(
                 checks[
                     f"{owner}_postgres_rejects_ungranted_statement_history_before_database_read"
                 ] = accepted and not dispatched and not database_read
+                accepted, dispatched, database_read, _recovery_result = await _request_check_async(
+                    configured_workspace=WORKSPACES[owner],
+                    assertion=assertions[owner],
+                    deal_id=PEER_RECOVERY_CASES[owner],
+                    expected_status=403,
+                    recovery=True,
+                    session_factory=factories[owner],
+                )
+                checks[
+                    f"{owner}_postgres_rejects_ungranted_recovery_case_before_database_read"
+                ] = accepted and not dispatched and not database_read
             return checks
         finally:
             for engine in tenant_engines:
@@ -566,6 +660,7 @@ def _request_check(
     red_flags: bool = False,
     draws: bool = False,
     statements: bool = False,
+    recovery: bool = False,
     revoked: bool = False,
     session_factory=None,
 ) -> tuple[bool, bool, bool, str | None]:
@@ -609,6 +704,7 @@ def _request_check(
             )
             session.add(_synthetic_draw_review(workspace))
             _seed_synthetic_statement(session, workspace)
+            _seed_synthetic_recovery(session, workspace)
             session.add(
                 Document(
                     id=f"synthetic-document-peer-{workspace}",
@@ -663,6 +759,7 @@ def _request_check(
                 red_flags=red_flags,
                 draws=draws,
                 statements=statements,
+                recovery=recovery,
                 session_factory=session_factory,
             )
         )
@@ -682,6 +779,7 @@ async def _request_check_async(
     red_flags: bool = False,
     draws: bool = False,
     statements: bool = False,
+    recovery: bool = False,
 ) -> tuple[bool, bool, bool, str | None]:
     database_reads = []
     app = FastAPI()
@@ -689,6 +787,7 @@ async def _request_check_async(
     app.include_router(deals_router, prefix="/api/v1")
     app.include_router(draws_router, prefix="/api/v1")
     app.include_router(reconciliation_router, prefix="/api/v1")
+    app.include_router(recovery_router, prefix="/api/v1")
 
     database_engine = session_factory.kw["bind"]
 
@@ -702,6 +801,9 @@ async def _request_check_async(
             or " from draw_reviews " in f" {normalized} "
             or " from facility_statements " in f" {normalized} "
             or " from statement_dispositions " in f" {normalized} "
+            or " from recovery_cases " in f" {normalized} "
+            or " from recovery_dispositions " in f" {normalized} "
+            or " from recovery_audit " in f" {normalized} "
         ):
             database_reads.append(statement)
 
@@ -744,6 +846,8 @@ async def _request_check_async(
                     if draws
                     else f"/api/v1/deals/{deal_id}/statements"
                     if statements
+                    else f"/api/v1/recovery/{deal_id}"
+                    if recovery
                     else f"/api/v1/deals/{deal_id}"
                 )
                 response = await client.get(
@@ -781,6 +885,14 @@ async def _request_check_async(
             f"{rows[0]['reference']}|{rows[0]['lines'][0]['disposition']['outcome']}"
             if rows and rows[0].get("lines") and rows[0]["lines"][0].get("disposition")
             else "statement-or-disposition-missing"
+        )
+    elif recovery:
+        case = response.json()
+        returned_facility = (
+            f"{case['case_id']}|{case['synthetic_marker']}|"
+            f"{case['disposition']['synthetic_marker']}"
+            if case.get("disposition")
+            else "recovery-disposition-missing"
         )
     else:
         returned_facility = response.json().get("name")
@@ -866,6 +978,20 @@ def rehearse(postgres_url: str | None = None) -> dict:
             and database_read
             and reconciliation == f"synthetic-recon-{label}|explained"
         )
+        accepted, dispatched, database_read, recovery_result = _request_check(
+            configured_workspace=workspace_id,
+            assertion=assertions[label],
+            deal_id=RECOVERY_CASES[label],
+            expected_status=200,
+            recovery=True,
+        )
+        request_checks[f"{label}_recovery_case_and_disposition_scoped"] = (
+            accepted
+            and dispatched
+            and database_read
+            and recovery_result
+            == f"{RECOVERY_CASES[label]}|synthetic-case-{label}|synthetic-case-{label}"
+        )
 
     for owner, other in (("alpha", "beta"), ("beta", "alpha")):
         accepted, dispatched, database_read, _facility = _request_check(
@@ -917,6 +1043,16 @@ def rehearse(postgres_url: str | None = None) -> dict:
     request_checks["alpha_rejects_ungranted_statement_history_before_database_read"] = (
         accepted and not dispatched and not database_read
     )
+    accepted, dispatched, database_read, _recovery_result = _request_check(
+        configured_workspace=WORKSPACES["alpha"],
+        assertion=assertions["alpha"],
+        deal_id=PEER_RECOVERY_CASES["alpha"],
+        expected_status=403,
+        recovery=True,
+    )
+    request_checks["alpha_rejects_ungranted_recovery_case_before_database_read"] = (
+        accepted and not dispatched and not database_read
+    )
 
     accepted, dispatched, database_read, _facility = _request_check(
         configured_workspace=WORKSPACES["alpha"],
@@ -936,14 +1072,14 @@ def rehearse(postgres_url: str | None = None) -> dict:
 
     checks = {**database_checks, **request_checks}
     return {
-        "format": "computecredit-synthetic-tenant-isolation-rehearsal/8",
+        "format": "computecredit-synthetic-tenant-isolation-rehearsal/9",
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "status": "SYNTHETIC_REHEARSAL_PASSED" if all(checks.values()) else "SYNTHETIC_REHEARSAL_FAILED",
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_AND_STATEMENT_RECONCILIATION_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_FIVE_DEAL_READ_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_STATEMENT_RECONCILIATION_AND_RECOVERY_CASE_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_SIX_REAL_READ_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_RECOVERY_CASE_BINDS_PARENT_FACILITY_AND_DISPOSITION_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 
