@@ -79,6 +79,8 @@ The manifest must account for each repository-known domain: business/decision re
 
 `make verify-retention-inventory` also checks that every SQLAlchemy ORM table and every raw `CREATE TABLE` statement in repository migrations has an explicit lifecycle-domain mapping. An unmapped, stale, or invalid mapping fails the check. It currently covers the 41 ORM tables and one migration-created signing co-signature table. It is a repository drift check; provider storage, logs, backups, deployed extensions, and external systems still require an authorized deployment inventory.
 
+`make verify-runtime-surfaces` reports the recognized application boundaries outside the ORM table list: the file-backed development SQLite default, parsed uploads whose extracted content is stored in the database, the configured local screening-list snapshot fetched from the government feed, AWS KMS for attestation/vault operations, and response-body spooling plus audit-failure logs. The generated control packet carries a digest-pinned JSON report. This source-callsite check cannot see the actual `CSL_SNAPSHOT` path, container temp directory, log sink, KMS account/CloudTrail retention, database backups, or downstream copies. Those must be inventoried and reviewed for the actual deployment.
+
 ## Retention and deletion procedure
 
 For each record class, use an institution-approved policy that specifies the start event, duration, legal basis/owner, legal hold handling, backup expiry, and approved deletion method. A requested deletion is not sufficient authority by itself. The authorized data owner and privacy/legal owner confirm identity, scope, related copies, contractual or regulatory preservation duties, and any hold before action.

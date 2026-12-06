@@ -17,6 +17,7 @@ from tools.export_access_policy_inventory import (
 )
 from tools.production_preflight import MANUAL_GATES, evaluate, read_env_file
 from packages.reviewer.retention_disposition import ReviewManifest
+from packages.reviewer.runtime_data_surfaces import evaluate as evaluate_runtime_data_surfaces
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -40,6 +41,10 @@ digest-pinned API access policy inventory, plus the repository's identity,
 tenant/resource isolation, backup/restore, audit-export review, and
 incident/retention/deletion procedures. It contains no database URLs, keys,
 tokens, partner records, or confidential evidence.
+It also carries a source-derived inventory of the currently recognized API
+runtime data/service call sites, including the screening snapshot path, KMS,
+upload parsing, response spool, and database configuration. This does not
+inventory provider-managed copies or replace deployment review.
 
 ## Review boundaries
 
@@ -151,6 +156,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
 
     environment = dict(os.environ) if env is None else dict(env)
     preflight = evaluate(environment)
+    runtime_surfaces = evaluate_runtime_data_surfaces(REPOSITORY_ROOT / "computecredit-os")
+    if runtime_surfaces["status"] != "REPOSITORY_RUNTIME_SURFACES_MAPPED":
+        raise ValueError("runtime data-surface inventory contains unmapped call sites")
     created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     gates = [
         {
@@ -169,6 +177,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         raise RuntimeError("Production review gate list differs from preflight controls")
 
     preflight_raw = (json.dumps(preflight, indent=2, sort_keys=True) + "\n").encode()
+    runtime_surfaces_raw = (
+        json.dumps(runtime_surfaces, indent=2, sort_keys=True) + "\n"
+    ).encode()
     checklist = {
         "format": "computecredit-production-control-checklist/1",
         "evidence_classification": "REPOSITORY_GENERATED",
@@ -187,6 +198,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "repository": _repo_metadata(),
         "preflight_status": preflight["status"],
         "preflight_sha256": _sha256(preflight_raw),
+        "runtime_surfaces_sha256": _sha256(runtime_surfaces_raw),
         "api_access_inventory_sha256": _sha256(inventory_raw),
         "checklist_sha256": _sha256(checklist_raw),
         "scope": "REPOSITORY_CONFIGURATION_ROUTE_INVENTORY_AND_REVIEW_PROCEDURE_ONLY; NO_DEPLOYMENT_EVIDENCE_OR_INSTITUTIONAL_ACCEPTANCE",
@@ -215,6 +227,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     ).read_bytes()
     files = {
         "preflight.json": preflight_raw,
+        "runtime-data-surface-inventory.json": runtime_surfaces_raw,
         "api-access-policy-inventory.json": inventory_raw,
         "review-checklist.json": checklist_raw,
         "packet.json": packet_raw,

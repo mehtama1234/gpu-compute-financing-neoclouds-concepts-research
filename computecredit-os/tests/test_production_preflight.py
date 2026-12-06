@@ -151,6 +151,13 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert packet["review_status"] == "DRAFT_AWAITING_INSTITUTION_REVIEW"
     assert packet["claims_allowed"] is False
     assert packet["preflight_status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
+    runtime_surfaces = json.loads(
+        (output / "runtime-data-surface-inventory.json").read_text()
+    )
+    assert runtime_surfaces["status"] == "REPOSITORY_RUNTIME_SURFACES_MAPPED"
+    assert packet["runtime_surfaces_sha256"] == hashlib.sha256(
+        (output / "runtime-data-surface-inventory.json").read_bytes()
+    ).hexdigest()
     assert os.stat(output).st_mode & 0o777 == 0o700
     checklist = json.loads((output / "review-checklist.json").read_text())
     assert len(checklist["gates"]) == 9
@@ -203,6 +210,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "Keep the production control gate `identity_lifecycle_review` **OPEN**" in identity_text
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
+    assert "runtime-data-surface-inventory.json" in manifest["files"]
     assert "retention-disposition-review.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
