@@ -381,6 +381,14 @@ def _postgres_database_checks(
                         )
                     )
                     session.add(
+                        Deal(
+                            id=PEER_DEALS[label],
+                            name=f"Unconditionally hidden synthetic facility {label}",
+                            data={"synthetic_workspace": workspace_id},
+                        )
+                    )
+                    await session.flush()
+                    session.add(
                         Document(
                             id=f"synthetic-document-{label}",
                             deal_id=DEALS[label],
@@ -399,13 +407,6 @@ def _postgres_database_checks(
                             data={"marker": f"hidden-red-flag-{label}"},
                             digest=hashlib.sha256(f"peer-{label}".encode()).hexdigest(),
                             kind="synthetic-red-flag",
-                        )
-                    )
-                    session.add(
-                        Deal(
-                            id=PEER_DEALS[label],
-                            name=f"Unconditionally hidden synthetic facility {label}",
-                            data={"synthetic_workspace": workspace_id},
                         )
                     )
 
@@ -694,6 +695,14 @@ def _request_check(
                 )
             )
             session.add(
+                Deal(
+                    id=PEER_DEALS[workspace],
+                    name=f"Unconditionally hidden synthetic facility {workspace}",
+                    data={"synthetic_workspace": configured_workspace},
+                )
+            )
+            await session.flush()
+            session.add(
                 Document(
                     id=f"synthetic-document-{workspace}",
                     deal_id=DEALS[workspace],
@@ -712,13 +721,6 @@ def _request_check(
                     data={"marker": f"hidden-red-flag-{workspace}"},
                     digest=hashlib.sha256(f"peer-{workspace}".encode()).hexdigest(),
                     kind="synthetic-red-flag",
-                )
-            )
-            session.add(
-                Deal(
-                    id=PEER_DEALS[workspace],
-                    name=f"Unconditionally hidden synthetic facility {workspace}",
-                    data={"synthetic_workspace": configured_workspace},
                 )
             )
             if revoked:
