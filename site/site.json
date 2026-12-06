@@ -1,0 +1,17 @@
+{
+  "kit": "signal-desk-ui",
+  "kitCommit": "7d89dc94dafcd728b54c2feb9d56c0879c267ebc",
+  "set": "conferences/gpu-financing",
+  "exported": "2026-12-06",
+  "pages": [
+    "index.html",
+    "theme-1.html",
+    "theme-2.html",
+    "theme-3.html",
+    "theme-4.html",
+    "theme-5.html",
+    "theme-6.html",
+    "sources.html",
+    "site.json"
+  ]
+}
