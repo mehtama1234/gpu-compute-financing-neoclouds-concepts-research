@@ -745,6 +745,14 @@ async def dispose(
             available_after_cents=receipt["facility_after"]["available_cents"],
         )
     if body.trigger:
+        from .security.access import require_resource_grant
+
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "open_recovery",
+        )
         opened = await trigger(
             deal_id, Trigger(trigger=body.trigger), request=request, s=s
         )

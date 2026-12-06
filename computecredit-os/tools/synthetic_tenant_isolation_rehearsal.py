@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI
 import httpx
-from sqlalchemy import event, text
+from sqlalchemy import event, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -142,6 +142,8 @@ def _assertion(
     *,
     workspace_id: str,
     deal_id: str,
+    allow_recovery_open: bool = False,
+    recovery_case_id: str | None = None,
 ) -> str:
     now = int(time.time())
     header = {"alg": "EdDSA", "typ": "JWT", "kid": KEY_ID}
@@ -163,11 +165,21 @@ def _assertion(
         (RECOVERY_CASES[label] for label in WORKSPACES if DEALS[label] == deal_id),
         None,
     )
+    if allow_recovery_open:
+        resource_grants[0]["actions"].append("open_recovery")
     if case_id is not None:
         resource_grants.append(
             {
                 "resource_type": "recovery_case",
                 "resource_id": case_id,
+                "actions": ["read"],
+            }
+        )
+    if recovery_case_id is not None and recovery_case_id != case_id:
+        resource_grants.append(
+            {
+                "resource_type": "recovery_case",
+                "resource_id": recovery_case_id,
                 "actions": ["read"],
             }
         )
@@ -540,11 +552,11 @@ def _postgres_database_checks(
                     statement_disposition=True,
                     session_factory=factories[label],
                 )
-                checks[f"{label}_postgres_statement_exception_disposition_round_trips"] = (
+                checks[f"{label}_postgres_statement_escalation_requires_recovery_grant_and_hands_off_case"] = (
                     accepted
                     and dispatched
                     and database_read
-                    and disposition == f"synthetic-exception-{label}|explained|round-trip"
+                    and disposition == f"synthetic-exception-{label}|escalated|recovery-handoff"
                 )
                 accepted, dispatched, database_read, recovery_result = await _request_check_async(
                     configured_workspace=workspace_id,
@@ -997,25 +1009,80 @@ async def _request_check_async(
                     )
                     if import_response.status_code == 201:
                         statement_id = import_response.json()["id"]
-                        response = await client.post(
-                            f"/api/v1/deals/{deal_id}/statements/{statement_id}/disposition",
-                            json={
-                                "line_reference": line_reference,
-                                "outcome": "explained",
-                                "evidence": "synthetic-disposition-evidence",
-                                "rationale": "synthetic-disposition-rationale",
-                            },
+                        disposition_path = (
+                            f"/api/v1/deals/{deal_id}/statements/{statement_id}/disposition"
+                        )
+                        escalation_body = {
+                            "line_reference": line_reference,
+                            "outcome": "escalated",
+                            "trigger": "borrower_default",
+                            "evidence": "synthetic-disposition-evidence",
+                            "rationale": "synthetic-disposition-rationale",
+                        }
+                        denied_escalation = await client.post(
+                            disposition_path,
+                            json=escalation_body,
                             headers={
                                 **headers,
-                                "Idempotency-Key": f"synthetic-statement-disposition-{workspace}",
+                                "Idempotency-Key": f"synthetic-escalation-denied-{workspace}",
                             },
                         )
+                        statement_after_denial = await client.get(
+                            f"/api/v1/deals/{deal_id}/statements", headers=headers
+                        )
+                        denied_lines = next(
+                            (
+                                item["lines"]
+                                for item in statement_after_denial.json()
+                                if item["id"] == statement_id
+                            ),
+                            [],
+                        )
+                        denied_line = next(
+                            (line for line in denied_lines if line["reference"] == line_reference),
+                            {},
+                        )
+                        async with session_factory() as verification_session:
+                            seeded_cases = set(
+                                await verification_session.scalars(
+                                    select(Case.id).where(Case.deal_id == deal_id)
+                                )
+                            )
+                        denied_without_side_effect = (
+                            denied_escalation.status_code == 403
+                            and denied_line.get("disposition") is None
+                            and seeded_cases == {RECOVERY_CASES[workspace]}
+                        )
+                        if denied_without_side_effect:
+                            disposition_assertion = _assertion(
+                                Ed25519PrivateKey.from_private_bytes(bytes(range(32))),
+                                workspace_id=configured_workspace,
+                                deal_id=deal_id,
+                                allow_recovery_open=True,
+                            )
+                            disposition_headers = {
+                                "X-Workspace-Assertion": disposition_assertion
+                            }
+                            response = await client.post(
+                                disposition_path,
+                                json=escalation_body,
+                                headers={
+                                    **disposition_headers,
+                                    "Idempotency-Key": f"synthetic-escalation-approved-{workspace}",
+                                },
+                            )
+                        else:
+                            response = denied_escalation
+                            disposition_assertion = assertion
                     else:
                         response = import_response
+                        denied_without_side_effect = False
+                        disposition_assertion = assertion
                     if response.status_code == expected_status == 200:
                         saved = response.json()
                         statements_response = await client.get(
-                            f"/api/v1/deals/{deal_id}/statements", headers=headers
+                            f"/api/v1/deals/{deal_id}/statements",
+                            headers={"X-Workspace-Assertion": disposition_assertion},
                         )
                         lines = next(
                             (
@@ -1041,9 +1108,28 @@ async def _request_check_async(
                             ),
                             {},
                         )
+                        case_id = saved.get("case_id")
+                        case_assertion = _assertion(
+                            Ed25519PrivateKey.from_private_bytes(bytes(range(32))),
+                            workspace_id=configured_workspace,
+                            deal_id=deal_id,
+                            allow_recovery_open=True,
+                            recovery_case_id=case_id,
+                        )
+                        case_response = await client.get(
+                            f"/api/v1/recovery/{case_id}",
+                            headers={"X-Workspace-Assertion": case_assertion},
+                        )
+                        case_detail = (
+                            case_response.json()
+                            if case_response.status_code == 200
+                            else {}
+                        )
                         round_trip = (
-                            saved_line.get("disposition", {}).get("outcome")
-                            == "explained"
+                            denied_without_side_effect
+                            and saved.get("outcome") == "escalated"
+                            and saved_line.get("disposition", {}).get("outcome")
+                            == "escalated"
                             and saved_line.get("disposition", {}).get("evidence_status")
                             == "OFFICER_REPORTED_UNVERIFIED"
                             and imported_statement.get("source_status")
@@ -1052,6 +1138,10 @@ async def _request_check_async(
                                 "evidence_classification"
                             )
                             == "SYNTHETIC_SCENARIO"
+                            and case_detail.get("case_id") == case_id
+                            and case_detail.get("trigger") == "borrower_default"
+                            and case_detail.get("statement_exception", {}).get("reference")
+                            == line_reference
                         )
                 else:
                     response = await client.get(path, headers=headers)
@@ -1068,7 +1158,7 @@ async def _request_check_async(
     elif statement_disposition:
         value = response.json()
         returned_facility = (
-            f"{value['line_reference']}|{value['outcome']}|round-trip"
+            f"{value['line_reference']}|{value['outcome']}|recovery-handoff"
             if round_trip
             else "statement-disposition-not-reconciled"
         )
@@ -1213,11 +1303,11 @@ def rehearse(postgres_url: str | None = None) -> dict:
             expected_status=200,
             statement_disposition=True,
         )
-        request_checks[f"{label}_statement_exception_disposition_round_trips"] = (
+        request_checks[f"{label}_statement_escalation_requires_recovery_grant_and_hands_off_case"] = (
             accepted
             and dispatched
             and database_read
-            and disposition == f"synthetic-exception-{label}|explained|round-trip"
+            and disposition == f"synthetic-exception-{label}|escalated|recovery-handoff"
         )
         accepted, dispatched, database_read, recovery_result = _request_check(
             configured_workspace=workspace_id,
@@ -1330,7 +1420,7 @@ def rehearse(postgres_url: str | None = None) -> dict:
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_STATEMENT_RECONCILIATION_AND_RECOVERY_CASE_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_SIX_REAL_READ_HANDLERS_AND_SYNTHETIC_STATEMENT_IMPORT_DISPOSITION_WRITE_READBACK; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_RECOVERY_CASE_BINDS_PARENT_FACILITY_AND_DISPOSITION_AND_EXCEPTION_IMPORT_DISPOSITION_READBACK_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_STATEMENT_RECONCILIATION_AND_RECOVERY_CASE_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_SIX_REAL_READ_HANDLERS_AND_SYNTHETIC_STATEMENT_IMPORT_DISPOSITION_AND_RECOVERY_HANDOFF; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_RECOVERY_CASE_BINDS_PARENT_FACILITY_AND_DISPOSITION_AND_OPEN_RECOVERY_SECOND_GRANT_DENIAL_WITHOUT_RECOVERY_CASE_OR_DISPOSITION_WRITE_AND_CASE_DETAIL_HANDOFF_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 
