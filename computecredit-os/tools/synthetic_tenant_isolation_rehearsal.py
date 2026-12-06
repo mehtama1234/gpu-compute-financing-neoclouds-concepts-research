@@ -245,7 +245,7 @@ def _seed_synthetic_statement(session, label: str) -> None:
     )
 
 
-def _seed_synthetic_recovery(session, label: str) -> None:
+async def _seed_synthetic_recovery(session, label: str) -> None:
     for deal_id, case_id, marker in (
         (DEALS[label], RECOVERY_CASES[label], f"synthetic-case-{label}"),
         (
@@ -263,6 +263,7 @@ def _seed_synthetic_recovery(session, label: str) -> None:
                 data={"synthetic_marker": marker},
             )
         )
+        await session.flush()
         is_peer = deal_id == PEER_DEALS[label]
         session.add(
             RecoveryDisposition(
@@ -426,7 +427,7 @@ def _postgres_database_checks(
                     )
                     session.add(_synthetic_draw_review(label))
                     _seed_synthetic_statement(session, label)
-                    _seed_synthetic_recovery(session, label)
+                    await _seed_synthetic_recovery(session, label)
                     session.add(
                         Document(
                             id=f"synthetic-document-peer-{label}",
@@ -740,7 +741,7 @@ def _request_check(
             )
             session.add(_synthetic_draw_review(workspace))
             _seed_synthetic_statement(session, workspace)
-            _seed_synthetic_recovery(session, workspace)
+            await _seed_synthetic_recovery(session, workspace)
             session.add(
                 Document(
                     id=f"synthetic-document-peer-{workspace}",
