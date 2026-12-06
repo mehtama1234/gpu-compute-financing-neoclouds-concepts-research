@@ -2,7 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from packages.reviewer.lender_pilot_cohort import summarize_cohort
+from packages.reviewer.lender_pilot_cohort import (
+    summarize_cohort,
+    verify_report_integrity,
+)
 from packages.reviewer.lender_pilot_measurement import PilotMeasurement
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
@@ -69,3 +72,35 @@ def test_cohort_keeps_synthetic_and_authorized_records_separate():
     authorized = second.model_copy(update={"classification": "AUTHORIZED_INSTITUTIONAL_RECORDS"})
     with pytest.raises(ValueError, match="cannot be mixed"):
         summarize_cohort([first, authorized])
+
+
+def test_cohort_report_is_deterministic_and_binds_exact_source_packets():
+    first, second = studies()
+    report = summarize_cohort([first, second])
+    reversed_report = summarize_cohort([second, first])
+    assert report == reversed_report
+    assert report["format"] == "computecredit-lender-pilot-cohort/2"
+    assert report["latest_study_capture_on"] == max(
+        first.captured_on, second.captured_on
+    ).isoformat()
+    assert [entry["institution_ref"] for entry in report["source_studies"]] == [
+        "institution:synthetic-01",
+        "institution:synthetic-02",
+    ]
+    assert all(len(entry["packet_sha256"]) == 64 for entry in report["source_studies"])
+    assert verify_report_integrity(report)
+
+    tampered = {**report, "review_count": report["review_count"] + 1}
+    with pytest.raises(ValueError, match="report digest differs"):
+        verify_report_integrity(tampered)
+
+
+def test_cohort_requires_a_digest_for_each_source_packet():
+    first, second = studies()
+    with pytest.raises(ValueError, match="exactly one source packet digest"):
+        summarize_cohort([first, second], {first.study_ref: "a" * 64})
+    with pytest.raises(ValueError, match="lowercase SHA-256"):
+        summarize_cohort(
+            [first, second],
+            {first.study_ref: "A" * 64, second.study_ref: "b" * 64},
+        )

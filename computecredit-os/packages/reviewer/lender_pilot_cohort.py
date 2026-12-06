@@ -1,7 +1,7 @@
 """Combine at least two institution-specific lender pilot measurement packets."""
 
 import argparse
-from datetime import date
+import hashlib
 import json
 from pathlib import Path
 import statistics
@@ -13,7 +13,7 @@ from packages.reviewer.lender_pilot_measurement import (
     summarize,
 )
 
-FORMAT = "computecredit-lender-pilot-cohort/1"
+FORMAT = "computecredit-lender-pilot-cohort/2"
 REVIEW_TYPES = ("clean_draw", "delay", "waiver")
 
 
@@ -35,9 +35,18 @@ def _scenario_replay_coverage(study):
     return coverage
 
 
-def summarize_cohort(studies: list[PilotMeasurement]):
+def _canonical_json(value: dict) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def summarize_cohort(
+    studies: list[PilotMeasurement], study_packet_sha256: dict[str, str] | None = None
+):
     if len(studies) < 2:
         raise ValueError("a cohort requires at least two institution studies")
+    studies = sorted(studies, key=lambda study: study.institution_ref)
     institution_refs = [study.institution_ref for study in studies]
     if len(institution_refs) != len(set(institution_refs)):
         raise ValueError("each cohort study must represent a distinct institution")
@@ -47,6 +56,23 @@ def summarize_cohort(studies: list[PilotMeasurement]):
     classifications = {study.classification for study in studies}
     if len(classifications) != 1:
         raise ValueError("synthetic and authorized institutional studies cannot be mixed")
+
+    if study_packet_sha256 is None:
+        study_packet_sha256 = {
+            study.study_ref: hashlib.sha256(
+                _canonical_json(study.model_dump(mode="json"))
+            ).hexdigest()
+            for study in studies
+        }
+    if set(study_packet_sha256) != {study.study_ref for study in studies}:
+        raise ValueError("every cohort study must have exactly one source packet digest")
+    if any(
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or any(char not in "0123456789abcdef" for char in digest)
+        for digest in study_packet_sha256.values()
+    ):
+        raise ValueError("source packet digests must be lowercase SHA-256 values")
 
     reviews = [review for study in studies for review in study.reviews]
     denominator = len(reviews)
@@ -111,13 +137,22 @@ def summarize_cohort(studies: list[PilotMeasurement]):
             ),
         }
 
-    return {
+    result = {
         "format": FORMAT,
         "classification": next(iter(classifications)),
         "institution_count": len(studies),
         "study_count": len(studies),
         "study_refs": study_refs,
-        "captured_on": date.today().isoformat(),
+        "latest_study_capture_on": max(study.captured_on for study in studies).isoformat(),
+        "source_studies": [
+            {
+                "institution_ref": study.institution_ref,
+                "study_ref": study.study_ref,
+                "captured_on": study.captured_on.isoformat(),
+                "packet_sha256": study_packet_sha256[study.study_ref],
+            }
+            for study in studies
+        ],
         "review_count": denominator,
         "incomplete_review_count": sum(
             review.completeness == "incomplete" for review in reviews
@@ -131,14 +166,36 @@ def summarize_cohort(studies: list[PilotMeasurement]):
         "scope": "DECLARED_STUDY_PACKETS_ONLY; NO_SOURCE_AUTHENTICATION_OR_ACCEPTANCE",
         "institutional_acceptance": False,
     }
+    result["report_sha256"] = hashlib.sha256(_canonical_json(result)).hexdigest()
+    return result
+
+
+def verify_report_integrity(report: dict) -> bool:
+    """Verify the report digest over every field except report_sha256 itself."""
+    if not isinstance(report, dict):
+        raise ValueError("cohort report must be a JSON object")
+    digest = report.get("report_sha256")
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or any(char not in "0123456789abcdef" for char in digest)
+    ):
+        raise ValueError("cohort report has no valid report SHA-256")
+    core = {key: value for key, value in report.items() if key != "report_sha256"}
+    if hashlib.sha256(_canonical_json(core)).hexdigest() != digest:
+        raise ValueError("cohort report digest differs")
+    return True
 
 
 def verify(paths):
-    studies = [
-        PilotMeasurement.model_validate_json(Path(path).read_text(encoding="utf-8"))
-        for path in paths
-    ]
-    return summarize_cohort(studies)
+    studies = []
+    digests = {}
+    for path in paths:
+        raw = Path(path).read_bytes()
+        study = PilotMeasurement.model_validate_json(raw)
+        studies.append(study)
+        digests[study.study_ref] = hashlib.sha256(raw).hexdigest()
+    return summarize_cohort(studies, digests)
 
 
 def main():
