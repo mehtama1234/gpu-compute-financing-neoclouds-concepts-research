@@ -158,6 +158,12 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert packet["runtime_surfaces_sha256"] == hashlib.sha256(
         (output / "runtime-data-surface-inventory.json").read_bytes()
     ).hexdigest()
+    runtime_worksheet = output / "runtime-data-surface-review.md"
+    source_runtime_worksheet = (
+        REPOSITORY_ROOT / "platform-north-star" / "RUNTIME-DATA-SURFACE-REVIEW.md"
+    )
+    assert runtime_worksheet.read_bytes() == source_runtime_worksheet.read_bytes()
+    assert "Keep this worksheet blank in the repository" in runtime_worksheet.read_text()
     assert os.stat(output).st_mode & 0o777 == 0o700
     checklist = json.loads((output / "review-checklist.json").read_text())
     assert len(checklist["gates"]) == 9
@@ -211,6 +217,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
     assert "runtime-data-surface-inventory.json" in manifest["files"]
+    assert "runtime-data-surface-review.md" in manifest["files"]
     assert "retention-disposition-review.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()

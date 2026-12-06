@@ -85,6 +85,10 @@ their author, reviewer, source, or acceptance.
    is an intake shape, not the institution's retention policy or deletion
    authority. Any declared acceptance still requires external verification,
    and synthetic examples cannot declare acceptance.
+   `runtime-data-surface-review.md` is the blank deployment worksheet for
+   actual provider resources, temporary storage, backups, logs, KMS, and
+   recipient copies. Complete it only in the institution's approved restricted
+   evidence system; the copy included in this generated packet remains blank.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
@@ -216,6 +220,11 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     retention_schema_raw = (
         json.dumps(ReviewManifest.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
+    runtime_review_worksheet_raw = (
+        REPOSITORY_ROOT
+        / "platform-north-star"
+        / "RUNTIME-DATA-SURFACE-REVIEW.md"
+    ).read_bytes()
     access_audit_review_raw = (
         REPOSITORY_ROOT / "platform-north-star" / "ACCESS-AUDIT-EXPORT-REVIEW.md"
     ).read_bytes()
@@ -235,6 +244,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "backup-restore-drill.md": backup_restore_raw,
         "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
         "retention-disposition-review.schema.json": retention_schema_raw,
+        "runtime-data-surface-review.md": runtime_review_worksheet_raw,
         "access-audit-export-review.md": access_audit_review_raw,
         "tenant-resource-isolation-drill.md": tenant_isolation_raw,
         "identity-lifecycle-review.md": identity_lifecycle_raw,

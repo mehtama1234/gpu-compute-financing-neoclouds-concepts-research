@@ -81,6 +81,8 @@ The manifest must account for each repository-known domain: business/decision re
 
 `make verify-runtime-surfaces` reports the recognized application boundaries outside the ORM table list: the file-backed development SQLite default, parsed uploads whose extracted content is stored in the database, the configured local screening-list snapshot fetched from the government feed, AWS KMS for attestation/vault operations, and response-body spooling plus audit-failure logs. The generated control packet carries a digest-pinned JSON report. This source-callsite check cannot see the actual `CSL_SNAPSHOT` path, container temp directory, log sink, KMS account/CloudTrail retention, database backups, or downstream copies. Those must be inventoried and reviewed for the actual deployment.
 
+Use the blank [Runtime Data Surface Deployment Review](RUNTIME-DATA-SURFACE-REVIEW.md) with the source-derived inventory to record actual resources and every primary, temporary, backup, log, KMS, export, and recipient copy in the institution's restricted evidence system. It identifies the operator questions but supplies no deployment values and remains a review-preparation aid.
+
 ## Retention and deletion procedure
 
 For each record class, use an institution-approved policy that specifies the start event, duration, legal basis/owner, legal hold handling, backup expiry, and approved deletion method. A requested deletion is not sufficient authority by itself. The authorized data owner and privacy/legal owner confirm identity, scope, related copies, contractual or regulatory preservation duties, and any hold before action.

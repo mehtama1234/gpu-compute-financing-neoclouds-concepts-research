@@ -1,0 +1,48 @@
+# Runtime Data Surface Deployment Review
+
+## Status and handling
+
+This is a blank deployment-specific review worksheet for an institution and its deployment owners. The repository-derived inventory identifies source-code call sites only; it does not say which resources are deployed, where they run, which replicas exist, or which providers retain copies. Keep this worksheet blank in the repository. Complete it in the institution's approved restricted evidence system using opaque references, not credentials, customer names, source records, key material, raw logs, or provider URLs.
+
+The production-control gate `retention_deletion_review` remains **OPEN** until named owners inventory the actual deployment copies, resolve retention and hold requirements, exercise approved disposal or expiry verification, and obtain independent/institutional acceptance. A source marker, static packet hash, repository rehearsal, or filled declaration does not authenticate deployment settings or close the gate.
+
+## Code-derived surfaces to reconcile with the deployment
+
+Use `runtime-data-surface-inventory.json` in the generated control packet to identify the current source locations and known data domains. For every row, record whether it is deployed, not deployed, or out of scope, with a dated supporting reference. If deployed, list each primary, temporary, backup, replica, log, KMS, export, and recipient copy separately.
+
+| Source surface | Repository-observed behavior | Deployment owner must identify |
+| --- | --- | --- |
+| Application database | PostgreSQL is required by production preflight. Local development defaults to file-backed SQLite. Business, decision, access, and vault tables are mapped by the repository inventory. | Actual database/service and region references; workspace boundary; runtime and migration identities; primary, replica, WAL/PITR, snapshots, backup schedules and expiry; restore destinations; log and audit sinks. |
+| Uploaded document ingest | The route reads up to 4 MB into process memory, parses the source, and persists digest, extracted text, and findings. It does not persist the original uploaded byte stream. | Browser/API gateway/body buffers; worker and crash-dump copies; database copies of extracted text/findings; source-transfer rights; access scope; retention, hold, correction, deletion, backup expiry, and verification evidence. |
+| Screening snapshot/feed | The refresh command fetches the government feed and atomically writes the configured `CSL_SNAPSHOT` file. Checks require a nonempty snapshot no older than 24 hours. | Actual path, volume, file owner/mode, scheduler identity, source/update evidence, previous snapshot copies, host/container backup behavior, access/logging, expiry, and cleanup evidence. |
+| AWS KMS | KMS signs attestation records and wraps/unlocks recovery-vault data keys. Recovery ciphertext and wrapped keys are stored in the application database. | Account and region references; workload identity and role policy; key owners and grants; key lifecycle, rotation, disable/deletion and compromise handling; CloudTrail destinations, access, retention, and backup/restore dependencies. Never put key IDs or secrets here; point to the restricted evidence record. |
+| Access response spool and logging | API responses are buffered and may spill to the host temporary filesystem. The middleware closes the spool after request completion and logs audit persistence failures with a request ID and exception trace. | Actual temp directory, storage medium, permissions, crash/restart cleanup, host/container lifecycle, log provider and destination, captured fields, redaction, access review, retention, backup copies, and deletion/expiry verification. |
+| Provider-managed and recipient copies | These copies are not knowable from application source alone. | Database snapshots/WAL, cloud audit logs, container/platform logs, evidence exports, operator workstations, recipient systems, offline reviewer bundles, replicas and downstream backups. Assign an owner and evidence reference for each. |
+
+## Per-copy register
+
+Create one row per actual copy in the institution-controlled evidence system. Do not use one row to combine a primary database, snapshot, audit log, KMS record, and recipient export. When a copy does not exist, record the scope determination and its supporting evidence.
+
+| Field | Required value or opaque evidence reference |
+| --- | --- |
+| Inventory ID, surface, and data domains | |
+| Deployment, provider/service, account, region, and resource reference | |
+| Copy type and system/data owner | |
+| Classification and access boundary | |
+| Approved purpose, source rights, retention policy, and start trigger | |
+| Retention period/expiry rule, legal hold behavior, and review date | |
+| Backup, replica, WAL/PITR, log, export, recipient, and downstream-copy links | |
+| Deletion/minimization method and authorized approver/operator | |
+| Post-action verifier and dated evidence; residual copies or exceptions | |
+| Access review, audit destination, and incident/restore dependency | |
+| Preparer, independent reviewer, findings, decision, and acceptance reference | |
+
+## Review completion criteria
+
+1. Reconcile all nine repository-known lifecycle domains in the reference-only [retention/disposition manifest](../computecredit-os/fixtures/synthetic-retention-disposition-review.json) and add deployment-specific domains.
+2. Reconcile each source-code surface above with the actual service configuration and every managed copy. Identify resources outside the application repository, including provider logs, backup services, KMS, temporary storage, and recipients.
+3. Record institution-approved retention triggers, durations, legal basis, holds, backup expiry, approved disposal methods, and reviewer authority. Do not infer or adopt a duration from the synthetic fixture.
+4. Exercise the approved hold/deletion/expiry procedure in a safe authorized environment, with distinct approver, operator, and verifier; retain evidence and bounded exceptions in the restricted system.
+5. Record the named institution control owner's written decision and independent review after all prerequisite actions and evidence. Until then, keep the gate open.
+
+This worksheet prepares the handoff only. It does not define the institution's policy, execute deletion, prove copy completeness, authenticate evidence, or represent acceptance.
