@@ -669,6 +669,10 @@ type Tick = {
     | "NOT_APPLICABLE_SYNTHETIC"
     | "REVIEWED_PERMISSION_CLAIM"
     | "UNVERIFIED_LEGACY_PERMISSION";
+  credit_decision_use_status?:
+    | "NOT_APPLICABLE_SYNTHETIC"
+    | "DECLARED_FOR_ALL_SOURCES"
+    | "NOT_ESTABLISHED_LEGACY_PERMISSION";
 };
 function oracleDataStatus(ticks: Tick[]) {
   if (!ticks.length) return "NO PRINTS";
@@ -678,8 +682,16 @@ function oracleDataStatus(ticks: Tick[]) {
   if (labels.size > 1) return "MIXED DATA · REVIEW SOURCES";
   if (labels.has(true)) return "SYNTHETIC SCENARIO";
   if (ticks.every((tick) => !!tick.source_observation_ids?.length)) {
+    if (
+      ticks.every(
+        (tick) =>
+          tick.permission_status === "REVIEWED_PERMISSION_CLAIM" &&
+          tick.credit_decision_use_status === "DECLARED_FOR_ALL_SOURCES",
+      )
+    )
+      return "OBSERVED RECOVERY · CREDIT DECISION RIGHTS CLAIM REVIEWED";
     if (ticks.every((tick) => tick.permission_status === "REVIEWED_PERMISSION_CLAIM"))
-      return "OBSERVED RECOVERY · RIGHTS CLAIM REVIEWED";
+      return "OBSERVED RECOVERY · CREDIT DECISION RIGHT NOT ESTABLISHED";
     return "OBSERVED RECOVERY · PERMISSION UNVERIFIED";
   }
   return "UNVERIFIED OBSERVED DATA";

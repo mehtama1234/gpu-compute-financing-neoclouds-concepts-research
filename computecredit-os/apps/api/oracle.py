@@ -62,18 +62,23 @@ class RecoveryDataRights(RequestModel):
     permission_reference: str = Field(min_length=1, max_length=500)
     permission_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     covers_evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    allowed_uses: list[Literal["retain", "anonymize", "index"]] = Field(
-        min_length=1, max_length=3
+    allowed_uses: list[Literal["retain", "anonymize", "index", "credit_decision"]] = Field(
+        min_length=1, max_length=4
     )
     effective_on: date
     expires_on: date
 
     @model_validator(mode="after")
     def validate_permission_period(self):
+        required_uses = {"retain", "index", "credit_decision"}
         if self.effective_on > self.expires_on or len(set(self.allowed_uses)) != len(
             self.allowed_uses
         ):
             raise ValueError("Invalid data-rights scope or permission period")
+        if not required_uses.issubset(self.allowed_uses):
+            raise ValueError(
+                "Observed sale permission must include retention, index, and credit-decision use"
+            )
         return self
 
 
@@ -371,12 +376,12 @@ async def record_recovery_observation(
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
     permission = body.permission_evidence
     if not body.synthetic:
-        if permission is None or not {"retain", "index"}.issubset(
+        if permission is None or not {"retain", "index", "credit_decision"}.issubset(
             permission.allowed_uses
         ):
             raise HTTPException(
                 422,
-                "Observed sales require structured permission evidence for retention and index use",
+                "Observed sales require permission claims for retention, index, and credit-decision use",
             )
         today = datetime.now(timezone.utc).date()
         if not permission_covers_sale_and_publication(
@@ -611,8 +616,13 @@ async def settle_recovery_observations(
                 raise HTTPException(409, "Observed sale lacks structured data-rights evidence")
         else:
             allowed_uses = permission.get("allowed_uses", [])
-            if not observation.synthetic and not {"retain", "index"}.issubset(allowed_uses):
-                raise HTTPException(422, "Permission does not cover retention and index use")
+            if not observation.synthetic and not {
+                "retain", "index", "credit_decision"
+            }.issubset(allowed_uses):
+                raise HTTPException(
+                    422,
+                    "Permission does not cover retention, index, and credit-decision use",
+                )
             effective_on = date.fromisoformat(permission["effective_on"])
             expires_on = date.fromisoformat(permission["expires_on"])
             if (
@@ -657,6 +667,20 @@ async def settle_recovery_observations(
             for observation in observations
         )
         else "UNVERIFIED_LEGACY_PERMISSION"
+    )
+    result["credit_decision_use_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "DECLARED_FOR_ALL_SOURCES"
+        if all(
+            observation.data.get("input", {}).get("permission_evidence")
+            and "credit_decision"
+            in observation.data["input"]["permission_evidence"].get(
+                "allowed_uses", []
+            )
+            for observation in observations
+        )
+        else "NOT_ESTABLISHED_LEGACY_PERMISSION"
     )
     result["source_reviews"] = (
         []

@@ -5,6 +5,7 @@ import json
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
+from pydantic import ValidationError
 from apps.api.draws import canonical
 from apps.api.oracle import (
     RecoveryDataRights,
@@ -31,7 +32,7 @@ def test_permission_dates_must_cover_sale_and_publication_days():
         permission_reference="synthetic-permission-001",
         permission_sha256="a" * 64,
         covers_evidence_sha256="b" * 64,
-        allowed_uses=["retain", "index"],
+        allowed_uses=["retain", "index", "credit_decision"],
         effective_on=date(2024, 1, 1),
         expires_on=date(2025, 1, 3),
     )
@@ -52,6 +53,7 @@ def test_permissioned_oracle_provenance_rejects_nonpositive_share():
         "synthetic": False,
         "locked": True,
         "permission_status": "REVIEWED_PERMISSION_CLAIM",
+        "credit_decision_use_status": "DECLARED_FOR_ALL_SOURCES",
         "manifest": "b" * 64,
         "value": 50_000,
         "volume": 100,
@@ -79,6 +81,9 @@ def test_permissioned_oracle_provenance_rejects_nonpositive_share():
         ],
     }
     assert has_permissioned_review_provenance(tick)
+    missing_decision_right = deepcopy(tick)
+    missing_decision_right.pop("credit_decision_use_status")
+    assert not has_permissioned_review_provenance(missing_decision_right)
     for invalid_share in (0, -0.1, float("nan")):
         malformed = deepcopy(tick)
         malformed["max_share_pct"] = invalid_share
@@ -394,13 +399,23 @@ def test_recovery_observation_requires_gross_costs_to_reconcile_to_net():
         "permission_reference": "synthetic-permission-001",
         "permission_sha256": "b" * 64,
         "covers_evidence_sha256": "a" * 64,
-        "allowed_uses": ["retain", "index"],
+        "allowed_uses": ["retain", "index", "credit_decision"],
         "effective_on": "2024-01-01",
         "expires_on": "2026-12-31",
     }
     assert RecoveryObservationInput.model_validate(
         {**observation, "permission_evidence": permission}
     ).permission_evidence.covers_evidence_sha256 == "a" * 64
+    with pytest.raises(ValidationError, match="credit-decision use"):
+        RecoveryObservationInput.model_validate(
+            {
+                **observation,
+                "permission_evidence": {
+                    **permission,
+                    "allowed_uses": ["retain", "index"],
+                },
+            }
+        )
     with pytest.raises(ValidationError, match="permission claim must reference this sale-evidence digest"):
         RecoveryObservationInput.model_validate(
             {
@@ -509,7 +524,7 @@ def test_recovery_sale_observations_build_resale_print(
                     "permission_reference": "synthetic-permission-001",
                     "permission_sha256": permission_digest,
                     "covers_evidence_sha256": sale_digest,
-                    "allowed_uses": ["retain", "index"],
+                    "allowed_uses": ["retain", "index", "credit_decision"],
                     "effective_on": "2024-01-01",
                     "expires_on": "2030-12-31",
                 }
@@ -520,7 +535,18 @@ def test_recovery_sale_observations_build_resale_print(
                     json=unpermissioned,
                 )
                 assert rejected.status_code == 422
-                assert "require structured permission evidence" in rejected.json()["detail"]
+                assert "credit-decision use" in rejected.json()["detail"]
+                missing_decision_right = deepcopy(observation_input)
+                missing_decision_right["permission_evidence"]["allowed_uses"] = [
+                    "retain",
+                    "index",
+                ]
+                rejected = client.post(
+                    "/api/v1/oracle/recovery-observations",
+                    json=missing_decision_right,
+                )
+                assert rejected.status_code == 422
+                assert "credit-decision use" in rejected.text
             response = client.post(
                 "/api/v1/oracle/recovery-observations",
                 json=observation_input,
@@ -612,6 +638,10 @@ def test_recovery_sale_observations_build_resale_print(
     ).json()
     verified_index = verify_oracle_bundle(bundle, trusted_pubkeys=trusted)
     assert verified_index["attestation"]["verified"]
+    if not synthetic:
+        assert verified_index["credit_decision_use_status"] == "DECLARED_FOR_ALL_SOURCES"
+    else:
+        assert verified_index["credit_decision_use_status"] == "NOT_APPLICABLE"
     assert verified_index["data_status"] == (
         "SYNTHETIC_SCENARIO"
         if synthetic
@@ -653,6 +683,9 @@ def test_recovery_sale_observations_build_resale_print(
             require_source_artifacts=False,
         )
         assert verified_witness["recovery_witness_verified"] is True
+        assert verified_witness["credit_decision_use_status"] == (
+            "DECLARED_FOR_ALL_SOURCES"
+        )
         assert verified_witness["recomputed_value"] == settled.json()["value"]
         assert verified_witness["proceeds_cost_status"] == "GROSS_COSTS_RECONCILED"
         assert verified_witness["source_artifact_bytes_status"] == "NOT_SUPPLIED_OR_INCOMPLETE"

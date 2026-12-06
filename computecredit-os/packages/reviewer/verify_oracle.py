@@ -455,6 +455,15 @@ def verify_oracle_bundle(
         permission_status = "REVIEWED_PERMISSION_CLAIM"
     else:
         permission_status = "UNVERIFIED_LEGACY_PERMISSION"
+    if not observed_recovery_ticks:
+        credit_decision_use_status = "NOT_APPLICABLE"
+    elif all(
+        tick.get("credit_decision_use_status") == "DECLARED_FOR_ALL_SOURCES"
+        for tick in observed_recovery_ticks
+    ):
+        credit_decision_use_status = "DECLARED_FOR_ALL_SOURCES"
+    else:
+        credit_decision_use_status = "NOT_ESTABLISHED_LEGACY_PERMISSION"
     if not ticks:
         data_status = "NO_TICKS"
     elif any(status is None for status in statuses):
@@ -475,6 +484,7 @@ def verify_oracle_bundle(
         "tick_count": len(ticks),
         "data_status": data_status,
         "permission_status": permission_status,
+        "credit_decision_use_status": credit_decision_use_status,
         "sha256": expected,
         "attestation": att_result,
     }
@@ -633,6 +643,7 @@ def verify_recovery_witness(
     days = set()
     groups = {}
     all_costs_reconciled = True
+    credit_decision_use_declared = permission_status == "REVIEWED_PERMISSION_CLAIM"
     for observation in selected:
         data = observation.get("data", {})
         evidence_input = data.get("input", {})
@@ -673,12 +684,14 @@ def verify_recovery_witness(
                 or len(set(permission["allowed_uses"]))
                 != len(permission["allowed_uses"])
                 or not set(permission["allowed_uses"]).issubset(
-                    {"retain", "anonymize", "index"}
+                    {"retain", "anonymize", "index", "credit_decision"}
                 )
                 or not isinstance(permission.get("effective_on"), str)
                 or not isinstance(permission.get("expires_on"), str)
             ):
                 raise ValueError("Recovery witness lacks structured permission evidence")
+            if "credit_decision" not in permission["allowed_uses"]:
+                credit_decision_use_declared = False
             effective_on = date.fromisoformat(permission["effective_on"])
             expires_on = date.fromisoformat(permission["expires_on"])
             if not permission_covers_recovery_window(
@@ -892,6 +905,11 @@ def verify_recovery_witness(
         **verified_bundle,
         "recovery_witness_verified": True,
         "permission_status": permission_status,
+        "credit_decision_use_status": (
+            "DECLARED_FOR_ALL_SOURCES"
+            if credit_decision_use_declared
+            else "NOT_ESTABLISHED_LEGACY_PERMISSION"
+        ),
         "proceeds_cost_status": (
             "GROSS_COSTS_RECONCILED"
             if all_costs_reconciled

@@ -228,12 +228,12 @@ For a machine-checkable record, use [`computecredit-recovery-tabletop/1`](../com
 
 Complete this section before retaining or reusing any real recovery or sale observation.
 
-| Data item | Owner | Permission to retain | Permission to anonymize | Permission to use in research or index | Expiry or revocation terms |
-|---|---|---|---|---|---|
-| Facility and serial linkage | | | | | |
-| Sale date, SKU, and quantity | | | | | |
-| Gross proceeds, fees, and net proceeds | | | | | |
-| Buyer identity and independence evidence | | | | | |
-| Appraisal and sale documents | | | | | |
+| Data item | Owner | Permission to retain | Permission to anonymize | Permission to use in research or index | Permission to use in credit decisions | Expiry or revocation terms |
+|---|---|---|---|---|---|---|
+| Facility and serial linkage | | | | | | |
+| Sale date, SKU, and quantity | | | | | | |
+| Gross proceeds, fees, and net proceeds | | | | | | |
+| Buyer identity and independence evidence | | | | | | |
+| Appraisal and sale documents | | | | | | |
 
 No observation enters a shared index until the required permission, provenance, counterparty independence, and privacy review are documented.
