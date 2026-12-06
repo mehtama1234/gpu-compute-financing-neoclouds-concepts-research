@@ -594,6 +594,10 @@ def verify_independent_replays(
                 isinstance(review_attestation, dict),
                 "Signed independent replay is missing its officer attestation",
             )
+            require(
+                trust_bundle is not None,
+                "Signed independent replay requires a signing trust bundle",
+            )
         if review_attestation is not None:
             from apps.api.security.attestation import verify_attestation
 
@@ -614,6 +618,10 @@ def verify_independent_replays(
                 "Independent replay attestation is not bound to its reviewer",
             )
             trust_status = verified.get("trust_status")
+            require(
+                trust_status in {"active", "retired"},
+                "Independent replay signer key is not trusted",
+            )
             attestation_statuses.append(
                 "CRYPTOGRAPHICALLY_VALID; "
                 + (

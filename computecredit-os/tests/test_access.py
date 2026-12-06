@@ -5,6 +5,8 @@ import json
 import os
 import re
 import secrets
+import subprocess
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -2174,7 +2176,7 @@ def test_signed_production_assertion_scopes_real_deal_routes_and_audit(
 
 
 def test_signed_production_assertion_drives_draw_authorization_and_servicing(
-    monkeypatch, client
+    monkeypatch, client, tmp_path
 ):
     from sqlalchemy import select
     from apps.api import deals, draws, facility, facility_file
@@ -2517,32 +2519,74 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
         for item in sealed_file.json()["record"]["draws"]
         if item["id"] == draw_id
     )
-    verify_independent_replays(sealed_draw)
     from apps.api.security.attestation import ROLES, public_key_info
     from packages.reviewer.signing_trust import create_bundle
 
     replay_trust_bundle = create_bundle(
         {"keys": [public_key_info(role) for role in ROLES]}
     )
+    with pytest.raises(ValueError, match="requires a signing trust bundle"):
+        verify_independent_replays(sealed_draw)
     assert verify_independent_replays(
         sealed_draw, trust_bundle=replay_trust_bundle
     ) == ["CRYPTOGRAPHICALLY_VALID; TRUST_BUNDLE_ACTIVE"]
+    trust_bundle_bytes = json.dumps(
+        replay_trust_bundle, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    trust_bundle_path = tmp_path / "replay-trust-bundle.json"
+    trust_bundle_path.write_bytes(trust_bundle_bytes)
+    trust_bundle_sha256 = hashlib.sha256(trust_bundle_bytes).hexdigest()
+    facility_artifact_path = tmp_path / "signed-replay-facility.json"
+    facility_artifact_path.write_text(
+        json.dumps(sealed_file.json()), encoding="utf-8"
+    )
+    untrusted_result = subprocess.run(
+        [sys.executable, "-m", "packages.reviewer.verify", str(facility_artifact_path)],
+        capture_output=True,
+        text=True,
+    )
+    assert untrusted_result.returncode != 0
+    assert "requires a signing trust bundle" in untrusted_result.stderr
+    trusted_result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "packages.reviewer.verify",
+            str(facility_artifact_path),
+            "--trust-bundle",
+            str(trust_bundle_path),
+            "--trust-bundle-sha256",
+            trust_bundle_sha256,
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert trusted_result.returncode == 0, trusted_result.stderr
+    assert json.loads(trusted_result.stdout)[
+        "independent_replay_attestation_statuses"
+    ] == {"CRYPTOGRAPHICALLY_VALID; TRUST_BUNDLE_ACTIVE": 1}
     tampered_replay = json.loads(json.dumps(sealed_draw))
     tampered_replay["independent_replays"][0]["data"]["racks"][0][
         "rationale"
     ] += " tampered"
     with pytest.raises(ValueError, match="Attestation digest mismatch"):
-        verify_independent_replays(tampered_replay)
+        verify_independent_replays(
+            tampered_replay, trust_bundle=replay_trust_bundle
+        )
     tampered_view = json.loads(json.dumps(sealed_draw))
     tampered_view["evidence"][0]["text"] += " tampered after review"
     with pytest.raises(ValueError, match="Independent replay viewed packet differs"):
-        verify_independent_replays(tampered_view)
+        verify_independent_replays(
+            tampered_view, trust_bundle=replay_trust_bundle
+        )
     tampered_audit = json.loads(json.dumps(sealed_draw))
     tampered_audit["independent_replays"][0]["packet_access"]["outcome"][
         "response_status"
     ] = 403
     with pytest.raises(ValueError, match="packet-access audit attribution differs"):
-        verify_independent_replays(tampered_audit)
+        verify_independent_replays(
+            tampered_audit, trust_bundle=replay_trust_bundle
+        )
     assert preview.status_code == 200, preview.text
     assert authorization.status_code == 200, authorization.text
     assert posting.status_code == 200, posting.text

@@ -108,7 +108,7 @@ For every material draw and waiver review in scope, measure whether a blinded se
 
 ### Sign production second-officer draw replays — December 6, 2026
 
-New production replay records are now signed with the KMS credit-officer key over the complete comparison statement, including the exact packet digest, reviewer-subject hash, rack calls, exposures, actions, citations, rationale, and timing. The facility-file verifier independently validates the signature and subject binding and can check configured key role/status using the separately pinned signing trust bundle. Local/legacy replays remain unsigned and labeled. The signature does not authenticate the gateway's human identity or institutional authority; institutional independence and acceptance remain open.
+New production replay records are now signed with the KMS credit-officer key over the complete comparison statement, including the exact packet digest, reviewer-subject hash, rack calls, exposures, actions, citations, rationale, and timing. The facility-file verifier independently validates the signature and subject binding and requires the separately pinned signing trust bundle to confirm key role/status. Local/legacy replays remain unsigned and labeled. The signature does not authenticate the gateway's human identity or institutional authority; institutional independence and acceptance remain open.
 
 ### Reproducible lender cohort measurement — December 6, 2026
 
