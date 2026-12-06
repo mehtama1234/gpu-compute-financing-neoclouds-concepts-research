@@ -147,6 +147,7 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     assert report["servicing_source_count"] == 2
     assert report["signer_trust"] == "NOT_ESTABLISHED"
     assert report["source_authenticity"] == "NOT_ESTABLISHED_BY_DOSSIER"
+    assert report["cash_evidence_summary"]["decision_servicing_lineage"] == []
     cash_statement_links = report["cash_evidence_summary"][
         "facility_repayment_statement_links"
     ]
@@ -160,7 +161,10 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     assert {
         key: value
         for key, value in report["cash_evidence_summary"].items()
-        if key != "facility_repayment_statement_links"
+        if key not in {
+            "facility_repayment_statement_links",
+            "decision_servicing_lineage",
+        }
     } == {
         "facility_repayments": [
             {

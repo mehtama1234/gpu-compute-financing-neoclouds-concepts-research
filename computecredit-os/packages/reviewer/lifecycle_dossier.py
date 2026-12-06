@@ -237,6 +237,116 @@ def _identity(kind: str, value: dict) -> dict:
     raise ValueError(f"Unknown lifecycle component kind: {kind}")
 
 
+def _decision_servicing_lineage(
+    facilities: list[dict], decision_replays: list[dict]
+) -> list[dict]:
+    """Join replayed draw decisions to internal servicing events by exact review ID."""
+    facility_by_id = {}
+    for package in facilities:
+        record = package.get("record") or {}
+        facility_id = (record.get("facility") or {}).get("id")
+        if facility_id:
+            if facility_id in facility_by_id:
+                raise ValueError("Duplicate facility identity in decision lineage")
+            facility_by_id[facility_id] = record
+    lineage = []
+    for replay in decision_replays:
+        deal_id = replay.get("facility_reference")
+        record = facility_by_id.get(deal_id)
+        if record is None:
+            raise ValueError("Decision replay lineage has no matching facility component")
+        draws = [
+            draw
+            for draw in record.get("draws", [])
+            if draw.get("reference") == replay.get("challenge_reference")
+        ]
+        if len(draws) != 1:
+            raise ValueError("Decision replay lineage must resolve to one facility draw")
+        draw = draws[0]
+        draw_id = draw.get("id")
+        if not isinstance(draw_id, str) or not draw_id:
+            raise ValueError("Linked facility draw is missing its review ID")
+        events = sorted(
+            (
+                event
+                for event in record.get("servicing", [])
+                if event.get("review_id") == draw_id
+            ),
+            key=lambda event: (event.get("sequence", 0), event.get("reference", "")),
+        )
+        decision_racks = {item.get("rack") for item in draw.get("racks", [])}
+        unmapped_events = [
+            event for event in events if event.get("rack") not in decision_racks
+        ]
+        racks = []
+        for decision in sorted(
+            draw.get("racks", []),
+            key=lambda item: (item.get("rack", ""), item.get("order", "")),
+        ):
+            rack_events = [
+                event
+                for event in events
+                if event.get("rack") == decision.get("rack")
+            ]
+            racks.append(
+                {
+                    "rack": decision.get("rack"),
+                    "order": decision.get("order"),
+                    "call": decision.get("call"),
+                    "requested_cents": decision.get("requested_cents"),
+                    "servicing_events": [
+                        {
+                            "sequence": event.get("sequence"),
+                            "action": event.get("action"),
+                            "reference": event.get("reference"),
+                            "amount_cents": event.get("amount_cents"),
+                            "receipt_status": event.get("receipt_status"),
+                            "receipt_review_status": (
+                                (event.get("receipt_review") or {}).get("status")
+                            ),
+                        }
+                        for event in rack_events
+                    ],
+                }
+            )
+        lineage.append(
+            {
+                "deal_id": deal_id,
+                "decision_replay_sha256": replay.get("sha256"),
+                "draw_review_id": draw_id,
+                "draw_reference": draw.get("reference"),
+                "decision_date": draw.get("as_of"),
+                "policy": draw.get("policy"),
+                "fund_cents": draw.get("fund_cents"),
+                "hold_cents": draw.get("hold_cents"),
+                "linked_servicing_event_count": len(events),
+                "unmapped_servicing_events": [
+                    {
+                        "rack": event.get("rack"),
+                        "sequence": event.get("sequence"),
+                        "action": event.get("action"),
+                        "reference": event.get("reference"),
+                        "amount_cents": event.get("amount_cents"),
+                    }
+                    for event in unmapped_events
+                ],
+                "status": (
+                    "SERVICING_EVENTS_INCLUDE_UNMAPPED_RACKS"
+                    if unmapped_events
+                    else "INTERNAL_SERVICING_EVENTS_LINKED_BY_DRAW_REVIEW_ID"
+                    if events
+                    else "NO_SERVICING_EVENTS_LINKED_TO_DRAW_REVIEW"
+                ),
+                "racks": racks,
+                "scope": (
+                    "REPLAYED_DECISION_TO_INTERNAL_LEDGER_LINKAGE_BY_REVIEW_ID; "
+                    "DOES_NOT_ESTABLISH_EXTERNAL_DISBURSEMENT_OR_CASH_SETTLEMENT"
+                ),
+            }
+        )
+    return lineage
+
+
 def _required_servicing_source_digests(facilities: list[dict]) -> set[str]:
     digests = set()
     for package in facilities:
@@ -1184,6 +1294,9 @@ def verify_dossier(
             "components": components,
             "verification": reports,
             "cash_evidence_summary": {
+                "decision_servicing_lineage": _decision_servicing_lineage(
+                    values["facility"], decision_replay_entries
+                ),
                 "facility_repayment_statement_links": [
                     {
                         "deal_id": item.get("deal_id"),

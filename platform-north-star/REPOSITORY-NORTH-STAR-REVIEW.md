@@ -132,3 +132,13 @@ Repayment entries in the offline facility report now link to reconciled statemen
 ### Current checkpoint — December 6, 2026
 
 The facility operator can now inspect a selected statement line's declared manifest source row and open the draw review referenced by its ledger event. Missing and ambiguous source mappings remain explicit, and the draw link is labeled as internal ledger lineage rather than proof of lender funding. Full `make verify` passes (585 passed, 22 PostgreSQL-only skipped), including typecheck and production build. The browser smoke script's new assertions were syntax-checked but the UI flow was not run in a live browser for this checkpoint. All lender evidence and institutional acceptance remain open.
+
+
+### Current checkpoint — December 6, 2026
+
+The lifecycle dossier's cash summary now combines each pinned draw replay with its exact facility draw review and rack-level servicing event history, keyed by the internal draw review ID. Funding/hold decisions remain distinct by rack, and events retain references, ordering, amounts, and receipt-review states. Stage 0 verifies Aster A-01's book, release, and repayment against the replay-linked draw while A-02 remains held without events. The report explicitly does not treat ledger linkage as proof of lender disbursement or repayment settlement. Full `make verify` passes (585 passed, 22 PostgreSQL-only skipped). External evidence and acceptance remain open.
+
+
+### Current checkpoint — December 6, 2026
+
+Offline lifecycle review now joins a pinned draw replay to its facility draw review and rack-by-rack servicing events. It preserves decision amounts, order, references, and receipt-review states; events on racks absent from the draw are surfaced as unmapped. The Stage 0 Aster example confirms A-01's book/release/repayment trail and keeps held A-02 distinct. All relations are internal records, not proof of external disbursement or settlement. Full `make verify` passes (585 passed, 22 PostgreSQL-only skipped). Institutional evidence and acceptance remain open.

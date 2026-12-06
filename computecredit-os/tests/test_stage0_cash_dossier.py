@@ -38,6 +38,18 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
         distribution_statement_artifacts={EXPECTED_STATEMENT_SHA256: statement},
     )
     cash = report["cash_evidence_summary"]
+    replay_lineage = cash["decision_servicing_lineage"]
+    assert len(replay_lineage) == 1
+    assert replay_lineage[0]["draw_reference"] == "Aster / Draw 04"
+    assert replay_lineage[0]["decision_replay_sha256"]
+    assert replay_lineage[0]["unmapped_servicing_events"] == []
+    assert {rack["rack"] for rack in replay_lineage[0]["racks"]} == {"A-01", "A-02"}
+    assert next(
+        rack for rack in replay_lineage[0]["racks"] if rack["rack"] == "A-01"
+    )["servicing_events"][-1]["reference"] == "SYNTH-ASTER-A01-REPAY"
+    assert next(
+        rack for rack in replay_lineage[0]["racks"] if rack["rack"] == "A-02"
+    )["servicing_events"] == []
     aster_repayment = next(
         item for item in cash["facility_repayment_statement_links"]
         if item["posting_reference"] == "SYNTH-ASTER-A01-REPAY"

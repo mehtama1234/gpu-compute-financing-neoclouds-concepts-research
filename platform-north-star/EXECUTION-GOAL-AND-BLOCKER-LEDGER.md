@@ -477,3 +477,13 @@ Facility repayment reports now include statement-line and declared source-row li
 ### Current checkpoint — December 6, 2026
 
 The facility statement workbench surfaces declared source-row provenance with missing/ambiguous states and links repayment events to their associated draw review IDs. The UI limits the meaning of this link to internal ledger lineage. `make verify` passes (585 passed, 22 PostgreSQL-only skipped), including web typecheck/build and documentation checks. Browser smoke script syntax check passed; live browser flow not run. Institutional historical replays, live use, settlement proof, production-control acceptance, partner recovery acceptance, permissioned oracle sales, and independent review remain open.
+
+
+### Current checkpoint — December 6, 2026
+
+Offline lifecycle reports now join pinned draw replay decisions to exact facility draw records and rack-specific servicing events. Synthetic Stage 0 confirms booked, released, repaid, and held-rack paths remain separately attributable by review ID, with receipt states preserved. Full `make verify` passes (585 passed, 22 PostgreSQL-only skipped). This advances repository-side traceability only. Authorized funding/disbursement evidence and second-officer institutional replay, historical two-institution scenarios, live shadow/repeat use, production-control acceptance, partner tabletop acceptance, and permissioned oracle sales remain open external gates.
+
+
+### Current checkpoint — December 6, 2026
+
+Offline lifecycle output now joins each included draw replay to the exact facility draw review and rack-level servicing events, preserving internal references and surfacing events that do not map to the draw's rack set. Synthetic Stage 0 confirms booked, released, repaid, and held-rack outcomes remain distinct. Full local `make verify` passes (585 passed, 22 PostgreSQL-only skipped), including docs/access, restore/isolation rehearsals, TypeScript, and production build. This is repo-side continuity only. Authorized external funding evidence and institutional replay/use/acceptance gates remain open.
