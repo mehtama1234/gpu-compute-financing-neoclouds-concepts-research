@@ -1,6 +1,6 @@
 """Facility opening balances and transactionally serialized whole-rack reservations."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from hashlib import sha256
 import os
 from typing import Annotated, Literal
@@ -76,6 +76,7 @@ class ServicingReceiptReviewRequest(RequestModel):
     amount_cents: Annotated[
         int, Field(strict=True, gt=0, le=9_000_000_000_000_000)
     ]
+    source_attestation: dict | None = None
 
 
 class DrawDisbursementStatementRequest(RequestModel):
@@ -878,8 +879,35 @@ async def verify_servicing_receipt(
         "verified_at": reviewed_at.isoformat(),
         "posting_reference": posting_reference,
         "posting_sha256": sha256(canonical(event.data)).hexdigest(),
+        "source_attestation": body.source_attestation,
         "access_request_id": getattr(request.state, "request_id", None),
     }
+    if body.source_attestation is not None:
+        from packages.servicing.receipt_attestation import receipt_statement
+
+        try:
+            source_statement = receipt_statement(body.source_attestation)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        source_expected = {
+            "facility_reference": deal_id,
+            "posting_reference": posting_reference,
+            "receipt_reference": receipt_reference,
+            "source_system": source_identity,
+            "source_authority": source_authority,
+            "amount_cents": body.amount_cents,
+            "settled_at": body.settled_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "evidence_sha256": body.evidence_sha256,
+            "currency": "USD",
+        }
+        if any(source_statement.get(key) != value for key, value in source_expected.items()):
+            raise HTTPException(422, "Source receipt attestation differs from the reviewed receipt facts")
+        if (
+            source_statement["evidence_classification"] == "SYNTHETIC_SCENARIO"
+            and os.getenv("COMPUTECREDIT_MODE") == "production"
+        ):
+            raise HTTPException(422, "Synthetic servicing receipt attestation cannot be imported in production mode")
+        review_data["source_attestation_status"] = "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED"
     from .security.attestation import sign_reviewer_claim
 
     review_data = await sign_reviewer_claim(

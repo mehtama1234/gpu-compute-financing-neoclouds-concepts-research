@@ -670,11 +670,41 @@ def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
     from sqlalchemy import text
     from sqlalchemy.exc import DBAPIError
     from apps.api.db import engine
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from packages.servicing.receipt_attestation import ATTESTATION_FORMAT, canonical_json
 
     monkeypatch.setenv("CUSTODIANS", json.dumps({"reviewer": "review-token"}))
     base, _, url, _ = reserved_draw(client)
     client.post(url, json=post_command(client, url, "book", 1000, "book-review")).raise_for_status()
     client.post(url, json=post_command(client, url, "repay", 500, "repay-review")).raise_for_status()
+    settled_at = (datetime.now(timezone.utc) - timedelta(days=1)).replace(microsecond=0)
+    evidence_hash = sha256(b"synthetic receipt").hexdigest()
+    source_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    public_key = source_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    statement = {
+        "format": ATTESTATION_FORMAT,
+        "evidence_classification": "SYNTHETIC_SCENARIO",
+        "facility_reference": base.rsplit("/", 1)[-1],
+        "posting_reference": "repay-review",
+        "receipt_reference": "receipt-review",
+        "source_system": "synthetic source",
+        "source_authority": "synthetic test",
+        "amount_cents": 500,
+        "currency": "USD",
+        "settled_at": settled_at.isoformat().replace("+00:00", "Z"),
+        "evidence_sha256": evidence_hash,
+    }
+    source_attestation = {
+        **statement,
+        "attestation": {
+            "key_id": sha256(public_key).hexdigest()[:16],
+            "signer_reference": "synthetic receipt signer",
+            "signature": source_key.sign(canonical_json(statement)).hex(),
+        },
+    }
     response = client.post(
         f"{base}/servicing/repay-review/verify-receipt",
         headers={"Authorization": "Bearer review-token"},
@@ -682,9 +712,10 @@ def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
             "receipt_reference": "receipt-review",
             "source_identity": "synthetic source",
             "source_authority": "synthetic test",
-            "evidence_sha256": sha256(b"synthetic receipt").hexdigest(),
-            "settled_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            "evidence_sha256": evidence_hash,
+            "settled_at": settled_at.isoformat(),
             "amount_cents": 500,
+            "source_attestation": source_attestation,
         },
     )
     assert response.status_code == 201, response.text
@@ -696,6 +727,10 @@ def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
         if item["reference"] == "repay-review"
     )
     assert reviewed_posting["receipt_review"]["receipt_reference"] == "receipt-review"
+    assert reviewed_posting["receipt_review"]["source_attestation_status"] == (
+        "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED"
+    )
+    assert reviewed_posting["receipt_review"]["source_attestation"] == source_attestation
 
     async def attempt(statement):
         async with engine.begin() as conn:

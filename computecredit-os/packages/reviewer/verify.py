@@ -1004,6 +1004,8 @@ def verify(
     disbursement_authorization_trust_bundle_sha256=None,
     servicing_receipt_artifacts=None,
     require_servicing_receipt_artifacts=True,
+    servicing_receipt_trust_bundle=None,
+    servicing_receipt_trust_bundle_sha256=None,
     recovery_receipt_artifacts=None,
     require_recovery_receipt_artifacts=True,
     telemetry_source_trust_bundle=None,
@@ -1014,6 +1016,10 @@ def verify(
         bool(disbursement_authorization_trust_bundle)
         == bool(disbursement_authorization_trust_bundle_sha256),
         "Disbursement authorization trust bundle and SHA-256 pin must be supplied together",
+    )
+    require(
+        bool(servicing_receipt_trust_bundle) == bool(servicing_receipt_trust_bundle_sha256),
+        "Servicing receipt trust bundle and SHA-256 pin must be supplied together",
     )
     r = file["record"]
     require(
@@ -2166,6 +2172,7 @@ def verify(
         event for event in r["servicing"] if event.get("action") == "repay"
     ]
     servicing_receipt_signature_statuses = {}
+    servicing_receipt_source_signature_statuses = {}
     for event in repayment_postings:
         receipt_review = event.get("receipt_review")
         if receipt_review is None:
@@ -2196,6 +2203,56 @@ def verify(
             if receipt_review.get("review_version") is not None
             else "LEGACY_UNSIGNED_REVIEW"
         )
+        source_attestation = receipt_review.get("source_attestation")
+        if source_attestation is not None:
+            from packages.servicing.receipt_attestation import receipt_statement, verify_attestation
+
+            try:
+                source_statement = receipt_statement(source_attestation)
+            except ValueError as exc:
+                raise ValueError("Servicing source receipt attestation is malformed") from exc
+            source_expected = {
+                "facility_reference": r["facility"]["id"],
+                "posting_reference": event["reference"],
+                "receipt_reference": receipt_review["receipt_reference"],
+                "source_system": receipt_review["source_identity"],
+                "source_authority": receipt_review["source_authority"],
+                "amount_cents": event["amount_cents"],
+                "currency": "USD",
+                "settled_at": receipt_review.get("settled_at"),
+                "evidence_sha256": receipt_review["evidence_sha256"],
+            }
+            require(
+                all(source_statement.get(key) == value for key, value in source_expected.items()),
+                "Servicing source receipt attestation does not match the reviewed receipt",
+            )
+            if servicing_receipt_trust_bundle is None:
+                require(
+                    receipt_review.get("source_attestation_status") == "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
+                    "Servicing source receipt trust status is inconsistent",
+                )
+                servicing_receipt_source_signature_statuses[event["reference"]] = "SOURCE_SIGNATURE_NOT_CHECKED"
+            else:
+                try:
+                    source_result = verify_attestation(
+                        source_attestation,
+                        servicing_receipt_trust_bundle,
+                        expected_bundle_sha256=servicing_receipt_trust_bundle_sha256,
+                        expected=source_expected,
+                    )
+                except ValueError as exc:
+                    raise ValueError("Servicing source receipt signature is invalid") from exc
+                require(
+                    receipt_review.get("source_attestation_status") == "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
+                    "Servicing source receipt trust status is inconsistent",
+                )
+                servicing_receipt_source_signature_statuses[event["reference"]] = source_result["status"]
+        else:
+            require(
+                receipt_review.get("source_attestation_status") is None,
+                "Servicing source receipt attestation status has no attestation",
+            )
+            servicing_receipt_source_signature_statuses[event["reference"]] = "SOURCE_SIGNATURE_NOT_SUPPLIED"
     repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
     receipt_review_statuses = [
         (event.get("receipt_review") or {}).get("status")
@@ -2334,6 +2391,9 @@ def verify(
                 "receipt_review_signature_status": servicing_receipt_signature_statuses.get(
                     event.get("reference")
                 ),
+                "source_receipt_signature_status": servicing_receipt_source_signature_statuses.get(
+                    event.get("reference")
+                ),
                 "sequence": event.get("sequence"),
                 "statement_reconciliation_status": repayment_statement_links.get(
                     event.get("reference"), {}
@@ -2348,6 +2408,7 @@ def verify(
             status: list(servicing_receipt_signature_statuses.values()).count(status)
             for status in sorted(set(servicing_receipt_signature_statuses.values()))
         },
+        servicing_receipt_source_signature_statuses=servicing_receipt_source_signature_statuses,
         reported_unverified_receipt_claim_count=len(
             reported_unverified_receipt_claims
         ),
@@ -2455,6 +2516,12 @@ def main(argv=None):
     )
     parser.add_argument("--disbursement-authorization-trust-bundle-sha256")
     parser.add_argument(
+        "--servicing-receipt-trust-bundle",
+        type=Path,
+        help="Supply a separately pinned source-key bundle to verify signed servicing receipt facts.",
+    )
+    parser.add_argument("--servicing-receipt-trust-bundle-sha256")
+    parser.add_argument(
         "--receipt-record",
         action="append",
         default=[],
@@ -2535,6 +2602,18 @@ def main(argv=None):
         disbursement_authorization_trust_digest = (
             args.disbursement_authorization_trust_bundle_sha256
         )
+    if bool(args.servicing_receipt_trust_bundle) != bool(args.servicing_receipt_trust_bundle_sha256):
+        parser.error("--servicing-receipt-trust-bundle and its SHA-256 pin must be supplied together")
+    servicing_receipt_trust = None
+    servicing_receipt_trust_digest = None
+    if args.servicing_receipt_trust_bundle:
+        from packages.servicing.receipt_attestation import load_pinned_trust_bundle
+
+        servicing_receipt_trust = load_pinned_trust_bundle(
+            args.servicing_receipt_trust_bundle,
+            args.servicing_receipt_trust_bundle_sha256,
+        )
+        servicing_receipt_trust_digest = args.servicing_receipt_trust_bundle_sha256
     snapshots = {}
     for value in args.servicing_source:
         digest, separator, path = value.partition("=")
@@ -2576,6 +2655,8 @@ def main(argv=None):
         servicing_authorization_trust_bundle_sha256=servicing_authorization_trust_digest,
         disbursement_authorization_trust_bundle=disbursement_authorization_trust,
         disbursement_authorization_trust_bundle_sha256=disbursement_authorization_trust_digest,
+        servicing_receipt_trust_bundle=servicing_receipt_trust,
+        servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_digest,
         servicing_receipt_artifacts=receipt_artifacts,
         require_servicing_receipt_artifacts=not args.allow_missing_receipt_records,
         recovery_receipt_artifacts=recovery_receipt_artifacts,
@@ -2594,6 +2675,8 @@ def main(argv=None):
         result["disbursement_authorization_trust_bundle_sha256"] = (
             disbursement_authorization_trust_digest
         )
+    if servicing_receipt_trust_digest:
+        result["servicing_receipt_trust_bundle_sha256"] = servicing_receipt_trust_digest
     if telemetry_source_trust_digest:
         result["telemetry_source_trust_bundle_sha256"] = telemetry_source_trust_digest
     print(json.dumps(result, indent=2))

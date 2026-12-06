@@ -648,6 +648,12 @@ def cross_reconcile_cash_sources(
                                 ):
                                     status = "RECEIPT_REFERENCE_MISMATCH"
                                 elif (
+                                    source_type == "servicing_repay"
+                                    and source.get("source_attestation")
+                                    != (match.get("receipt_review") or {}).get("source_attestation")
+                                ):
+                                    status = "SOURCE_RECEIPT_ATTESTATION_MISMATCH"
+                                elif (
                                     source_type == "recovery_proceeds"
                                     and match.get("_receipt_review_count") != 1
                                 ):
@@ -801,6 +807,8 @@ def verify_abs_package(
     require_facility_receipt_artifacts: bool = True,
     facility_recovery_receipt_artifacts: dict[str, object] | None = None,
     require_facility_recovery_receipt_artifacts: bool = True,
+    servicing_receipt_trust_bundle: dict | None = None,
+    servicing_receipt_trust_bundle_sha256: str | None = None,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
@@ -1111,6 +1119,8 @@ def verify_abs_package(
                 require_servicing_receipt_artifacts=(
                     require_facility_receipt_artifacts
                 ),
+                servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
+                servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_sha256,
                 recovery_receipt_artifacts={
                     digest: artifact
                     for digest, artifact in (
@@ -1143,6 +1153,9 @@ def verify_abs_package(
                             )
                             if posting.get("receipt_review_signature_status")
                         }
+                    ),
+                    "servicing_receipt_source_signature_statuses": sorted(
+                        set(facility_report.get("servicing_receipt_source_signature_statuses", {}).values())
                     ),
                     "recovery_receipt_artifact_bytes_status": facility_report.get(
                         "recovery_receipt_artifact_bytes_status"

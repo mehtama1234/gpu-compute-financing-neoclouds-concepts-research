@@ -326,6 +326,8 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
         "disbursement-authorization.schema.json",
         "disbursement-authorization-trust.schema.json",
             "lender-funding-instruction.schema.json",
+        "servicing-receipt-attestation.schema.json",
+        "servicing-receipt-trust.schema.json",
     ):
         assert json.loads((output / schema_name).read_text()) == json.loads(
             (REPOSITORY_ROOT / "computecredit-os" / "contracts" / schema_name).read_text()
@@ -399,6 +401,8 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "servicing-authorization-trust.schema.json" in manifest["files"]
     assert "disbursement-authorization.schema.json" in manifest["files"]
     assert "disbursement-authorization-trust.schema.json" in manifest["files"]
+    assert "servicing-receipt-attestation.schema.json" in manifest["files"]
+    assert "servicing-receipt-trust.schema.json" in manifest["files"]
     assert "oracle-recovery-witness.schema.json" in manifest["files"]
     assert "oracle-data-rights-claim.schema.json" in manifest["files"]
     assert "oracle-permission-trust.schema.json" in manifest["files"]

@@ -46,6 +46,8 @@ type Entry = {
     verified_at: string;
     review_version?: number;
     review_attestation?: { signer_role?: string; key_id?: string };
+    source_attestation?: { evidence_classification?: string; attestation?: { signer_reference?: string; key_id?: string } } | null;
+    source_attestation_status?: string;
   };
   officer: string;
   recorded_at: string;
@@ -83,6 +85,7 @@ export default function RackServicing({
   const [receiptSourceAuthority, setReceiptSourceAuthority] = useState("");
   const [receiptEvidenceHash, setReceiptEvidenceHash] = useState("");
   const [receiptSettledAt, setReceiptSettledAt] = useState("");
+  const [receiptSourceAttestation, setReceiptSourceAttestation] = useState("");
   useEffect(() => {
     let active = true;
     api(route)
@@ -148,6 +151,14 @@ export default function RackServicing({
     setRetryPath(null);
     setBusy(true);
     try {
+      let sourceAttestation: Record<string, unknown> | null = null;
+      if (receiptSourceAttestation.trim()) {
+        const parsed: unknown = JSON.parse(receiptSourceAttestation);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("Source receipt attestation must be a JSON object");
+        }
+        sourceAttestation = parsed as Record<string, unknown>;
+      }
       await api(
         reviewPath,
         {
@@ -157,6 +168,7 @@ export default function RackServicing({
           source_authority: receiptSourceAuthority.trim(),
           evidence_sha256: receiptEvidenceHash.trim(),
           settled_at: new Date(receiptSettledAt).toISOString(),
+          source_attestation: sourceAttestation,
         },
         receiptCredential,
       );
@@ -166,6 +178,7 @@ export default function RackServicing({
       setReceiptSourceAuthority("");
       setReceiptEvidenceHash("");
       setReceiptSettledAt("");
+      setReceiptSourceAttestation("");
       setReceiptCredential("");
     } catch (e) {
       setError(String(e));
@@ -332,6 +345,11 @@ export default function RackServicing({
                             SECOND-PERSON RECEIPT REVIEW RECORDED · {e.receipt_review.receipt_reference} · reviewer {e.receipt_review.verified_by} · {e.receipt_review.verified_at}
                           </p>
                           <p role="status">
+                            Source receipt signature: {e.receipt_review.source_attestation_status ?? "NOT SUPPLIED"}
+                            {e.receipt_review.source_attestation?.evidence_classification && ` · ${e.receipt_review.source_attestation.evidence_classification}`}
+                            {e.receipt_review.source_attestation?.attestation?.signer_reference && ` · signer ${e.receipt_review.source_attestation.attestation.signer_reference}`}
+                          </p>
+                          <p role="status">
                             {e.receipt_review.review_version === 2
                               ? "SIGNED REVIEW CLAIM · OFFLINE TRUST VERIFICATION REQUIRED"
                               : "LEGACY UNSIGNED REVIEW CLAIM"}
@@ -380,6 +398,19 @@ export default function RackServicing({
                               Settled at
                               <input required type="datetime-local" value={receiptSettledAt} onChange={(event) => setReceiptSettledAt(event.target.value)} />
                             </label>
+                            <label>
+                              Source-signed receipt attestation (JSON, optional until authorized intake is available)
+                              <textarea
+                                rows={6}
+                                spellCheck={false}
+                                value={receiptSourceAttestation}
+                                onChange={(event) => setReceiptSourceAttestation(event.target.value)}
+                                placeholder='Paste the source-signed object defined by servicing-receipt-attestation.schema.json'
+                              />
+                            </label>
+                            <small>
+                              The source signature is stored unchecked and must be reproduced offline with the separately pinned servicing receipt trust bundle. It does not establish cash settlement or legal authority.
+                            </small>
                             <button className="button secondary" disabled={busy}>
                               Record independent receipt review
                             </button>

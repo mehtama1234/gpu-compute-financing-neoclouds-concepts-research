@@ -497,6 +497,9 @@ async def collect_and_post_remittance(
                 receipt_actor_field,
                 expected_status=expected_receipt_status,
             )
+            if receipt and receipt_review is not None and receipt_record.get("source_attestation") is not None:
+                receipt["source_attestation"] = receipt_record["source_attestation"]
+                receipt["source_attestation_status"] = receipt_record.get("source_attestation_status")
             if (
                 ev.data.get("action") == "repay"
                 and receipt

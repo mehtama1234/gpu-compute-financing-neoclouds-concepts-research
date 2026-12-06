@@ -14,8 +14,8 @@ import zipfile
 
 from packages.reviewer.lifecycle_dossier import verify_dossier
 
-EXPECTED_ARCHIVE_SHA256 = "248b259e15bf7a8bb872248f91f9f0264e69a909ebb2362729bc89b923463d5c"
-EXPECTED_DOSSIER_SHA256 = "084ae22badbc93ff2d78bf0d1a190a600f422a37a315f873dd57ea07a3dc5ae0"
+EXPECTED_ARCHIVE_SHA256 = "34cb87a539d29e6a2a7681c820bc3911ee99707bf8d6b4715dfef64ad81cc935"
+EXPECTED_DOSSIER_SHA256 = "43fdf5f9f626c6e62958fedda59c51bf67c52ce85691f0c44a1cbb9f743ce83d"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
 EXPECTED_DISTRIBUTION_RECEIPT_SHA256 = "7228053266db4e1a6f75732c5ef11b63ed2860a707a3cfd738584a50796d1aa9"
 EXPECTED_DISTRIBUTION_STATEMENT_SHA256 = "af1137450090f6eb99a83c09deccd87a071f23786ef16f683301ad92e30ef386"
@@ -94,6 +94,8 @@ def _check_tamper(
     distribution_receipt_artifact: Path,
     disbursement_trust_bundle: dict,
     disbursement_trust_sha256: str,
+    receipt_trust_bundle: dict,
+    receipt_trust_sha256: str,
 ) -> dict:
     copy = directory / f"tampered-{Path(target).name}.zip"
     _tampered_copy(source, copy, target)
@@ -109,6 +111,8 @@ def _check_tamper(
             },
             disbursement_authorization_trust_bundle=disbursement_trust_bundle,
             disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
+            servicing_receipt_trust_bundle=receipt_trust_bundle,
+            servicing_receipt_trust_bundle_sha256=receipt_trust_sha256,
         )
     except (ValueError, zipfile.BadZipFile) as exc:
         reason = str(exc)
@@ -132,6 +136,8 @@ def review(
     distribution_receipt_artifact: Path,
     disbursement_trust_bundle: dict,
     disbursement_trust_sha256: str,
+    receipt_trust_bundle: dict,
+    receipt_trust_sha256: str,
 ) -> dict:
     archive_sha256 = hashlib.sha256(dossier.read_bytes()).hexdigest()
     if archive_sha256 != expected_archive_sha256:
@@ -149,6 +155,8 @@ def review(
         },
         disbursement_authorization_trust_bundle=disbursement_trust_bundle,
         disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
+        servicing_receipt_trust_bundle=receipt_trust_bundle,
+        servicing_receipt_trust_bundle_sha256=receipt_trust_sha256,
     )
     if not report.get("integrity_verified"):
         raise ValueError("Dossier integrity was not verified")
@@ -167,6 +175,10 @@ def review(
         "SYNTHETIC_FUNDING_INSTRUCTION_SIGNATURE_VERIFIED"
     ):
         raise ValueError("Stage 0 synthetic funding instruction signature was not checked")
+    if facility_verification.get("servicing_receipt_source_signature_statuses") != {
+        "SYNTH-ASTER-A01-REPAY": "SYNTHETIC_SOURCE_SIGNATURE_VERIFIED; NO EXTERNAL AUTHORITY OR SETTLEMENT ESTABLISHED"
+    }:
+        raise ValueError("Stage 0 synthetic servicing receipt source signature was not checked")
     disbursement_status = facility_verification.get("draw_disbursement_statement_checks", [{}])[0].get("status")
     if disbursement_status != "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED":
         raise ValueError("Stage 0 funding instruction-to-booking reconciliation differs")
@@ -252,6 +264,8 @@ def review(
                 distribution_receipt_artifact,
                 disbursement_trust_bundle,
                 disbursement_trust_sha256,
+                receipt_trust_bundle,
+                receipt_trust_sha256,
             )
             for target in TAMPER_TARGETS.values()
         ]
@@ -269,6 +283,8 @@ def review(
                 },
                 disbursement_authorization_trust_bundle=disbursement_trust_bundle,
                 disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
+                servicing_receipt_trust_bundle=receipt_trust_bundle,
+                servicing_receipt_trust_bundle_sha256=receipt_trust_sha256,
             )
         except ValueError as exc:
             if "receipt artifact digest differs" not in str(exc):
@@ -290,6 +306,8 @@ def review(
                 },
                 disbursement_authorization_trust_bundle=disbursement_trust_bundle,
                 disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
+                servicing_receipt_trust_bundle=receipt_trust_bundle,
+                servicing_receipt_trust_bundle_sha256=receipt_trust_sha256,
             )
         except ValueError as exc:
             if "Distribution statement artifact digest differs" not in str(exc):
@@ -309,6 +327,8 @@ def review(
                 distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact},
                 disbursement_authorization_trust_bundle=disbursement_trust_bundle,
                 disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
+                servicing_receipt_trust_bundle=receipt_trust_bundle,
+                servicing_receipt_trust_bundle_sha256=receipt_trust_sha256,
             )
         except ValueError as exc:
             if "distribution receipt artifact digest differs" not in str(exc).lower():
@@ -367,6 +387,8 @@ def main() -> None:
     parser.add_argument("--replay-trust-sha256", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v7-replay-trust.sha256"))
     parser.add_argument("--disbursement-trust-bundle", type=Path, default=Path("fixtures/synthetic-stage0-disbursement-trust.json"))
     parser.add_argument("--disbursement-trust-sha256", type=Path, default=Path("fixtures/synthetic-stage0-disbursement-trust.sha256"))
+    parser.add_argument("--receipt-trust-bundle", type=Path, default=Path("fixtures/synthetic-stage0-receipt-trust.json"))
+    parser.add_argument("--receipt-trust-sha256", type=Path, default=Path("fixtures/synthetic-stage0-receipt-trust.sha256"))
     parser.add_argument("--distribution-receipt-artifact", type=Path, default=Path("fixtures/synthetic-stage0-distribution-receipt.bin"))
     parser.add_argument("--expected-archive-sha256", default=EXPECTED_ARCHIVE_SHA256)
     args = parser.parse_args()
@@ -375,6 +397,9 @@ def main() -> None:
     disbursement_trust_bundle = load_pinned_trust_bundle(
         args.disbursement_trust_bundle, disbursement_trust_sha256
     )
+    from packages.servicing.receipt_attestation import load_pinned_trust_bundle as load_receipt_trust
+    receipt_trust_sha256 = args.receipt_trust_sha256.read_text(encoding="ascii").strip()
+    receipt_trust_bundle = load_receipt_trust(args.receipt_trust_bundle, receipt_trust_sha256)
     result = review(
         args.dossier,
         args.replay_trust_sha256.read_text().strip(),
@@ -384,6 +409,8 @@ def main() -> None:
         args.distribution_receipt_artifact,
         disbursement_trust_bundle,
         disbursement_trust_sha256,
+        receipt_trust_bundle,
+        receipt_trust_sha256,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
 

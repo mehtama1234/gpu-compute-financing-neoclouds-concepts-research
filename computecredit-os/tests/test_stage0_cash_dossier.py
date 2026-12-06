@@ -7,8 +7,8 @@ from tools.build_synthetic_stage0_cash_dossier import build
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_ARCHIVE_SHA256 = "248b259e15bf7a8bb872248f91f9f0264e69a909ebb2362729bc89b923463d5c"
-EXPECTED_DOSSIER_SHA256 = "084ae22badbc93ff2d78bf0d1a190a600f422a37a315f873dd57ea07a3dc5ae0"
+EXPECTED_ARCHIVE_SHA256 = "34cb87a539d29e6a2a7681c820bc3911ee99707bf8d6b4715dfef64ad81cc935"
+EXPECTED_DOSSIER_SHA256 = "43fdf5f9f626c6e62958fedda59c51bf67c52ce85691f0c44a1cbb9f743ce83d"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
 EXPECTED_STATEMENT_SHA256 = "af1137450090f6eb99a83c09deccd87a071f23786ef16f683301ad92e30ef386"
 EXPECTED_DISTRIBUTION_RECEIPT_SHA256 = "7228053266db4e1a6f75732c5ef11b63ed2860a707a3cfd738584a50796d1aa9"
@@ -21,7 +21,9 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
     distribution_receipt = tmp_path / "synthetic-distribution-receipt.bin"
     source_trust = tmp_path / "synthetic-disbursement-trust.json"
     source_trust_pin = tmp_path / "synthetic-disbursement-trust.sha256"
-    result = build(dossier, receipt, statement, distribution_receipt, source_trust, source_trust_pin)
+    receipt_trust = tmp_path / "synthetic-receipt-trust.json"
+    receipt_trust_pin = tmp_path / "synthetic-receipt-trust.sha256"
+    result = build(dossier, receipt, statement, distribution_receipt, source_trust, source_trust_pin, receipt_trust, receipt_trust_pin)
     assert result["archive_sha256"] == EXPECTED_ARCHIVE_SHA256
     assert result["receipt_sha256"] == EXPECTED_RECEIPT_SHA256
     assert result["distribution_statement_sha256"] == EXPECTED_STATEMENT_SHA256
@@ -33,6 +35,8 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
     ).read_text(encoding="ascii").strip()
     source_trust_bundle = json.loads(source_trust.read_text(encoding="utf-8"))
     source_trust_digest = source_trust_pin.read_text(encoding="ascii").strip()
+    receipt_trust_bundle = json.loads(receipt_trust.read_text(encoding="utf-8"))
+    receipt_trust_digest = receipt_trust_pin.read_text(encoding="ascii").strip()
     report = verify_dossier(
         dossier,
         decision_replay_trust_bundle_sha256=trust_digest,
@@ -42,6 +46,8 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
         distribution_statement_artifacts={EXPECTED_STATEMENT_SHA256: statement},
         disbursement_authorization_trust_bundle=source_trust_bundle,
         disbursement_authorization_trust_bundle_sha256=source_trust_digest,
+        servicing_receipt_trust_bundle=receipt_trust_bundle,
+        servicing_receipt_trust_bundle_sha256=receipt_trust_digest,
     )
     cash = report["cash_evidence_summary"]
     assert report["dossier_sha256"] == EXPECTED_DOSSIER_SHA256
@@ -101,6 +107,9 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
         "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED"
     )
     assert facility_verification["draw_disbursement_replay_review_checks"][0]["decision"] == "confirmed"
+    assert facility_verification["servicing_receipt_source_signature_statuses"] == {
+        "SYNTH-ASTER-A01-REPAY": "SYNTHETIC_SOURCE_SIGNATURE_VERIFIED; NO EXTERNAL AUTHORITY OR SETTLEMENT ESTABLISHED"
+    }
     assert abs_verification["distribution_statement_reconciliation"]["matched_statement_cents"] == 40_000_000
     assert abs_verification["distribution_statement_reconciliation"]["exception_cents"] == 0
     assert abs_verification["distribution_statement_artifact_bytes_status"] == (

@@ -22,6 +22,7 @@ from packages.reviewer.strict_json import loads as strict_json_loads
 from packages.reviewer.verify import verify as verify_facility
 from packages.servicing.disbursement_authorization import TRUST_FORMAT, canonical_json
 from packages.servicing.funding_instruction import instruction_statement
+from packages.servicing.receipt_attestation import TRUST_FORMAT as RECEIPT_TRUST_FORMAT, ATTESTATION_FORMAT as RECEIPT_ATTESTATION_FORMAT
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +40,8 @@ DISBURSEMENT_CSV_BYTES = (
 )
 SOURCE_DISBURSEMENT_TRUST_OUTPUT = ROOT / "fixtures/synthetic-stage0-disbursement-trust.json"
 SOURCE_DISBURSEMENT_TRUST_PIN_OUTPUT = ROOT / "fixtures/synthetic-stage0-disbursement-trust.sha256"
+SOURCE_RECEIPT_TRUST_OUTPUT = ROOT / "fixtures/synthetic-stage0-receipt-trust.json"
+SOURCE_RECEIPT_TRUST_PIN_OUTPUT = ROOT / "fixtures/synthetic-stage0-receipt-trust.sha256"
 
 
 def build(
@@ -48,6 +51,8 @@ def build(
     distribution_receipt_output: Path | None = None,
     source_trust_output: Path | None = None,
     source_trust_pin_output: Path | None = None,
+    receipt_trust_output: Path | None = None,
+    receipt_trust_pin_output: Path | None = None,
 ) -> dict:
     if statement_output is None:
         statement_output = ROOT / "fixtures/synthetic-stage0-payout-statement.csv"
@@ -57,6 +62,10 @@ def build(
         source_trust_output = SOURCE_DISBURSEMENT_TRUST_OUTPUT
     if source_trust_pin_output is None:
         source_trust_pin_output = SOURCE_DISBURSEMENT_TRUST_PIN_OUTPUT
+    if receipt_trust_output is None:
+        receipt_trust_output = SOURCE_RECEIPT_TRUST_OUTPUT
+    if receipt_trust_pin_output is None:
+        receipt_trust_pin_output = SOURCE_RECEIPT_TRUST_PIN_OUTPUT
     with zipfile.ZipFile(SOURCE_DOSSIER) as source_archive:
         manifest = strict_json_loads(source_archive.read("manifest.json").decode("utf-8"))
         components = {"facility": [], "abs": [], "oracle": []}
@@ -123,6 +132,43 @@ def build(
         recovery_case["disposition"] = disposition
         posting = next(item for item in record["servicing"] if item.get("action") == "repay")
         receipt_sha256 = hashlib.sha256(RECEIPT_BYTES).hexdigest()
+        receipt_private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32, 64)))
+        receipt_public_key = receipt_private_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        receipt_key_id = hashlib.sha256(receipt_public_key).hexdigest()[:16]
+        receipt_statement = {
+            "format": RECEIPT_ATTESTATION_FORMAT,
+            "evidence_classification": "SYNTHETIC_SCENARIO",
+            "facility_reference": record["facility"]["id"],
+            "posting_reference": posting["reference"],
+            "receipt_reference": "SYNTHETIC-RECEIPT-ASTER-001",
+            "source_system": "SYNTHETIC-DEMO-BANK",
+            "source_authority": "SYNTHETIC-TEST-FIXTURE",
+            "amount_cents": posting["amount_cents"],
+            "currency": "USD",
+            "settled_at": "2026-12-04T07:19:52Z",
+            "evidence_sha256": receipt_sha256,
+        }
+        receipt_attestation = {
+            **receipt_statement,
+            "attestation": {
+                "key_id": receipt_key_id,
+                "signer_reference": "synthetic-demo-bank-receipt-exporter",
+                "signature": receipt_private_key.sign(canonical_json(receipt_statement)).hex(),
+            },
+        }
+        receipt_trust_bundle = {
+            "format": RECEIPT_TRUST_FORMAT,
+            "keys": [{
+                "key_id": receipt_key_id,
+                "signer_reference": "synthetic-demo-bank-receipt-exporter",
+                "source_system": "SYNTHETIC-DEMO-BANK",
+                "public_key_hex": receipt_public_key.hex(),
+                "status": "active",
+            }],
+        }
+        receipt_trust_bundle_sha256 = hashlib.sha256(canonical_json(receipt_trust_bundle)).hexdigest()
         posting["receipt_review"] = {
             "status": "REVIEWER_ATTESTATION_RECORDED",
             "posting_reference": posting["reference"],
@@ -136,6 +182,9 @@ def build(
             "source_identity": "SYNTHETIC-DEMO-BANK",
             "source_authority": "SYNTHETIC-TEST-FIXTURE",
             "evidence_sha256": receipt_sha256,
+            "settled_at": receipt_statement["settled_at"],
+            "source_attestation": receipt_attestation,
+            "source_attestation_status": "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
         }
         draw_review_id = posting["review_id"]
         draw_authorization = next(
@@ -258,6 +307,8 @@ def build(
             aster,
             disbursement_authorization_trust_bundle=source_trust_bundle,
             disbursement_authorization_trust_bundle_sha256=source_trust_bundle_sha256,
+            servicing_receipt_trust_bundle=receipt_trust_bundle,
+            servicing_receipt_trust_bundle_sha256=receipt_trust_bundle_sha256,
             require_servicing_receipt_artifacts=False,
         )
         report_bytes = (
@@ -312,6 +363,8 @@ def build(
             "source_identity": "SYNTHETIC-DEMO-BANK",
             "source_authority": "SYNTHETIC-TEST-FIXTURE",
             "evidence_sha256": receipt_sha256,
+            "source_attestation": receipt_attestation,
+            "source_attestation_status": "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
             "settled_at": "2026-12-04T07:19:52Z",
             "verified_by": "synthetic-independent-receipt-reviewer",
             "verified_at": "2026-12-04T07:20:10Z",
@@ -520,11 +573,17 @@ def build(
                 distribution_statement_artifacts={statement_sha256: statement_path},
                 disbursement_authorization_trust_bundle=source_trust_bundle,
                 disbursement_authorization_trust_bundle_sha256=source_trust_bundle_sha256,
+                servicing_receipt_trust_bundle=receipt_trust_bundle,
+                servicing_receipt_trust_bundle_sha256=receipt_trust_bundle_sha256,
             )
             source_trust_output.parent.mkdir(parents=True, exist_ok=True)
             source_trust_output.write_bytes(canonical_json(source_trust_bundle))
             source_trust_pin_output.parent.mkdir(parents=True, exist_ok=True)
             source_trust_pin_output.write_text(source_trust_bundle_sha256 + "\n", encoding="ascii")
+            receipt_trust_output.parent.mkdir(parents=True, exist_ok=True)
+            receipt_trust_output.write_bytes(canonical_json(receipt_trust_bundle))
+            receipt_trust_pin_output.parent.mkdir(parents=True, exist_ok=True)
+            receipt_trust_pin_output.write_text(receipt_trust_bundle_sha256 + "\n", encoding="ascii")
             receipt_output.parent.mkdir(parents=True, exist_ok=True)
             receipt_output.write_bytes(RECEIPT_BYTES)
             statement_output.parent.mkdir(parents=True, exist_ok=True)
@@ -543,6 +602,9 @@ def build(
         "disbursement_trust_bundle_sha256": source_trust_bundle_sha256,
         "disbursement_trust_bundle_output": str(source_trust_output),
         "disbursement_trust_bundle_pin_output": str(source_trust_pin_output),
+        "receipt_trust_bundle_sha256": receipt_trust_bundle_sha256,
+        "receipt_trust_bundle_output": str(receipt_trust_output),
+        "receipt_trust_bundle_pin_output": str(receipt_trust_pin_output),
         "output": str(output),
         "receipt_output": str(receipt_output),
         "distribution_receipt_output": str(distribution_receipt_output),

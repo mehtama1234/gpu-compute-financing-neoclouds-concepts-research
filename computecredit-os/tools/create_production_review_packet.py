@@ -133,6 +133,15 @@ their author, reviewer, source, or acceptance.
    `lender-funding-instruction.schema.json` defines the source-signed
    instruction bound to the recorded draw authorization and exact rack cents.
    Its signature is checked only with the independently pinned source bundle.
+   `servicing-receipt-attestation.schema.json` and
+   `servicing-receipt-trust.schema.json` define a source-key-signed repayment
+   receipt fact and its separately pinned, source-scoped key bundle. The
+   facility API retains the source assertion alongside a distinct officer
+   review; the offline verifier checks it against the exact posting, amount,
+   receipt reference, source, timestamp, and evidence digest. ABS collection
+   carries the same assertion and facility-to-ABS replay rejects a changed
+   copy. A valid signature proves key control and field binding only, not legal
+   authority, permission, or cash settlement.
    `oracle-permission-trust.schema.json` defines grantor-scoped public keys for
    verifying oracle permission claims. The signature proves key control over
    the declared scope only; legal authority and instrument meaning still need
@@ -320,6 +329,12 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     lender_funding_instruction_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lender-funding-instruction.schema.json"
     ).read_bytes()
+    servicing_receipt_attestation_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-receipt-attestation.schema.json"
+    ).read_bytes()
+    servicing_receipt_trust_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-receipt-trust.schema.json"
+    ).read_bytes()
     oracle_recovery_witness_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-recovery-witness.schema.json"
     ).read_bytes()
@@ -367,6 +382,8 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "disbursement-authorization.schema.json": disbursement_authorization_schema_raw,
         "disbursement-authorization-trust.schema.json": disbursement_authorization_trust_schema_raw,
         "lender-funding-instruction.schema.json": lender_funding_instruction_schema_raw,
+        "servicing-receipt-attestation.schema.json": servicing_receipt_attestation_schema_raw,
+        "servicing-receipt-trust.schema.json": servicing_receipt_trust_schema_raw,
         "oracle-recovery-witness.schema.json": oracle_recovery_witness_schema_raw,
         "oracle-permission-trust.schema.json": oracle_permission_trust_schema_raw,
         "oracle-data-rights-claim.schema.json": oracle_data_rights_claim_schema_raw,

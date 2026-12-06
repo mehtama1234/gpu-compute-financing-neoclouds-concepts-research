@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.local/contracts/servicing-receipt-trust/1",
+  "title": "Pinned source trust bundle for servicing receipts",
+  "description": "Public keys used for offline signature verification. The bundle must be pinned independently of the receipt attestation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "keys"],
+  "properties": {
+    "format": {"const": "computecredit-servicing-receipt-trust/1"},
+    "keys": {
+      "type": "array", "minItems": 1, "maxItems": 100,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["key_id", "signer_reference", "source_system", "public_key_hex", "status"],
+        "properties": {
+          "key_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+          "signer_reference": {"type": "string", "minLength": 1, "maxLength": 160},
+          "source_system": {"type": "string", "minLength": 1, "maxLength": 160},
+          "public_key_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "status": {"enum": ["active", "retired", "revoked"]}
+        }
+      }
+    }
+  }
+}

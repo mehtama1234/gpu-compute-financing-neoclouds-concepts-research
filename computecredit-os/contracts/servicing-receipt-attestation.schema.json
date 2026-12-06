@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.local/contracts/servicing-receipt-attestation/1",
+  "title": "ComputeCredit servicing receipt source attestation",
+  "description": "A source-key-signed claim bound to one servicing posting and receipt digest. Signature verification establishes key control and byte/fact bindings only; it does not establish legal authority, permission, truth, or cash settlement.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "evidence_classification", "facility_reference", "posting_reference", "receipt_reference", "source_system", "source_authority", "amount_cents", "currency", "settled_at", "evidence_sha256", "attestation"],
+  "properties": {
+    "format": {"const": "computecredit-servicing-receipt-attestation/1"},
+    "evidence_classification": {"enum": ["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"]},
+    "facility_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+    "posting_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+    "receipt_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+    "source_system": {"type": "string", "minLength": 1, "maxLength": 200},
+    "source_authority": {"type": "string", "minLength": 1, "maxLength": 200},
+    "amount_cents": {"type": "integer", "minimum": 1, "maximum": 9000000000000000},
+    "currency": {"const": "USD"},
+    "settled_at": {"type": "string", "format": "date-time"},
+    "evidence_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key_id", "signer_reference", "signature"],
+      "properties": {
+        "key_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+        "signer_reference": {"type": "string", "minLength": 1, "maxLength": 160},
+        "signature": {"type": "string", "pattern": "^[0-9a-f]{128}$"}
+      }
+    }
+  }
+}

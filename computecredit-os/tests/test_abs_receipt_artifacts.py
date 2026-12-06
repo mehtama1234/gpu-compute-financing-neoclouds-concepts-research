@@ -306,6 +306,32 @@ def test_cross_reconcile_cash_sources_rejects_receipt_digest_mismatch():
     assert report["links"][0]["facility_evidence_sha256"] == "b" * 64
 
 
+def test_cross_reconcile_cash_sources_rejects_changed_source_attestation():
+    digest = "a" * 64
+    source_attestation = {"format": "computecredit-servicing-receipt-attestation/1", "signature": "source-A"}
+    facilities = [{"record": {
+        "facility": {"id": "deal-001"},
+        "servicing": [{
+            "action": "repay", "reference": "repayment-001", "amount_cents": 1200,
+            "receipt_review": {
+                "status": "REVIEWER_ATTESTATION_RECORDED", "evidence_sha256": digest,
+                "receipt_reference": "bank-receipt-001", "source_attestation": source_attestation,
+            },
+        }],
+    }}]
+    abs_record = {"remittances": [{"cash_sources": [{
+        "deal_id": "deal-001", "source_type": "servicing_repay",
+        "reference": "bank-receipt-001", "posting_reference": "repayment-001",
+        "amount_cents": 1200, "evidence_sha256": digest,
+        "receipt_status": "REVIEWER_ATTESTATION_RECORDED",
+        "source_attestation": {**source_attestation, "signature": "source-B"},
+    }]}]}
+
+    report = cross_reconcile_cash_sources(abs_record, facilities)
+
+    assert report["status_counts"] == {"SOURCE_RECEIPT_ATTESTATION_MISMATCH": 1}
+
+
 def test_cross_reconcile_cash_sources_links_recovery_and_rvi_events():
     recovery_digest = "b" * 64
     rvi_digest = "c" * 64
