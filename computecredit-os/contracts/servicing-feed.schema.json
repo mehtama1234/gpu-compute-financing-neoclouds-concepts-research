@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://computecredit.local/contracts/servicing-feed/1",
   "title": "ComputeCredit OS minimum servicing intake",
-  "description": "Neutral pilot handoff contract: /1 is synthetic, /3 is partner intake and carries the digest of a separately supplied authorization artifact plus operator-declared scope claims. Conversion checks claim consistency with the feed but does not prove source authority, cash settlement, grantor authority, or that the claims match the underlying instrument.",
+  "description": "Neutral pilot handoff contract: /1 is synthetic, /3 is a legacy unsigned partner record, and /4 carries a source-key-signed attestation over the separately supplied authorization artifact digest, scoped claims, source snapshot and output statement. A valid signature proves key control over these bytes only; it does not authenticate legal authority, source truth, or cash settlement.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,7 +15,7 @@
     "records"
   ],
   "properties": {
-    "format": { "enum": ["computecredit-servicing-intake/1", "computecredit-servicing-intake/3"] },
+    "format": { "enum": ["computecredit-servicing-intake/1", "computecredit-servicing-intake/3", "computecredit-servicing-intake/4"] },
     "evidence_classification": {
       "enum": ["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
     },
@@ -23,6 +23,7 @@
     "authorization_reference": { "type": "string", "minLength": 1, "maxLength": 500 },
     "authorization_sha256": { "$ref": "#/$defs/sha256", "description": "Digest of the separately supplied authorization artifact. This binds bytes only; authority and scope still require review." },
     "authorization_claims": { "$ref": "#/$defs/authorizationClaims" },
+    "authorization_attestation": { "$ref": "#/$defs/authorizationAttestation" },
     "facility_reference": { "type": "string", "minLength": 1, "maxLength": 128 },
     "source_system": { "type": "string", "minLength": 1, "maxLength": 160 },
     "source_snapshot_sha256": { "$ref": "#/$defs/sha256" },
@@ -53,12 +54,28 @@
     },
     {
       "if": {
-        "properties": { "evidence_classification": { "const": "PARTNER_AUTHORIZED" } },
-        "required": ["evidence_classification"]
+        "properties": {
+          "evidence_classification": { "const": "PARTNER_AUTHORIZED" },
+          "format": { "const": "computecredit-servicing-intake/4" }
+        },
+        "required": ["evidence_classification", "format"]
       },
       "then": {
-        "properties": { "format": { "const": "computecredit-servicing-intake/3" } },
-        "required": ["authorization_reference", "authorization_sha256", "authorization_claims"]
+        "properties": { "format": { "const": "computecredit-servicing-intake/4" } },
+        "required": ["authorization_reference", "authorization_sha256", "authorization_claims", "authorization_attestation"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_classification": { "const": "PARTNER_AUTHORIZED" },
+          "format": { "const": "computecredit-servicing-intake/3" }
+        },
+        "required": ["evidence_classification", "format"]
+      },
+      "then": {
+        "required": ["authorization_reference", "authorization_sha256", "authorization_claims"],
+        "not": { "required": ["authorization_attestation"] }
       }
     }
   ],
@@ -86,6 +103,16 @@
           "maxItems": 2,
           "items": { "enum": ["servicing_reconciliation", "evidence_retention"] }
         }
+      }
+    },
+    "authorizationAttestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key_id", "signer_reference", "signature"],
+      "properties": {
+        "key_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "signer_reference": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "signature": { "type": "string", "pattern": "^[0-9a-f]{128}$" }
       }
     },
     "record": {

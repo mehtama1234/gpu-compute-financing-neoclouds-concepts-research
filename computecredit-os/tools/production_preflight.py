@@ -15,6 +15,7 @@ import sys
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy.engine import make_url
+from packages.servicing.authorization import load_pinned_trust_bundle
 
 ROLES = ("CREDIT_OFFICER", "COLLATERAL_AGENT", "TRUSTEE")
 MANUAL_GATES = (
@@ -107,6 +108,22 @@ def evaluate(env: dict[str, str]) -> dict:
                     Ed25519PublicKey.from_public_bytes(raw)
     except (TypeError, ValueError, json.JSONDecodeError):
         failures.append("identity assertion public keys are malformed")
+
+    servicing_trust_path = env.get(
+        "SERVICING_AUTHORIZATION_TRUST_BUNDLE_PATH", ""
+    ).strip()
+    servicing_trust_pin = env.get(
+        "SERVICING_AUTHORIZATION_TRUST_BUNDLE_SHA256", ""
+    ).strip()
+    if bool(servicing_trust_path) != bool(servicing_trust_pin):
+        failures.append(
+            "servicing authorization trust bundle path and SHA-256 must be configured together"
+        )
+    elif servicing_trust_path:
+        try:
+            load_pinned_trust_bundle(Path(servicing_trust_path), servicing_trust_pin)
+        except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
+            failures.append("servicing authorization trust bundle or pin is invalid")
 
     static_credentials = env.get("CUSTODIANS", "").strip()
     try:

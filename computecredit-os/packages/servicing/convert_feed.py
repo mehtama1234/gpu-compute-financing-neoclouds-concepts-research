@@ -2,10 +2,12 @@
 
 This offline adapter binds feed records to a supplied CSV snapshot and preserves
 source claims in a sidecar. Partner intake also binds the bytes of a separately
-supplied authorization artifact by digest. It does not authenticate the grantor,
-recipient, or underlying instrument, verify cash, or post transactions. For
-partner feeds it checks operator-declared facility/source/purpose/date claims
-against the feed before processing; those claims are not authority proof.
+supplied authorization artifact by digest. Signed partner format /4 carries an
+Ed25519 attestation, but conversion does not verify the key or legal authority;
+the API checks the signature against a deployment-pinned source trust bundle.
+Neither conversion nor API import verifies cash or posts transactions. The
+offline reviewer can recheck the same signature when supplied the pinned trust
+bundle.
 """
 
 import argparse
@@ -22,8 +24,10 @@ from packages.reviewer.strict_json import loads as strict_json_loads
 
 SYNTHETIC_FEED_FORMAT = "computecredit-servicing-intake/1"
 PARTNER_FEED_FORMAT = "computecredit-servicing-intake/3"
+SIGNED_PARTNER_FEED_FORMAT = "computecredit-servicing-intake/4"
 SYNTHETIC_MANIFEST_FORMAT = "computecredit-servicing-conversion/1"
 PARTNER_MANIFEST_FORMAT = "computecredit-servicing-conversion/3"
+SIGNED_PARTNER_MANIFEST_FORMAT = "computecredit-servicing-conversion/4"
 MAX_CENTS = 9_000_000_000_000_000
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SOURCE_COLUMNS = (
@@ -145,8 +149,9 @@ def convert(
             "source_system", "source_snapshot_sha256", "snapshot_at", "records",
         }
     else:
-        if feed.get("format") != PARTNER_FEED_FORMAT:
-            raise ValueError(f"Partner feeds must use {PARTNER_FEED_FORMAT}")
+        feed_format = feed.get("format")
+        if feed_format not in {PARTNER_FEED_FORMAT, SIGNED_PARTNER_FEED_FORMAT}:
+            raise ValueError(f"New partner feeds must use {SIGNED_PARTNER_FEED_FORMAT}")
         scenario_label = None
         _required_text(feed, "authorization_reference")
         authorization_sha256 = _required_text(feed, "authorization_sha256", 64)
@@ -163,12 +168,35 @@ def convert(
             "permitted_uses",
         }:
             raise ValueError("Partner feeds require the complete declared authorization scope")
-        manifest_format = PARTNER_MANIFEST_FORMAT
+        if feed_format == SIGNED_PARTNER_FEED_FORMAT:
+            authorization_attestation = feed.get("authorization_attestation")
+            if (
+                not isinstance(authorization_attestation, dict)
+                or set(authorization_attestation)
+                != {"key_id", "signer_reference", "signature"}
+            ):
+                raise ValueError("Signed partner feeds require an authorization attestation")
+            if (
+                not isinstance(authorization_attestation.get("key_id"), str)
+                or not re.fullmatch(r"[0-9a-f]{16}", authorization_attestation["key_id"])
+                or not isinstance(authorization_attestation.get("signer_reference"), str)
+                or not authorization_attestation["signer_reference"].strip()
+                or len(authorization_attestation["signer_reference"]) > 160
+                or not isinstance(authorization_attestation.get("signature"), str)
+                or not re.fullmatch(r"[0-9a-f]{128}", authorization_attestation["signature"])
+            ):
+                raise ValueError("Invalid servicing authorization attestation")
+            manifest_format = SIGNED_PARTNER_MANIFEST_FORMAT
+        else:
+            authorization_attestation = None
+            manifest_format = PARTNER_MANIFEST_FORMAT
         allowed_feed_keys = {
             "format", "evidence_classification", "authorization_reference", "facility_reference",
             "authorization_sha256", "authorization_claims", "source_system", "source_snapshot_sha256",
             "snapshot_at", "records",
         }
+        if feed_format == SIGNED_PARTNER_FEED_FORMAT:
+            allowed_feed_keys.add("authorization_attestation")
     if classification == "SYNTHETIC_SCENARIO" and authorization_record_path is not None:
         raise ValueError("Synthetic feeds must not be paired with a partner authorization record")
     if set(feed) != allowed_feed_keys:
@@ -360,6 +388,10 @@ def convert(
         limitations.append(
             "Authorization claims are operator-declared and checked for facility, source, purpose, and snapshot-date consistency; the verifier does not authenticate the grantor, recipient, or legal instrument."
         )
+        if feed.get("authorization_attestation"):
+            limitations.append(
+                "Authorization attestation signatures are checked at API import against a pinned source trust bundle; key control does not prove legal authority or claim truth."
+            )
     manifest = {
         "format": manifest_format,
         "evidence_classification": classification,
@@ -367,6 +399,11 @@ def convert(
         "authorization_reference": feed.get("authorization_reference"),
         "authorization_sha256": authorization_sha256,
         "authorization_claims": authorization_claims,
+        "authorization_attestation": (
+            feed.get("authorization_attestation")
+            if classification == "PARTNER_AUTHORIZED"
+            else None
+        ),
         "facility_reference": facility,
         "source_system": source_system,
         "source_snapshot_sha256": source_digest,

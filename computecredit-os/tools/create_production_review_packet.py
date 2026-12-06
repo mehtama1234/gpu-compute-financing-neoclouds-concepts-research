@@ -108,6 +108,12 @@ their author, reviewer, source, or acceptance.
    the hashed assertion ID and revocation details; the verifier cannot prove
    human identity or authority, so the institution must govern key custody and
    deliver the bundle digest through an independent channel.
+   `servicing-feed.schema.json` defines the minimum partner feed and
+   `servicing-authorization-trust.schema.json` defines source-scoped public
+   keys. New partner imports require an Ed25519 signature over the authorization
+   claims, authorization artifact digest, source snapshot, and exact statement
+   bytes. A valid signature proves key control only; configure the trust-bundle
+   path and independent SHA-256 pin before accepting a partner import.
    Run `make verify-runtime-retention-bundle` to cross-check that the runtime
    copy references, domain statuses, active holds, and next review dates match
    the retention/disposition manifest for the same deployment and review date.
@@ -248,6 +254,12 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     identity_lifecycle_schema_raw = (
         json.dumps(IdentityLifecycleReview.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
+    servicing_feed_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-feed.schema.json"
+    ).read_bytes()
+    servicing_authorization_trust_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-authorization-trust.schema.json"
+    ).read_bytes()
     revocation_approvers_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "workspace-revocation-approvers.schema.json"
     ).read_bytes()
@@ -280,6 +292,8 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "retention-disposition-review.schema.json": retention_schema_raw,
         "runtime-data-surface-deployment-review.schema.json": runtime_deployment_schema_raw,
         "identity-lifecycle-review.schema.json": identity_lifecycle_schema_raw,
+        "servicing-feed.schema.json": servicing_feed_schema_raw,
+        "servicing-authorization-trust.schema.json": servicing_authorization_trust_schema_raw,
         "workspace-revocation-approvers.schema.json": revocation_approvers_schema_raw,
         "workspace-revocation-approval.schema.json": revocation_approval_schema_raw,
         "runtime-data-surface-review.md": runtime_review_worksheet_raw,

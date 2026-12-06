@@ -3,8 +3,10 @@
 import csv
 import hashlib
 import io
+import os
 import re
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -35,6 +37,10 @@ from .servicing import Posting
 from .recovery import Trigger, trigger
 from .schema import RequestModel
 from .security.audit import link_request_resource
+from packages.servicing.authorization import (
+    load_pinned_trust_bundle,
+    verify_attestation as verify_servicing_authorization,
+)
 
 router = APIRouter(prefix="/deals/{deal_id}")
 HEADERS = ["reference", "rack", "action", "amount_cents"]
@@ -84,6 +90,12 @@ class ServicingAuthorizationClaims(ConversionModel):
         if self.grantor_reference == self.recipient_reference:
             raise ValueError("Authorization grantor and recipient references must differ")
         return self
+
+
+class ServicingAuthorizationAttestation(ConversionModel):
+    key_id: str = Field(pattern=r"^[0-9a-f]{16}$")
+    signer_reference: str = Field(min_length=1, max_length=160)
+    signature: str = Field(pattern=r"^[0-9a-f]{128}$")
 
 
 class ConvertedRecord(ConversionModel):
@@ -165,12 +177,14 @@ class ConversionManifest(ConversionModel):
         "computecredit-servicing-conversion/1",
         "computecredit-servicing-conversion/2",
         "computecredit-servicing-conversion/3",
+        "computecredit-servicing-conversion/4",
     ]
     evidence_classification: Literal["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED"]
     scenario_label: str | None
     authorization_reference: str | None
     authorization_sha256: str | None = Field(default=None, pattern=SHA256_PATTERN)
     authorization_claims: ServicingAuthorizationClaims | None = None
+    authorization_attestation: ServicingAuthorizationAttestation | None = None
     facility_reference: str = Field(min_length=1, max_length=128)
     source_system: str = Field(min_length=1, max_length=160)
     source_snapshot_sha256: str = Field(pattern=SHA256_PATTERN)
@@ -195,20 +209,28 @@ class ConversionManifest(ConversionModel):
                 or self.authorization_reference is not None
                 or self.authorization_sha256 is not None
                 or self.authorization_claims is not None
+                or self.authorization_attestation is not None
             ):
                 raise ValueError("Synthetic manifests require format /1 and only a scenario label")
         elif (
-            self.format not in {"computecredit-servicing-conversion/2", "computecredit-servicing-conversion/3"}
+            self.format not in {
+                "computecredit-servicing-conversion/2",
+                "computecredit-servicing-conversion/3",
+                "computecredit-servicing-conversion/4",
+            }
             or not self.authorization_reference
             or self.authorization_sha256 is None
             or self.scenario_label is not None
         ):
             raise ValueError("Partner manifests require a partner format, authorization reference, and artifact digest")
         elif self.format == "computecredit-servicing-conversion/2":
-            if self.authorization_claims is not None:
+            if self.authorization_claims is not None or self.authorization_attestation is not None:
                 raise ValueError("Legacy partner manifests cannot declare scoped authorization claims")
-        elif self.authorization_claims is None:
-            raise ValueError("Partner manifests require format /3 authorization scope claims")
+        elif self.format == "computecredit-servicing-conversion/3":
+            if self.authorization_claims is None or self.authorization_attestation is not None:
+                raise ValueError("Legacy scoped partner manifests require declared claims only")
+        elif self.authorization_claims is None or self.authorization_attestation is None:
+            raise ValueError("New partner manifests require format /4 authorization scope and signature")
         if self.authorization_claims is not None:
             claims = self.authorization_claims
             if (
@@ -469,9 +491,9 @@ async def ingest(
     if (
         body.conversion_manifest is not None
         and body.conversion_manifest.evidence_classification == "PARTNER_AUTHORIZED"
-        and body.conversion_manifest.format != "computecredit-servicing-conversion/3"
+        and body.conversion_manifest.format != "computecredit-servicing-conversion/4"
     ):
-        raise HTTPException(422, "New partner statement imports require a scoped conversion manifest /3")
+        raise HTTPException(422, "New partner statement imports require a signed conversion manifest /4")
     try:
         conversion_manifest = bind_conversion_manifest(
             body.conversion_manifest,
@@ -484,6 +506,37 @@ async def ingest(
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    authorization_verification = None
+    if (
+        body.conversion_manifest is not None
+        and body.conversion_manifest.evidence_classification == "PARTNER_AUTHORIZED"
+    ):
+        bundle_path = os.environ.get(
+            "SERVICING_AUTHORIZATION_TRUST_BUNDLE_PATH", ""
+        ).strip()
+        bundle_pin = os.environ.get(
+            "SERVICING_AUTHORIZATION_TRUST_BUNDLE_SHA256", ""
+        ).strip()
+        if not bundle_path or not bundle_pin:
+            raise HTTPException(
+                503, "Partner servicing authorization verification is unavailable"
+            )
+        try:
+            trust_bundle = load_pinned_trust_bundle(Path(bundle_path), bundle_pin)
+        except (OSError, ValueError):
+            raise HTTPException(
+                503, "Partner servicing authorization verification is unavailable"
+            )
+        try:
+            authorization_verification = verify_servicing_authorization(
+                conversion_manifest,
+                trust_bundle,
+                expected_bundle_sha256=bundle_pin,
+            )
+        except ValueError:
+            raise HTTPException(
+                422, "Partner servicing authorization signature is invalid"
+            )
     postings = await s.scalars(
         select(ServicingEvent).where(ServicingEvent.deal_id == deal_id)
     )
@@ -509,11 +562,16 @@ async def ingest(
                 else "UPLOADED_UNVERIFIED"
             ),
             "conversion_manifest_status": (
-                "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
-                if conversion_manifest is not None
-                else "NOT_PROVIDED"
+                "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED"
+                if authorization_verification is not None
+                else (
+                    "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
+                    if conversion_manifest is not None
+                    else "NOT_PROVIDED"
+                )
             ),
             "conversion_manifest": conversion_manifest,
+            "conversion_manifest_verification": authorization_verification,
             "imported_at": utc().isoformat(),
             "imported_by": identity(request),
             "through_sequence": through,

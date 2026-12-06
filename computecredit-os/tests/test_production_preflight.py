@@ -54,6 +54,39 @@ def test_production_preflight_passes_static_checks_but_keeps_manual_gates_open()
     )
 
 
+def test_preflight_checks_servicing_authorization_trust_bundle_and_pin(tmp_path):
+    env = _valid_environment()
+    env["SERVICING_AUTHORIZATION_TRUST_BUNDLE_PATH"] = str(tmp_path / "missing.json")
+    partial = evaluate(env)
+    assert partial["status"] == "CONFIGURATION_BLOCKED"
+    assert any("configured together" in item for item in partial["configuration_failures"])
+
+    public = Ed25519PrivateKey.from_private_bytes(bytes([9]) * 32).public_key()
+    public_hex = public.public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    key_id = hashlib.sha256(bytes.fromhex(public_hex)).hexdigest()[:16]
+    bundle = {
+        "format": "computecredit-servicing-authorization-trust/1",
+        "keys": [{
+            "key_id": key_id,
+            "signer_reference": "synthetic:servicer",
+            "source_system": "synthetic:source",
+            "public_key_hex": public_hex,
+            "status": "active",
+        }],
+    }
+    raw = (json.dumps(bundle, sort_keys=True) + "\n").encode()
+    path = tmp_path / "servicing-trust.json"
+    path.write_bytes(raw)
+    env["SERVICING_AUTHORIZATION_TRUST_BUNDLE_PATH"] = str(path)
+    env["SERVICING_AUTHORIZATION_TRUST_BUNDLE_SHA256"] = hashlib.sha256(raw).hexdigest()
+    assert evaluate(env)["status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
+
+    env["SERVICING_AUTHORIZATION_TRUST_BUNDLE_SHA256"] = "0" * 64
+    changed = evaluate(env)
+    assert changed["status"] == "CONFIGURATION_BLOCKED"
+    assert "servicing authorization trust bundle or pin is invalid" in changed["configuration_failures"]
+
+
 def test_preflight_fails_unsafe_or_incomplete_configuration_without_echoing_secrets():
     env = _valid_environment()
     env["APPLICATION_DATABASE_URL"] = env["MIGRATION_DATABASE_URL"]
@@ -206,6 +239,12 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert revocation_approval_schema == json.loads(
         (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "workspace-revocation-approval.schema.json").read_text()
     )
+    assert json.loads((output / "servicing-feed.schema.json").read_text()) == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-feed.schema.json").read_text()
+    )
+    assert json.loads((output / "servicing-authorization-trust.schema.json").read_text()) == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-authorization-trust.schema.json").read_text()
+    )
     drill_copy = output / "backup-restore-drill.md"
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
@@ -248,6 +287,8 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "identity-lifecycle-review.schema.json" in manifest["files"]
     assert "workspace-revocation-approvers.schema.json" in manifest["files"]
     assert "workspace-revocation-approval.schema.json" in manifest["files"]
+    assert "servicing-feed.schema.json" in manifest["files"]
+    assert "servicing-authorization-trust.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
         assert len(contents) == expected["bytes"]

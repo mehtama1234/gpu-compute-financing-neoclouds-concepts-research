@@ -2,13 +2,17 @@ import csv
 import hashlib
 import io
 import json
+from datetime import date
 from pathlib import Path
 import zipfile
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import pytest
 
 from apps.api.reconciliation import ConversionManifest
 from apps.api.draws import canonical
+from packages.servicing.authorization import TRUST_FORMAT, _canonical_json, authorization_statement
 from packages.reviewer.verify import (
     check_authorization_artifacts,
     check_servicing_receipt_artifacts,
@@ -17,6 +21,7 @@ from packages.reviewer.verify import (
     verify as verify_facility_package,
 )
 from packages.servicing.convert_feed import SOURCE_COLUMNS, convert, main as convert_main, verify_source_rows
+from test_facility import facility
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +46,7 @@ def _partner_feed():
     feed = json.loads(FEED_PATH.read_text(encoding="utf-8"))
     feed.pop("scenario_label")
     feed.update(
-        format="computecredit-servicing-intake/3",
+        format="computecredit-servicing-intake/4",
         evidence_classification="PARTNER_AUTHORIZED",
         authorization_reference="approval-record-001",
         authorization_claims={
@@ -54,8 +59,81 @@ def _partner_feed():
             "valid_until": "2026-12-31",
             "permitted_uses": ["servicing_reconciliation", "evidence_retention"],
         },
+        authorization_attestation={
+            "key_id": "1234567890abcdef",
+            "signer_reference": "synthetic:servicer-exporter",
+            "signature": "a" * 128,
+        },
     )
     return feed
+
+
+def _signed_api_manifest(deal_id, csv_text):
+    private = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    public = private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    key_id = hashlib.sha256(public).hexdigest()[:16]
+    today = date.today().isoformat()
+    manifest = {
+        "format": "computecredit-servicing-conversion/4",
+        "evidence_classification": "PARTNER_AUTHORIZED",
+        "scenario_label": None,
+        "authorization_reference": "authorization-api-001",
+        "authorization_sha256": "1" * 64,
+        "authorization_claims": {
+            "authorization_reference": "authorization-api-001",
+            "grantor_reference": "servicer-legal-entity",
+            "recipient_reference": "lender-legal-entity",
+            "facility_reference": deal_id,
+            "source_system": "servicer-system-api",
+            "effective_on": today,
+            "valid_until": "2027-12-31",
+            "permitted_uses": ["servicing_reconciliation", "evidence_retention"],
+        },
+        "authorization_attestation": {
+            "key_id": key_id,
+            "signer_reference": "servicer-exporter-api",
+            "signature": "0" * 128,
+        },
+        "facility_reference": deal_id,
+        "source_system": "servicer-system-api",
+        "source_snapshot_sha256": "2" * 64,
+        "snapshot_at": today + "T12:00:00Z",
+        "statement_reference": "signed-statement-api-001",
+        "period_start": today,
+        "period_end": today,
+        "included_source_statuses": ["posted"],
+        "included_records": [],
+        "excluded_records": [],
+        "statement_csv_sha256": hashlib.sha256(csv_text.encode()).hexdigest(),
+        "limitations": ["Signature does not establish source truth or legal authority."],
+    }
+    manifest["authorization_attestation"]["signature"] = private.sign(
+        _canonical_json(authorization_statement(manifest))
+    ).hex()
+    bundle = {
+        "format": TRUST_FORMAT,
+        "keys": [{
+            "key_id": key_id,
+            "signer_reference": "servicer-exporter-api",
+            "source_system": "servicer-system-api",
+            "public_key_hex": public.hex(),
+            "status": "active",
+        }],
+    }
+    return manifest, bundle
+
+
+def _write_servicing_trust(tmp_path, monkeypatch, bundle):
+    raw = (json.dumps(bundle, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    path = tmp_path / "servicing-authorization-trust.json"
+    path.write_bytes(raw)
+    monkeypatch.setenv("SERVICING_AUTHORIZATION_TRUST_BUNDLE_PATH", str(path))
+    monkeypatch.setenv(
+        "SERVICING_AUTHORIZATION_TRUST_BUNDLE_SHA256",
+        hashlib.sha256(raw).hexdigest(),
+    )
 
 
 def test_synthetic_feed_keeps_v1_manifest_without_authorization_digest():
@@ -79,7 +157,7 @@ def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):
 
     _, manifest = _convert(feed, authorization_path=authorization_path)
 
-    assert manifest["format"] == "computecredit-servicing-conversion/3"
+    assert manifest["format"] == "computecredit-servicing-conversion/4"
     assert manifest["authorization_reference"] == "approval-record-001"
     assert manifest["authorization_sha256"] == digest
     assert manifest["authorization_claims"]["facility_reference"] == feed["facility_reference"]
@@ -89,7 +167,7 @@ def test_partner_feed_binds_supplied_authorization_artifact_digest(tmp_path):
         {"reference": "TEST-STATEMENT-001", "conversion_manifest": manifest}
     )
     assert binding["authorization_claims"] == feed["authorization_claims"]
-    assert "CLAIM_TRUTH_NOT_VERIFIED" in binding["authorization_artifact_scope"]
+    assert "SIGNATURE_REQUIRES_PINNED_SOURCE_TRUST_VERIFICATION" in binding["authorization_artifact_scope"]
 
 
 def test_partner_manifest_model_rejects_rebound_scope(tmp_path):
@@ -116,6 +194,7 @@ def test_legacy_partner_manifest_remains_replayable_but_unscoped(tmp_path):
     _, manifest = _convert(feed, authorization_path=authorization_path)
     manifest["format"] = "computecredit-servicing-conversion/2"
     manifest["authorization_claims"] = None
+    manifest["authorization_attestation"] = None
 
     parsed = ConversionManifest.model_validate(manifest)
     binding = statement_provenance_binding(
@@ -148,7 +227,7 @@ def test_partner_feed_cannot_use_synthetic_format():
         authorization_claims=_partner_feed()["authorization_claims"],
     )
 
-    with pytest.raises(ValueError, match="Partner feeds must use"):
+    with pytest.raises(ValueError, match="New partner feeds must use"):
         _convert(feed)
 
 
@@ -177,7 +256,7 @@ def test_partner_feed_rejects_scope_mismatch(tmp_path, change, message):
 def test_partner_feed_v2_is_rejected_as_unscoped():
     feed = _partner_feed()
     feed["format"] = "computecredit-servicing-intake/2"
-    with pytest.raises(ValueError, match="Partner feeds must use computecredit-servicing-intake/3"):
+    with pytest.raises(ValueError, match="New partner feeds must use computecredit-servicing-intake/4"):
         _convert(feed)
 
 
@@ -186,9 +265,11 @@ def test_partner_feed_schema_requires_declared_scope():
     assert schema["properties"]["format"]["enum"] == [
         "computecredit-servicing-intake/1",
         "computecredit-servicing-intake/3",
+        "computecredit-servicing-intake/4",
     ]
     partner_branch = schema["allOf"][1]["then"]
     assert "authorization_claims" in partner_branch["required"]
+    assert "authorization_attestation" in partner_branch["required"]
     assert set(schema["$defs"]["authorizationClaims"]["required"]) == {
         "authorization_reference",
         "grantor_reference",
@@ -199,6 +280,56 @@ def test_partner_feed_schema_requires_declared_scope():
         "valid_until",
         "permitted_uses",
     }
+
+
+def test_partner_statement_import_requires_signed_pinned_authorization(
+    client, tmp_path, monkeypatch
+):
+    monkeypatch.delenv("SERVICING_AUTHORIZATION_TRUST_BUNDLE_PATH", raising=False)
+    monkeypatch.delenv("SERVICING_AUTHORIZATION_TRUST_BUNDLE_SHA256", raising=False)
+    base = facility(client)
+    csv_text = "reference,rack,action,amount_cents\n"
+    manifest, bundle = _signed_api_manifest(base.rsplit("/", 1)[-1], csv_text)
+    body = {
+        "reference": manifest["statement_reference"],
+        "period_start": manifest["period_start"],
+        "period_end": manifest["period_end"],
+        "csv_text": csv_text,
+        "conversion_manifest": manifest,
+    }
+
+    unavailable = client.post(base + "/statements", json=body)
+    assert unavailable.status_code == 503
+
+    _write_servicing_trust(tmp_path, monkeypatch, bundle)
+    accepted = client.post(base + "/statements", json=body)
+    assert accepted.status_code == 201, accepted.text
+    saved = client.get(base + "/statements").json()[0]
+    assert saved["conversion_manifest_status"].startswith(
+        "AUTHORIZATION_SIGNATURE_VERIFIED"
+    )
+    assert saved["conversion_manifest_verification"]["key_id"] == bundle["keys"][0]["key_id"]
+
+
+def test_partner_statement_import_rejects_a_tampered_scope_signature(
+    client, tmp_path, monkeypatch
+):
+    base = facility(client)
+    csv_text = "reference,rack,action,amount_cents\n"
+    manifest, bundle = _signed_api_manifest(base.rsplit("/", 1)[-1], csv_text)
+    _write_servicing_trust(tmp_path, monkeypatch, bundle)
+    manifest["authorization_sha256"] = "9" * 64
+    body = {
+        "reference": manifest["statement_reference"],
+        "period_start": manifest["period_start"],
+        "period_end": manifest["period_end"],
+        "csv_text": csv_text,
+        "conversion_manifest": manifest,
+    }
+
+    rejected = client.post(base + "/statements", json=body)
+    assert rejected.status_code == 422
+    assert "signature is invalid" in rejected.text
 
 
 def test_feed_cli_rejects_duplicate_json_keys(tmp_path):

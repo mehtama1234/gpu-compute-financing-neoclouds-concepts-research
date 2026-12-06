@@ -20,6 +20,7 @@ from packages.draw_policy.encumbrance import encumbrance_sources, facility_attri
 from packages.servicing.convert_feed import file_sha256, verify_source_rows
 from packages.oracle.recovery import has_permissioned_review_provenance
 from packages.reviewer.strict_json import loads as strict_json_loads
+from packages.servicing.authorization import verify_attestation
 
 SOURCE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -60,7 +61,14 @@ def statement_provenance_binding(statement):
             authorization_artifact_scope=(
                 "LEGACY_UNSCOPED_AUTHORIZATION; PARTY_AUTHORITY_AND_APPROVED_SCOPE_NOT_VERIFIED"
                 if manifest.get("format") == "computecredit-servicing-conversion/2"
-                else "OPERATOR_DECLARED_SCOPE_MATCHED_TO_FEED; GRANTOR_AND_RECIPIENT_AUTHORITY_AND_CLAIM_TRUTH_NOT_VERIFIED"
+                else (
+                    "SIGNED_ATTESTATION_PRESENT; SIGNATURE_REQUIRES_PINNED_SOURCE_TRUST_VERIFICATION"
+                    if manifest.get("format") == "computecredit-servicing-conversion/4"
+                    else "OPERATOR_DECLARED_SCOPE_MATCHED_TO_FEED; GRANTOR_AND_RECIPIENT_AUTHORITY_AND_CLAIM_TRUTH_NOT_VERIFIED"
+                )
+            ),
+            authorization_verification_record=statement.get(
+                "conversion_manifest_verification"
             ),
         )
     return binding
@@ -760,6 +768,8 @@ def verify(
     required_roles=None,
     servicing_source_snapshots=None,
     authorization_artifacts=None,
+    servicing_authorization_trust_bundle=None,
+    servicing_authorization_trust_bundle_sha256=None,
     servicing_receipt_artifacts=None,
     require_servicing_receipt_artifacts=True,
     recovery_receipt_artifacts=None,
@@ -982,14 +992,38 @@ def verify(
                 )
             except ValueError as exc:
                 raise ValueError("Statement conversion manifest is invalid") from exc
-            require(
-                bound_manifest == manifest_data
-                and s.get("conversion_manifest_status")
-                == "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
-                and s.get("source_status")
-                == "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
-                "Statement conversion manifest binding differs",
-            )
+            require(bound_manifest == manifest_data, "Statement conversion manifest binding differs")
+            if manifest_data.get("format") == "computecredit-servicing-conversion/4":
+                require(
+                    servicing_authorization_trust_bundle is not None
+                    and isinstance(servicing_authorization_trust_bundle_sha256, str),
+                    "A pinned servicing authorization trust bundle is required",
+                )
+                try:
+                    authorization_verification = verify_attestation(
+                        manifest_data,
+                        servicing_authorization_trust_bundle,
+                        expected_bundle_sha256=servicing_authorization_trust_bundle_sha256,
+                    )
+                except ValueError as exc:
+                    raise ValueError("Statement authorization signature is invalid") from exc
+                require(
+                    s.get("conversion_manifest_status")
+                    == "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED"
+                    and s.get("conversion_manifest_verification")
+                    == authorization_verification
+                    and s.get("source_status")
+                    == "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
+                    "Statement authorization verification record differs",
+                )
+            else:
+                require(
+                    s.get("conversion_manifest_status")
+                    == "CSV_DIGEST_AND_ROWS_MATCHED_UNVERIFIED"
+                    and s.get("source_status")
+                    == "CONVERSION_MANIFEST_BOUND_UNVERIFIED",
+                    "Statement conversion manifest binding differs",
+                )
             snapshot_digest = manifest_data["source_snapshot_sha256"]
             if snapshot_digest in supplied_snapshots:
                 snapshot_path = supplied_snapshots[snapshot_digest]
@@ -1659,6 +1693,12 @@ def main(argv=None):
         help="Supply an authorization artifact for digest verification; this does not validate authority or scope.",
     )
     parser.add_argument(
+        "--servicing-authorization-trust-bundle",
+        type=Path,
+        help="Supply the source-scoped servicing authorization public-key bundle for offline signature verification.",
+    )
+    parser.add_argument("--servicing-authorization-trust-bundle-sha256")
+    parser.add_argument(
         "--receipt-record",
         action="append",
         default=[],
@@ -1687,6 +1727,24 @@ def main(argv=None):
 
         trust_bundle, trust_bundle_digest = load_pinned_bundle(
             args.trust_bundle, args.trust_bundle_sha256
+        )
+    if bool(args.servicing_authorization_trust_bundle) != bool(
+        args.servicing_authorization_trust_bundle_sha256
+    ):
+        parser.error(
+            "--servicing-authorization-trust-bundle and its SHA-256 pin must be supplied together"
+        )
+    servicing_authorization_trust = None
+    servicing_authorization_trust_digest = None
+    if args.servicing_authorization_trust_bundle:
+        from packages.servicing.authorization import load_pinned_trust_bundle
+
+        servicing_authorization_trust = load_pinned_trust_bundle(
+            args.servicing_authorization_trust_bundle,
+            args.servicing_authorization_trust_bundle_sha256,
+        )
+        servicing_authorization_trust_digest = (
+            args.servicing_authorization_trust_bundle_sha256
         )
     snapshots = {}
     for value in args.servicing_source:
@@ -1725,6 +1783,8 @@ def main(argv=None):
         trust_bundle=trust_bundle,
         servicing_source_snapshots=snapshots,
         authorization_artifacts=authorizations,
+        servicing_authorization_trust_bundle=servicing_authorization_trust,
+        servicing_authorization_trust_bundle_sha256=servicing_authorization_trust_digest,
         servicing_receipt_artifacts=receipt_artifacts,
         require_servicing_receipt_artifacts=not args.allow_missing_receipt_records,
         recovery_receipt_artifacts=recovery_receipt_artifacts,
@@ -1732,6 +1792,10 @@ def main(argv=None):
     if trust_bundle_digest:
         result["trust_bundle_sha256"] = trust_bundle_digest
         result["signer_trust_status"] = "PINNED_TRUST_BUNDLE_CHECKED"
+    if servicing_authorization_trust_digest:
+        result["servicing_authorization_trust_bundle_sha256"] = (
+            servicing_authorization_trust_digest
+        )
     print(json.dumps(result, indent=2))
     return 0
 

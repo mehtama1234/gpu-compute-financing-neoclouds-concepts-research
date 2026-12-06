@@ -46,6 +46,12 @@ type Statement = {
   imported_by: string;
   csv_text: string;
   conversion_manifest_status?: string;
+  conversion_manifest_verification?: {
+    signer_reference: string;
+    key_id: string;
+    trust_bundle_sha256: string;
+    statement_sha256: string;
+  } | null;
   conversion_manifest?: {
     evidence_classification: string;
     facility_reference: string;
@@ -299,6 +305,15 @@ export default function FacilityRecord({
                   Selected source statuses: {statement.conversion_manifest.included_source_statuses.join(", ") || "none"}.
                   Receipt evidence remains reported and unverified.
                 </p>
+                {statement.conversion_manifest_verification && (
+                  <p>
+                    Authorization signature verified for{" "}
+                    {statement.conversion_manifest_verification.signer_reference} · key{" "}
+                    <code>{statement.conversion_manifest_verification.key_id}</code> · pinned trust bundle{" "}
+                    <code>{statement.conversion_manifest_verification.trust_bundle_sha256}</code>.
+                    This verifies the attested bytes, not human or legal authority.
+                  </p>
+                )}
                 <ul>
                   {statement.conversion_manifest.limitations.map((item) => (
                     <li key={item}>{item}</li>
