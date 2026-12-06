@@ -201,7 +201,7 @@ def _seed_synthetic_statement(session, label: str) -> None:
     )
     session.add(
         StatementDisposition(
-            id=f"synthetic-statement-disposition-{label}",
+            id=f"synthetic-disposition-{label}",
             deal_id=DEALS[label],
             statement_id=statement_id,
             data={
