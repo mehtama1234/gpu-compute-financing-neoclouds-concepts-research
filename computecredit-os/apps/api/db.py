@@ -463,6 +463,37 @@ class AbsCashSourceAllocation(Base):
     )
 
 
+class AbsDistributionPlan(Record):
+    """Immutable, one-per-remittance plan for allocating waterfall obligations."""
+
+    __tablename__ = "abs_distribution_plans"
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    remittance_id = Column(ForeignKey("abs_remittances.id"), index=True, nullable=False)
+    revision = Column(Integer, nullable=False)
+    supersedes_plan_id = Column(ForeignKey("abs_distribution_plans.id"), nullable=True)
+    __table_args__ = (
+        UniqueConstraint("pool_id", "remittance_id", "revision"),
+        CheckConstraint("revision > 0", name="ck_abs_distribution_plan_revision"),
+    )
+
+
+class AbsDistributionReceiptReview(Record):
+    """Independent reviewer record tying a planned payout to receipt bytes."""
+
+    __tablename__ = "abs_distribution_receipt_reviews"
+    plan_id = Column(ForeignKey("abs_distribution_plans.id"), index=True, nullable=False)
+    payment_reference = Column(String(160), nullable=False)
+    receipt_reference = Column(String(160), nullable=False)
+    source_identity = Column(String(160), nullable=False)
+    amount_cents = Column(BigInteger, nullable=False)
+    evidence_sha256 = Column(String(64), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("plan_id", "payment_reference", name="uq_abs_distribution_payment_review"),
+        UniqueConstraint("source_identity", "receipt_reference", name="uq_abs_distribution_receipt_source"),
+        CheckConstraint("amount_cents > 0", name="ck_abs_distribution_receipt_amount"),
+    )
+
+
 async def db():
     async with Session() as session:
         async with session.begin():

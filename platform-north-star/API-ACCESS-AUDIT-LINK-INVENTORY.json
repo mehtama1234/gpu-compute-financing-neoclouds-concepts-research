@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 51,
+  "route_count": 53,
   "routes": [
     {
       "analysis_errors": [],
@@ -832,6 +832,48 @@
       "rationale": "Read-only remittance-chain verification; does not append a business record.",
       "reachable_link_actions": [],
       "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.create_distribution_plan",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_abs_distribution_plan",
+          "resource_type": "abs_distribution_plan"
+        },
+        {
+          "action": "create_abs_distribution_plan",
+          "resource_type": "abs_pool"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.verify_distribution_receipt",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan/{payment_reference}/verify-receipt",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "verify_abs_distribution_receipt",
+          "resource_type": "abs_distribution_plan"
+        },
+        {
+          "action": "verify_abs_distribution_receipt",
+          "resource_type": "abs_distribution_receipt"
+        }
+      ],
+      "reachable_link_call_count": 2,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {

@@ -8,9 +8,14 @@ import hashlib
 import argparse
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
-from apps.api.abs_trustee import CASH_SOURCE_RECEIPT_STATUSES, verify_remittance_chain
+from apps.api.abs_trustee import (
+    CASH_SOURCE_RECEIPT_STATUSES,
+    DISTRIBUTION_COMPONENT_FIELDS,
+    verify_remittance_chain,
+)
 from apps.api.draws import canonical
 from apps.api.securitization import verify_abs_pool
 from packages.servicing.convert_feed import file_sha256
@@ -47,6 +52,38 @@ def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dic
                 "deal_id": source.get("deal_id"),
                 "source_type": source.get("source_type"),
                 "reference": source.get("reference"),
+                "sha256": digest,
+                "status": status,
+                "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_VERIFIED",
+            }
+        )
+    return checks
+
+
+def check_distribution_receipt_artifacts(
+    pkg: dict, supplied_artifacts: dict[str, object] | None = None
+) -> list[dict]:
+    supplied = supplied_artifacts or {}
+    reviews = pkg.get("record", {}).get("distribution_receipt_reviews", [])
+    referenced = [(review, review.get("evidence_sha256")) for review in reviews]
+    known = {digest for _, digest in referenced if _is_sha256(digest)}
+    if set(supplied) - known:
+        raise ValueError("A supplied distribution receipt is not referenced by this package")
+    checks = []
+    for review, digest in referenced:
+        if not _is_sha256(digest):
+            continue
+        status = "DISTRIBUTION_RECEIPT_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            if file_sha256(supplied[digest]) != digest:
+                raise ValueError("Distribution receipt artifact digest differs")
+            status = "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+        checks.append(
+            {
+                "payment_reference": review.get("payment_reference"),
+                "receipt_reference": review.get("receipt_reference"),
+                "source_identity": review.get("source_identity"),
+                "amount_cents": review.get("amount_cents"),
                 "sha256": digest,
                 "status": status,
                 "scope": "ARTIFACT_BYTES_ONLY; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_VERIFIED",
@@ -123,6 +160,212 @@ def verify_cash_allocation_witness(record: dict) -> dict:
                 )
             own_sources += 1
     return {"entries_verified": len(entries), "pool_sources_verified": own_sources}
+
+
+def verify_distribution_plans(record: dict) -> dict:
+    """Reconcile planned ABS cash-out components and independent receipt reviews."""
+    plans = record.get("distribution_plans", [])
+    reviews = record.get("distribution_receipt_reviews", [])
+    if not isinstance(plans, list) or not isinstance(reviews, list):
+        raise ValueError("ABS distribution records must be lists")
+    remittances = {item.get("id"): item for item in record.get("remittances", [])}
+    pool_id = (record.get("pool") or {}).get("id")
+    plans_by_id = {}
+    plans_by_remittance = {}
+    payments_by_plan = {}
+    for plan in plans:
+        if not isinstance(plan, dict):
+            raise ValueError("Malformed ABS distribution plan")
+        plan_id = plan.get("id")
+        remittance_id = plan.get("remittance_id")
+        remittance = remittances.get(remittance_id)
+        if (
+            not isinstance(plan_id, str)
+            or not plan_id
+            or plan_id in plans_by_id
+            or remittance is None
+        ):
+            raise ValueError("ABS distribution plan does not link to a package remittance")
+        if plan.get("pool_id") != pool_id or plan.get("period_index") != remittance.get("period_index") or plan.get("period_ref") != remittance.get("period_ref"):
+            raise ValueError("ABS distribution plan pool or period link differs")
+        if type(plan.get("revision")) is not int or plan["revision"] <= 0:
+            raise ValueError("ABS distribution plan revision is invalid")
+        if plan.get("row_binding") != {
+            "pool_id": pool_id,
+            "remittance_id": remittance_id,
+            "revision": plan["revision"],
+            "supersedes_plan_id": plan.get("supersedes_plan_id"),
+        }:
+            raise ValueError("ABS distribution plan row binding differs")
+        core = {
+            key: value
+            for key, value in plan.items()
+            if key not in {"id", "row_binding", "plan_sha256"}
+        }
+        if plan.get("plan_sha256") != hashlib.sha256(canonical(core)).hexdigest():
+            raise ValueError("ABS distribution plan digest differs")
+        if not isinstance(plan.get("plan_reference"), str) or not plan["plan_reference"] or not isinstance(plan.get("recorded_by"), str) or not plan["recorded_by"]:
+            raise ValueError("ABS distribution plan is missing its reference or preparer")
+        try:
+            plan_timestamp = datetime.fromisoformat(plan["recorded_at"].replace("Z", "+00:00"))
+        except (KeyError, AttributeError, ValueError):
+            raise ValueError("ABS distribution plan timestamp is invalid") from None
+        if plan_timestamp.tzinfo is None:
+            raise ValueError("ABS distribution plan timestamp must include a timezone")
+        payments = plan.get("payments")
+        if not isinstance(payments, list) or not payments:
+            raise ValueError("ABS distribution plan has no payments")
+        expected = {
+            component: (remittance.get("waterfall") or {}).get(field, 0)
+            for component, field in DISTRIBUTION_COMPONENT_FIELDS.items()
+            if (remittance.get("waterfall") or {}).get(field, 0) > 0
+        }
+        planned = {}
+        payment_refs = set()
+        for payment in payments:
+            if not isinstance(payment, dict):
+                raise ValueError("Malformed ABS distribution payment")
+            payment_ref = payment.get("payment_reference")
+            component = payment.get("component")
+            amount = payment.get("amount_cents")
+            if (
+                not isinstance(payment_ref, str)
+                or not payment_ref
+                or payment_ref in payment_refs
+                or component not in DISTRIBUTION_COMPONENT_FIELDS
+                or type(amount) is not int
+                or amount <= 0
+                or not isinstance(payment.get("beneficiary_reference"), str)
+                or not payment["beneficiary_reference"]
+            ):
+                raise ValueError("Invalid or duplicate ABS distribution payment")
+            payment_refs.add(payment_ref)
+            planned[component] = planned.get(component, 0) + amount
+        if planned != expected:
+            raise ValueError("ABS distribution plan does not reconcile to waterfall obligations")
+        plans_by_id[plan_id] = plan
+        payments_by_plan[plan_id] = {p["payment_reference"]: p for p in payments}
+        plans_by_remittance.setdefault(remittance_id, []).append(plan)
+
+    superseded_ids = set()
+    current_plans = {}
+    for remittance_id, revisions in plans_by_remittance.items():
+        revisions.sort(key=lambda item: item["revision"])
+        for index, plan in enumerate(revisions, start=1):
+            expected_parent = revisions[index - 2]["id"] if index > 1 else None
+            if plan["revision"] != index or plan.get("supersedes_plan_id") != expected_parent:
+                raise ValueError("ABS distribution plan revision chain is broken")
+            if index < len(revisions):
+                superseded_ids.add(plan["id"])
+        current_plans[remittance_id] = revisions[-1]
+
+    planned_cents = {}
+    planned_payments = 0
+    for current in current_plans.values():
+        payments = current["payments"]
+        planned_payments += len(payments)
+        for payment in payments:
+            component = payment["component"]
+            planned_cents[component] = planned_cents.get(component, 0) + payment["amount_cents"]
+    unplanned_obligations = {}
+    payable_remittance_ids = set()
+    for remittance_id, remittance in remittances.items():
+        waterfall = remittance.get("waterfall") or {}
+        for component, field in DISTRIBUTION_COMPONENT_FIELDS.items():
+            amount = waterfall.get(field, 0)
+            if type(amount) is int and amount > 0:
+                payable_remittance_ids.add(remittance_id)
+                if remittance_id not in current_plans:
+                    unplanned_obligations[component] = (
+                        unplanned_obligations.get(component, 0) + amount
+                    )
+
+    review_keys = set()
+    receipt_keys = set()
+    reviewed_cents = 0
+    for review in reviews:
+        if not isinstance(review, dict):
+            raise ValueError("Malformed ABS distribution receipt review")
+        key = (review.get("plan_id"), review.get("payment_reference"))
+        if key in review_keys:
+            raise ValueError("Duplicate ABS distribution receipt review")
+        review_keys.add(key)
+        plan = plans_by_id.get(key[0])
+        payment = payments_by_plan.get(key[0], {}).get(key[1])
+        if plan is None or payment is None:
+            raise ValueError("ABS receipt review does not link to a planned payment")
+        if plan["id"] in superseded_ids:
+            raise ValueError("A superseded ABS distribution plan has a receipt review")
+        if (
+            review.get("status") != "REVIEWER_ATTESTATION_RECORDED"
+            or review.get("plan_sha256") != plan.get("plan_sha256")
+            or review.get("plan_prepared_by") != plan.get("recorded_by")
+            or review.get("verified_by") == plan.get("recorded_by")
+            or review.get("recorded_by") != review.get("verified_by")
+            or type(review.get("amount_cents")) is not int
+            or review["amount_cents"] <= 0
+            or review.get("amount_cents") != payment.get("amount_cents")
+            or review.get("beneficiary_reference") != payment.get("beneficiary_reference")
+            or review.get("component") != payment.get("component")
+        ):
+            raise ValueError("ABS distribution receipt review differs from its plan or lacks reviewer separation")
+        if review.get("row_binding") != {
+            "plan_id": review.get("plan_id"),
+            "payment_reference": review.get("payment_reference"),
+            "receipt_reference": review.get("receipt_reference"),
+            "source_identity": review.get("source_identity"),
+            "amount_cents": review.get("amount_cents"),
+            "evidence_sha256": review.get("evidence_sha256"),
+        }:
+            raise ValueError("ABS distribution receipt database binding differs")
+        required_text = ("receipt_reference", "source_identity", "source_authority", "settled_at", "verified_at", "verified_by")
+        if any(not isinstance(review.get(field), str) or not review[field] for field in required_text):
+            raise ValueError("ABS distribution receipt review is missing source or review metadata")
+        for field in ("settled_at", "verified_at"):
+            try:
+                timestamp = datetime.fromisoformat(review[field].replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("ABS distribution receipt review has an invalid timestamp") from None
+            if timestamp.tzinfo is None:
+                raise ValueError("ABS distribution receipt review timestamps must include a timezone")
+            if timestamp < plan_timestamp:
+                raise ValueError("ABS distribution receipt review predates its plan")
+        settled_timestamp = datetime.fromisoformat(review["settled_at"].replace("Z", "+00:00"))
+        verified_timestamp = datetime.fromisoformat(review["verified_at"].replace("Z", "+00:00"))
+        if verified_timestamp < settled_timestamp:
+            raise ValueError("ABS distribution receipt review predates its claimed settlement")
+        digest = review.get("evidence_sha256")
+        if not _is_sha256(digest):
+            raise ValueError("ABS distribution receipt evidence digest is invalid")
+        receipt_key = (review["source_identity"], review["receipt_reference"])
+        if receipt_key in receipt_keys:
+            raise ValueError("ABS distribution receipt is reused")
+        receipt_keys.add(receipt_key)
+        reviewed_cents += review["amount_cents"]
+
+    return {
+        "plans_verified": len(plans),
+        "superseded_plans": len(superseded_ids),
+        "current_plans": len(current_plans),
+        "remittances_without_plan": len(payable_remittance_ids - current_plans.keys()),
+        "unplanned_obligations_cents_by_component": unplanned_obligations,
+        "plan_coverage_status": (
+            "ALL_REMITTANCES_HAVE_DISTRIBUTION_PLANS"
+            if payable_remittance_ids == current_plans.keys()
+            else "REMITTANCES_WITHOUT_DISTRIBUTION_PLAN"
+        ),
+        "payments_planned": planned_payments,
+        "payments_with_receipt_review": len(review_keys),
+        "payments_awaiting_receipt_review": planned_payments - len(review_keys),
+        "planned_cents_by_component": planned_cents,
+        "receipt_reviewed_cents": reviewed_cents,
+        "receipt_review_status": (
+            "ALL_PLANNED_PAYMENTS_REVIEWED_UNVERIFIED"
+            if planned_payments and planned_payments == len(review_keys)
+            else "PARTIAL_OR_NO_RECEIPT_REVIEWS"
+        ),
+        "scope": "PLAN_AND_REVIEW_LINKAGE_ONLY; RECEIPT_BYTES_AND_SETTLEMENT_NOT_ESTABLISHED",
+    }
 
 
 def cross_reconcile_cash_sources(
@@ -429,6 +672,8 @@ def verify_abs_package(
     cash_receipt_artifacts: dict[str, object] | None = None,
     facility_packages: list[dict] | None = None,
     require_cash_receipt_artifacts: bool = True,
+    distribution_receipt_artifacts: dict[str, object] | None = None,
+    require_distribution_receipt_artifacts: bool = True,
     facility_receipt_artifacts: dict[str, object] | None = None,
     require_facility_receipt_artifacts: bool = True,
     facility_recovery_receipt_artifacts: dict[str, object] | None = None,
@@ -445,12 +690,32 @@ def verify_abs_package(
     if package_format not in {
         "computecredit-abs-trustee/1",
         "computecredit-abs-trustee/2",
+        "computecredit-abs-trustee/3",
     }:
         raise ValueError("Unknown ABS investor package format")
+    if package_format == "computecredit-abs-trustee/3" and any(
+        field not in record
+        for field in ("distribution_plans", "distribution_receipt_reviews")
+    ):
+        raise ValueError("ABS v3 package is missing distribution settlement manifests")
     allocation_witness = (
         verify_cash_allocation_witness(record)
-        if package_format == "computecredit-abs-trustee/2"
+        if package_format in {"computecredit-abs-trustee/2", "computecredit-abs-trustee/3"}
         else None
+    )
+    distribution_summary = (
+        verify_distribution_plans(record)
+        if package_format == "computecredit-abs-trustee/3"
+        else {
+            "plans_verified": 0,
+            "payments_planned": 0,
+            "payments_with_receipt_review": 0,
+            "payments_awaiting_receipt_review": 0,
+            "planned_cents_by_component": {},
+            "receipt_reviewed_cents": 0,
+            "receipt_review_status": "NO_DISTRIBUTION_PLANS",
+            "scope": "NO_DISTRIBUTION_PLANS_IN_LEGACY_PACKAGE",
+        }
     )
 
     pool_check = verify_abs_pool(record["pool"])
@@ -493,6 +758,9 @@ def verify_abs_package(
     receipt_artifact_checks = check_cash_receipt_artifacts(
         pkg, cash_receipt_artifacts
     )
+    distribution_receipt_checks = check_distribution_receipt_artifacts(
+        pkg, distribution_receipt_artifacts
+    )
     cash_sources = [
         source
         for remit in record["remittances"]
@@ -509,6 +777,12 @@ def verify_abs_package(
         raise ValueError(
             "Required cash receipt artifacts must all be supplied and digest-matched"
         )
+    distribution_receipt_bytes_matched = (
+        len(distribution_receipt_checks) == len(record.get("distribution_receipt_reviews", []))
+        and all(item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED" for item in distribution_receipt_checks)
+    )
+    if require_distribution_receipt_artifacts and distribution_receipt_checks and not distribution_receipt_bytes_matched:
+        raise ValueError("Required distribution receipt artifacts must all be supplied and digest-matched")
     attestation_info = None
     verified_attestations = []
     quorum_info = None
@@ -572,6 +846,14 @@ def verify_abs_package(
         ),
         format=record["format"],
         cash_allocation_witness=allocation_witness,
+        distribution_settlement=distribution_summary,
+        distribution_receipt_artifact_bytes_status=(
+            "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+            if distribution_receipt_checks and distribution_receipt_bytes_matched
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+            if distribution_receipt_checks
+            else "NO_DISTRIBUTION_RECEIPT_ARTIFACTS_REFERENCED"
+        ),
         pool=pool_check["reference"],
         periods_verified=chain_check["periods_verified"],
         receipts_reconciled=len(seen_receipt_keys),
@@ -598,6 +880,8 @@ def verify_abs_package(
     )
     if receipt_artifact_checks:
         result["cash_receipt_artifact_checks"] = receipt_artifact_checks
+    if distribution_receipt_checks:
+        result["distribution_receipt_artifact_checks"] = distribution_receipt_checks
     if facility_packages is None and facility_recovery_receipt_artifacts:
         raise ValueError(
             "Facility recovery receipt artifacts require included facility files"
@@ -743,6 +1027,18 @@ def main(argv=None):
         help="Inspection only: permit referenced receipt bytes to be absent",
     )
     parser.add_argument(
+        "--distribution-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply payout receipt bytes referenced by an ABS distribution review; repeat as needed",
+    )
+    parser.add_argument(
+        "--allow-missing-distribution-receipts",
+        action="store_true",
+        help="Inspection only: permit reviewed distribution receipt bytes to be absent",
+    )
+    parser.add_argument(
         "--facility-file",
         action="append",
         default=[],
@@ -802,6 +1098,14 @@ def main(argv=None):
         if digest in cash_receipt_artifacts:
             parser.error("Each cash-receipt digest may be supplied only once")
         cash_receipt_artifacts[digest] = Path(path)
+    distribution_receipt_artifacts = {}
+    for value in args.distribution_receipt:
+        digest, separator, path = value.partition("=")
+        if not separator or len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest) or not path:
+            parser.error("--distribution-receipt must use SHA256=PATH")
+        if digest in distribution_receipt_artifacts:
+            parser.error("Each distribution-receipt digest may be supplied only once")
+        distribution_receipt_artifacts[digest] = Path(path)
     facility_receipt_artifacts = {}
     for value in args.facility_receipt:
         digest, separator, path = value.partition("=")
@@ -837,6 +1141,10 @@ def main(argv=None):
             cash_receipt_artifacts=cash_receipt_artifacts,
             facility_packages=facility_packages if args.facility_file else None,
             require_cash_receipt_artifacts=not args.allow_missing_cash_receipts,
+            distribution_receipt_artifacts=distribution_receipt_artifacts,
+            require_distribution_receipt_artifacts=(
+                not args.allow_missing_distribution_receipts
+            ),
             facility_receipt_artifacts=facility_receipt_artifacts,
             require_facility_receipt_artifacts=(
                 not args.allow_missing_facility_receipts

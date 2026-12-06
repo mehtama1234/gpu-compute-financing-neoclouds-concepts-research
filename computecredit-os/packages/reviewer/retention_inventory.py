@@ -12,6 +12,8 @@ ORM_TABLE_DOMAIN = {
     "abs_pool_memberships": "business_decision_records",
     "abs_remittances": "business_decision_records",
     "abs_cash_source_allocations": "business_decision_records",
+    "abs_distribution_plans": "business_decision_records",
+    "abs_distribution_receipt_reviews": "business_decision_records",
     "ar_invoice_ledger": "business_decision_records",
     "bom_items": "business_decision_records",
     "cluster_telemetry": "screening_telemetry",

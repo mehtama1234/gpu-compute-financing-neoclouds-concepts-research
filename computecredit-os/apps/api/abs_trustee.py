@@ -2,11 +2,12 @@
 
 from hashlib import sha256
 import json
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
     AbsPool,
     AbsCashSourceAllocation,
+    AbsDistributionPlan,
+    AbsDistributionReceiptReview,
     AbsRemittance,
     CollateralRemark,
     DrawGateSnapshot,
@@ -30,6 +33,7 @@ from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
+PositiveCents = Annotated[int, Field(strict=True, gt=0, le=9_000_000_000_000_000)]
 CASH_SOURCE_RECEIPT_STATUSES = {
     "servicing_repay": frozenset(
         {
@@ -748,26 +752,394 @@ class CosignInvestorPackageRequest(RequestModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+DistributionComponent = Literal[
+    "servicing_fee",
+    "super_senior_interest",
+    "mezzanine_interest",
+    "super_senior_principal",
+    "mezzanine_principal",
+    "equity_distribution",
+]
+DISTRIBUTION_COMPONENT_FIELDS = {
+    "servicing_fee": "servicing_fee_paid_cents",
+    "super_senior_interest": "super_senior_interest_paid_cents",
+    "mezzanine_interest": "mezzanine_interest_paid_cents",
+    "super_senior_principal": "super_senior_principal_paid_cents",
+    "mezzanine_principal": "mezzanine_principal_paid_cents",
+    "equity_distribution": "equity_distribution_paid_cents",
+}
+
+
+class DistributionPayment(RequestModel):
+    payment_reference: str = Field(min_length=1, max_length=160)
+    component: DistributionComponent
+    beneficiary_reference: str = Field(min_length=1, max_length=160)
+    amount_cents: PositiveCents
+
+
+class CreateDistributionPlanRequest(RequestModel):
+    plan_reference: str = Field(min_length=1, max_length=160)
+    supersedes_plan_id: str | None = Field(default=None, min_length=1, max_length=36)
+    payments: list[DistributionPayment] = Field(min_length=1, max_length=500)
+
+
+class VerifyDistributionReceiptRequest(RequestModel):
+    receipt_reference: str = Field(min_length=1, max_length=160)
+    source_identity: str = Field(min_length=1, max_length=160)
+    source_authority: str = Field(min_length=1, max_length=500)
+    evidence_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    settled_at: AwareDatetime
+    amount_cents: PositiveCents
+
+
+def _distribution_plan_payload(row: AbsDistributionPlan, reviews: list[AbsDistributionReceiptReview]):
+    plan = row.data
+    reviews_by_payment = {review.payment_reference: review for review in reviews}
+    payment_statuses = [
+        {
+            "payment_reference": payment["payment_reference"],
+            "status": (
+                "REVIEWER_ATTESTATION_RECORDED"
+                if payment["payment_reference"] in reviews_by_payment
+                else "AWAITING_RECEIPT_REVIEW"
+            ),
+        }
+        for payment in plan["payments"]
+    ]
+    complete = all(
+        item["status"] == "REVIEWER_ATTESTATION_RECORDED"
+        for item in payment_statuses
+    )
+    return {
+        "id": row.id,
+        "row_binding": {
+            "pool_id": row.pool_id,
+            "remittance_id": row.remittance_id,
+            "revision": row.revision,
+            "supersedes_plan_id": row.supersedes_plan_id,
+        },
+        **plan,
+        "payment_statuses": payment_statuses,
+        "settlement_status": (
+            "ALL_RECEIPTS_REVIEWED_UNVERIFIED"
+            if complete
+            else "AWAITING_RECEIPT_REVIEW"
+        ),
+        "receipt_reviews": [
+            {
+                "id": review.id,
+                "row_binding": {
+                    "plan_id": review.plan_id,
+                    "payment_reference": review.payment_reference,
+                    "receipt_reference": review.receipt_reference,
+                    "source_identity": review.source_identity,
+                    "amount_cents": review.amount_cents,
+                    "evidence_sha256": review.evidence_sha256,
+                },
+                **review.data,
+            }
+            for review in reviews
+        ],
+    }
+
+
+@router.get("/{period_index}/distribution-plan")
+async def get_distribution_plan(
+    pool_id: str, period_index: int, s: AsyncSession = Depends(db)
+):
+    plan = await s.scalar(
+        select(AbsDistributionPlan).where(
+            AbsDistributionPlan.pool_id == pool_id,
+            AbsDistributionPlan.remittance_id.in_(
+                select(AbsRemittance.id).where(
+                    AbsRemittance.pool_id == pool_id,
+                    AbsRemittance.period_index == period_index,
+                )
+            ),
+        )
+        .order_by(AbsDistributionPlan.revision.desc())
+        .limit(1)
+    )
+    if plan is None:
+        raise HTTPException(404, "ABS distribution plan not found")
+    reviews = list(
+        await s.scalars(
+            select(AbsDistributionReceiptReview)
+            .where(AbsDistributionReceiptReview.plan_id == plan.id)
+            .order_by(AbsDistributionReceiptReview.payment_reference)
+        )
+    )
+    return _distribution_plan_payload(plan, reviews)
+
+
+@router.post("/{period_index}/distribution-plan", status_code=201)
+async def create_distribution_plan(
+    pool_id: str,
+    period_index: int,
+    body: CreateDistributionPlanRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    pool = await s.get(AbsPool, pool_id)
+    if pool is None:
+        raise HTTPException(404, "ABS pool not found")
+    remittance = await s.scalar(
+        select(AbsRemittance).where(
+            AbsRemittance.pool_id == pool_id,
+            AbsRemittance.period_index == period_index,
+        )
+    )
+    if remittance is None:
+        raise HTTPException(404, "ABS remittance not found")
+    prior_plans = list(
+        await s.scalars(
+            select(AbsDistributionPlan)
+            .where(AbsDistributionPlan.remittance_id == remittance.id)
+            .order_by(AbsDistributionPlan.revision)
+        )
+    )
+    latest = prior_plans[-1] if prior_plans else None
+    payments = [payment.model_dump(mode="json") for payment in body.payments]
+    references = [payment["payment_reference"] for payment in payments]
+    if len(references) != len(set(references)):
+        raise HTTPException(422, "Payment references must be unique within a plan")
+
+    waterfall = remittance.data.get("waterfall") or {}
+    expected = {
+        component: waterfall.get(field, 0)
+        for component, field in DISTRIBUTION_COMPONENT_FIELDS.items()
+        if waterfall.get(field, 0) > 0
+    }
+    planned = {}
+    for payment in payments:
+        component = payment["component"]
+        planned[component] = planned.get(component, 0) + payment["amount_cents"]
+    if planned != expected:
+        raise HTTPException(
+            422,
+            {"message": "Distribution plan must allocate every payable waterfall component exactly", "expected_cents": expected, "planned_cents": planned},
+        )
+
+    if latest is None:
+        if body.supersedes_plan_id is not None:
+            raise HTTPException(409, "Initial distribution plan cannot supersede another plan")
+        revision = 1
+    else:
+        if (
+            latest.data.get("plan_reference") == body.plan_reference
+            and latest.data.get("payments") == payments
+            and latest.data.get("supersedes_plan_id") == body.supersedes_plan_id
+        ):
+            latest_reviews = list(
+                await s.scalars(
+                    select(AbsDistributionReceiptReview)
+                    .where(AbsDistributionReceiptReview.plan_id == latest.id)
+                    .order_by(AbsDistributionReceiptReview.payment_reference)
+                )
+            )
+            return _distribution_plan_payload(latest, latest_reviews)
+        if body.supersedes_plan_id != latest.id:
+            raise HTTPException(409, "A revised plan must name the current plan it supersedes")
+        prior_reviews = await s.scalar(
+            select(AbsDistributionReceiptReview.id)
+            .where(AbsDistributionReceiptReview.plan_id == latest.id)
+            .limit(1)
+        )
+        if prior_reviews is not None:
+            raise HTTPException(409, "A distribution plan cannot be revised after receipt review begins")
+        revision = latest.revision + 1
+
+    plan_id = str(
+        uuid5(NAMESPACE_URL, f"abs_distribution_plan/{pool_id}/{remittance.id}/{revision}")
+    )
+    existing = await s.get(AbsDistributionPlan, plan_id)
+    if existing is not None:
+        raise HTTPException(409, "Distribution plan revision already exists")
+
+    recorded_by = identity(request)
+    core = {
+        "pool_id": pool_id,
+        "remittance_id": remittance.id,
+        "period_index": period_index,
+        "period_ref": remittance.period_ref,
+        "revision": revision,
+        "supersedes_plan_id": body.supersedes_plan_id,
+        "plan_reference": body.plan_reference,
+        "payments": payments,
+        "recorded_by": recorded_by,
+        "recorded_at": utc().isoformat(),
+    }
+    payload = {**core, "plan_sha256": sha256(canonical(core)).hexdigest()}
+    row = AbsDistributionPlan(
+        id=plan_id,
+        pool_id=pool_id,
+        remittance_id=remittance.id,
+        revision=revision,
+        supersedes_plan_id=body.supersedes_plan_id,
+        data=payload,
+    )
+    s.add(row)
+    link_request_resource(
+        s, request, action="create_abs_distribution_plan",
+        resource_type="abs_distribution_plan", resource_id=plan_id,
+    )
+    link_request_resource(
+        s, request, action="create_abs_distribution_plan",
+        resource_type="abs_pool", resource_id=pool_id,
+    )
+    try:
+        await s.flush()
+    except IntegrityError:
+        raise HTTPException(409, "A conflicting immutable distribution plan revision was recorded") from None
+    return _distribution_plan_payload(row, [])
+
+
+@router.post("/{period_index}/distribution-plan/{payment_reference}/verify-receipt", status_code=201)
+async def verify_distribution_receipt(
+    pool_id: str,
+    period_index: int,
+    payment_reference: str,
+    body: VerifyDistributionReceiptRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    plan = await s.scalar(
+        select(AbsDistributionPlan).where(
+            AbsDistributionPlan.pool_id == pool_id,
+            AbsDistributionPlan.remittance_id.in_(
+                select(AbsRemittance.id).where(
+                    AbsRemittance.pool_id == pool_id,
+                    AbsRemittance.period_index == period_index,
+                )
+            ),
+        )
+        .order_by(AbsDistributionPlan.revision.desc())
+        .limit(1)
+    )
+    if plan is None:
+        raise HTTPException(404, "ABS distribution plan not found")
+    payment = next(
+        (item for item in plan.data.get("payments", [])
+         if item.get("payment_reference") == payment_reference),
+        None,
+    )
+    if payment is None:
+        raise HTTPException(404, "ABS distribution payment not found")
+    if body.amount_cents != payment["amount_cents"]:
+        raise HTTPException(422, "Receipt amount differs from the planned distribution")
+    if body.settled_at > utc():
+        raise HTTPException(422, "Distribution receipt settlement time cannot be in the future")
+    try:
+        plan_recorded_at = datetime.fromisoformat(plan.data["recorded_at"].replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(422, "Distribution plan timestamp is invalid") from None
+    if body.settled_at < plan_recorded_at:
+        raise HTTPException(422, "Distribution receipt settlement must follow its plan")
+    verified_by = identity(request)
+    if verified_by == plan.data.get("recorded_by"):
+        raise HTTPException(403, "Distribution receipt reviewer must differ from the plan preparer")
+    existing = await s.scalar(
+        select(AbsDistributionReceiptReview).where(
+            AbsDistributionReceiptReview.plan_id == plan.id,
+            AbsDistributionReceiptReview.payment_reference == payment_reference,
+        )
+    )
+    review_core = {
+        **body.model_dump(mode="json"),
+        "payment_reference": payment_reference,
+        "status": "REVIEWER_ATTESTATION_RECORDED",
+        "verified_by": verified_by,
+        "verified_at": utc().isoformat(),
+        "recorded_by": verified_by,
+        "plan_prepared_by": plan.data.get("recorded_by"),
+        "plan_sha256": plan.data["plan_sha256"],
+        "beneficiary_reference": payment["beneficiary_reference"],
+        "component": payment["component"],
+    }
+    if existing is not None:
+        if all(existing.data.get(key) == value for key, value in review_core.items() if key != "verified_at"):
+            return {"id": existing.id, **existing.data}
+        raise HTTPException(409, "A receipt review already exists for this planned payment")
+    review_id = str(
+        uuid5(NAMESPACE_URL, f"abs_distribution_receipt/{plan.id}/{payment_reference}")
+    )
+    row = AbsDistributionReceiptReview(
+        id=review_id,
+        plan_id=plan.id,
+        payment_reference=payment_reference,
+        receipt_reference=body.receipt_reference,
+        source_identity=body.source_identity,
+        amount_cents=body.amount_cents,
+        evidence_sha256=body.evidence_sha256,
+        data=review_core,
+    )
+    s.add(row)
+    link_request_resource(
+        s, request, action="verify_abs_distribution_receipt",
+        resource_type="abs_distribution_plan", resource_id=plan.id,
+    )
+    link_request_resource(
+        s, request, action="verify_abs_distribution_receipt",
+        resource_type="abs_distribution_receipt", resource_id=review_id,
+    )
+    try:
+        await s.flush()
+    except IntegrityError:
+        raise HTTPException(409, "This receipt is already allocated to another distribution payment") from None
+    return {"id": row.id, **row.data}
+
+
 def _build_investor_package_record(
     pool_row: AbsPool,
     rows: list[AbsRemittance],
     allocations: list[AbsCashSourceAllocation],
+    distribution_plans: list[AbsDistributionPlan],
+    distribution_reviews: list[AbsDistributionReceiptReview],
 ) -> dict:
     pool_data = {
         k: v for k, v in pool_row.data.items() if k != "package_cosignatures"
     }
     pool_data["id"] = pool_row.id
     remittances = [{"id": r.id, **r.data} for r in rows]
-    sealed_at = (
-        remittances[-1]["recorded_at"]
-        if remittances
-        else pool_data.get("created_at", "")
+    distribution_plan_records = [
+        {
+            "id": plan.id,
+            "row_binding": {
+                "pool_id": plan.pool_id,
+                "remittance_id": plan.remittance_id,
+                "revision": plan.revision,
+                "supersedes_plan_id": plan.supersedes_plan_id,
+            },
+            **plan.data,
+        }
+        for plan in distribution_plans
+    ]
+    distribution_review_records = [
+        {
+            "id": review.id,
+            "row_binding": {
+                "plan_id": review.plan_id,
+                "payment_reference": review.payment_reference,
+                "receipt_reference": review.receipt_reference,
+                "source_identity": review.source_identity,
+                "amount_cents": review.amount_cents,
+                "evidence_sha256": review.evidence_sha256,
+            },
+            "plan_id": review.plan_id,
+            **review.data,
+        }
+        for review in distribution_reviews
+    ]
+    seal_events = [
+        (item.get("recorded_at", ""), item.get("recorded_by", ""))
+        for item in [*remittances, *distribution_plan_records]
+    ]
+    seal_events.extend(
+        (item.get("verified_at", ""), item.get("verified_by", ""))
+        for item in distribution_review_records
     )
-    sealed_by = (
-        remittances[-1]["recorded_by"]
-        if remittances
-        else pool_data.get("created_by", "")
-    )
+    seal_at, sealed_by = max(seal_events, default=("", pool_data.get("created_by", "")))
+    sealed_at = seal_at or pool_data.get("created_at", "")
     scope_deal_ids = sorted(
         member["deal_id"] for member in pool_data.get("members", [])
     )
@@ -801,12 +1173,14 @@ def _build_investor_package_record(
         "sha256": sha256(canonical(witness_core)).hexdigest(),
     }
     return dict(
-        format="computecredit-abs-trustee/2",
+        format="computecredit-abs-trustee/3",
         sealed_at=sealed_at,
         sealed_by=sealed_by,
         pool=pool_data,
         remittances=remittances,
         cash_allocation_witness=witness,
+        distribution_plans=distribution_plan_records,
+        distribution_receipt_reviews=distribution_review_records,
     )
 
 
@@ -829,11 +1203,35 @@ async def _investor_package_allocations(s: AsyncSession, pool_row: AbsPool):
     )
 
 
+async def _investor_distribution_rows(s: AsyncSession, pool_id: str):
+    plans = list(
+        await s.scalars(
+            select(AbsDistributionPlan)
+            .join(AbsRemittance, AbsRemittance.id == AbsDistributionPlan.remittance_id)
+            .where(AbsDistributionPlan.pool_id == pool_id)
+            .order_by(AbsRemittance.period_index)
+        )
+    )
+    if not plans:
+        return [], []
+    reviews = list(
+        await s.scalars(
+            select(AbsDistributionReceiptReview)
+            .where(AbsDistributionReceiptReview.plan_id.in_([plan.id for plan in plans]))
+            .order_by(
+                AbsDistributionReceiptReview.plan_id,
+                AbsDistributionReceiptReview.payment_reference,
+            )
+        )
+    )
+    return plans, reviews
+
+
 @router.get("/investor-package")
 async def export_investor_package(
     pool_id: str, request: Request, s: AsyncSession = Depends(db)
 ):
-    """Seal a portable computecredit-abs-trustee/2 package for offline replay."""
+    """Seal a portable computecredit-abs-trustee/3 package for offline replay."""
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
         raise HTTPException(404, "ABS pool not found")
@@ -845,7 +1243,10 @@ async def export_investor_package(
         )
     )
     allocations = await _investor_package_allocations(s, pool_row)
-    record = _build_investor_package_record(pool_row, rows, allocations)
+    distribution_plans, distribution_reviews = await _investor_distribution_rows(s, pool_id)
+    record = _build_investor_package_record(
+        pool_row, rows, allocations, distribution_plans, distribution_reviews
+    )
     from .security.attestation import load_cosignatures, sign_digest
 
     digest = sha256(canonical(record)).hexdigest()
@@ -907,7 +1308,10 @@ async def cosign_investor_package(
         )
     )
     allocations = await _investor_package_allocations(s, pool_row)
-    record = _build_investor_package_record(pool_row, rows, allocations)
+    distribution_plans, distribution_reviews = await _investor_distribution_rows(s, pool_id)
+    record = _build_investor_package_record(
+        pool_row, rows, allocations, distribution_plans, distribution_reviews
+    )
     digest = sha256(canonical(record)).hexdigest()
     if body.expected_sha256 != digest:
         raise HTTPException(

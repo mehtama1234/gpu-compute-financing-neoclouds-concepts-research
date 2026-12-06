@@ -44,6 +44,8 @@ _AUDIT_RESPONSE_MAX_BYTES = 64 * 1024 * 1024
 WRITE_ROLE_POLICIES = {
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify": _OFFICER,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan/{payment_reference}/verify-receipt": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign": _COSIGNER,
     "/api/v1/deals": _ANALYST,
     "/api/v1/deals/{key}/ingest-documents": _ANALYST,
@@ -102,6 +104,7 @@ READ_ROLE_POLICIES = {
     "/api/v1/security/access-audit": _ADMIN,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _ABS_READ,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan": _ABS_READ,
     "/api/v1/attestations/public-keys": _WORKSPACE_READ,
     "/api/v1/deals": _WORKSPACE_READ,
     "/api/v1/deals/{key}": _WORKSPACE_READ,
@@ -678,6 +681,25 @@ def _resource_grant_requirement(path, method):
         and parts[6] in {"verify", "collect"}
     ):
         return "abs_pool", parts[4], parts[6]
+    if (
+        len(parts) == 8
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and parts[7] == "distribution-plan"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "abs_pool", parts[4], "read"
+        if method == "POST":
+            return "abs_pool", parts[4], "record_distribution"
+    if (
+        len(parts) == 10
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and parts[7] == "distribution-plan"
+        and parts[9] == "verify-receipt"
+        and method == "POST"
+    ):
+        return "abs_pool", parts[4], "verify_distribution_receipt"
     if (
         len(parts) == 5
         and parts[:3] == ["api", "v1", "deals"]

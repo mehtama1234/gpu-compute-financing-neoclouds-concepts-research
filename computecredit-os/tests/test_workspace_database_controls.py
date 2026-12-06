@@ -27,6 +27,8 @@ def test_production_role_catalog_classifies_every_application_table():
     )
     assert set(Base.metadata.tables) <= classified
     assert "abs_cash_source_allocations" in APPEND_ONLY_RUNTIME_TABLES
+    assert "abs_distribution_plans" in APPEND_ONLY_RUNTIME_TABLES
+    assert "abs_distribution_receipt_reviews" in APPEND_ONLY_RUNTIME_TABLES
 
 
 def _sqlite_session_factory(path: Path):

@@ -344,6 +344,15 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     def abs_pool_collect():
         return {"ok": True}
 
+    @app.get("/api/v1/portfolio/abs-pools/test/remittances/1/distribution-plan")
+    @app.post("/api/v1/portfolio/abs-pools/test/remittances/1/distribution-plan")
+    def abs_distribution_plan():
+        return {"ok": True}
+
+    @app.post("/api/v1/portfolio/abs-pools/test/remittances/1/distribution-plan/payment-1/verify-receipt")
+    def abs_distribution_receipt():
+        return {"ok": True}
+
     @app.post("/api/v1/portfolio/abs-pools/test/verify")
     def abs_pool_verify_package():
         return {"ok": True}
@@ -3136,6 +3145,9 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
         ("GET", "/api/v1/portfolio/abs-pools/p-1/remittances", ("abs_pool", "p-1", "read")),
         ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/verify", ("abs_pool", "p-1", "verify")),
         ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/collect", ("abs_pool", "p-1", "collect")),
+        ("GET", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-plan", ("abs_pool", "p-1", "read")),
+        ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-plan", ("abs_pool", "p-1", "record_distribution")),
+        ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-plan/payment-1/verify-receipt", ("abs_pool", "p-1", "verify_distribution_receipt")),
         ("GET", "/api/v1/deals/d-1/covenants/breaches", ("deal", "d-1", "read_breaches")),
         ("POST", "/api/v1/deals/d-1/covenants/simulate-breach", ("deal", "d-1", "simulate_breach")),
         ("POST", "/api/v1/deals/d-1/covenants/breaches/b-1/cure", ("deal", "d-1", "record_cure")),

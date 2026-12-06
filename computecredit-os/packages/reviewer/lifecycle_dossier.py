@@ -119,6 +119,7 @@ def _component_report(
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
+    distribution_receipt_artifacts: dict[str, Path] | None = None,
     facility_records: list[dict] | None = None,
 ) -> dict:
     if kind == "facility":
@@ -172,11 +173,21 @@ def _component_report(
             for digest, path in (cash_receipt_artifacts or {}).items()
             if digest in referenced_cash_receipts
         }
+        referenced_distribution_receipts = {
+            review.get("evidence_sha256")
+            for review in record.get("distribution_receipt_reviews", [])
+        }
+        distribution_receipts = {
+            digest: path
+            for digest, path in (distribution_receipt_artifacts or {}).items()
+            if digest in referenced_distribution_receipts
+        }
         report = verify_abs_package(
             value,
             trusted_pubkeys=trusted_pubkeys,
             trust_bundle=trust_bundle,
             cash_receipt_artifacts=cash_receipts,
+            distribution_receipt_artifacts=distribution_receipts,
         )
         if facility_records is not None:
             report["cross_component_cash_links"] = cross_reconcile_cash_sources(
@@ -418,6 +429,7 @@ def _analyze(
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
+    distribution_receipt_artifacts: dict[str, Path] | None = None,
 ) -> tuple[dict, list[dict]]:
     if not facilities or not abs_packages or not oracle_bundles:
         raise ValueError(
@@ -451,6 +463,7 @@ def _analyze(
             trust_bundle,
             facility_receipt_artifacts,
             facility_recovery_receipt_artifacts=facility_recovery_receipt_artifacts,
+            distribution_receipt_artifacts=distribution_receipt_artifacts,
         )
         record = package["record"]
         facility = record.get("facility") or {}
@@ -551,6 +564,7 @@ def _analyze(
             trust_bundle,
             facility_receipt_artifacts=facility_receipt_artifacts,
             cash_receipt_artifacts=cash_receipt_artifacts,
+            distribution_receipt_artifacts=distribution_receipt_artifacts,
             facility_records=list(facility_by_deal.values()),
         )
         record = package.get("record") or {}
@@ -678,6 +692,7 @@ def create_dossier(
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
+    distribution_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
     inputs = []
     for kind, paths in (
@@ -724,6 +739,11 @@ def create_dossier(
         for remittance in (package.get("record") or {}).get("remittances", [])
         for source in (remittance.get("cash_sources") or [])
     }
+    expected_distribution_receipts = {
+        review.get("evidence_sha256")
+        for package in abs_packages
+        for review in (package.get("record") or {}).get("distribution_receipt_reviews", [])
+    }
     if set(facility_receipt_artifacts or {}) - expected_facility_receipts:
         raise ValueError("A supplied facility receipt is not referenced by an included facility")
     if set(facility_recovery_receipt_artifacts or {}) - expected_facility_recovery_receipts:
@@ -732,6 +752,8 @@ def create_dossier(
         )
     if set(cash_receipt_artifacts or {}) - expected_cash_receipts:
         raise ValueError("A supplied cash receipt is not referenced by an included ABS package")
+    if set(distribution_receipt_artifacts or {}) - expected_distribution_receipts:
+        raise ValueError("A supplied distribution receipt is not referenced by an included ABS package")
     source_data = {}
     for path in servicing_source_paths:
         raw = path.read_bytes()
@@ -757,6 +779,7 @@ def create_dossier(
         facility_receipt_artifacts,
         cash_receipt_artifacts,
         facility_recovery_receipt_artifacts,
+        distribution_receipt_artifacts,
     )
     decision_replay_entries, decision_replay_reports, decision_replay_links, replay_bytes = (
         _decision_replay_analysis(
@@ -856,6 +879,7 @@ def verify_dossier(
     facility_receipt_artifacts: dict[str, Path] | None = None,
     cash_receipt_artifacts: dict[str, Path] | None = None,
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
+    distribution_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
     if path.stat().st_size > MAX_DOSSIER_ARCHIVE_BYTES:
         raise ValueError("Dossier archive exceeds the 65 MiB compressed size limit")
@@ -1014,6 +1038,7 @@ def verify_dossier(
                 facility_receipt_artifacts,
                 cash_receipt_artifacts,
                 facility_recovery_receipt_artifacts,
+                distribution_receipt_artifacts,
             )
             stored_replay_paths = []
             for index, item in enumerate(decision_replay_entries, start=1):
@@ -1325,6 +1350,13 @@ def main() -> None:
         help="Supply private receipt bytes referenced by an included ABS cash source; repeat as needed",
     )
     create.add_argument(
+        "--distribution-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply private receipt bytes referenced by an ABS distribution review; repeat as needed",
+    )
+    create.add_argument(
         "--facility-recovery-receipt",
         action="append",
         default=[],
@@ -1350,6 +1382,13 @@ def main() -> None:
         default=[],
         metavar="SHA256=PATH",
         help="Supply private receipt bytes referenced by an included ABS cash source; repeat as needed",
+    )
+    verify.add_argument(
+        "--distribution-receipt",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply private receipt bytes referenced by an ABS distribution review; repeat as needed",
     )
     verify.add_argument(
         "--facility-recovery-receipt",
@@ -1384,6 +1423,7 @@ def main() -> None:
             _artifact_paths(args.facility_receipt),
             _artifact_paths(args.cash_receipt),
             _artifact_paths(args.facility_recovery_receipt),
+            _artifact_paths(args.distribution_receipt),
         )
     else:
         result = verify_dossier(
@@ -1394,6 +1434,7 @@ def main() -> None:
             _artifact_paths(args.facility_receipt),
             _artifact_paths(args.cash_receipt),
             _artifact_paths(args.facility_recovery_receipt),
+            _artifact_paths(args.distribution_receipt),
         )
     if trust_digest:
         result["trust_bundle_sha256"] = trust_digest

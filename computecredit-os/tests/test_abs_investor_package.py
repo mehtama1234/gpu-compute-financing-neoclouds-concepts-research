@@ -9,6 +9,7 @@ import pytest
 
 from packages.reviewer.verify_abs import main as verify_abs_cli, verify_abs_package
 from apps.api.draws import canonical
+from apps.api import abs_trustee
 from test_credit_controls import _seed_locked_oracle_print
 from apps.api.db import Print, Session
 from test_facility import post_command, reserved_draw
@@ -152,13 +153,87 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert r2["waterfall"]["equity_distribution_paid_cents"] == 0
     assert r2["waterfall"]["super_senior_principal_paid_cents"] == 4000
 
-    # 5. Export the signed v2 package with its cross-pool allocation witness.
+    monkeypatch.setattr(
+        abs_trustee,
+        "identity",
+        lambda request: request.headers.get("X-Test-Actor", "synthetic-plan-preparer"),
+    )
+    plan_url = remit_base + "/2/distribution-plan"
+    plan_body = {
+        "plan_reference": "synthetic-plan-2027-01",
+        "payments": [
+            {
+                "payment_reference": "synthetic-senior-principal-payment",
+                "component": "super_senior_principal",
+                "beneficiary_reference": "SYNTHETIC-SENIOR-TRUSTEE",
+                "amount_cents": 4000,
+            }
+        ],
+    }
+    invalid_plan = deepcopy(plan_body)
+    invalid_plan["payments"][0]["amount_cents"] = 3999
+    assert client.post(plan_url, json=invalid_plan).status_code == 422
+    plan_response = client.post(plan_url, json=plan_body)
+    assert plan_response.status_code == 201, plan_response.text
+    revision_one = plan_response.json()
+    revised_body = deepcopy(plan_body)
+    revised_body["plan_reference"] = "synthetic-plan-2027-01-r2"
+    revised_body["supersedes_plan_id"] = revision_one["id"]
+    revised_body["payments"][0]["beneficiary_reference"] = "SYNTHETIC-SENIOR-TRUSTEE-REV2"
+    revised = client.post(plan_url, json=revised_body)
+    assert revised.status_code == 201, revised.text
+    assert revised.json()["revision"] == 2
+    assert revised.json()["supersedes_plan_id"] == revision_one["id"]
+    payout_receipt = b"SYNTHETIC payout receipt for 4000 cents"
+    payout_digest = hashlib.sha256(payout_receipt).hexdigest()
+    payout_path = tmp_path / "synthetic-payout-receipt.bin"
+    payout_path.write_bytes(payout_receipt)
+    payout_review_url = plan_url + "/synthetic-senior-principal-payment/verify-receipt"
+    payout_review_body = {
+        "receipt_reference": "SYNTHETIC-TRANSFER-001",
+        "source_identity": "SYNTHETIC-SETTLEMENT-RAIL",
+        "source_authority": "SYNTHETIC-TEST-FIXTURE",
+        "evidence_sha256": payout_digest,
+        "settled_at": datetime.now(timezone.utc).isoformat(),
+        "amount_cents": 4000,
+    }
+    self_review = client.post(
+        payout_review_url,
+        headers={"X-Test-Actor": "synthetic-plan-preparer"},
+        json=payout_review_body,
+    )
+    assert self_review.status_code == 403
+    mismatched_receipt = deepcopy(payout_review_body)
+    mismatched_receipt["amount_cents"] = 3999
+    assert client.post(
+        payout_review_url,
+        headers={"X-Test-Actor": "synthetic-independent-reviewer"},
+        json=mismatched_receipt,
+    ).status_code == 422
+    payout_review = client.post(
+        payout_review_url,
+        headers={"X-Test-Actor": "synthetic-independent-reviewer"},
+        json=payout_review_body,
+    )
+    assert payout_review.status_code == 201, payout_review.text
+    assert payout_review.json()["verified_by"] == "synthetic-independent-reviewer"
+    assert client.get(plan_url).json()["settlement_status"] == (
+        "ALL_RECEIPTS_REVIEWED_UNVERIFIED"
+    )
+    blocked_revision = deepcopy(revised_body)
+    blocked_revision["plan_reference"] = "synthetic-plan-after-review"
+    blocked_revision["supersedes_plan_id"] = revised.json()["id"]
+    assert client.post(plan_url, json=blocked_revision).status_code == 409
+
+    # 5. Export the signed v3 package with allocation and distribution evidence.
     pkg = client.get(remit_base + "/investor-package").json()
-    assert pkg["record"]["format"] == "computecredit-abs-trustee/2"
+    assert pkg["record"]["format"] == "computecredit-abs-trustee/3"
     with pytest.raises(ValueError, match="Required cash receipt artifacts"):
         verify_abs_package(pkg)
     untrusted_summary = verify_abs_package(
-        pkg, require_cash_receipt_artifacts=False
+        pkg,
+        require_cash_receipt_artifacts=False,
+        require_distribution_receipt_artifacts=False,
     )
     assert untrusted_summary["integrity_verified"] is True
     assert untrusted_summary["signature_verified"] is True
@@ -179,6 +254,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         trusted_pubkeys=trusted,
         facility_packages=facility_packages,
         cash_receipt_artifacts=receipt_artifacts,
+        distribution_receipt_artifacts={payout_digest: payout_path},
         facility_receipt_artifacts=receipt_artifacts,
     )
     assert summary["verified"] is True
@@ -193,9 +269,22 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "entries_verified": 2,
         "pool_sources_verified": 2,
     }
+    assert summary["distribution_settlement"]["receipt_review_status"] == (
+        "ALL_PLANNED_PAYMENTS_REVIEWED_UNVERIFIED"
+    )
+    assert summary["distribution_settlement"]["planned_cents_by_component"] == {
+        "super_senior_principal": 4000
+    }
+    assert summary["distribution_settlement"]["superseded_plans"] == 1
+    assert summary["distribution_settlement"]["current_plans"] == 1
+    assert summary["distribution_receipt_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    )
     legacy_pkg = deepcopy(pkg)
     legacy_pkg["record"]["format"] = "computecredit-abs-trustee/1"
     legacy_pkg["record"].pop("cash_allocation_witness")
+    legacy_pkg["record"].pop("distribution_plans")
+    legacy_pkg["record"].pop("distribution_receipt_reviews")
     legacy_pkg["record"]["pool"].pop("id")
     legacy_pkg.pop("attestation", None)
     legacy_pkg.pop("attestations", None)
@@ -221,6 +310,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     package_path = tmp_path / "investor-package.json"
     package_path.write_text(json.dumps(pkg), encoding="utf-8")
     cli_args = [str(package_path)]
+    cli_args.extend(["--distribution-receipt", f"{payout_digest}={payout_path}"])
     for digest, path in receipt_artifacts.items():
         cli_args.extend(["--cash-receipt", f"{digest}={path}"])
     for index, facility_package in enumerate(facility_packages):
@@ -276,6 +366,27 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         verify_abs_package(
             tampered_witness,
             require_cash_receipt_artifacts=False,
+        )
+
+    tampered_distribution = deepcopy(pkg)
+    distribution = tampered_distribution["record"]["distribution_plans"][-1]
+    distribution["payments"][0]["amount_cents"] -= 1
+    distribution_core = {
+        key: value
+        for key, value in distribution.items()
+        if key not in {"id", "row_binding", "plan_sha256"}
+    }
+    distribution["plan_sha256"] = hashlib.sha256(
+        canonical(distribution_core)
+    ).hexdigest()
+    tampered_distribution["sha256"] = hashlib.sha256(
+        canonical(tampered_distribution["record"])
+    ).hexdigest()
+    with pytest.raises(ValueError, match="waterfall obligations"):
+        verify_abs_package(
+            tampered_distribution,
+            require_cash_receipt_artifacts=False,
+            require_distribution_receipt_artifacts=False,
         )
 
 

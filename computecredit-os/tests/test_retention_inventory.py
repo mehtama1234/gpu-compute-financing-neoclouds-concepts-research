@@ -13,9 +13,11 @@ MIGRATIONS = Path(__file__).parents[1] / "migrations" / "versions"
 def test_all_repository_orm_and_raw_migration_tables_have_lifecycle_domains():
     report = evaluate(Base.metadata, MIGRATIONS)
     assert report["status"] == "REPOSITORY_SCHEMA_COVERED"
-    assert report["orm_table_count"] == 44
+    assert report["orm_table_count"] == 46
     assert report["raw_migration_table_count"] == 1
     assert "abs_cash_source_allocations" in report["tables_by_domain"]["business_decision_records"]
+    assert "abs_distribution_plans" in report["tables_by_domain"]["business_decision_records"]
+    assert "abs_distribution_receipt_reviews" in report["tables_by_domain"]["business_decision_records"]
     assert report["tables_by_domain"]["signing_identity_material"] == [
         "attestation_cosignatures"
     ]
