@@ -17,6 +17,10 @@ DISBURSEMENT_HEADERS = (
     "allocated_cents",
     "paid_at",
 )
+DISBURSEMENT_HEADERS_WITH_INSTRUCTION = (
+    "line_reference", "payment_reference", "instruction_reference",
+    "payment_amount_cents", "posting_reference", "rack", "allocated_cents", "paid_at",
+)
 
 
 def _positive_cents(value: str, field: str) -> int:
@@ -28,7 +32,9 @@ def _positive_cents(value: str, field: str) -> int:
     return amount
 
 
-def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> dict:
+def reconcile_draw_disbursements(
+    csv_text: str, booked_events: list[dict], funding_instructions: list[dict] | None = None
+) -> dict:
     """Reconcile statement allocations with exact booked posting references.
 
     A bank payment can be split across multiple racks and a booking can be funded
@@ -38,10 +44,20 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
     if not isinstance(csv_text, str) or len(csv_text.encode("utf-8")) > 10_000_000:
         raise ValueError("Disbursement statement CSV is missing or exceeds 10 MB")
     reader = csv.DictReader(StringIO(csv_text, newline=""), strict=True)
-    if tuple(reader.fieldnames or ()) != DISBURSEMENT_HEADERS:
+    headers = tuple(reader.fieldnames or ())
+    has_instruction_reference = headers == DISBURSEMENT_HEADERS_WITH_INSTRUCTION
+    if headers != DISBURSEMENT_HEADERS and not has_instruction_reference:
         raise ValueError(
             "Disbursement CSV header must be exactly " + ",".join(DISBURSEMENT_HEADERS)
+            + " or " + ",".join(DISBURSEMENT_HEADERS_WITH_INSTRUCTION)
         )
+    funding_instructions = funding_instructions or []
+    instruction_allocations = {}
+    for instruction in funding_instructions:
+        reference = instruction.get("instruction_reference")
+        for allocation in instruction.get("allocations", []):
+            key = (reference, allocation.get("rack"))
+            instruction_allocations[key] = instruction_allocations.get(key, 0) + allocation.get("amount_cents", 0)
     known = {}
     for event in booked_events:
         reference = event.get("reference")
@@ -55,6 +71,7 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
     payment_amounts = {}
     payment_allocations = {}
     by_posting = {}
+    by_instruction_rack = {}
     lines = []
     for line_number, row in enumerate(reader, start=2):
         if None in row or any(value is None for value in row.values()):
@@ -62,6 +79,7 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
         values = {key: (value or "").strip() for key, value in row.items()}
         line_reference = values["line_reference"]
         payment_reference = values["payment_reference"]
+        instruction_reference = values.get("instruction_reference", "")
         posting_reference = values["posting_reference"]
         rack = values["rack"]
         if not all((line_reference, payment_reference, posting_reference, rack)):
@@ -83,6 +101,18 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
         if prior_amount != payment_amount:
             raise ValueError(f"Payment {payment_reference} declares conflicting total amounts")
         payment_allocations[payment_reference] = payment_allocations.get(payment_reference, 0) + allocation
+        if funding_instructions:
+            if not has_instruction_reference or not instruction_reference:
+                instruction_status = "FUNDING_INSTRUCTION_REFERENCE_MISSING"
+            elif not any(ref == instruction_reference for ref, _rack in instruction_allocations):
+                instruction_status = "UNPLANNED_FUNDING_INSTRUCTION_REFERENCE"
+            elif (instruction_reference, rack) not in instruction_allocations:
+                instruction_status = "INSTRUCTION_RACK_MISMATCH"
+            else:
+                instruction_status = "DECLARED_FUNDING_INSTRUCTION_LINKED_UNVERIFIED"
+                by_instruction_rack[(instruction_reference, rack)] = by_instruction_rack.get((instruction_reference, rack), 0) + allocation
+        else:
+            instruction_status = "FUNDING_INSTRUCTION_NOT_INCLUDED"
         event = known.get(posting_reference)
         line_status = (
             "UNPLANNED_BOOKING_REFERENCE"
@@ -95,12 +125,14 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
             "line_number": line_number,
             "line_reference": line_reference,
             "payment_reference": payment_reference,
+            "instruction_reference": instruction_reference or None,
             "payment_amount_cents": payment_amount,
             "posting_reference": posting_reference,
             "rack": rack,
             "allocated_cents": allocation,
             "paid_at": paid_at.isoformat(),
             "status": line_status,
+            "instruction_status": instruction_status,
         }
         lines.append(line_record)
         by_posting.setdefault(posting_reference, []).append(line_record)
@@ -118,6 +150,21 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
         }
         for reference, amount in sorted(payment_amounts.items())
     ]
+    instruction_rows = []
+    for (instruction_reference, rack), expected_cents in sorted(instruction_allocations.items()):
+        allocated_cents = by_instruction_rack.get((instruction_reference, rack), 0)
+        instruction_rows.append({
+            "instruction_reference": instruction_reference,
+            "rack": rack,
+            "instructed_cents": expected_cents,
+            "allocated_cents": allocated_cents,
+            "status": (
+                "MISSING_DISBURSEMENT_ALLOCATION" if allocated_cents == 0
+                else "UNDERFUNDED" if allocated_cents < expected_cents
+                else "OVERALLOCATED" if allocated_cents > expected_cents
+                else "INSTRUCTION_AMOUNT_MATCHED_UNVERIFIED"
+            ),
+        })
     posting_rows = []
     for reference, event in sorted(known.items()):
         allocations = by_posting.get(reference, [])
@@ -151,10 +198,22 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
         and all(row["status"] == "BOOKING_AMOUNT_MATCHED_UNVERIFIED" for row in posting_rows)
         and all(row["status"] == "PAYMENT_ALLOCATION_TOTAL_MATCHED_UNVERIFIED" for row in payment_rows)
         and not unplanned_payment_rows
+        and (not funding_instructions or (
+            has_instruction_reference
+            and all(row["status"] == "INSTRUCTION_AMOUNT_MATCHED_UNVERIFIED" for row in instruction_rows)
+            and all(row["instruction_status"] == "DECLARED_FUNDING_INSTRUCTION_LINKED_UNVERIFIED" for row in lines)
+        ))
     )
+    status = "ALL_BOOKINGS_RECONCILED_UNVERIFIED" if all_reconciled else "EXCEPTIONS_REMAIN"
+    if (funding_instructions and has_instruction_reference and not unplanned_payment_rows
+        and all(row["status"] == "BOOKING_AMOUNT_MATCHED_UNVERIFIED" for row in posting_rows)
+        and all(row["status"] == "PAYMENT_ALLOCATION_TOTAL_MATCHED_UNVERIFIED" for row in payment_rows)
+        and any(row["status"] == "UNDERFUNDED" for row in instruction_rows)
+        and all(row["instruction_status"] == "DECLARED_FUNDING_INSTRUCTION_LINKED_UNVERIFIED" for row in lines)):
+        status = "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED"
     return {
         "format": "computecredit-draw-disbursement-reconciliation/1",
-        "status": "ALL_BOOKINGS_RECONCILED_UNVERIFIED" if all_reconciled else "EXCEPTIONS_REMAIN",
+        "status": status,
         "booked_posting_count": len(posting_rows),
         "booked_cents": sum(row.get("amount_cents", 0) for row in known.values()),
         "allocated_cents": sum(row["allocated_cents"] for row in posting_rows),
@@ -162,6 +221,7 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
         "statement_line_count": len(lines),
         "posting_reconciliations": posting_rows,
         "payments": payment_rows,
+        "funding_instruction_reconciliations": instruction_rows,
         "unplanned_payment_rows": unplanned_payment_rows,
         "lines": lines,
         "scope": (
@@ -189,7 +249,11 @@ def disbursement_replay_commitment(
     statement: dict, booked_events: list[dict],
 ) -> dict:
     """Return stable hashes binding an offline check to its source records."""
-    reconciliation = reconcile_draw_disbursements(statement["csv_text"], booked_events)
+    instruction_snapshot = statement.get("funding_instructions_snapshot", [])
+    instructions = [item["instruction"] for item in instruction_snapshot]
+    reconciliation = reconcile_draw_disbursements(
+        statement["csv_text"], booked_events, instructions
+    )
     reconciliation_sha256 = hashlib.sha256(canonical(reconciliation)).hexdigest()
     authorization_manifest = statement.get("authorization_manifest")
     replay_basis = {
@@ -205,6 +269,7 @@ def disbursement_replay_commitment(
             else None
         ),
         "booked_events": booking_events_snapshot(booked_events),
+        "funding_instructions": instruction_snapshot,
         "reconciliation_sha256": reconciliation_sha256,
     }
     return {

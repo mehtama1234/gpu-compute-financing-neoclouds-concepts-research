@@ -399,6 +399,7 @@ async def import_draw_funding_instruction(
         "instruction_sha256": sha256(canonical(statement)).hexdigest(),
         "authorization_sha256": sha256(canonical(authorization)).hexdigest(),
         "imported_by": actor,
+        "imported_at": utc().isoformat(),
         "status": "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
         "scope": "DECLARED_LENDER_FUNDING_INSTRUCTION; SOURCE_IDENTITY_AND_PAYMENT_NOT_ESTABLISHED",
     }
@@ -410,7 +411,9 @@ async def import_draw_funding_instruction(
         )
     )
     if existing is not None:
-        if existing.data == candidate:
+        stable_existing = {key: value for key, value in existing.data.items() if key != "imported_at"}
+        stable_candidate = {key: value for key, value in candidate.items() if key != "imported_at"}
+        if stable_existing == stable_candidate:
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "A different immutable funding instruction already uses this reference")
     row = DrawFundingInstruction(
@@ -549,7 +552,19 @@ async def import_draw_disbursement_statement(
         raise HTTPException(422, "Statement and source declarations cannot be blank")
     booked_events_snapshot = booking_events_snapshot(booked_events)
     try:
-        reconciliation = reconcile_draw_disbursements(body.csv_text, booked_events_snapshot)
+        instruction_rows = list(await s.scalars(select(DrawFundingInstruction).where(
+            DrawFundingInstruction.deal_id == deal_id,
+            DrawFundingInstruction.review_id == review_id,
+        ).order_by(DrawFundingInstruction.id)))
+        funding_instructions_snapshot = [
+            {"id": row.id, "instruction_reference": row.instruction_reference,
+             "instruction": row.data["instruction"]}
+            for row in instruction_rows
+        ]
+        reconciliation = reconcile_draw_disbursements(
+            body.csv_text, booked_events_snapshot,
+            [item["instruction"] for item in funding_instructions_snapshot],
+        )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     csv_digest = sha256(body.csv_text.encode("utf-8")).hexdigest()
@@ -585,6 +600,7 @@ async def import_draw_disbursement_statement(
         ),
         "csv_text": body.csv_text,
         "booked_events_snapshot": booked_events_snapshot,
+        "funding_instructions_snapshot": funding_instructions_snapshot,
         "reconciliation": reconciliation,
         "imported_by": actor,
         "imported_at": imported_at.isoformat(),

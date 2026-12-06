@@ -478,7 +478,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
   const [trustBundleSha, setTrustBundleSha] = useState("");
   const [reviewSourceStatus, setReviewSourceStatus] = useState("");
   const [reviewRationale, setReviewRationale] = useState("");
-  const [csvText, setCsvText] = useState("line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n");
+  const [csvText, setCsvText] = useState("line_reference,payment_reference,instruction_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n");
   const [fundingInstruction, setFundingInstruction] = useState("");
   const [instructionCredential, setInstructionCredential] = useState("");
   const [busy, setBusy] = useState(false);
@@ -563,7 +563,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
   }
   return <section aria-label="Draw disbursement reconciliation" style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 16, paddingTop: 12 }}>
     <h4>Reconcile lender disbursements</h4>
-    <p className="muted">Allocate each declared bank payment to exact booked rack postings. A payment may fund several postings and a posting may have multiple payments. The source labels and CSV digest do not authenticate bank authority or prove settlement.</p>
+    <p className="muted">Allocate each declared bank payment to exact booked rack postings and, when available, a recorded lender funding instruction. A payment may fund several postings and a posting may have multiple payments. The source labels and CSV digest do not authenticate bank authority or prove settlement.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={(event) => void submitFundingInstruction(event)}>
@@ -583,7 +583,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
       <label>Payment allocation CSV<textarea required rows={5} maxLength={10_000_000} value={csvText} onChange={(event) => setCsvText(event.target.value)} /></label>
       <label>Optional signed source authorization manifest JSON<textarea rows={4} value={authorizationManifest} onChange={(event) => setAuthorizationManifest(event.target.value)} placeholder="Paste the source-signed manifest defined by the published schema" /></label>
       <p className="muted">The API checks manifest structure and exact statement bindings. Only offline verification with a separately pinned source trust bundle checks the signature.</p>
-      <p className="muted">Required columns: <code>line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at</code>. Keep the original statement bytes with the institution's evidence record.</p>
+      <p className="muted">To link payments to a recorded lender instruction, use columns <code>line_reference,payment_reference,instruction_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at</code>. The legacy seven-column format remains available for prior statements but does not link payment lines to a funding instruction. Keep the original statement bytes with the institution's evidence record.</p>
       <button className="button secondary" disabled={busy}>Reconcile disbursement statement</button>
     </form>
     {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 12, paddingTop: 8 }}>

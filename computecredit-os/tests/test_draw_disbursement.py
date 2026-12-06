@@ -82,3 +82,29 @@ def test_conflicting_payment_totals_rejected():
     )
     with pytest.raises(ValueError, match="conflicting total amounts"):
         reconcile_draw_disbursements(csv_text, BOOKINGS)
+
+
+def test_disbursement_lines_reconcile_to_funding_instruction():
+    headers = "line_reference,payment_reference,instruction_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+    csv_text = headers + (
+        "line-1,wire-1,instruction-1,1000,BOOK-A,A-01,600,2026-12-01T12:00:00Z\n"
+        "line-2,wire-1,instruction-1,1000,BOOK-B,B-01,400,2026-12-01T12:00:00Z\n"
+    )
+    instruction = {
+        "instruction_reference": "instruction-1",
+        "allocations": [
+            {"rack": "A-01", "amount_cents": 600},
+            {"rack": "B-01", "amount_cents": 400},
+        ],
+    }
+    result = reconcile_draw_disbursements(csv_text, BOOKINGS, [instruction])
+    assert result["status"] == "ALL_BOOKINGS_RECONCILED_UNVERIFIED"
+    assert {row["status"] for row in result["funding_instruction_reconciliations"]} == {
+        "INSTRUCTION_AMOUNT_MATCHED_UNVERIFIED"
+    }
+
+    partial = csv_text.replace(",B-01,400,", ",B-01,300,")
+    partial_result = reconcile_draw_disbursements(partial, BOOKINGS, [instruction])
+    assert partial_result["funding_instruction_reconciliations"][1]["status"] == "UNDERFUNDED"
+    unknown = csv_text.replace("instruction-1,1000", "unknown-instruction,1000")
+    assert reconcile_draw_disbursements(unknown, BOOKINGS, [instruction])["status"] == "EXCEPTIONS_REMAIN"

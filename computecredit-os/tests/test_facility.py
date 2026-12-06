@@ -372,8 +372,8 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
     assert book.status_code == 200
     statement_url = f"{base}/draws/{review_id}/disbursement-statements"
     csv_text = (
-        "line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
-        "line-001,wire-001,1000,synthetic-book-01,R,1000,2026-12-01T12:00:00Z\n"
+        "line_reference,payment_reference,instruction_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+        "line-001,wire-001,SYNTHETIC-FUNDING-INSTRUCTION-001,1000,synthetic-book-01,R,1000,2026-12-01T12:00:00Z\n"
     )
     private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
     public_key = private_key.public_key().public_bytes(
@@ -480,8 +480,9 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
     assert imported.status_code == 201, imported.text
     result = imported.json()
     assert result["source_sha256"] == hashlib.sha256(csv_text.encode()).hexdigest()
-    assert result["reconciliation"]["status"] == "ALL_BOOKINGS_RECONCILED_UNVERIFIED"
+    assert result["reconciliation"]["status"] == "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED"
     assert result["reconciliation"]["booked_cents"] == 1000
+    assert result["reconciliation"]["funding_instruction_reconciliations"][0]["status"] == "UNDERFUNDED"
     assert result["scope"] == (
         "DECLARED_SOURCE_AND_ALLOCATION_CLAIMS; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED"
     )
@@ -530,7 +531,7 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
             "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
             "review_id": review_id,
             "source_sha256": result["source_sha256"],
-            "status": "ALL_BOOKINGS_RECONCILED_UNVERIFIED",
+        "status": "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED",
             "booked_cents": 1000,
             "allocated_cents": 1000,
             "exception_count": 0,

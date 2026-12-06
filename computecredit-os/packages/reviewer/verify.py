@@ -1132,6 +1132,7 @@ def verify(
         )
     replay_ledger(r, reviews)
     funding_instruction_checks = []
+    funding_instructions_by_review = {}
     seen_instruction_refs = set()
     for record in r.get("draw_funding_instructions", []):
         instruction = record.get("instruction")
@@ -1177,6 +1178,12 @@ def verify(
             "amount_cents": statement["amount_cents"],
             "allocation_count": len(statement["allocations"]),
             "source_authorization_status": status,
+        })
+        funding_instructions_by_review.setdefault(review_id, []).append({
+            "id": instruction_id,
+            "instruction_reference": record["instruction_reference"],
+            "instruction": instruction,
+            "imported_at": record.get("imported_at"),
         })
     disbursement_statement_checks = []
     disbursement_replay_review_checks = []
@@ -1243,9 +1250,63 @@ def verify(
         else:
             booked_events = all_booked_events
         disbursement_booked_by_review[review_id] = booked_events
+        instruction_snapshot = statement.get("funding_instructions_snapshot", [])
+        require(isinstance(instruction_snapshot, list), "Draw disbursement funding instruction snapshot is invalid")
+        package_instructions = {
+            row["id"]: row for row in funding_instructions_by_review.get(review_id, [])
+        }
+        try:
+            statement_imported_at = datetime.fromisoformat(
+                statement["imported_at"].replace("Z", "+00:00")
+            )
+            require(
+                statement_imported_at.tzinfo is not None
+                and statement_imported_at.utcoffset() is not None,
+                "Draw disbursement statement import time has no timezone",
+            )
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Draw disbursement statement import time is invalid") from exc
+        expected_instruction_snapshot = []
+        for package_instruction in package_instructions.values():
+            imported_at_raw = package_instruction.get("imported_at")
+            if imported_at_raw is None:  # Legacy package compatibility.
+                continue
+            try:
+                instruction_imported_at = datetime.fromisoformat(
+                    imported_at_raw.replace("Z", "+00:00")
+                )
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("Funding instruction import time is invalid") from exc
+            require(
+                instruction_imported_at.tzinfo is not None
+                and instruction_imported_at.utcoffset() is not None,
+                "Funding instruction import time has no timezone",
+            )
+            if instruction_imported_at <= statement_imported_at:
+                expected_instruction_snapshot.append({
+                    key: package_instruction[key]
+                    for key in ("id", "instruction_reference", "instruction")
+                })
+        expected_instruction_snapshot.sort(key=lambda item: item["id"])
+        require(
+            instruction_snapshot == expected_instruction_snapshot,
+            "Draw disbursement funding instruction snapshot is incomplete or postdated",
+        )
+        for snapshot_instruction in instruction_snapshot:
+            require(
+                isinstance(snapshot_instruction, dict)
+                and set(snapshot_instruction) == {"id", "instruction_reference", "instruction"}
+                and snapshot_instruction.get("id") in package_instructions
+                and {
+                    key: package_instructions[snapshot_instruction["id"]][key]
+                    for key in snapshot_instruction
+                } == snapshot_instruction,
+                "Draw disbursement funding instruction snapshot differs from package evidence",
+            )
+        instructions_for_statement = [row["instruction"] for row in instruction_snapshot]
         try:
             reconciliation = reconcile_draw_disbursements(
-                statement["csv_text"], booked_events
+                statement["csv_text"], booked_events, instructions_for_statement
             )
         except ValueError as exc:
             raise ValueError("Draw disbursement statement cannot be reconciled") from exc
