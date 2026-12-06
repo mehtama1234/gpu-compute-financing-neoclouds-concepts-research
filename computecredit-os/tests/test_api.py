@@ -140,9 +140,20 @@ def test_radar_and_quote(client):
         "name": "Servicing statement exceptions",
         "status": "UNKNOWN",
     }
-    assert len(alerts["signals"]) == 8 and alerts["signals"][0]["status"] == "BLOCKER"
+    assert len(alerts["signals"]) == 9
+    assert next(
+        signal["status"]
+        for signal in alerts["signals"]
+        if signal["name"] == "Days-to-pay drift"
+    ) == "BLOCKER"
     with client.websocket_connect(base + "/stream") as ws:
-        assert ws.receive_json() == alerts
+        streamed = ws.receive_json()
+        assert streamed["signals"] == alerts["signals"]
+        assert (
+            streamed["telemetry_freshness"]["status"]
+            == alerts["telemetry_freshness"]["status"]
+        )
+        assert streamed["deal_id"] == alerts["deal_id"]
     r = client.post(
         pre + "/oracle/risk-transfer/quote",
         json=dict(product="All-Risk EDP", deal_id=d["id"], limit=70, insured_value=100),

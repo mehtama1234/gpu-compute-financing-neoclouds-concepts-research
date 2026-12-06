@@ -6,10 +6,12 @@
 
 from copy import deepcopy
 from datetime import date, timedelta
+from hashlib import sha256
 import json
 import pytest
 
 from packages.reviewer.verify import verify
+from apps.api.draws import canonical
 from test_facility import facility, reserved_draw
 
 
@@ -266,3 +268,9 @@ def test_goal3_telemetry_draw_gate_holds_authorization_and_replays(client, monke
     sealed_id = client.post(base + "/facility-files", json={}).json()["id"]
     packet = client.get(base + "/facility-files/" + sealed_id).json()
     assert verify(packet)["draw_gates"] == 1
+    tampered = deepcopy(packet)
+    tampered_gate = tampered["record"]["draw_gates"][0]
+    tampered_gate["monitoring"]["telemetry_freshness"]["status"] = "FRESH"
+    tampered["sha256"] = sha256(canonical(tampered["record"])).hexdigest()
+    with pytest.raises(ValueError, match="Draw gate telemetry freshness status differs"):
+        verify(tampered)

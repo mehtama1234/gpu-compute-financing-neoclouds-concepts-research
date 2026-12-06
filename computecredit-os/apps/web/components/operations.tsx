@@ -13,7 +13,15 @@ import { Button } from "./ui/button";
 type Signals = {
   utilization: number | null;
   breakeven: number;
-  ts: string;
+  ts: string | null;
+  telemetry_freshness: {
+    status: string;
+    observed_at: string | null;
+    age_seconds: number | null;
+    max_age_seconds: number | null;
+  };
+  telemetry_source_reference: string | null;
+  telemetry_source_status: string;
   signals: { name: string; status: string }[];
 };
 type Path = {
@@ -132,6 +140,18 @@ export function Radar({ d }: { d: Deal }) {
             <h2>Early-warning signals</h2>
             <span>{connected ? "Streaming" : "Connecting"}</span>
           </div>
+          {live?.telemetry_freshness && (
+            <p role="status">
+              Telemetry freshness: {live.telemetry_freshness.status} · source claim {live.telemetry_source_status}
+              {live.telemetry_source_reference
+                ? ` · ${live.telemetry_source_reference}`
+                : ""}
+              {live.telemetry_freshness.observed_at
+                ? ` · observed ${live.telemetry_freshness.observed_at}`
+                : " · source observation time missing"}
+              . Timestamp freshness does not authenticate the source or reading.
+            </p>
+          )}
           {live?.signals.map((s) => (
             <div className="row between" key={s.name}>
               {s.name}

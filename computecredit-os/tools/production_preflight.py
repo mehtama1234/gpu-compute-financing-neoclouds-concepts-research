@@ -64,6 +64,20 @@ def evaluate(env: dict[str, str]) -> dict:
     _check(env.get("COMPUTECREDIT_MODE") == "production", "COMPUTECREDIT_MODE must be production", failures)
     workspace = env.get("COMPUTECREDIT_WORKSPACE_ID", "").strip()
     _check(bool(workspace) and len(workspace) <= 128, "configured workspace ID is missing or invalid", failures)
+    try:
+        telemetry_max_age_seconds = int(
+            env.get("COMPUTECREDIT_TELEMETRY_MAX_AGE_SECONDS", "86400")
+        )
+        _check(
+            telemetry_max_age_seconds > 0,
+            "telemetry freshness window must be a positive integer number of seconds",
+            failures,
+        )
+    except (TypeError, ValueError):
+        telemetry_max_age_seconds = None
+        failures.append(
+            "telemetry freshness window must be a positive integer number of seconds"
+        )
 
     parsed_urls = {}
     for name in ("APPLICATION_DATABASE_URL", "MIGRATION_DATABASE_URL"):
@@ -190,6 +204,7 @@ def evaluate(env: dict[str, str]) -> dict:
             "static_configuration": "PASS" if not failures else "FAIL",
             "manual_control_gates": "OPEN",
         },
+        "telemetry_freshness_max_age_seconds": telemetry_max_age_seconds,
         "configuration_failures": failures,
         "manual_control_gates": [
             {"gate": gate, "status": "REQUIRES_DEPLOYMENT_EVIDENCE_AND_INSTITUTIONAL_REVIEW"}

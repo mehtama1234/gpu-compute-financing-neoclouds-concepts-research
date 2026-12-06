@@ -30,6 +30,9 @@ type Gate = {
   gate_call: "PASS" | "HOLD";
   reasons: string[];
   utilization_pct: number | null;
+  monitoring: {
+    telemetry_freshness?: { status: string; age_seconds: number | null };
+  };
   days_late: number;
   recorded_at: string;
 };
@@ -110,6 +113,7 @@ export function CreditControls({ d }: { d: Deal }) {
           <p className="muted">
             No draw gate snapshot recorded. Capturing one binds pre-RFS schedule
             and live 69.79% utilization cliff checks into facility previews.
+            Missing, stale, or invalidly timed telemetry holds the gate.
           </p>
         ) : (
           gates.slice(0, 3).map((g) => (
@@ -118,6 +122,12 @@ export function CreditControls({ d }: { d: Deal }) {
                 <strong>{g.reference}</strong>
                 <Pill value={g.gate_call === "HOLD" ? "BLOCKER" : "PASS"} />
               </div>
+              <p className="muted">
+                Telemetry freshness {g.monitoring.telemetry_freshness?.status ?? "LEGACY UNKNOWN"}
+                {g.monitoring.telemetry_freshness?.age_seconds != null
+                  ? ` · ${g.monitoring.telemetry_freshness.age_seconds}s old`
+                  : ""}
+              </p>
               {g.reasons.length > 0 ? (
                 <ul>
                   {g.reasons.map((r, i) => (

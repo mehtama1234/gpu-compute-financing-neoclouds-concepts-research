@@ -44,6 +44,7 @@ def test_production_preflight_passes_static_checks_but_keeps_manual_gates_open()
 
     assert report["status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
     assert report["configuration_failures"] == []
+    assert report["telemetry_freshness_max_age_seconds"] == 86400
     assert report["checks"]["manual_control_gates"] == "OPEN"
     assert len(report["manual_control_gates"]) == 9
     assert {gate_id for gate_id, _control in CHECKLIST} == GATE_REQUIREMENTS[
@@ -52,6 +53,16 @@ def test_production_preflight_passes_static_checks_but_keeps_manual_gates_open()
     assert report["scope"] == (
         "STATIC_CONFIGURATION_ONLY; NO_SERVICE_CONNECTIONS; NOT_PRODUCTION_ACCEPTANCE"
     )
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "one-hour", "1.5"])
+def test_preflight_rejects_invalid_telemetry_freshness_window(value):
+    env = _valid_environment()
+    env["COMPUTECREDIT_TELEMETRY_MAX_AGE_SECONDS"] = value
+    report = evaluate(env)
+    assert report["status"] == "CONFIGURATION_BLOCKED"
+    assert report["telemetry_freshness_max_age_seconds"] in {None, 0, -1}
+    assert any("telemetry freshness window" in item for item in report["configuration_failures"])
 
 
 def test_preflight_checks_servicing_authorization_trust_bundle_and_pin(tmp_path):

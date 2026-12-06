@@ -1,4 +1,5 @@
 import asyncio
+import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -13,6 +14,7 @@ from .db import (
     StatementDisposition,
     Case,
     db,
+    utc,
 )
 from .recovery import BRANCHES
 from .deals import find
@@ -32,6 +34,8 @@ class Reading(RequestModel):
     arrears: bool
     serial_drift: bool
     deferral: bool
+    observed_at: datetime | None = None
+    source_reference: str | None = Field(default=None, max_length=200)
 
 
 @router.post("/{key}/telemetry", status_code=201)
@@ -43,10 +47,20 @@ async def record(
     s: AsyncSession = Depends(db),
 ):
     await find(s, Deal, key)
+    received_at = utc()
+    payload = body.model_dump(mode="json")
+    observed_at = payload.pop("observed_at")
+    source_reference = payload.pop("source_reference")
     row = Telemetry(
         deal_id=key,
         utilization=body.utilization,
-        data={**body.model_dump(exclude={"utilization"}), "actor": actor},
+        ts=received_at,
+        data={
+            **{k: v for k, v in payload.items() if k != "utilization"},
+            "actor": actor,
+            "observed_at": observed_at,
+            "source_reference": source_reference,
+        },
     )
     s.add(row)
     await s.flush()
@@ -192,6 +206,18 @@ async def snapshot(key, s):
         )
     ).all()
     a = t.data if t else {}
+    from packages.draw_policy.telemetry_freshness import assess_telemetry_freshness
+
+    try:
+        max_age_seconds = int(
+            os.getenv("COMPUTECREDIT_TELEMETRY_MAX_AGE_SECONDS", "86400")
+        )
+    except ValueError:
+        max_age_seconds = None
+    assessed_at = utc().isoformat()
+    telemetry_freshness = assess_telemetry_freshness(
+        a.get("observed_at"), assessed_at, max_age_seconds
+    )
     imported, exceptions = (
         await s.execute(
             select(
@@ -214,6 +240,15 @@ async def snapshot(key, s):
     ).all()
     active_cases = sum(step < len(BRANCHES[trigger]) for step, trigger in escalated)
     conditions = [
+        (
+            "Telemetry freshness",
+            True
+            if telemetry_freshness["status"] == "FRESH"
+            else False
+            if telemetry_freshness["status"]
+            in {"STALE", "FUTURE", "POLICY_INVALID"}
+            else None,
+        ),
         (
             "Days-to-pay drift",
             invoices[0][1] > invoices[1][1] > invoices[2][1]
@@ -238,6 +273,9 @@ async def snapshot(key, s):
         deal_id=deal.id,
         ts=t.ts.isoformat() if t else None,
         utilization=t.utilization if t else None,
+        telemetry_freshness=telemetry_freshness,
+        telemetry_source_reference=a.get("source_reference"),
+        telemetry_source_status=("DECLARED_UNVERIFIED" if t else "NOT_REPORTED"),
         breakeven=69.79,
         signals=[
             dict(name=n, status="UNKNOWN" if b is None else "BLOCKER" if b else "PASS")

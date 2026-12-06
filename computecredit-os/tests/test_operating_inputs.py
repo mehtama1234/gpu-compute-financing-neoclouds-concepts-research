@@ -34,4 +34,8 @@ def test_schedule_and_receivables(client):
         saved = client.post(radar + "/invoices", json=invoice)
         assert saved.status_code == 201
         assert client.post(radar + "/invoices", json=invoice).json() == saved.json()
-    assert client.get(radar + "/alerts").json()["signals"][0]["status"] == "BLOCKER"
+    assert next(
+        signal["status"]
+        for signal in client.get(radar + "/alerts").json()["signals"]
+        if signal["name"] == "Days-to-pay drift"
+    ) == "BLOCKER"

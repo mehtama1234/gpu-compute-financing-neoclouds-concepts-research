@@ -46,6 +46,13 @@ def evaluate_draw_gate(critical_path: dict | None, monitoring: dict) -> dict:
             f"Live utilization {util:.2f}% is below the {BREAKEVEN_UTILIZATION_PCT}% debt-financed breakeven cliff."
         )
 
+    freshness = monitoring.get("telemetry_freshness")
+    if isinstance(freshness, dict) and freshness.get("status") != "FRESH":
+        reasons.append(
+            "Telemetry cannot clear the draw gate because its freshness status is "
+            f"{freshness.get('status', 'UNKNOWN')}."
+        )
+
     blocker_names = {
         "Days-to-pay drift",
         "Utility arrears",

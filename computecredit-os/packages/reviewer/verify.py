@@ -1484,6 +1484,7 @@ def verify(
     )
     from apps.api.collateral_lifecycle import evaluate_remark
     from apps.api.draw_gate import evaluate_draw_gate
+    from packages.draw_policy.telemetry_freshness import assess_telemetry_freshness
 
     for rm in r.get("collateral_remarks", []):
         rvi = rm.get("rvi_claim") or {}
@@ -1541,6 +1542,17 @@ def verify(
                 "RVI receipt review is not linked to a permissioned, independently reviewed oracle print",
             )
     for gate in r.get("draw_gates", []):
+        freshness = gate.get("monitoring", {}).get("telemetry_freshness")
+        if freshness is not None:
+            require(
+                freshness
+                == assess_telemetry_freshness(
+                    freshness.get("observed_at"),
+                    freshness.get("assessed_at"),
+                    freshness.get("max_age_seconds"),
+                ),
+                "Draw gate telemetry freshness status differs",
+            )
         replayed = evaluate_draw_gate(gate.get("critical_path"), gate["monitoring"])
         core = dict(
             deal_id=gate["deal_id"],
