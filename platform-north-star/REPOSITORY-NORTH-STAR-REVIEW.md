@@ -112,3 +112,8 @@ Stage 0 v5 now carries the synthetic ABS remittance into a distribution plan and
 Stage 0 v6 now includes a synthetic investor payout receipt and a separately attributed reviewer record bound to the exact plan payment. The offline dossier runner verifies the receipt bytes and rejects altered bytes. The synthetic restore drill carries and replays the payout receipt alongside the statement, servicing receipt, trust pin, and dossier. These code and fixture results remain synthetic; settlement, source authority, reviewer independence, and institutional acceptance are not established.
 
 Focused v6 payout receipt verification passes (13 lifecycle/ABS/Stage 0 tests); `make verify-review verify-synthetic-restore verify-docs` passes with the new receipt artifact. Full local `make verify` passes (583 passed, 22 PostgreSQL-only skipped), including restore, tenant isolation, docs, web typecheck, and production build. Hosted CI and institutional evidence review are pending.
+
+
+### Current checkpoint — December 6, 2026
+
+A shared payout evidence summary now joins plan obligations, receipt reviews, and trustee/bank statement rows in both the operator API and offline investor-package verifier. The workbench shows the same per-payment state and top-level exceptions; duplicate statement observations remain explicit. Full local `make verify` passes (585 passed, 22 PostgreSQL-only skipped), focused payout/lifecycle tests pass (20), and the browser smoke test compiles with its new assertion for the roll-up. Actual settlement and all institutional evidence gates remain open.

@@ -34,6 +34,7 @@ from .security.audit import link_request_resource
 from packages.reviewer.abs_distribution_statement import (
     parse_distribution_statement,
     reconcile_distribution_statement,
+    summarize_distribution_evidence,
 )
 
 router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
@@ -884,7 +885,24 @@ async def get_distribution_plan(
             .order_by(AbsDistributionReceiptReview.payment_reference)
         )
     )
-    return _distribution_plan_payload(plan, reviews)
+    payload = _distribution_plan_payload(plan, reviews)
+    statements = list(
+        await s.scalars(
+            select(AbsDistributionStatement)
+            .where(AbsDistributionStatement.plan_id == plan.id)
+            .order_by(AbsDistributionStatement.id)
+        )
+    )
+    review_records = [
+        {"plan_id": plan.id, **review.data}
+        for review in reviews
+    ]
+    payload["distribution_evidence_summary"] = summarize_distribution_evidence(
+        [payload],
+        review_records,
+        [_distribution_statement_payload(statement) for statement in statements],
+    )
+    return payload
 
 
 @router.get("/{period_index}/distribution-statements")

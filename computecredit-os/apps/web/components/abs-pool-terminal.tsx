@@ -38,6 +38,18 @@ type DistributionPlan = {
   plan_sha256: string; settlement_status: string; payments: Payment[];
   payment_statuses: { payment_reference: string; status: string }[];
   receipt_reviews: { payment_reference: string; receipt_reference: string; source_identity: string; source_authority: string; evidence_sha256: string; settled_at: string; verified_by: string }[];
+  distribution_evidence_summary?: {
+    payment_count: number;
+    receipt_reviewed_count: number;
+    statement_observation_count: number;
+    statement_exception_count: number;
+    unplanned_statement_payment_count: number;
+    payments: {
+      payment_reference: string;
+      evidence_status: string;
+      statement_observations: { statement_reference: string; line_reference: string; status: string }[];
+    }[];
+  };
 };
 type DistributionStatement = {
   id: string; statement_reference: string; source_identity: string; source_authority: string;
@@ -207,10 +219,17 @@ function DistributionSettlement({ poolId, remittance, plan, statements, onSaved,
     <p className="muted">Plan each positive waterfall obligation exactly. Receipt review records an officer attestation and digest; it does not verify source authority or prove settlement.</p>
     {plan && <>
       <p>Plan {plan.plan_reference} · revision {plan.revision} · {plan.settlement_status} · digest <code>{plan.plan_sha256}</code></p>
+      {plan.distribution_evidence_summary && <section aria-label="Combined payout evidence" style={{ borderLeft: "2px solid var(--border, #ddd)", paddingLeft: 12, marginBottom: 12 }}>
+        <strong>Payout evidence roll-up</strong>
+        <p className="muted">{plan.distribution_evidence_summary.receipt_reviewed_count}/{plan.distribution_evidence_summary.payment_count} plan payments have a declared receipt review · {plan.distribution_evidence_summary.statement_observation_count} statement rows linked · {plan.distribution_evidence_summary.statement_exception_count} statement exceptions · {plan.distribution_evidence_summary.unplanned_statement_payment_count} unplanned payment rows.</p>
+        <p className="muted">Joined plan, receipt-review, and statement references are for reconciliation only; they do not prove source authority or cash settlement.</p>
+      </section>}
       <ul>{plan.payments.map((payment) => {
         const receipt = plan.receipt_reviews.find((item) => item.payment_reference === payment.payment_reference);
+        const joined = plan.distribution_evidence_summary?.payments.find((item) => item.payment_reference === payment.payment_reference);
         return <li key={payment.payment_reference}>
           <strong>{payment.component.replaceAll("_", " ")}</strong> · {payment.beneficiary_reference} · {usd(payment.amount_cents)} · {payment.payment_reference}
+          {joined && <p className="muted">Combined evidence: {joined.evidence_status}{joined.statement_observations.map((observation) => ` · ${observation.statement_reference}/${observation.line_reference}: ${observation.status}`)}</p>}
           {receipt ? <p className="muted">Receipt {receipt.receipt_reference} · source {receipt.source_identity} · reviewed by {receipt.verified_by} · settled {receipt.settled_at} · SHA-256 <code>{receipt.evidence_sha256}</code></p> : <ReceiptReviewForm payment={payment} value={review[payment.payment_reference]} onChange={(value) => setReview((current) => ({ ...current, [payment.payment_reference]: value }))} onSubmit={(event) => void submitReceipt(event, payment)} disabled={reviewed.has(payment.payment_reference)} />}
         </li>;
       })}</ul>

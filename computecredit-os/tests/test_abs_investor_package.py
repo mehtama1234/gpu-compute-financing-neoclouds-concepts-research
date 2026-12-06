@@ -248,6 +248,15 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "MATCHED_UNVERIFIED": 1,
         "UNPLANNED_STATEMENT_PAYMENT": 1,
     }
+    joined_status = client.get(plan_url).json()["distribution_evidence_summary"]
+    assert joined_status["payment_count"] == 1
+    assert joined_status["receipt_reviewed_count"] == 1
+    assert joined_status["statement_observation_count"] == 1
+    assert joined_status["statement_exception_count"] == 1
+    assert joined_status["unplanned_statement_payment_count"] == 1
+    assert joined_status["payments"][0]["evidence_status"] == (
+        "RECEIPT_REVIEWED_AND_STATEMENT_MATCHED_UNVERIFIED"
+    )
 
     # 5. Export the signed v4 package with allocation, payout, and statement evidence.
     pkg = client.get(remit_base + "/investor-package").json()
@@ -305,6 +314,10 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["distribution_settlement"]["current_plans"] == 1
     assert summary["distribution_statement_reconciliation"]["matched_statement_cents"] == 4000
     assert summary["distribution_statement_reconciliation"]["exception_cents"] == 25
+    assert summary["distribution_evidence_summary"]["statement_exception_count"] == 1
+    assert summary["distribution_evidence_summary"]["payments"][0]["evidence_status"] == (
+        "RECEIPT_REVIEWED_AND_STATEMENT_MATCHED_UNVERIFIED"
+    )
     assert summary["distribution_statement_artifact_bytes_status"] == "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
     from packages.reviewer.lifecycle_dossier import _component_report
 

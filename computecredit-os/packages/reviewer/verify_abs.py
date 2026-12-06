@@ -23,6 +23,7 @@ from packages.reviewer.strict_json import loads as strict_json_loads
 from packages.reviewer.abs_distribution_statement import (
     parse_distribution_statement,
     reconcile_distribution_statement,
+    summarize_distribution_evidence,
 )
 
 
@@ -996,6 +997,11 @@ def verify_abs_package(
         cash_allocation_witness=allocation_witness,
         distribution_settlement=distribution_summary,
         distribution_statement_reconciliation=distribution_statement_summary,
+        distribution_evidence_summary=summarize_distribution_evidence(
+            record.get("distribution_plans", []),
+            record.get("distribution_receipt_reviews", []),
+            record.get("distribution_statements", []),
+        ),
         distribution_statement_artifact_bytes_status=(
             "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
             if distribution_statement_checks and distribution_statement_bytes_matched

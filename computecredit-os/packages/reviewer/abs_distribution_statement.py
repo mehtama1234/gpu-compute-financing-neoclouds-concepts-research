@@ -114,3 +114,134 @@ def reconcile_distribution_statement(plan: dict, lines: list[dict]) -> dict:
         "matched_status": "MATCHED_UNVERIFIED",
         "scope": "DECLARED_STATEMENT_ROWS_MATCHED_TO_PLAN_REFERENCES_AND_CENTS_ONLY; SETTLEMENT_AND_SOURCE_AUTHORITY_NOT_ESTABLISHED",
     }
+
+
+def summarize_distribution_evidence(
+    plans: list[dict], reviews: list[dict], statements: list[dict]
+) -> dict:
+    """Join current payout obligations to receipt reviews and statement rows.
+
+    The result is a navigation and reconciliation aid. A reviewer attestation and
+    a statement-row match remain claims; neither proves source authority or cash
+    settlement.
+    """
+    by_remittance: dict[str, list[dict]] = {}
+    plans_by_id: dict[str, dict] = {}
+    for plan in plans:
+        plan_id = plan.get("id")
+        remittance_id = plan.get("remittance_id")
+        if not isinstance(plan_id, str) or not isinstance(remittance_id, str):
+            continue
+        plans_by_id[plan_id] = plan
+        by_remittance.setdefault(remittance_id, []).append(plan)
+    current_plans = []
+    for versions in by_remittance.values():
+        current_plans.append(max(versions, key=lambda item: item.get("revision", 0)))
+    current_plans.sort(key=lambda item: (item.get("period_index", 0), item.get("id", "")))
+
+    review_by_payment = {
+        (review.get("plan_id"), review.get("payment_reference")): review
+        for review in reviews
+    }
+    statements_by_plan: dict[str, list[dict]] = {}
+    for statement in statements:
+        plan_id = statement.get("plan_id")
+        if plan_id in plans_by_id:
+            statements_by_plan.setdefault(plan_id, []).append(statement)
+
+    payment_rows = []
+    for plan in current_plans:
+        plan_id = plan["id"]
+        for payment in sorted(
+            plan.get("payments", []), key=lambda item: item.get("payment_reference", "")
+        ):
+            payment_ref = payment.get("payment_reference")
+            receipt = review_by_payment.get((plan_id, payment_ref))
+            observations = []
+            for statement in sorted(
+                statements_by_plan.get(plan_id, []),
+                key=lambda item: (item.get("recorded_at", ""), item.get("id", "")),
+            ):
+                matches = [
+                    line for line in (statement.get("reconciliation") or {}).get("lines", [])
+                    if line.get("payment_reference") == payment_ref
+                ]
+                for line in matches:
+                    observations.append({
+                        "statement_reference": statement.get("statement_reference"),
+                        "source_identity": statement.get("source_identity"),
+                        "line_reference": line.get("line_reference"),
+                        "amount_cents": line.get("amount_cents"),
+                        "status": line.get("status"),
+                    })
+            statement_statuses = {item["status"] for item in observations}
+            if not observations:
+                statement_status = "NO_STATEMENT_MATCH"
+            elif statement_statuses != {"MATCHED_UNVERIFIED"}:
+                statement_status = "STATEMENT_EXCEPTION"
+            elif len(observations) > 1:
+                statement_status = "MULTIPLE_MATCHED_STATEMENT_OBSERVATIONS"
+            else:
+                statement_status = "MATCHED_UNVERIFIED"
+            receipt_reviewed = receipt is not None
+            if receipt_reviewed and statement_status == "MATCHED_UNVERIFIED":
+                combined_status = "RECEIPT_REVIEWED_AND_STATEMENT_MATCHED_UNVERIFIED"
+            elif receipt_reviewed and statement_status == "STATEMENT_EXCEPTION":
+                combined_status = "RECEIPT_REVIEWED_WITH_STATEMENT_EXCEPTION"
+            elif receipt_reviewed and statement_status == "MULTIPLE_MATCHED_STATEMENT_OBSERVATIONS":
+                combined_status = "RECEIPT_REVIEWED_WITH_MULTIPLE_STATEMENT_OBSERVATIONS"
+            elif receipt_reviewed:
+                combined_status = "RECEIPT_REVIEWED_STATEMENT_PENDING"
+            elif statement_status == "MATCHED_UNVERIFIED":
+                combined_status = "STATEMENT_MATCHED_RECEIPT_REVIEW_PENDING"
+            elif statement_status == "STATEMENT_EXCEPTION":
+                combined_status = "STATEMENT_EXCEPTION_RECEIPT_REVIEW_PENDING"
+            elif statement_status == "MULTIPLE_MATCHED_STATEMENT_OBSERVATIONS":
+                combined_status = "MULTIPLE_STATEMENT_OBSERVATIONS_RECEIPT_REVIEW_PENDING"
+            else:
+                combined_status = "AWAITING_RECEIPT_AND_STATEMENT"
+            payment_rows.append({
+                "plan_id": plan_id,
+                "plan_revision": plan.get("revision"),
+                "payment_reference": payment_ref,
+                "component": payment.get("component"),
+                "beneficiary_reference": payment.get("beneficiary_reference"),
+                "planned_cents": payment.get("amount_cents"),
+                "receipt_review_status": (
+                    "REVIEWER_ATTESTATION_RECORDED" if receipt_reviewed else "AWAITING_RECEIPT_REVIEW"
+                ),
+                "receipt_reference": receipt.get("receipt_reference") if receipt else None,
+                "receipt_evidence_sha256": receipt.get("evidence_sha256") if receipt else None,
+                "statement_status": statement_status,
+                "statement_observations": observations,
+                "evidence_status": combined_status,
+            })
+    current_plan_ids = {plan["id"] for plan in current_plans}
+    statement_lines = [
+        line
+        for statement in statements
+        if statement.get("plan_id") in current_plan_ids
+        for line in (statement.get("reconciliation") or {}).get("lines", [])
+    ]
+    return {
+        "format": "computecredit-abs-distribution-evidence-summary/1",
+        "current_plan_count": len(current_plans),
+        "payment_count": len(payment_rows),
+        "planned_cents": sum(row["planned_cents"] for row in payment_rows),
+        "receipt_reviewed_count": sum(
+            row["receipt_review_status"] == "REVIEWER_ATTESTATION_RECORDED"
+            for row in payment_rows
+        ),
+        "statement_observation_count": sum(
+            len(row["statement_observations"]) for row in payment_rows
+        ),
+        "statement_exception_count": sum(
+            line.get("status") != "MATCHED_UNVERIFIED" for line in statement_lines
+        ),
+        "unplanned_statement_payment_count": sum(
+            line.get("status") == "UNPLANNED_STATEMENT_PAYMENT"
+            for line in statement_lines
+        ),
+        "payments": payment_rows,
+        "scope": "CURRENT_PLAN_LINKAGE_AND_DECLARED_EVIDENCE_ONLY; RECEIPT_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED",
+    }

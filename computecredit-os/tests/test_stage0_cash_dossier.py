@@ -66,6 +66,12 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
     assert abs_verification["distribution_receipt_artifact_bytes_status"] == (
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     )
+    joined_payout = abs_verification["distribution_evidence_summary"]
+    assert joined_payout["planned_cents"] == 40_000_000
+    assert joined_payout["receipt_reviewed_count"] == 1
+    assert joined_payout["payments"][0]["evidence_status"] == (
+        "RECEIPT_REVIEWED_AND_STATEMENT_MATCHED_UNVERIFIED"
+    )
     with zipfile.ZipFile(dossier) as archive:
         manifest = json.loads(archive.read("manifest.json"))
         aster_component = next(

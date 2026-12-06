@@ -582,6 +582,8 @@ with sync_playwright() as p:
         settlement.get_by_role("button", name="Record statement and reconcile").click()
     assert statement_response.value.status == 201, statement_response.value.text()
     settlement.get_by_text("BROWSER-SYNTHETIC-STATEMENT-1", exact=False).wait_for()
+    settlement.get_by_label("Combined payout evidence").wait_for()
+    assert "statement exceptions" in settlement.get_by_label("Combined payout evidence").inner_text().lower()
     with httpx.Client(base_url=api, timeout=15) as backend:
         final_package = backend.get(
             f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
