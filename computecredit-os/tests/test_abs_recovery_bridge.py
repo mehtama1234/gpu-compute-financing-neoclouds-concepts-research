@@ -215,6 +215,9 @@ def test_recovery_receipt_flows_through_abs_and_offline_facility_link(
     assert verified["facility_package_verifications"][0][
         "recovery_receipt_artifact_bytes_status"
     ] == "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    assert verified["facility_package_verifications"][0][
+        "recovery_receipt_review_signature_statuses"
+    ] == ["LEGACY_UNSIGNED_REVIEW"]
     assert verified["verified"] is False
 
     mismatched_receipt = tmp_path / "mismatched-recovery-receipt.bin"

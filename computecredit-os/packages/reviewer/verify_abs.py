@@ -609,6 +609,14 @@ def verify_abs_package(
                     "recovery_receipt_artifact_checks": facility_report.get(
                         "recovery_receipt_artifact_checks", []
                     ),
+                    "recovery_receipt_review_signature_statuses": sorted(
+                        {
+                            review.get("signature_status", "LEGACY_UNSIGNED_REVIEW")
+                            for review in facility_report.get(
+                                "recovery_proceeds_receipt_reviews", []
+                            )
+                        }
+                    ),
                 }
             )
         result["cross_component_cash_links"] = cross_reconcile_cash_sources(
