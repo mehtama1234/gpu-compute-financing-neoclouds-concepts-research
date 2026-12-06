@@ -7,9 +7,9 @@ test:
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
 
-.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-retention-disposition verify-retention-inventory verify-runtime-surfaces verify-runtime-deployment-review verify-runtime-retention-bundle verify-docs verify-web
+.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-identity-lifecycle verify-retention-disposition verify-retention-inventory verify-runtime-surfaces verify-runtime-deployment-review verify-runtime-retention-bundle verify-docs verify-web
 
-verify: verify-python verify-review verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-retention-disposition verify-retention-inventory verify-runtime-surfaces verify-runtime-deployment-review verify-runtime-retention-bundle verify-docs verify-web
+verify: verify-python verify-review verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-identity-lifecycle verify-retention-disposition verify-retention-inventory verify-runtime-surfaces verify-runtime-deployment-review verify-runtime-retention-bundle verify-docs verify-web
 
 verify-python:
 	python -m pytest -q
@@ -41,6 +41,9 @@ verify-pilot-cohort:
 
 verify-north-star-evidence:
 	python -m packages.reviewer.end_to_end_evidence ../platform-north-star/END-TO-END-EVIDENCE-REGISTER.json
+
+verify-identity-lifecycle:
+	python -m packages.reviewer.identity_lifecycle_review fixtures/synthetic-identity-lifecycle-review.json
 
 verify-retention-disposition:
 	python -m packages.reviewer.retention_disposition fixtures/synthetic-retention-disposition-review.json

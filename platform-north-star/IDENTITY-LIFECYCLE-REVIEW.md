@@ -7,6 +7,12 @@ joiner, mover, leaver, session, or approval processes. Keep the production
 control gate `identity_lifecycle_review` **OPEN** until the actual gateway and
 deployment are tested, independently reviewed, and accepted by the institution.
 
+## Machine-checkable review record
+
+The generated production packet includes `identity-lifecycle-review.schema.json`. It defines an opaque-reference JSON record for all nine cases below, the institution's maximum acceptable revocation delay, measured delays for mover/leaver/grant-withdrawal/key-rotation cases, dated case evidence, open/closed findings, and distinct preparer, independent reviewer, and acceptor references. Run `make verify-identity-lifecycle` from `computecredit-os` to rehearse the synthetic fixture. A passing case must have a date, observer, and evidence reference; a passing revocation case must include a measurement within the declared maximum. A declared acceptance requires all cases to pass, all findings to close with a verifier, and an acceptor distinct from the preparer and reviewer.
+
+The report remains a structural declaration. The validator cannot authenticate the identity provider, evidence references, measured behavior, or human roles. Synthetic evidence cannot declare acceptance, and an institutional acceptance declaration still requires external validation. Keep institution-specific records in the institution's approved evidence system and preserve the gate as **OPEN** until the institution accepts the tested deployed identity lifecycle.
+
 ## Current API boundary
 
 In production, each protected request must present an Ed25519-signed workspace

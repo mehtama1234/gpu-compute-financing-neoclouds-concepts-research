@@ -19,6 +19,7 @@ from tools.production_preflight import MANUAL_GATES, evaluate, read_env_file
 from packages.reviewer.retention_disposition import ReviewManifest
 from packages.reviewer.runtime_data_surfaces import evaluate as evaluate_runtime_data_surfaces
 from packages.reviewer.runtime_deployment_review import ReviewManifest as RuntimeDeploymentReview
+from packages.reviewer.identity_lifecycle_review import ReviewManifest as IdentityLifecycleReview
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -96,6 +97,11 @@ their author, reviewer, source, or acceptance.
    declared managed copy. Use the local synthetic fixture
    with `make verify-runtime-deployment-review` to rehearse it. A valid report
    remains self-declared and cannot authenticate inventory completeness.
+   `identity-lifecycle-review.schema.json` captures the nine identity cases,
+   approved maximum revocation delay, dated evidence, findings, and separate
+   preparer/reviewer/acceptor references. Rehearse its contract with
+   `make verify-identity-lifecycle`; the synthetic fixture cannot claim
+   institutional acceptance.
    Run `make verify-runtime-retention-bundle` to cross-check that the runtime
    copy references, domain statuses, active holds, and next review dates match
    the retention/disposition manifest for the same deployment and review date.
@@ -233,6 +239,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     runtime_deployment_schema_raw = (
         json.dumps(RuntimeDeploymentReview.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
+    identity_lifecycle_schema_raw = (
+        json.dumps(IdentityLifecycleReview.model_json_schema(), indent=2, sort_keys=True) + "\n"
+    ).encode()
     runtime_review_worksheet_raw = (
         REPOSITORY_ROOT
         / "platform-north-star"
@@ -258,6 +267,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
         "retention-disposition-review.schema.json": retention_schema_raw,
         "runtime-data-surface-deployment-review.schema.json": runtime_deployment_schema_raw,
+        "identity-lifecycle-review.schema.json": identity_lifecycle_schema_raw,
         "runtime-data-surface-review.md": runtime_review_worksheet_raw,
         "access-audit-export-review.md": access_audit_review_raw,
         "tenant-resource-isolation-drill.md": tenant_isolation_raw,

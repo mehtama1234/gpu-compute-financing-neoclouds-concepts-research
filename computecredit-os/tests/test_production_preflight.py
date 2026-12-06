@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from packages.reviewer.end_to_end_evidence import GATE_REQUIREMENTS
 from packages.reviewer.retention_disposition import ReviewManifest
 from packages.reviewer.runtime_deployment_review import ReviewManifest as RuntimeDeploymentReview
+from packages.reviewer.identity_lifecycle_review import ReviewManifest as IdentityLifecycleReview
 from tools.create_production_review_packet import CHECKLIST, REPOSITORY_ROOT, create_packet
 from tools.production_preflight import evaluate, main, read_env_file
 
@@ -189,6 +190,10 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
         (output / "runtime-data-surface-deployment-review.schema.json").read_text()
     )
     assert runtime_deployment_schema == RuntimeDeploymentReview.model_json_schema()
+    identity_lifecycle_schema = json.loads(
+        (output / "identity-lifecycle-review.schema.json").read_text()
+    )
+    assert identity_lifecycle_schema == IdentityLifecycleReview.model_json_schema()
     drill_copy = output / "backup-restore-drill.md"
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
@@ -225,6 +230,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "runtime-data-surface-review.md" in manifest["files"]
     assert "retention-disposition-review.schema.json" in manifest["files"]
     assert "runtime-data-surface-deployment-review.schema.json" in manifest["files"]
+    assert "identity-lifecycle-review.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
         assert len(contents) == expected["bytes"]

@@ -1,0 +1,92 @@
+{
+  "format": "computecredit-identity-lifecycle-review/1",
+  "evidence_kind": "synthetic",
+  "institution_ref": "synthetic:example-institution",
+  "deployment_ref": "synthetic:example-deployment",
+  "prepared_on": "2026-12-05",
+  "prepared_by_ref": "synthetic:operator-a",
+  "reviewed_on": "2026-12-06",
+  "independent_reviewer_ref": "synthetic:reviewer-b",
+  "maximum_revocation_delay_seconds": 60,
+  "review_decision": "open",
+  "review_record_ref": "synthetic:identity-review-record",
+  "cases": [
+    {
+      "case_id": "joiner",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-joiner"
+    },
+    {
+      "case_id": "mover",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-mover",
+      "measured_revocation_delay_seconds": 30
+    },
+    {
+      "case_id": "leaver",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-leaver",
+      "measured_revocation_delay_seconds": 45
+    },
+    {
+      "case_id": "grant_withdrawal",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-grant_withdrawal",
+      "measured_revocation_delay_seconds": 30
+    },
+    {
+      "case_id": "signing_key_rotation",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-signing_key_rotation",
+      "measured_revocation_delay_seconds": 60
+    },
+    {
+      "case_id": "gateway_outage",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-gateway_outage"
+    },
+    {
+      "case_id": "mfa_account_recovery",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-mfa_account_recovery"
+    },
+    {
+      "case_id": "human_separation",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-human_separation"
+    },
+    {
+      "case_id": "audit_session_inventory",
+      "outcome": "pass",
+      "observed_on": "2026-12-05",
+      "observer_ref": "synthetic:observer-a",
+      "evidence_ref": "synthetic:evidence-audit_session_inventory"
+    }
+  ],
+  "findings": [
+    {
+      "finding_ref": "synthetic:revocation-source-authentication-open",
+      "severity": "moderate",
+      "owner_ref": "synthetic:identity-owner",
+      "opened_on": "2026-12-05",
+      "due_on": "2026-12-20",
+      "status": "open"
+    }
+  ]
+}

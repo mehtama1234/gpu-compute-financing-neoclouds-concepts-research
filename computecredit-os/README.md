@@ -78,6 +78,8 @@ For deployment-copy intake, the generated production review packet includes `run
 
 Run `make verify-runtime-retention-bundle` to check that runtime inventory copy references, legal holds, and next review dates reconcile with the retention/disposition manifest for the same deployment. The bundled synthetic fixtures exercise the complete reference matching path; their outputs remain synthetic and do not establish external acceptance.
 
+For identity controls, the generated packet includes `identity-lifecycle-review.schema.json`; run `make verify-identity-lifecycle` to rehearse coverage of the nine runbook cases, revocation targets, dated evidence, findings, and separated acceptance roles. The synthetic review stays open and cannot authenticate a deployed gateway or close the institution's identity gate.
+
 `make verify-retention-inventory` checks that application ORM tables and raw migration-created tables map to one of the lifecycle domains. Add a reviewed mapping whenever a persistent table is introduced; this repository check does not enumerate provider-managed or external data copies.
 
 `make verify-runtime-surfaces` checks and reports the currently known API runtime call sites for database configuration, upload parsing, the local screening snapshot and feed, AWS KMS, and access-response temporary spooling/logging. The generated production review packet includes this source-derived report with a digest. It is not a provider or deployment inventory.
