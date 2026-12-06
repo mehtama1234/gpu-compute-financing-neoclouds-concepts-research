@@ -48,6 +48,49 @@ export async function clearPendingIdempotencyKey(path: string) {
   localStorage.removeItem(await idempotencyStorageKey(path));
 }
 
+export type IdempotencyStatus = {
+  request_id: string;
+  method: string;
+  resource: string;
+  attempted_at: string;
+  outcome_state: "RECORDED" | "INDETERMINATE";
+  response_status: number | null;
+  outcome_decision: string | null;
+  completed_at: string | null;
+  resource_links: {
+    action: string;
+    resource_type: string;
+    resource_id: string;
+    occurred_at: string;
+  }[];
+  business_result: string;
+};
+
+export async function readIdempotencyStatus(path: string) {
+  const key = localStorage.getItem(await idempotencyStorageKey(path));
+  if (!key) throw new Error("There is no saved write key to check.");
+  const assertion = sessionStorage.getItem("credit.workspace");
+  const response = await fetch(origin + "/api/v1/security/idempotency-status", {
+    method: "GET",
+    headers: {
+      "Idempotency-Key": key,
+      ...(assertion ? { "X-Workspace-Assertion": assertion } : {}),
+    },
+    cache: "no-store",
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      response.status === 404
+        ? "No recorded request was found for this key. Keep the key and inspect the related business record before allowing a new attempt."
+        : typeof body.detail === "string"
+          ? body.detail
+          : "Could not retrieve the recorded write status.",
+    );
+  }
+  return body as IdempotencyStatus;
+}
+
 export class ApiRequestError extends Error {
   constructor(
     message: string,

@@ -11,7 +11,12 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
-import { ApiRequestError, clearPendingIdempotencyKey } from "./api";
+import {
+  ApiRequestError,
+  clearPendingIdempotencyKey,
+  IdempotencyStatus,
+  readIdempotencyStatus,
+} from "./api";
 export function Chart({
   rows,
   keys,
@@ -120,6 +125,28 @@ export function RequestError({
   retryPath: string | null;
   allowNewAttempt: () => Promise<void>;
 }) {
+  const [status, setStatus] = useState<IdempotencyStatus | null>(null);
+  const [statusError, setStatusError] = useState("");
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  useEffect(() => {
+    setStatus(null);
+    setStatusError("");
+  }, [retryPath]);
+
+  async function checkStatus() {
+    if (!retryPath) return;
+    setCheckingStatus(true);
+    setStatusError("");
+    try {
+      setStatus(await readIdempotencyStatus(retryPath));
+    } catch (e) {
+      setStatus(null);
+      setStatusError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCheckingStatus(false);
+    }
+  }
+
   if (!error) return null;
   return (
     <div className="error" role="alert">
@@ -130,6 +157,36 @@ export function RequestError({
             The same write is blocked from running again. Check whether it
             committed before continuing.
           </p>
+          <button
+            type="button"
+            onClick={() => void checkStatus()}
+            disabled={checkingStatus}
+          >
+            {checkingStatus ? "Checking recorded status…" : "Check recorded status"}
+          </button>
+          {statusError && <p role="status">{statusError}</p>}
+          {status && (
+            <div role="status">
+              <p>
+                Request {status.request_id} · {status.resource} · {status.outcome_state}
+                {status.response_status === null
+                  ? " · HTTP result not recorded"
+                  : ` · HTTP ${status.response_status}`}
+              </p>
+              {status.resource_links.length > 0 ? (
+                <ul>
+                  {status.resource_links.map((link) => (
+                    <li key={`${link.resource_type}:${link.resource_id}:${link.action}`}>
+                      {link.resource_type} {link.resource_id} · {link.action}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No business resource link was recorded for this request.</p>
+              )}
+              <p>{status.business_result}</p>
+            </div>
+          )}
           <button type="button" onClick={() => void allowNewAttempt()}>
             I confirmed it did not commit; allow a new attempt
           </button>
