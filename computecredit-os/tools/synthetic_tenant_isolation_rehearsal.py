@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Rehearse dedicated-workspace database binding and request isolation locally.
+"""Rehearse dedicated-workspace database binding and request isolation.
 
-This command uses temporary SQLite databases, synthetic Ed25519 assertions,
-and a memory-only audit sink. It never accepts production configuration or
-copies application records. A pass validates repository mechanics only.
+The default uses temporary SQLite databases; an explicit local test PostgreSQL
+URL adds disposable PostgreSQL databases. Both use synthetic Ed25519
+assertions, synthetic facility rows, and a memory-only audit sink. Production
+mode and non-test database targets are rejected. A pass validates repository
+mechanics only.
 """
 
 import argparse
@@ -20,13 +22,13 @@ import time
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
+from fastapi import FastAPI, HTTPException
+import httpx
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from apps.api.db import Base
+from apps.api.db import Base, Deal
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
 from apps.api.security.workspace import bind_database_to_workspace
@@ -136,7 +138,9 @@ def _database_checks(directory: Path) -> dict[str, bool]:
             asyncio.run(engine.dispose())
 
 
-def _postgres_database_checks(database_url: str) -> dict[str, bool]:
+def _postgres_database_checks(
+    database_url: str, assertions: dict[str, str]
+) -> dict[str, bool]:
     """Bind two disposable PostgreSQL databases and reject cross-binding.
 
     The supplied database is used only to create and drop randomly named test
@@ -176,6 +180,14 @@ def _postgres_database_checks(database_url: str) -> dict[str, bool]:
                 await bind_database_to_workspace(
                     workspace_id, session_factory=factory
                 )
+                async with factory.begin() as session:
+                    session.add(
+                        Deal(
+                            id=DEALS[label],
+                            name=f"Synthetic facility {label}",
+                            data={"synthetic_workspace": workspace_id},
+                        )
+                    )
 
             checks = {}
             for owner, other in (("alpha", "beta"), ("beta", "alpha")):
@@ -188,6 +200,43 @@ def _postgres_database_checks(database_url: str) -> dict[str, bool]:
                     checks[f"{owner}_postgres_database_rejects_{other}_binding"] = (
                         "different workspace" in str(exc)
                     )
+
+            for label, workspace_id in WORKSPACES.items():
+                accepted, dispatched, database_read, facility = await _request_check_async(
+                    configured_workspace=workspace_id,
+                    assertion=assertions[label],
+                    deal_id=DEALS[label],
+                    expected_status=200,
+                    session_factory=factories[label],
+                )
+                checks[f"{label}_postgres_reads_own_database_record"] = (
+                    accepted
+                    and dispatched
+                    and database_read
+                    and facility == f"Synthetic facility {label}"
+                )
+
+            for owner, other in (("alpha", "beta"), ("beta", "alpha")):
+                accepted, dispatched, database_read, _facility = await _request_check_async(
+                    configured_workspace=WORKSPACES[owner],
+                    assertion=assertions[other],
+                    deal_id=DEALS[other],
+                    expected_status=401,
+                    session_factory=factories[owner],
+                )
+                checks[f"{owner}_postgres_rejects_{other}_before_database_read"] = (
+                    accepted and not dispatched and not database_read
+                )
+                accepted, dispatched, database_read, _facility = await _request_check_async(
+                    configured_workspace=WORKSPACES[owner],
+                    assertion=assertions[owner],
+                    deal_id=DEALS[other],
+                    expected_status=403,
+                    session_factory=factories[owner],
+                )
+                checks[
+                    f"{owner}_postgres_rejects_ungranted_resource_before_database_read"
+                ] = accepted and not dispatched and not database_read
             return checks
         finally:
             for engine in tenant_engines:
@@ -226,16 +275,83 @@ def _validate_postgres_rehearsal_url(database_url: str):
 
 
 def _request_check(
-    *, configured_workspace: str, assertion: str, deal_id: str, expected_status: int
-) -> tuple[bool, bool]:
+    *,
+    configured_workspace: str,
+    assertion: str,
+    deal_id: str,
+    expected_status: int,
+    session_factory=None,
+) -> tuple[bool, bool, bool, str | None]:
+    if session_factory is not None:
+        raise ValueError("Use _request_check_async with an existing session factory")
+    temporary = tempfile.TemporaryDirectory(
+        prefix="computecredit-workspace-request-"
+    )
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{Path(temporary.name) / 'workspace.sqlite'}"
+    )
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def initialize():
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        await bind_database_to_workspace(
+            configured_workspace, session_factory=session_factory
+        )
+        workspace = next(
+            label
+            for label, workspace_id in WORKSPACES.items()
+            if workspace_id == configured_workspace
+        )
+        async with session_factory.begin() as session:
+            session.add(
+                Deal(
+                    id=DEALS[workspace],
+                    name=f"Synthetic facility {workspace}",
+                    data={"synthetic_workspace": configured_workspace},
+                )
+            )
+
+    asyncio.run(initialize())
+    try:
+        return asyncio.run(
+            _request_check_async(
+                configured_workspace=configured_workspace,
+                assertion=assertion,
+                deal_id=deal_id,
+                expected_status=expected_status,
+                session_factory=session_factory,
+            )
+        )
+    finally:
+        asyncio.run(engine.dispose())
+        temporary.cleanup()
+
+
+async def _request_check_async(
+    *,
+    configured_workspace: str,
+    assertion: str,
+    deal_id: str,
+    expected_status: int,
+    session_factory,
+) -> tuple[bool, bool, bool, str | None]:
     dispatched = []
+    database_reads = []
+    returned_facilities = []
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
 
     @app.get("/api/v1/deals/{deal_id}")
     async def read_deal(deal_id: str):
         dispatched.append(deal_id)
-        return {"deal_id": deal_id}
+        database_reads.append(deal_id)
+        async with session_factory() as session:
+            facility = await session.get(Deal, deal_id)
+        if facility is None:
+            raise HTTPException(404, "Synthetic facility not found")
+        returned_facilities.append(facility.name)
+        return {"deal_id": facility.id, "name": facility.name}
 
     identity_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
     public_key = identity_key.public_key().public_bytes(
@@ -252,14 +368,23 @@ def _request_check(
     original_session = access_module.Session
     access_module.Session = _DiscardAuditSession
     try:
-        with _environment(values), TestClient(app) as client:
-            response = client.get(
-                f"/api/v1/deals/{deal_id}",
-                headers={"X-Workspace-Assertion": assertion},
-            )
+        with _environment(values):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                response = await client.get(
+                    f"/api/v1/deals/{deal_id}",
+                    headers={"X-Workspace-Assertion": assertion},
+                )
     finally:
         access_module.Session = original_session
-    return response.status_code == expected_status, bool(dispatched)
+    returned_facility = returned_facilities[0] if returned_facilities else None
+    return (
+        response.status_code == expected_status,
+        bool(dispatched),
+        bool(database_reads),
+        returned_facility,
+    )
 
 
 def rehearse(postgres_url: str | None = None) -> dict:
@@ -272,37 +397,44 @@ def rehearse(postgres_url: str | None = None) -> dict:
     }
     request_checks = {}
     for label, workspace_id in WORKSPACES.items():
-        accepted, dispatched = _request_check(
+        accepted, dispatched, database_read, facility = _request_check(
             configured_workspace=workspace_id,
             assertion=assertions[label],
             deal_id=DEALS[label],
             expected_status=200,
         )
-        request_checks[f"{label}_matching_assertion_and_exact_grant"] = accepted and dispatched
+        request_checks[f"{label}_matching_assertion_and_exact_grant_reads_own_record"] = (
+            accepted
+            and dispatched
+            and database_read
+            and facility == f"Synthetic facility {label}"
+        )
 
     for owner, other in (("alpha", "beta"), ("beta", "alpha")):
-        accepted, dispatched = _request_check(
+        accepted, dispatched, database_read, _facility = _request_check(
             configured_workspace=WORKSPACES[owner],
             assertion=assertions[other],
             deal_id=DEALS[other],
             expected_status=401,
         )
-        request_checks[f"{owner}_rejects_{other}_assertion_before_handler"] = accepted and not dispatched
+        request_checks[f"{owner}_rejects_{other}_assertion_before_database_read"] = (
+            accepted and not dispatched and not database_read
+        )
 
-    accepted, dispatched = _request_check(
+    accepted, dispatched, database_read, _facility = _request_check(
         configured_workspace=WORKSPACES["alpha"],
         assertion=assertions["alpha"],
         deal_id=DEALS["beta"],
         expected_status=403,
     )
-    request_checks["alpha_rejects_ungranted_same_workspace_resource_before_handler"] = (
-        accepted and not dispatched
+    request_checks["alpha_rejects_ungranted_same_workspace_resource_before_database_read"] = (
+        accepted and not dispatched and not database_read
     )
 
     with tempfile.TemporaryDirectory(prefix="computecredit-tenant-isolation-") as temporary:
         database_checks = _database_checks(Path(temporary))
     if postgres_url:
-        database_checks.update(_postgres_database_checks(postgres_url))
+        database_checks.update(_postgres_database_checks(postgres_url, assertions))
 
     checks = {**database_checks, **request_checks}
     return {
@@ -313,7 +445,7 @@ def rehearse(postgres_url: str | None = None) -> dict:
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_IN_PROCESS_SIGNED_REQUEST_GATES; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING; NO_REAL_GATEWAY_NETWORK_DEPLOYMENT_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_SYNTHETIC_FACILITY_READS; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_SYNTHETIC_FACILITY_READS; NO_REAL_GATEWAY_NETWORK_DEPLOYMENT_OR_AUDIT_SINK_TESTED",
     }
 
 

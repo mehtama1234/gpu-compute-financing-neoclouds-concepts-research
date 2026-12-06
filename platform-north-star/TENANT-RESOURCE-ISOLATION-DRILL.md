@@ -63,16 +63,20 @@ For repository mechanics, run `make verify-synthetic-tenant-isolation` from
 `computecredit-os/`. It creates two temporary SQLite databases, binds one to
 each synthetic workspace, rejects both cross-binding attempts, accepts a
 matching short-lived signed assertion plus exact deal grant in each direction,
-rejects cross-workspace assertions before the handler, and rejects an ungranted
-same-workspace deal before the handler. In CI, the same rehearsal also runs
+reads one synthetic facility from each database, rejects cross-workspace
+assertions before a database read, and rejects an ungranted same-workspace
+resource before a database read. In CI, the same rehearsal also runs
 with `--postgres-url "$TEST_DATABASE_URL"`: it creates two randomly named,
 disposable PostgreSQL databases, checks each binding and both cross-binding
-denials, and drops the databases. This optional mode needs `CREATEDB` on the
-ephemeral test role; it must only target a dedicated test PostgreSQL server.
+denials, reads each workspace's synthetic facility, and checks cross-workspace
+and ungranted-resource requests are denied before a query; it drops the
+databases afterwards. This optional mode needs `CREATEDB` on the ephemeral test
+role; it must only target a dedicated test PostgreSQL server.
 The report uses an in-process memory audit sink and explicitly labels
-institutional acceptance false. The synthetic check does not test a real
-identity gateway, production credentials, network or deployment routing,
-handler data queries, audit delivery, backup scope, or institution acceptance.
+institutional acceptance false. The synthetic check does not exercise the
+production business handlers or data-query paths. It does not test a real
+identity gateway, production credentials, network or deployment routing, audit
+delivery, backup scope, or institution acceptance.
 
 ## Evidence record
 
