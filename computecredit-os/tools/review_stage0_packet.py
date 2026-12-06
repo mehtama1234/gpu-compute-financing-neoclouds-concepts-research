@@ -14,9 +14,10 @@ import zipfile
 
 from packages.reviewer.lifecycle_dossier import verify_dossier
 
-EXPECTED_ARCHIVE_SHA256 = "92f3bebac6b105c4715fb0ef683b5d2459b17c37dfa44281105766dee1a15b1d"
-EXPECTED_DOSSIER_SHA256 = "7d69b84cdeaa8845ce262369e309481cf09b16af118e9c0886e68a88ba718905"
+EXPECTED_ARCHIVE_SHA256 = "9344a265fd20fc976cd2c18bb4e4249ce2f7655236dc322c0b1eb965024a3ebd"
+EXPECTED_DOSSIER_SHA256 = "d01b5027c6b135dc1ea008cb944493eacfb639f7ec1d97ba029e9d6c052f0c1f"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
+EXPECTED_DISTRIBUTION_RECEIPT_SHA256 = "7228053266db4e1a6f75732c5ef11b63ed2860a707a3cfd738584a50796d1aa9"
 EXPECTED_DISTRIBUTION_STATEMENT_SHA256 = "40631285b1866f9d8fa6fc0797e155a6c9283868dfb96c1cdb4770ec9f95354c"
 TAMPER_TARGETS = {
     "component": "components/facility-01.json",
@@ -90,6 +91,7 @@ def _check_tamper(
     replay_trust_sha256: str,
     receipt_artifact: Path,
     distribution_statement_artifact: Path,
+    distribution_receipt_artifact: Path,
 ) -> dict:
     copy = directory / f"tampered-{Path(target).name}.zip"
     _tampered_copy(source, copy, target)
@@ -99,6 +101,7 @@ def _check_tamper(
             decision_replay_trust_bundle_sha256=replay_trust_sha256,
             facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
             cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
+            distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
             distribution_statement_artifacts={
                 EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
             },
@@ -122,6 +125,7 @@ def review(
     expected_archive_sha256: str,
     receipt_artifact: Path,
     distribution_statement_artifact: Path,
+    distribution_receipt_artifact: Path,
 ) -> dict:
     archive_sha256 = hashlib.sha256(dossier.read_bytes()).hexdigest()
     if archive_sha256 != expected_archive_sha256:
@@ -133,6 +137,7 @@ def review(
         decision_replay_trust_bundle_sha256=replay_trust_sha256,
         facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
         cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
+        distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
         distribution_statement_artifacts={
             EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
         },
@@ -182,6 +187,14 @@ def review(
         "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
     ):
         raise ValueError("Stage 0 payout statement bytes were not verified")
+    if abs_verification.get("distribution_settlement", {}).get("receipt_review_status") != (
+        "ALL_PLANNED_PAYMENTS_REVIEWED_UNVERIFIED"
+    ):
+        raise ValueError("Stage 0 investor payout receipt review is incomplete")
+    if abs_verification.get("distribution_receipt_artifact_bytes_status") != (
+        "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+    ):
+        raise ValueError("Stage 0 investor payout receipt bytes were not verified")
     source_checks = [
         item.get("status")
         for result in report.get("verification", [])
@@ -213,6 +226,7 @@ def review(
                 replay_trust_sha256,
                 receipt_artifact,
                 distribution_statement_artifact,
+                distribution_receipt_artifact,
             )
             for target in TAMPER_TARGETS.values()
         ]
@@ -224,6 +238,7 @@ def review(
                 decision_replay_trust_bundle_sha256=replay_trust_sha256,
                 facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: changed_receipt},
                 cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: changed_receipt},
+                distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
                 distribution_statement_artifacts={
                     EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
                 },
@@ -242,6 +257,7 @@ def review(
                 decision_replay_trust_bundle_sha256=replay_trust_sha256,
                 facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
                 cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
+                distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
                 distribution_statement_artifacts={
                     EXPECTED_DISTRIBUTION_STATEMENT_SHA256: changed_statement
                 },
@@ -252,6 +268,23 @@ def review(
             statement_tamper_check = {"rejected": True, "reason": str(exc)}
         else:
             raise ValueError("Tampered external payout statement unexpectedly verified")
+        changed_distribution_receipt = temporary_path / "tampered-investor-payout-receipt.bin"
+        changed_distribution_receipt.write_bytes(distribution_receipt_artifact.read_bytes() + b"tampered")
+        try:
+            verify_dossier(
+                dossier,
+                decision_replay_trust_bundle_sha256=replay_trust_sha256,
+                facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
+                cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
+                distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: changed_distribution_receipt},
+                distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact},
+            )
+        except ValueError as exc:
+            if "distribution receipt artifact digest differs" not in str(exc).lower():
+                raise ValueError(f"Investor payout receipt rejected for an unexpected reason: {exc}") from exc
+            distribution_receipt_tamper_check = {"rejected": True, "reason": str(exc)}
+        else:
+            raise ValueError("Tampered investor payout receipt unexpectedly verified")
     return {
         "status": "REPRODUCED_SYNTHETIC_ONLY",
         "archive_sha256": archive_sha256,
@@ -267,14 +300,20 @@ def review(
         },
         "cash_evidence_summary": cash_summary,
         "distribution_statement_reconciliation": expected_distribution,
+        "distribution_settlement": abs_verification["distribution_settlement"],
+        "distribution_receipt_artifact_bytes_status": abs_verification[
+            "distribution_receipt_artifact_bytes_status"
+        ],
         "signer_trust": report["signer_trust"],
         "source_authenticity": report["source_authenticity"],
         "scope": report["scope"],
         "tamper_checks": tamper_checks,
         "receipt_artifact_tamper_check": receipt_tamper_check,
         "distribution_statement_artifact_tamper_check": statement_tamper_check,
+        "distribution_receipt_artifact_tamper_check": distribution_receipt_tamper_check,
         "synthetic_receipt_sha256": EXPECTED_RECEIPT_SHA256,
         "synthetic_distribution_statement_sha256": EXPECTED_DISTRIBUTION_STATEMENT_SHA256,
+        "synthetic_distribution_receipt_sha256": EXPECTED_DISTRIBUTION_RECEIPT_SHA256,
         "review_environment": _review_environment(),
         "human_independent_review": "NOT_PERFORMED_BY_THIS_TOOL",
         "institutional_acceptance": False,
@@ -283,7 +322,7 @@ def review(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dossier", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v5.zip"))
+    parser.add_argument("--dossier", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v6.zip"))
     parser.add_argument(
         "--receipt-artifact", type=Path,
         default=Path("fixtures/synthetic-stage0-repayment-receipt.bin"),
@@ -292,7 +331,8 @@ def main() -> None:
         "--distribution-statement-artifact", type=Path,
         default=Path("fixtures/synthetic-stage0-payout-statement.csv"),
     )
-    parser.add_argument("--replay-trust-sha256", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v5-replay-trust.sha256"))
+    parser.add_argument("--replay-trust-sha256", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v6-replay-trust.sha256"))
+    parser.add_argument("--distribution-receipt-artifact", type=Path, default=Path("fixtures/synthetic-stage0-distribution-receipt.bin"))
     parser.add_argument("--expected-archive-sha256", default=EXPECTED_ARCHIVE_SHA256)
     args = parser.parse_args()
     result = review(
@@ -301,6 +341,7 @@ def main() -> None:
         args.expected_archive_sha256,
         args.receipt_artifact,
         args.distribution_statement_artifact,
+        args.distribution_receipt_artifact,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
 

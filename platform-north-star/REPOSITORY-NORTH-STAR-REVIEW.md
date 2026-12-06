@@ -106,3 +106,9 @@ External gates still require authorized partner data and approval, deployment-sp
 ### Current checkpoint — December 6, 2026
 
 Stage 0 v5 now carries the synthetic ABS remittance into a distribution plan and statement. Its 185-byte payout statement is separately preserved and digest-checked; offline reconciliation matches 40,000,000 cents with zero exceptions, and the reviewer rejects altered bytes. The synthetic restore drill includes this artifact with the dossier, trust pin, and servicing receipt. These are deterministic repository rehearsals only. They establish neither source authority nor settlement, and they close no institutional gate. Focused lifecycle/ABS/Stage 0 verification: 13 passed. Full local `make verify`: 583 passed, 22 PostgreSQL-only skipped; access inventories, Stage 0 replay/tamper checks, recovery tabletop, synthetic restore and isolation rehearsals, documentation links, web typecheck, and production build passed. CI and external human/institution acceptance remain outstanding.
+
+### Current checkpoint — December 6, 2026
+
+Stage 0 v6 now includes a synthetic investor payout receipt and a separately attributed reviewer record bound to the exact plan payment. The offline dossier runner verifies the receipt bytes and rejects altered bytes. The synthetic restore drill carries and replays the payout receipt alongside the statement, servicing receipt, trust pin, and dossier. These code and fixture results remain synthetic; settlement, source authority, reviewer independence, and institutional acceptance are not established.
+
+Focused v6 payout receipt verification passes (13 lifecycle/ABS/Stage 0 tests); `make verify-review verify-synthetic-restore verify-docs` passes with the new receipt artifact. Full local `make verify` passes (583 passed, 22 PostgreSQL-only skipped), including restore, tenant isolation, docs, web typecheck, and production build. Hosted CI and institutional evidence review are pending.

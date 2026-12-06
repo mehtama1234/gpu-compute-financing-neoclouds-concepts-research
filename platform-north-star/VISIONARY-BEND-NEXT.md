@@ -68,3 +68,6 @@ This is a long-horizon clearinghouse capability: a cash assertion should remain 
 ## Evidence boundary
 
 This vision uses the repository's existing code, tests, and planning documents. It does not establish lender interest, a successful underwriting outcome, adoption, savings, permission to reuse data, an observed sale, or a clearinghouse moat. The [charter's evidence ledger](END-TO-END-COMPUTECREDIT-CHARTER.md) remains the operating record for implementation, CI, partner evidence, and limits.
+
+
+**December 6, 2026 — carry payout receipts into lifecycle replay.** Stage 0 v6 now binds a separate payout receipt digest and a distinct declared reviewer ID to the exact waterfall payment and beneficiary, and replays the byte check from a restored evidence store. This is a portable, reproducible payout evidence path only; it does not prove settlement or human independence. The next repo-side boundary is to make the complete per-dollar journey available from the lender decision record through actual facility servicing and resolution without flattening source-specific evidence states. Keep external institutional proof and acceptance open.
