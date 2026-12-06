@@ -7,7 +7,7 @@
   "required": ["format", "evidence_classification", "facility_reference", "review_reference", "source_system", "instruction_reference", "issued_at", "currency", "amount_cents", "authorization_sha256", "allocations", "attestation"],
   "properties": {
     "format": {"const": "computecredit-lender-funding-instruction/1"},
-    "evidence_classification": {"enum": ["PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"]},
+    "evidence_classification": {"enum": ["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"]},
     "facility_reference": {"type": "string", "minLength": 1, "maxLength": 200},
     "review_reference": {"type": "string", "minLength": 1, "maxLength": 200},
     "source_system": {"type": "string", "minLength": 1, "maxLength": 200},

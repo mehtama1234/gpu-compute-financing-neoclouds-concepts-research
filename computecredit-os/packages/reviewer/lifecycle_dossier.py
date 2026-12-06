@@ -122,6 +122,8 @@ def _component_report(
     distribution_receipt_artifacts: dict[str, Path] | None = None,
     facility_records: list[dict] | None = None,
     distribution_statement_artifacts: dict[str, Path] | None = None,
+    disbursement_authorization_trust_bundle: dict | None = None,
+    disbursement_authorization_trust_bundle_sha256: str | None = None,
 ) -> dict:
     if kind == "facility":
         record = value.get("record")
@@ -158,6 +160,8 @@ def _component_report(
             servicing_source_snapshots=facility_sources,
             servicing_receipt_artifacts=facility_receipts,
             recovery_receipt_artifacts=recovery_receipts,
+            disbursement_authorization_trust_bundle=disbursement_authorization_trust_bundle,
+            disbursement_authorization_trust_bundle_sha256=disbursement_authorization_trust_bundle_sha256,
         )
         if report.get("record_integrity_status") != "DIGEST_AND_REPLAY_VERIFIED":
             raise ValueError("Facility component did not pass offline replay")
@@ -552,6 +556,8 @@ def _analyze(
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
     distribution_receipt_artifacts: dict[str, Path] | None = None,
     distribution_statement_artifacts: dict[str, Path] | None = None,
+    disbursement_authorization_trust_bundle: dict | None = None,
+    disbursement_authorization_trust_bundle_sha256: str | None = None,
 ) -> tuple[dict, list[dict]]:
     if not facilities or not abs_packages or not oracle_bundles:
         raise ValueError(
@@ -596,6 +602,8 @@ def _analyze(
             facility_receipt_artifacts,
             facility_recovery_receipt_artifacts=facility_recovery_receipt_artifacts,
             distribution_receipt_artifacts=distribution_receipt_artifacts,
+            disbursement_authorization_trust_bundle=disbursement_authorization_trust_bundle,
+            disbursement_authorization_trust_bundle_sha256=disbursement_authorization_trust_bundle_sha256,
         )
         record = package["record"]
         facility = record.get("facility") or {}
@@ -827,6 +835,8 @@ def create_dossier(
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
     distribution_receipt_artifacts: dict[str, Path] | None = None,
     distribution_statement_artifacts: dict[str, Path] | None = None,
+    disbursement_authorization_trust_bundle: dict | None = None,
+    disbursement_authorization_trust_bundle_sha256: str | None = None,
 ) -> dict:
     inputs = []
     for kind, paths in (
@@ -922,6 +932,8 @@ def create_dossier(
         facility_recovery_receipt_artifacts,
         distribution_receipt_artifacts,
         distribution_statement_artifacts,
+        disbursement_authorization_trust_bundle,
+        disbursement_authorization_trust_bundle_sha256,
     )
     decision_replay_entries, decision_replay_reports, decision_replay_links, replay_bytes = (
         _decision_replay_analysis(
@@ -1023,6 +1035,8 @@ def verify_dossier(
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
     distribution_receipt_artifacts: dict[str, Path] | None = None,
     distribution_statement_artifacts: dict[str, Path] | None = None,
+    disbursement_authorization_trust_bundle: dict | None = None,
+    disbursement_authorization_trust_bundle_sha256: str | None = None,
 ) -> dict:
     if path.stat().st_size > MAX_DOSSIER_ARCHIVE_BYTES:
         raise ValueError("Dossier archive exceeds the 65 MiB compressed size limit")
@@ -1183,6 +1197,8 @@ def verify_dossier(
                 facility_recovery_receipt_artifacts,
                 distribution_receipt_artifacts,
                 distribution_statement_artifacts,
+                disbursement_authorization_trust_bundle,
+                disbursement_authorization_trust_bundle_sha256,
             )
             stored_replay_paths = []
             for index, item in enumerate(decision_replay_entries, start=1):
@@ -1493,6 +1509,8 @@ def main() -> None:
     create.add_argument("--trusted-public-keys", type=Path)
     create.add_argument("--trust-bundle", type=Path)
     create.add_argument("--trust-bundle-sha256")
+    create.add_argument("--disbursement-authorization-trust-bundle", type=Path)
+    create.add_argument("--disbursement-authorization-trust-bundle-sha256")
     create.add_argument("--decision-replay", action="append", type=Path)
     create.add_argument("--decision-replay-trust-bundle-sha256")
     create.add_argument(
@@ -1535,6 +1553,8 @@ def main() -> None:
     verify.add_argument("--trusted-public-keys", type=Path)
     verify.add_argument("--trust-bundle", type=Path)
     verify.add_argument("--trust-bundle-sha256")
+    verify.add_argument("--disbursement-authorization-trust-bundle", type=Path)
+    verify.add_argument("--disbursement-authorization-trust-bundle-sha256")
     verify.add_argument("--decision-replay-trust-bundle-sha256")
     verify.add_argument(
         "--facility-receipt",
@@ -1583,6 +1603,19 @@ def main() -> None:
         trust_bundle, trust_digest = load_pinned_bundle(
             args.trust_bundle, args.trust_bundle_sha256
         )
+    if bool(args.disbursement_authorization_trust_bundle) != bool(
+        args.disbursement_authorization_trust_bundle_sha256
+    ):
+        parser.error("--disbursement-authorization-trust-bundle and its SHA-256 pin must be supplied together")
+    disbursement_trust_bundle = None
+    disbursement_trust_digest = None
+    if args.disbursement_authorization_trust_bundle:
+        from packages.servicing.disbursement_authorization import load_pinned_trust_bundle
+        disbursement_trust_bundle = load_pinned_trust_bundle(
+            args.disbursement_authorization_trust_bundle,
+            args.disbursement_authorization_trust_bundle_sha256,
+        )
+        disbursement_trust_digest = args.disbursement_authorization_trust_bundle_sha256
     if args.command == "create":
         result = create_dossier(
             args.facility_file,
@@ -1599,6 +1632,8 @@ def main() -> None:
             _artifact_paths(args.facility_recovery_receipt),
             _artifact_paths(args.distribution_receipt),
             _artifact_paths(args.distribution_statement),
+            disbursement_trust_bundle,
+            disbursement_trust_digest,
         )
     else:
         result = verify_dossier(
@@ -1611,10 +1646,14 @@ def main() -> None:
             _artifact_paths(args.facility_recovery_receipt),
             _artifact_paths(args.distribution_receipt),
             _artifact_paths(args.distribution_statement),
+            disbursement_trust_bundle,
+            disbursement_trust_digest,
         )
     if trust_digest:
         result["trust_bundle_sha256"] = trust_digest
         result["signer_trust"] = "PINNED_TRUST_BUNDLE_CHECKED"
+    if disbursement_trust_digest:
+        result["disbursement_authorization_trust_bundle_sha256"] = disbursement_trust_digest
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

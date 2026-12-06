@@ -2,24 +2,26 @@ import hashlib
 import json
 from pathlib import Path
 import zipfile
-
 from packages.reviewer.lifecycle_dossier import verify_dossier
 from tools.build_synthetic_stage0_cash_dossier import build
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_ARCHIVE_SHA256 = "9344a265fd20fc976cd2c18bb4e4249ce2f7655236dc322c0b1eb965024a3ebd"
+EXPECTED_ARCHIVE_SHA256 = "248b259e15bf7a8bb872248f91f9f0264e69a909ebb2362729bc89b923463d5c"
+EXPECTED_DOSSIER_SHA256 = "084ae22badbc93ff2d78bf0d1a190a600f422a37a315f873dd57ea07a3dc5ae0"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
-EXPECTED_STATEMENT_SHA256 = "40631285b1866f9d8fa6fc0797e155a6c9283868dfb96c1cdb4770ec9f95354c"
+EXPECTED_STATEMENT_SHA256 = "af1137450090f6eb99a83c09deccd87a071f23786ef16f683301ad92e30ef386"
 EXPECTED_DISTRIBUTION_RECEIPT_SHA256 = "7228053266db4e1a6f75732c5ef11b63ed2860a707a3cfd738584a50796d1aa9"
 
 
 def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
-    dossier = tmp_path / "stage0-v6.zip"
+    dossier = tmp_path / "stage0-v7.zip"
     receipt = tmp_path / "synthetic-receipt.bin"
     statement = tmp_path / "synthetic-payout-statement.csv"
     distribution_receipt = tmp_path / "synthetic-distribution-receipt.bin"
-    result = build(dossier, receipt, statement, distribution_receipt)
+    source_trust = tmp_path / "synthetic-disbursement-trust.json"
+    source_trust_pin = tmp_path / "synthetic-disbursement-trust.sha256"
+    result = build(dossier, receipt, statement, distribution_receipt, source_trust, source_trust_pin)
     assert result["archive_sha256"] == EXPECTED_ARCHIVE_SHA256
     assert result["receipt_sha256"] == EXPECTED_RECEIPT_SHA256
     assert result["distribution_statement_sha256"] == EXPECTED_STATEMENT_SHA256
@@ -29,6 +31,8 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
     trust_digest = (
         ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v6-replay-trust.sha256"
     ).read_text(encoding="ascii").strip()
+    source_trust_bundle = json.loads(source_trust.read_text(encoding="utf-8"))
+    source_trust_digest = source_trust_pin.read_text(encoding="ascii").strip()
     report = verify_dossier(
         dossier,
         decision_replay_trust_bundle_sha256=trust_digest,
@@ -36,8 +40,11 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
         cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt},
         distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt},
         distribution_statement_artifacts={EXPECTED_STATEMENT_SHA256: statement},
+        disbursement_authorization_trust_bundle=source_trust_bundle,
+        disbursement_authorization_trust_bundle_sha256=source_trust_digest,
     )
     cash = report["cash_evidence_summary"]
+    assert report["dossier_sha256"] == EXPECTED_DOSSIER_SHA256
     replay_lineage = cash["decision_servicing_lineage"]
     assert len(replay_lineage) == 1
     assert replay_lineage[0]["draw_reference"] == "Aster / Draw 04"
@@ -86,6 +93,14 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
         "NO_DISPOSITION", "SYNTHETIC_SCENARIO"
     ]
     abs_verification = next(item["verification"] for item in report["verification"] if item["kind"] == "abs")
+    facility_verification = next(item["verification"] for item in report["verification"] if item["kind"] == "facility" and item["deal_id"].startswith("cebf"))
+    assert facility_verification["draw_funding_instruction_checks"][0]["source_authorization_status"].startswith(
+        "SYNTHETIC_FUNDING_INSTRUCTION_SIGNATURE_VERIFIED"
+    )
+    assert facility_verification["draw_disbursement_statement_checks"][0]["status"] == (
+        "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED"
+    )
+    assert facility_verification["draw_disbursement_replay_review_checks"][0]["decision"] == "confirmed"
     assert abs_verification["distribution_statement_reconciliation"]["matched_statement_cents"] == 40_000_000
     assert abs_verification["distribution_statement_reconciliation"]["exception_cents"] == 0
     assert abs_verification["distribution_statement_artifact_bytes_status"] == (

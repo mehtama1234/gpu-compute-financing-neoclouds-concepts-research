@@ -377,6 +377,11 @@ async def import_draw_funding_instruction(
         statement = instruction_statement(body.instruction)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    if (
+        statement["evidence_classification"] == "SYNTHETIC_SCENARIO"
+        and os.getenv("COMPUTECREDIT_MODE") == "production"
+    ):
+        raise HTTPException(422, "Synthetic funding instructions cannot be imported in production mode")
     approved_racks = {
         row["rack"]: row["approved_cents"]
         for row in authorization.get("racks", [])

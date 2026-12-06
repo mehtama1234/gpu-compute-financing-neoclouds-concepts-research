@@ -14,11 +14,11 @@ import zipfile
 
 from packages.reviewer.lifecycle_dossier import verify_dossier
 
-EXPECTED_ARCHIVE_SHA256 = "9344a265fd20fc976cd2c18bb4e4249ce2f7655236dc322c0b1eb965024a3ebd"
-EXPECTED_DOSSIER_SHA256 = "d01b5027c6b135dc1ea008cb944493eacfb639f7ec1d97ba029e9d6c052f0c1f"
+EXPECTED_ARCHIVE_SHA256 = "248b259e15bf7a8bb872248f91f9f0264e69a909ebb2362729bc89b923463d5c"
+EXPECTED_DOSSIER_SHA256 = "084ae22badbc93ff2d78bf0d1a190a600f422a37a315f873dd57ea07a3dc5ae0"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
 EXPECTED_DISTRIBUTION_RECEIPT_SHA256 = "7228053266db4e1a6f75732c5ef11b63ed2860a707a3cfd738584a50796d1aa9"
-EXPECTED_DISTRIBUTION_STATEMENT_SHA256 = "40631285b1866f9d8fa6fc0797e155a6c9283868dfb96c1cdb4770ec9f95354c"
+EXPECTED_DISTRIBUTION_STATEMENT_SHA256 = "af1137450090f6eb99a83c09deccd87a071f23786ef16f683301ad92e30ef386"
 TAMPER_TARGETS = {
     "component": "components/facility-01.json",
     "servicing_source": "sources/servicing-b6908a0ab6b7767ff50c46f6533f4f2c2b8c85e192a243443159bc9197699cb7.csv",
@@ -92,6 +92,8 @@ def _check_tamper(
     receipt_artifact: Path,
     distribution_statement_artifact: Path,
     distribution_receipt_artifact: Path,
+    disbursement_trust_bundle: dict,
+    disbursement_trust_sha256: str,
 ) -> dict:
     copy = directory / f"tampered-{Path(target).name}.zip"
     _tampered_copy(source, copy, target)
@@ -105,6 +107,8 @@ def _check_tamper(
             distribution_statement_artifacts={
                 EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
             },
+            disbursement_authorization_trust_bundle=disbursement_trust_bundle,
+            disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
         )
     except (ValueError, zipfile.BadZipFile) as exc:
         reason = str(exc)
@@ -126,6 +130,8 @@ def review(
     receipt_artifact: Path,
     distribution_statement_artifact: Path,
     distribution_receipt_artifact: Path,
+    disbursement_trust_bundle: dict,
+    disbursement_trust_sha256: str,
 ) -> dict:
     archive_sha256 = hashlib.sha256(dossier.read_bytes()).hexdigest()
     if archive_sha256 != expected_archive_sha256:
@@ -141,6 +147,8 @@ def review(
         distribution_statement_artifacts={
             EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
         },
+        disbursement_authorization_trust_bundle=disbursement_trust_bundle,
+        disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
     )
     if not report.get("integrity_verified"):
         raise ValueError("Dossier integrity was not verified")
@@ -149,6 +157,21 @@ def review(
     if (report.get("component_count"), report.get("servicing_source_count"), report.get("decision_replay_count")) != (4, 2, 1):
         raise ValueError("Dossier contents differ from expected Stage 0 inventory")
     cash_summary = report.get("cash_evidence_summary", {})
+    facility_verification = next(
+        item.get("verification", {})
+        for item in report.get("verification", [])
+        if item.get("kind") == "facility" and item.get("deal_id", "").startswith("cebf")
+    )
+    funding_instruction_check = facility_verification.get("draw_funding_instruction_checks", [{}])[0]
+    if not funding_instruction_check.get("source_authorization_status", "").startswith(
+        "SYNTHETIC_FUNDING_INSTRUCTION_SIGNATURE_VERIFIED"
+    ):
+        raise ValueError("Stage 0 synthetic funding instruction signature was not checked")
+    disbursement_status = facility_verification.get("draw_disbursement_statement_checks", [{}])[0].get("status")
+    if disbursement_status != "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED":
+        raise ValueError("Stage 0 funding instruction-to-booking reconciliation differs")
+    if facility_verification.get("draw_disbursement_replay_review_checks", [{}])[0].get("decision") != "confirmed":
+        raise ValueError("Stage 0 independent disbursement replay is missing")
     expected_cash = {
         "facility_repayment_posted_cents": 44_000_000,
         "abs_collected_cash_cents": 40_000_000,
@@ -227,6 +250,8 @@ def review(
                 receipt_artifact,
                 distribution_statement_artifact,
                 distribution_receipt_artifact,
+                disbursement_trust_bundle,
+                disbursement_trust_sha256,
             )
             for target in TAMPER_TARGETS.values()
         ]
@@ -242,6 +267,8 @@ def review(
                 distribution_statement_artifacts={
                     EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
                 },
+                disbursement_authorization_trust_bundle=disbursement_trust_bundle,
+                disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
             )
         except ValueError as exc:
             if "receipt artifact digest differs" not in str(exc):
@@ -261,6 +288,8 @@ def review(
                 distribution_statement_artifacts={
                     EXPECTED_DISTRIBUTION_STATEMENT_SHA256: changed_statement
                 },
+                disbursement_authorization_trust_bundle=disbursement_trust_bundle,
+                disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
             )
         except ValueError as exc:
             if "Distribution statement artifact digest differs" not in str(exc):
@@ -278,6 +307,8 @@ def review(
                 cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
                 distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: changed_distribution_receipt},
                 distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact},
+                disbursement_authorization_trust_bundle=disbursement_trust_bundle,
+                disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
             )
         except ValueError as exc:
             if "distribution receipt artifact digest differs" not in str(exc).lower():
@@ -299,6 +330,8 @@ def review(
             for key in ("verified", "reviewer_matches_preparer", "reviewer_independence", "institutional_evidence")
         },
         "cash_evidence_summary": cash_summary,
+        "funding_instruction_signature_status": funding_instruction_check["source_authorization_status"],
+        "disbursement_reconciliation_status": disbursement_status,
         "distribution_statement_reconciliation": expected_distribution,
         "distribution_settlement": abs_verification["distribution_settlement"],
         "distribution_receipt_artifact_bytes_status": abs_verification[
@@ -322,7 +355,7 @@ def review(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dossier", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v6.zip"))
+    parser.add_argument("--dossier", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v7.zip"))
     parser.add_argument(
         "--receipt-artifact", type=Path,
         default=Path("fixtures/synthetic-stage0-repayment-receipt.bin"),
@@ -331,10 +364,17 @@ def main() -> None:
         "--distribution-statement-artifact", type=Path,
         default=Path("fixtures/synthetic-stage0-payout-statement.csv"),
     )
-    parser.add_argument("--replay-trust-sha256", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v6-replay-trust.sha256"))
+    parser.add_argument("--replay-trust-sha256", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v7-replay-trust.sha256"))
+    parser.add_argument("--disbursement-trust-bundle", type=Path, default=Path("fixtures/synthetic-stage0-disbursement-trust.json"))
+    parser.add_argument("--disbursement-trust-sha256", type=Path, default=Path("fixtures/synthetic-stage0-disbursement-trust.sha256"))
     parser.add_argument("--distribution-receipt-artifact", type=Path, default=Path("fixtures/synthetic-stage0-distribution-receipt.bin"))
     parser.add_argument("--expected-archive-sha256", default=EXPECTED_ARCHIVE_SHA256)
     args = parser.parse_args()
+    from packages.servicing.disbursement_authorization import load_pinned_trust_bundle
+    disbursement_trust_sha256 = args.disbursement_trust_sha256.read_text(encoding="ascii").strip()
+    disbursement_trust_bundle = load_pinned_trust_bundle(
+        args.disbursement_trust_bundle, disbursement_trust_sha256
+    )
     result = review(
         args.dossier,
         args.replay_trust_sha256.read_text().strip(),
@@ -342,6 +382,8 @@ def main() -> None:
         args.receipt_artifact,
         args.distribution_statement_artifact,
         args.distribution_receipt_artifact,
+        disbursement_trust_bundle,
+        disbursement_trust_sha256,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
 

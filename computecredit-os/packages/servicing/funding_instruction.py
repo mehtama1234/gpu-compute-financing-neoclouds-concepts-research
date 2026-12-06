@@ -23,8 +23,8 @@ def instruction_statement(instruction: object) -> dict:
         raise ValueError("invalid lender funding instruction fields")
     if instruction["format"] != "computecredit-lender-funding-instruction/1":
         raise ValueError("unknown lender funding instruction format")
-    if instruction["evidence_classification"] not in {"PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"}:
-        raise ValueError("funding instruction evidence is not authorized")
+    if instruction["evidence_classification"] not in {"SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"}:
+        raise ValueError("invalid funding instruction evidence classification")
     for field in ("facility_reference", "review_reference", "source_system", "instruction_reference"):
         value = instruction[field]
         if not isinstance(value, str) or not value.strip() or len(value) > 200:
@@ -100,7 +100,11 @@ def verify_funding_instruction(instruction: dict, trust_bundle: dict, *, expecte
     except (InvalidSignature, ValueError) as exc:
         raise ValueError("funding instruction signature is invalid") from exc
     return {
-        "status": "FUNDING_INSTRUCTION_SIGNATURE_VERIFIED; EXTERNAL AUTHORITY AND PAYMENT NOT ESTABLISHED",
+        "status": (
+            "SYNTHETIC_FUNDING_INSTRUCTION_SIGNATURE_VERIFIED; NO EXTERNAL AUTHORITY OR PAYMENT ESTABLISHED"
+            if statement["evidence_classification"] == "SYNTHETIC_SCENARIO"
+            else "FUNDING_INSTRUCTION_SIGNATURE_VERIFIED; EXTERNAL AUTHORITY AND PAYMENT NOT ESTABLISHED"
+        ),
         "instruction_sha256": hashlib.sha256(canonical_json(statement)).hexdigest(),
         "trust_bundle_sha256": expected_bundle_sha256,
         "instruction_reference": statement["instruction_reference"],

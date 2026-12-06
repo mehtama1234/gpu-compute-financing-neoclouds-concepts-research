@@ -7,8 +7,11 @@ from pathlib import Path
 import tempfile
 import zipfile
 from uuid import NAMESPACE_URL, uuid5
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from apps.api.abs_trustee import run_monthly_waterfall
+from apps.api.draw_disbursement import booking_events_snapshot, disbursement_replay_commitment, reconcile_draw_disbursements
 from apps.api.draws import canonical
 from packages.reviewer.lifecycle_dossier import create_dossier
 from packages.reviewer.abs_distribution_statement import (
@@ -16,6 +19,9 @@ from packages.reviewer.abs_distribution_statement import (
     reconcile_distribution_statement,
 )
 from packages.reviewer.strict_json import loads as strict_json_loads
+from packages.reviewer.verify import verify as verify_facility
+from packages.servicing.disbursement_authorization import TRUST_FORMAT, canonical_json
+from packages.servicing.funding_instruction import instruction_statement
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,9 +30,15 @@ REPLAY_TRUST_PIN = ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v6-replay
 RECEIPT_BYTES = b"synthetic reviewed repayment receipt; not settlement evidence\n"
 PAYOUT_STATEMENT_BYTES = (
     b"line_reference,payment_reference,beneficiary_reference,amount_cents,posted_at\n"
-    b"SYNTHETIC-LINE-001,SYNTHETIC-EQUITY-PAYMENT-001,SYNTHETIC-EQUITY-BENEFICIARY,40000000,2026-12-04T00:04:30Z\n"
+    b"SYNTHETIC-LINE-001,SYNTHETIC-EQUITY-PAYMENT-001,SYNTHETIC-EQUITY-BENEFICIARY,40000000,2026-12-04T07:24:30Z\n"
 )
 PAYOUT_RECEIPT_BYTES = b"synthetic investor payout receipt; not settlement evidence\n"
+DISBURSEMENT_CSV_BYTES = (
+    b"line_reference,payment_reference,instruction_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+    b"SYNTHETIC-DISBURSEMENT-LINE-001,SYNTHETIC-WIRE-001,SYNTH-ASTER-FUNDING-INSTRUCTION-001,100000000,SYNTH-ASTER-A01-BOOK,A-01,100000000,2026-12-04T07:19:51.900000Z\n"
+)
+SOURCE_DISBURSEMENT_TRUST_OUTPUT = ROOT / "fixtures/synthetic-stage0-disbursement-trust.json"
+SOURCE_DISBURSEMENT_TRUST_PIN_OUTPUT = ROOT / "fixtures/synthetic-stage0-disbursement-trust.sha256"
 
 
 def build(
@@ -34,11 +46,17 @@ def build(
     receipt_output: Path,
     statement_output: Path | None = None,
     distribution_receipt_output: Path | None = None,
+    source_trust_output: Path | None = None,
+    source_trust_pin_output: Path | None = None,
 ) -> dict:
     if statement_output is None:
         statement_output = ROOT / "fixtures/synthetic-stage0-payout-statement.csv"
     if distribution_receipt_output is None:
         distribution_receipt_output = ROOT / "fixtures/synthetic-stage0-distribution-receipt.bin"
+    if source_trust_output is None:
+        source_trust_output = SOURCE_DISBURSEMENT_TRUST_OUTPUT
+    if source_trust_pin_output is None:
+        source_trust_pin_output = SOURCE_DISBURSEMENT_TRUST_PIN_OUTPUT
     with zipfile.ZipFile(SOURCE_DOSSIER) as source_archive:
         manifest = strict_json_loads(source_archive.read("manifest.json").decode("utf-8"))
         components = {"facility": [], "abs": [], "oracle": []}
@@ -95,7 +113,7 @@ def build(
             "proceeds_status": "SYNTHETIC_SCENARIO",
             "officer": "synthetic-recovery-officer",
             "approvals": ["synthetic-recovery-officer", "synthetic-recovery-reviewer"],
-            "recorded_at": "2026-12-04T00:03:00Z",
+            "recorded_at": "2026-12-04T07:20:30Z",
             "source_sha256": hashlib.sha256(
                 disposition_command["evidence"].encode()
             ).hexdigest(),
@@ -119,9 +137,168 @@ def build(
             "source_authority": "SYNTHETIC-TEST-FIXTURE",
             "evidence_sha256": receipt_sha256,
         }
+        draw_review_id = posting["review_id"]
+        draw_authorization = next(
+            item for item in record["authorizations"]
+            if item.get("review_id") == draw_review_id
+        )
+        instruction_private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+        instruction_public_key = instruction_private_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        instruction_key_id = hashlib.sha256(instruction_public_key).hexdigest()[:16]
+        funding_instruction = {
+            "format": "computecredit-lender-funding-instruction/1",
+            "evidence_classification": "SYNTHETIC_SCENARIO",
+            "facility_reference": record["facility"]["id"],
+            "review_reference": draw_review_id,
+            "source_system": "SYNTHETIC-DEMO-BANK",
+            "instruction_reference": "SYNTH-ASTER-FUNDING-INSTRUCTION-001",
+            "issued_at": "2026-12-04T07:19:51.650000Z",
+            "currency": "USD",
+            "amount_cents": draw_authorization["approved_cents"],
+            "authorization_sha256": hashlib.sha256(canonical(draw_authorization)).hexdigest(),
+            "allocations": [
+                {"rack": row["rack"], "amount_cents": row["approved_cents"]}
+                for row in draw_authorization["racks"] if row["approved_cents"] > 0
+            ],
+            "attestation": {
+                "key_id": instruction_key_id,
+                "signer_reference": "synthetic-demo-bank-exporter",
+                "signature": "0" * 128,
+            },
+        }
+        funding_instruction["attestation"]["signature"] = instruction_private_key.sign(
+            canonical_json(instruction_statement(funding_instruction))
+        ).hex()
+        source_trust_bundle = {
+            "format": TRUST_FORMAT,
+            "keys": [{
+                "key_id": instruction_key_id,
+                "signer_reference": "synthetic-demo-bank-exporter",
+                "source_system": "SYNTHETIC-DEMO-BANK",
+                "public_key_hex": instruction_public_key.hex(),
+                "status": "active",
+            }],
+        }
+        source_trust_bundle_sha256 = hashlib.sha256(
+            canonical_json(source_trust_bundle)
+        ).hexdigest()
+        funding_instruction_id = str(uuid5(
+            NAMESPACE_URL,
+            f"draw_funding_instruction/{record['facility']['id']}/{draw_review_id}/{funding_instruction['instruction_reference']}",
+        ))
+        funding_instruction_row = {
+            "id": funding_instruction_id,
+            "deal_id": record["facility"]["id"],
+            "review_id": draw_review_id,
+            "instruction_reference": funding_instruction["instruction_reference"],
+            "instruction": funding_instruction,
+            "instruction_sha256": hashlib.sha256(
+                canonical(instruction_statement(funding_instruction))
+            ).hexdigest(),
+            "authorization_sha256": funding_instruction["authorization_sha256"],
+            "imported_by": "synthetic-funding-instruction-importer",
+            "imported_at": "2026-12-04T07:19:51.700000Z",
+            "status": "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
+            "scope": "DECLARED_LENDER_FUNDING_INSTRUCTION; SOURCE_IDENTITY_AND_PAYMENT_NOT_ESTABLISHED",
+        }
+        record["draw_funding_instructions"] = [funding_instruction_row]
+        booked_snapshot = booking_events_snapshot([
+            event for event in record["servicing"]
+            if event.get("review_id") == draw_review_id and event.get("action") == "book"
+            and event.get("reference") == "SYNTH-ASTER-A01-BOOK"
+        ])
+        disbursement_csv = DISBURSEMENT_CSV_BYTES.decode("utf-8")
+        funding_snapshot = [{
+            "id": funding_instruction_id,
+            "instruction_reference": funding_instruction["instruction_reference"],
+            "instruction": funding_instruction,
+        }]
+        disbursement_statement = {
+            "format": "computecredit-draw-disbursement-statement/1",
+            "statement_reference": "SYNTH-ASTER-DISBURSEMENT-STATEMENT-001",
+            "source_identity": "SYNTHETIC-DEMO-BANK",
+            "source_authority": "SYNTHETIC-TEST-FIXTURE",
+            "source_sha256": hashlib.sha256(DISBURSEMENT_CSV_BYTES).hexdigest(),
+            "authorization_manifest": None,
+            "authorization_manifest_status": "SOURCE_AUTHORIZATION_NOT_SUPPLIED",
+            "csv_text": disbursement_csv,
+            "booked_events_snapshot": booked_snapshot,
+            "funding_instructions_snapshot": funding_snapshot,
+            "reconciliation": reconcile_draw_disbursements(
+                disbursement_csv, booked_snapshot, [funding_instruction]
+            ),
+            "imported_by": "synthetic-disbursement-importer",
+            "imported_at": "2026-12-04T07:19:52.000000Z",
+            "scope": "DECLARED_SOURCE_AND_ALLOCATION_CLAIMS; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED",
+        }
+        disbursement_statement_id = str(uuid5(
+            NAMESPACE_URL,
+            f"draw_disbursement_statement/{record['facility']['id']}/{draw_review_id}/{disbursement_statement['statement_reference']}",
+        ))
+        disbursement_commitment = disbursement_replay_commitment(
+            facility_id=record["facility"]["id"],
+            review_id=draw_review_id,
+            statement_id=disbursement_statement_id,
+            statement=disbursement_statement,
+            booked_events=booked_snapshot,
+        )
+        disbursement_statement_row = {
+            "id": disbursement_statement_id,
+            "deal_id": record["facility"]["id"],
+            "review_id": draw_review_id,
+            **disbursement_statement,
+        }
+        record["draw_disbursement_statements"] = [disbursement_statement_row]
         for field in ("attestation", "attestations", "quorum_status"):
             aster.pop(field, None)
         aster["sha256"] = hashlib.sha256(canonical(record)).hexdigest()
+        instruction_replay_report = verify_facility(
+            aster,
+            disbursement_authorization_trust_bundle=source_trust_bundle,
+            disbursement_authorization_trust_bundle_sha256=source_trust_bundle_sha256,
+            require_servicing_receipt_artifacts=False,
+        )
+        report_bytes = (
+            json.dumps(
+                {
+                    **instruction_replay_report,
+                    "disbursement_authorization_trust_bundle_sha256": source_trust_bundle_sha256,
+                },
+                indent=2,
+                sort_keys=True,
+            ) + "\n"
+        ).encode("utf-8")
+        review_claim = {
+            "format": "computecredit-draw-disbursement-replay-review/1",
+            "decision": "confirmed",
+            "rationale": "Synthetic second officer reproduced the partial instruction-to-booking reconciliation offline.",
+            "verified_by": "synthetic-independent-disbursement-reviewer",
+            "reviewed_at": "2026-12-04T07:20:10Z",
+            "statement_id": disbursement_statement_id,
+            "statement_reference": disbursement_statement["statement_reference"],
+            "review_id": draw_review_id,
+            "facility_id": record["facility"]["id"],
+            "source_sha256": disbursement_statement["source_sha256"],
+            "replay_basis_sha256": disbursement_commitment["replay_basis_sha256"],
+            "reconciliation_sha256": disbursement_commitment["reconciliation_sha256"],
+            "offline_report_sha256": hashlib.sha256(report_bytes).hexdigest(),
+            "trust_bundle_sha256": None,
+            "source_authorization_status_claim": "SOURCE_AUTHORIZATION_NOT_SUPPLIED",
+            "scope": "SECOND_OFFICER_ATTESTATION_OF_REPORTED_OFFLINE_REPLAY; REPORT_BYTES_AND_EXTERNAL_TRUST_AUTHORITY_NOT_ESTABLISHED_BY_API",
+        }
+        record["draw_disbursement_replay_reviews"] = [{
+            "id": str(uuid5(NAMESPACE_URL, f"draw_disbursement_replay_review/{disbursement_statement_id}")),
+            "deal_id": record["facility"]["id"],
+            "review_id": draw_review_id,
+            "statement_id": disbursement_statement_id,
+            "reviewer": "synthetic-independent-disbursement-reviewer",
+            **review_claim,
+        }]
+        aster["sha256"] = hashlib.sha256(canonical(record)).hexdigest()
+        for field in ("attestation", "attestations", "quorum_status"):
+            aster.pop(field, None)
 
         abs_package = components["abs"][0]
         pool = abs_package["record"]["pool"]
@@ -135,9 +312,9 @@ def build(
             "source_identity": "SYNTHETIC-DEMO-BANK",
             "source_authority": "SYNTHETIC-TEST-FIXTURE",
             "evidence_sha256": receipt_sha256,
-            "settled_at": "2026-12-04T00:00:00Z",
+            "settled_at": "2026-12-04T07:19:52Z",
             "verified_by": "synthetic-independent-receipt-reviewer",
-            "verified_at": "2026-12-04T00:01:00Z",
+            "verified_at": "2026-12-04T07:20:10Z",
             "recorded_by": posting["officer"],
             "posting_reference": posting["reference"],
             "amount_cents": posting["amount_cents"],
@@ -171,7 +348,7 @@ def build(
         }
         remittance_core = {key: value for key, value in remittance.items() if key != "id"}
         remittance["remittance_sha256"] = hashlib.sha256(canonical(remittance_core)).hexdigest()
-        remittance.update(recorded_by="synthetic-trustee", recorded_at="2026-12-04T00:02:00Z")
+        remittance.update(recorded_by="synthetic-trustee", recorded_at="2026-12-04T07:21:00Z")
         abs_package["record"]["remittances"] = [remittance]
         allocation_source = {
             "deal_id": cash_source["deal_id"],
@@ -214,7 +391,7 @@ def build(
                 "amount_cents": posting["amount_cents"],
             }],
             "recorded_by": "synthetic-trustee",
-            "recorded_at": "2026-12-04T00:04:00Z",
+            "recorded_at": "2026-12-04T07:23:00Z",
         }
         plan = {
             "id": plan_id,
@@ -234,12 +411,12 @@ def build(
             "source_identity": "SYNTHETIC-SETTLEMENT-RAIL",
             "source_authority": "SYNTHETIC-TEST-FIXTURE",
             "evidence_sha256": distribution_receipt_sha256,
-            "settled_at": "2026-12-04T00:05:00+00:00",
+            "settled_at": "2026-12-04T07:25:00+00:00",
             "amount_cents": payment["amount_cents"],
             "payment_reference": payment["payment_reference"],
             "status": "REVIEWER_ATTESTATION_RECORDED",
             "verified_by": "synthetic-independent-payout-reviewer",
-            "verified_at": "2026-12-04T00:06:00+00:00",
+            "verified_at": "2026-12-04T07:26:00+00:00",
             "recorded_by": "synthetic-independent-payout-reviewer",
             "plan_prepared_by": plan["recorded_by"],
             "plan_sha256": plan["plan_sha256"],
@@ -281,7 +458,7 @@ def build(
             "source_sha256": statement_sha256,
             "reconciliation": reconcile_distribution_statement(plan, statement_lines),
             "recorded_by": "synthetic-trustee",
-            "recorded_at": "2026-12-04T00:05:00Z",
+            "recorded_at": "2026-12-04T07:24:40Z",
         }
         statement_id = str(uuid5(NAMESPACE_URL, f"abs_distribution_statement/{remittance_id}/{statement_core['statement_reference']}"))
         statement = {
@@ -341,7 +518,13 @@ def build(
                     distribution_receipt_sha256: distribution_receipt_path
                 },
                 distribution_statement_artifacts={statement_sha256: statement_path},
+                disbursement_authorization_trust_bundle=source_trust_bundle,
+                disbursement_authorization_trust_bundle_sha256=source_trust_bundle_sha256,
             )
+            source_trust_output.parent.mkdir(parents=True, exist_ok=True)
+            source_trust_output.write_bytes(canonical_json(source_trust_bundle))
+            source_trust_pin_output.parent.mkdir(parents=True, exist_ok=True)
+            source_trust_pin_output.write_text(source_trust_bundle_sha256 + "\n", encoding="ascii")
             receipt_output.parent.mkdir(parents=True, exist_ok=True)
             receipt_output.write_bytes(RECEIPT_BYTES)
             statement_output.parent.mkdir(parents=True, exist_ok=True)
@@ -357,6 +540,9 @@ def build(
         "distribution_statement_bytes": len(PAYOUT_STATEMENT_BYTES),
         "distribution_receipt_sha256": distribution_receipt_sha256,
         "distribution_receipt_bytes": len(PAYOUT_RECEIPT_BYTES),
+        "disbursement_trust_bundle_sha256": source_trust_bundle_sha256,
+        "disbursement_trust_bundle_output": str(source_trust_output),
+        "disbursement_trust_bundle_pin_output": str(source_trust_pin_output),
         "output": str(output),
         "receipt_output": str(receipt_output),
         "distribution_receipt_output": str(distribution_receipt_output),
@@ -369,7 +555,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output", type=Path,
-        default=ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v6.zip",
+        default=ROOT / "fixtures/synthetic-lifecycle-dossier-stage0-v7.zip",
     )
     parser.add_argument(
         "--receipt-output", type=Path,
@@ -383,10 +569,20 @@ def main() -> None:
         "--distribution-receipt-output", type=Path,
         default=ROOT / "fixtures/synthetic-stage0-distribution-receipt.bin",
     )
+    parser.add_argument(
+        "--source-trust-output", type=Path,
+        default=SOURCE_DISBURSEMENT_TRUST_OUTPUT,
+    )
+    parser.add_argument(
+        "--source-trust-pin-output", type=Path,
+        default=SOURCE_DISBURSEMENT_TRUST_PIN_OUTPUT,
+    )
     args = parser.parse_args()
     print(json.dumps(build(
         args.output, args.receipt_output, args.distribution_statement_output,
         args.distribution_receipt_output,
+        args.source_trust_output,
+        args.source_trust_pin_output,
     ), indent=2, sort_keys=True))
 
 
