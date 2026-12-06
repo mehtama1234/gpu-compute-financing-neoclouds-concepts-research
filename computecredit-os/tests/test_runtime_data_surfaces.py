@@ -10,11 +10,13 @@ APPLICATION_ROOT = Path(__file__).parents[1]
 def test_known_non_orm_runtime_surfaces_are_mapped():
     report = evaluate(APPLICATION_ROOT)
     assert report["status"] == "REPOSITORY_RUNTIME_SURFACES_MAPPED"
-    assert report["surface_count"] == 5
+    assert report["surface_count"] == 6
     assert report["blocked_surface_ids"] == []
     by_id = {surface["surface_id"]: surface for surface in report["surfaces"]}
     assert "upload bytes are read" in by_id["uploaded_document_ingest"]["storage"].lower()
     assert "temporary filesystem" in by_id["audited_response_spool_and_logging"]["storage"]
+    assert "localStorage" in by_id["browser_idempotency_storage"]["storage"]
+    assert "shared-device" in by_id["browser_idempotency_storage"]["lifecycle_note"]
 
 
 def test_new_runtime_callsite_cannot_appear_unmapped(tmp_path):

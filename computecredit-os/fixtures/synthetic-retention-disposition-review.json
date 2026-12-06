@@ -141,11 +141,20 @@
           "decision_ref": "synthetic:decision-access_audit-2",
           "disposition_on": "2026-12-01",
           "expiry_or_review_on": "2027-06-06"
+        },
+        {
+          "copy_class": "copy-3",
+          "inventory_ref": "synthetic:inventory-browser-idempotency-storage-access_audit-1",
+          "decision": "retain",
+          "decision_ref": "synthetic:decision-access_audit-3",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-06"
         }
       ],
       "runtime_surface_ids": [
         "application_database",
-        "audited_response_spool_and_logging"
+        "audited_response_spool_and_logging",
+        "browser_idempotency_storage"
       ]
     },
     {

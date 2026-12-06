@@ -22,8 +22,8 @@ def test_synthetic_deployment_surface_review_is_complete_and_stays_open():
     report = evaluate(json.dumps(_manifest()))
     assert report["status"] == "REVIEW_OPEN"
     assert report["evidence_kind"] == "synthetic"
-    assert report["surface_count"] == 5
-    assert report["copy_count"] == 15
+    assert report["surface_count"] == 6
+    assert report["copy_count"] == 16
     assert report["deployment_specific_surface_count"] == 1
     assert report["deployment_specific_surface_statuses"] == {
         "synthetic:surface-managed-backups-and-audit-logs": "deployed"

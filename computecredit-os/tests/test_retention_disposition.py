@@ -21,7 +21,7 @@ def test_synthetic_retention_disposition_is_reviewable_but_never_closes_gate():
     assert report["declared_review_decision"] == "open"
     assert report["evidence_kind"] == "synthetic"
     assert report["class_count"] == 10
-    assert report["copy_count"] == 15
+    assert report["copy_count"] == 16
     assert set(report["required_repository_domains_covered"]) <= set(report["data_domains"])
     assert "NO_DELETION_EXECUTED" in report["acceptance_scope"]
     assert report["runtime_surface_links"]["business_decision_records"] == [

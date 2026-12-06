@@ -57,14 +57,33 @@ RUNTIME_SURFACES = (
         "storage": "API response bodies are buffered in memory and may spill to the host temporary filesystem; audit persistence failures are logged with a request ID",
         "lifecycle_note": "Temporary spill cleanup follows request completion; host temp storage and container-log retention are deployment-managed.",
     },
+    {
+        "surface_id": "browser_idempotency_storage",
+        "source_files": ("apps/web/components/api.ts",),
+        "markers": {
+            "apps/web/components/api.ts": (
+                "IDEMPOTENCY_STORAGE_PREFIX",
+                "localStorage.setItem(storageKey, key)",
+            ),
+        },
+        "domains": ("access_audit",),
+        "storage": "The browser persists an opaque write key in localStorage, indexed by a hash of the API path, so retries can reuse the same key across page reloads",
+        "lifecycle_note": "Normal completion and explicit operator confirmation clear the key; unresolved writes can remain in the browser profile until cleared, so profile retention, shared-device access, and expiry policy require deployment review.",
+    },
 )
 
 
 def evaluate(application_root: Path) -> dict:
-    source_root = application_root / "apps" / "api"
+    source_roots = (
+        application_root / "apps" / "api",
+        application_root / "apps" / "web",
+    )
     source_files = {
         path.relative_to(application_root).as_posix(): path
-        for path in source_root.rglob("*.py")
+        for source_root in source_roots
+        if source_root.exists()
+        for path in source_root.rglob("*")
+        if path.is_file() and path.suffix in {".py", ".ts", ".tsx"}
     }
     reports = []
     for surface in RUNTIME_SURFACES:

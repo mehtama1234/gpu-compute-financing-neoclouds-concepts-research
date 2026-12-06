@@ -27,7 +27,11 @@ REQUIRED_DATA_DOMAINS = frozenset({
 })
 DOMAIN_RUNTIME_SURFACES = {
     "business_decision_records": {"application_database", "uploaded_document_ingest"},
-    "access_audit": {"application_database", "audited_response_spool_and_logging"},
+    "access_audit": {
+        "application_database",
+        "audited_response_spool_and_logging",
+        "browser_idempotency_storage",
+    },
     "recovery_vault": {"application_database", "external_aws_kms"},
     "custodian_assertion_use": {"application_database"},
     "source_manifests_uploads": {"uploaded_document_ingest"},

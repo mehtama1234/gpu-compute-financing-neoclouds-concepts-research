@@ -312,6 +312,33 @@
           "inventory_status": "present"
         }
       ]
+    },
+    {
+      "surface_id": "browser_idempotency_storage",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-browser-idempotency-storage",
+      "copies": [
+        {
+          "copy_id": "browser-idempotency-local-profile",
+          "copy_type": "workstation",
+          "domain_ids": ["access_audit"],
+          "inventory_ref": "synthetic:inventory-browser-idempotency-storage-access_audit-1",
+          "owner_ref": "synthetic:owner-browser-idempotency-storage",
+          "access_boundary_ref": "synthetic:boundary-browser-profile",
+          "purpose_ref": "synthetic:purpose-retry-reconciliation",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-write-completion-or-approved-clear",
+          "lifecycle_procedure_ref": "synthetic:procedure-browser-profile-expiry",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ],
+      "domains": [
+        {
+          "domain_id": "access_audit",
+          "inventory_status": "present"
+        }
+      ]
     }
   ],
   "deployment_specific_surfaces": [

@@ -24,7 +24,7 @@ def test_runtime_inventory_and_retention_disposition_reconcile_end_to_end():
     assert report["status"] == "BUNDLE_RECONCILED_OPEN"
     assert report["evidence_kind"] == "synthetic"
     assert report["domain_count_reconciled"] == 10
-    assert report["copy_reference_count_reconciled"] == 15
+    assert report["copy_reference_count_reconciled"] == 16
     assert report["deployment_specific_surface_count"] == 1
     assert report["deployment_specific_domain_count"] == 1
     assert "ACCEPTANCE_NOT_AUTHENTICATED" in report["scope"]
