@@ -306,6 +306,21 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["distribution_statement_reconciliation"]["matched_statement_cents"] == 4000
     assert summary["distribution_statement_reconciliation"]["exception_cents"] == 25
     assert summary["distribution_statement_artifact_bytes_status"] == "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
+    from packages.reviewer.lifecycle_dossier import _component_report
+
+    lifecycle_abs_summary = _component_report(
+        "abs",
+        pkg,
+        trusted_pubkeys=trusted,
+        servicing_sources={},
+        cash_receipt_artifacts=receipt_artifacts,
+        distribution_receipt_artifacts={payout_digest: payout_path},
+        distribution_statement_artifacts={statement_import.json()["source_sha256"]: statement_path},
+    )
+    assert lifecycle_abs_summary["distribution_statement_reconciliation"]["exception_cents"] == 25
+    assert lifecycle_abs_summary["distribution_statement_artifact_bytes_status"] == (
+        "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
+    )
     assert summary["distribution_receipt_artifact_bytes_status"] == (
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     )

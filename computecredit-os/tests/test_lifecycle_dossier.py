@@ -94,6 +94,39 @@ def test_lifecycle_facility_component_receives_only_referenced_recovery_bytes(
     assert captured["recovery_receipt_artifacts"] == {digest: receipt}
 
 
+def test_lifecycle_abs_component_receives_only_referenced_statement_bytes(
+    monkeypatch, tmp_path
+):
+    statement = tmp_path / "payout-statement.csv"
+    statement.write_bytes(b"synthetic payout statement bytes")
+    digest = hashlib.sha256(statement.read_bytes()).hexdigest()
+    package = {
+        "record": {
+            "format": "computecredit-abs-trustee/4",
+            "distribution_statements": [{"source_sha256": digest}],
+        }
+    }
+    extra = tmp_path / "unreferenced.csv"
+    extra.write_bytes(b"not referenced")
+    extra_digest = hashlib.sha256(extra.read_bytes()).hexdigest()
+    captured = {}
+
+    def fake_verify_abs(value, **kwargs):
+        captured.update(kwargs)
+        return {"integrity_verified": True}
+
+    monkeypatch.setattr(lifecycle_dossier, "verify_abs_package", fake_verify_abs)
+    lifecycle_dossier._component_report(
+        "abs",
+        package,
+        trusted_pubkeys=None,
+        servicing_sources={},
+        distribution_statement_artifacts={digest: statement, extra_digest: extra},
+    )
+
+    assert captured["distribution_statement_artifacts"] == {digest: statement}
+
+
 def test_lifecycle_dossier_rejects_oversized_archive_before_parsing(tmp_path):
     oversized = tmp_path / "oversized-dossier.zip"
     with oversized.open("wb") as stream:
