@@ -95,6 +95,125 @@ def verify_recovery_receipt_review_attestation(review, workspace_id, trust_bundl
     )
 
 
+def verify_servicing_receipt_review_history(
+    event,
+    facility_id,
+    base_review,
+    workspace_id,
+    reviewer_trust_bundle,
+    receipt_trust_bundle,
+    receipt_trust_bundle_sha256,
+):
+    history = event.get("receipt_review_history") or []
+    if not isinstance(history, list) or len(history) > 10000:
+        raise ValueError("Servicing receipt review history is malformed")
+    if not history:
+        return base_review, "ACTIVE", None, []
+    require(isinstance(base_review, dict), "Servicing receipt review history has no base receipt review")
+    base_digest = hashlib.sha256(canonical(base_review)).hexdigest()
+    previous_digest = base_digest
+    prior_reviewers = {base_review.get("verified_by"), event.get("officer")}
+    expected_posting_digest = hashlib.sha256(
+        canonical({key: value for key, value in event.items() if key not in {"receipt_review", "receipt_review_history"}})
+    ).hexdigest()
+    effective_review = base_review
+    current_state = "ACTIVE"
+    statuses = []
+    for sequence, item in enumerate(history, start=1):
+        if not isinstance(item, dict):
+            raise ValueError("Servicing receipt review event is malformed")
+        signing_fields = {"review_version", "workspace_id", "reviewer_role", "statement_sha256", "review_attestation", "access_request_id"}
+        core = {key: value for key, value in item.items() if key not in signing_fields | {"event_sha256"}}
+        event_digest = hashlib.sha256(canonical(core)).hexdigest()
+        require(
+            item.get("format") == "computecredit-servicing-receipt-review-event/1"
+            and item.get("deal_id") == facility_id,
+            "Servicing receipt review event has an invalid format or facility binding",
+        )
+        # The facility reference is checked against the package's facility ID by the caller.
+        require(
+            item.get("posting_reference") == event.get("reference")
+            and item.get("posting_sha256") == expected_posting_digest
+            and item.get("sequence") == sequence
+            and item.get("previous_event_sha256") == previous_digest
+            and item.get("base_receipt_review_sha256") == base_digest
+            and item.get("event_sha256") == event_digest
+            and item.get("action") in {"dispute", "amend"}
+            and item.get("verified_by")
+            and item.get("verified_by") not in prior_reviewers
+            and isinstance(item.get("reason"), str) and item["reason"].strip(),
+            "Servicing receipt review event chain or reviewer binding differs",
+        )
+        if item.get("review_version") is not None:
+            verify_signed_receipt_review_attestation(
+                item,
+                workspace_id,
+                reviewer_trust_bundle,
+                "/api/v1/deals/{deal_id}/servicing/{posting_reference}/receipt-review-events",
+            )
+        if item["action"] == "dispute":
+            require(
+                item.get("status") == "RECEIPT_DISPUTED_NOT_COLLECTIBLE"
+                and item.get("replacement_review") is None,
+                "Servicing receipt dispute event is malformed",
+            )
+            current_state = "DISPUTED"
+        else:
+            replacement = item.get("replacement_review")
+            require(
+                isinstance(replacement, dict)
+                and replacement.get("status") == "REVIEWER_ATTESTATION_RECORDED"
+                and replacement.get("posting_reference") == event.get("reference")
+                and replacement.get("posting_sha256") == expected_posting_digest
+                and replacement.get("recorded_by") == event.get("officer")
+                and replacement.get("verified_by") == item.get("verified_by")
+                and replacement.get("verified_by") != event.get("officer")
+                and replacement.get("amount_cents") == event.get("amount_cents")
+                and replacement.get("receipt_reference")
+                and SOURCE_SHA256.fullmatch(replacement.get("evidence_sha256", ""))
+                and replacement.get("source_attestation_status") == "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
+                "Servicing receipt amendment does not match its posting",
+            )
+            source_attestation = replacement.get("source_attestation")
+            require(source_attestation is not None, "Servicing receipt amendment has no source attestation")
+            from packages.servicing.receipt_attestation import receipt_statement, verify_attestation
+
+            try:
+                statement = receipt_statement(source_attestation)
+            except ValueError as exc:
+                raise ValueError("Servicing receipt amendment source attestation is malformed") from exc
+            expected = {
+                "facility_reference": item.get("deal_id"),
+                "posting_reference": event.get("reference"),
+                "receipt_reference": replacement.get("receipt_reference"),
+                "source_system": replacement.get("source_identity"),
+                "source_authority": replacement.get("source_authority"),
+                "amount_cents": event.get("amount_cents"),
+                "currency": "USD",
+                "settled_at": replacement.get("settled_at"),
+                "evidence_sha256": replacement.get("evidence_sha256"),
+            }
+            require(all(statement.get(key) == value for key, value in expected.items()), "Servicing receipt amendment source binding differs")
+            if receipt_trust_bundle is not None:
+                try:
+                    source_result = verify_attestation(
+                        source_attestation,
+                        receipt_trust_bundle,
+                        expected_bundle_sha256=receipt_trust_bundle_sha256,
+                        expected=expected,
+                    )
+                except ValueError as exc:
+                    raise ValueError("Servicing receipt amendment source signature is invalid") from exc
+                statuses.append(source_result["status"])
+            else:
+                statuses.append("SOURCE_SIGNATURE_NOT_CHECKED")
+            effective_review = replacement
+            current_state = "ACTIVE"
+        prior_reviewers.add(item["verified_by"])
+        previous_digest = event_digest
+    return effective_review, current_state, previous_digest, statuses
+
+
 def statement_provenance_binding(statement):
     manifest = statement.get("conversion_manifest") or {}
     binding = {
@@ -414,6 +533,13 @@ def referenced_servicing_receipt_artifact_digests(statements, repayment_events=N
             and receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
         ):
             digests.add(digest)
+        for review_event in event.get("receipt_review_history") or []:
+            if review_event.get("action") != "amend":
+                continue
+            replacement = review_event.get("replacement_review") or {}
+            amended_digest = replacement.get("evidence_sha256")
+            if isinstance(amended_digest, str) and SOURCE_SHA256.fullmatch(amended_digest):
+                digests.add(amended_digest)
     return digests
 
 
@@ -2173,11 +2299,19 @@ def verify(
     ]
     servicing_receipt_signature_statuses = {}
     servicing_receipt_source_signature_statuses = {}
+    servicing_receipt_history_statuses = {}
+    servicing_receipt_history_heads = {}
+    servicing_receipt_history_counts = {}
+    servicing_receipt_amendment_source_signature_statuses = {}
     for event in repayment_postings:
         receipt_review = event.get("receipt_review")
         if receipt_review is None:
+            require(not event.get("receipt_review_history"), "Servicing receipt event history has no base review")
             continue
-        source_event = {key: value for key, value in event.items() if key != "receipt_review"}
+        source_event = {
+            key: value for key, value in event.items()
+            if key not in {"receipt_review", "receipt_review_history"}
+        }
         require(
             receipt_review.get("status") == "REVIEWER_ATTESTATION_RECORDED"
             and receipt_review.get("posting_reference") == event.get("reference")
@@ -2253,6 +2387,29 @@ def verify(
                 "Servicing source receipt attestation status has no attestation",
             )
             servicing_receipt_source_signature_statuses[event["reference"]] = "SOURCE_SIGNATURE_NOT_SUPPLIED"
+        effective_review, history_state, history_head, amendment_source_statuses = (
+            verify_servicing_receipt_review_history(
+                event,
+                r["facility"]["id"],
+                receipt_review,
+                r.get("workspace_id"),
+                trust_bundle,
+                servicing_receipt_trust_bundle,
+                servicing_receipt_trust_bundle_sha256,
+            )
+        )
+        servicing_receipt_history_statuses[event["reference"]] = history_state
+        servicing_receipt_history_counts[event["reference"]] = len(event.get("receipt_review_history") or [])
+        if history_head:
+            servicing_receipt_history_heads[event["reference"]] = history_head
+        if amendment_source_statuses:
+            servicing_receipt_amendment_source_signature_statuses[event["reference"]] = amendment_source_statuses
+        if effective_review is not receipt_review:
+            servicing_receipt_source_signature_statuses[event["reference"]] = (
+                amendment_source_statuses[-1]
+                if amendment_source_statuses
+                else "SOURCE_SIGNATURE_NOT_CHECKED"
+            )
     repayment_statuses = [event.get("receipt_status") for event in repayment_postings]
     receipt_review_statuses = [
         (event.get("receipt_review") or {}).get("status")
@@ -2394,6 +2551,15 @@ def verify(
                 "source_receipt_signature_status": servicing_receipt_source_signature_statuses.get(
                     event.get("reference")
                 ),
+                "receipt_review_history_status": servicing_receipt_history_statuses.get(
+                    event.get("reference"), "NO_REVIEW_HISTORY"
+                ),
+                "receipt_review_history_count": servicing_receipt_history_counts.get(
+                    event.get("reference"), 0
+                ),
+                "receipt_review_history_head_sha256": servicing_receipt_history_heads.get(
+                    event.get("reference")
+                ),
                 "sequence": event.get("sequence"),
                 "statement_reconciliation_status": repayment_statement_links.get(
                     event.get("reference"), {}
@@ -2409,6 +2575,10 @@ def verify(
             for status in sorted(set(servicing_receipt_signature_statuses.values()))
         },
         servicing_receipt_source_signature_statuses=servicing_receipt_source_signature_statuses,
+        servicing_receipt_review_history_statuses=servicing_receipt_history_statuses,
+        servicing_receipt_review_history_heads=servicing_receipt_history_heads,
+        servicing_receipt_review_history_counts=servicing_receipt_history_counts,
+        servicing_receipt_amendment_source_signature_statuses=servicing_receipt_amendment_source_signature_statuses,
         reported_unverified_receipt_claim_count=len(
             reported_unverified_receipt_claims
         ),

@@ -51,6 +51,7 @@ ORM_TABLE_DOMAIN = {
     "rvi_receipt_reviews": "business_decision_records",
     "servicing_events": "business_decision_records",
     "servicing_receipt_reviews": "business_decision_records",
+    "servicing_receipt_review_events": "business_decision_records",
     "statement_dispositions": "business_decision_records",
     "workspace_access_attempts": "access_audit",
     "workspace_access_audit": "access_audit",

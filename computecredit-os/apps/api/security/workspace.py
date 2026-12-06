@@ -51,6 +51,7 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "draw_replay_reviews",
     "draw_replay_sessions",
     "servicing_receipt_reviews",
+    "servicing_receipt_review_events",
     "rvi_receipt_reviews",
     "workspace_database_binding",
     "workspace_access_audit",

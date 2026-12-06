@@ -29,6 +29,7 @@ from .db import (
     Print,
     RviReceiptReview,
     ServicingReceiptReview,
+    ServicingReceiptReviewEvent,
     DrawDisbursementStatement,
     DrawDisbursementReplayReview,
     DrawFundingInstruction,
@@ -99,12 +100,25 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         reviews_by_reference = {
             review.posting_reference: review.data for review in receipt_reviews
         }
+        review_event_rows = list(await s.scalars(
+            select(ServicingReceiptReviewEvent)
+            .where(ServicingReceiptReviewEvent.deal_id == deal_id)
+            .order_by(ServicingReceiptReviewEvent.posting_reference, ServicingReceiptReviewEvent.sequence)
+        ))
+        review_events_by_reference: dict[str, list[dict]] = {}
+        for review_event in review_event_rows:
+            review_events_by_reference.setdefault(review_event.posting_reference, []).append(review_event.data)
         postings = [
             {
                 **posting,
                 **(
                     {"receipt_review": reviews_by_reference[posting["reference"]]}
                     if posting.get("reference") in reviews_by_reference
+                    else {}
+                ),
+                **(
+                    {"receipt_review_history": review_events_by_reference[posting["reference"]]}
+                    if posting.get("reference") in review_events_by_reference
                     else {}
                 ),
             }

@@ -74,6 +74,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements/{statement_id}/replay-review": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/draws/{review_id}/funding-instructions": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt": _SETTLEMENT,
+    "/api/v1/deals/{deal_id}/servicing/{posting_reference}/receipt-review-events": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/facility-files": _OFFICER,
     "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign": _COSIGNER,
     "/api/v1/deals/{deal_id}/assets": _ANALYST,
@@ -656,6 +657,14 @@ def _resource_grant_requirement(path, method):
         and method == "POST"
     ):
         return "deal", parts[3], "verify_servicing_receipt"
+    if (
+        len(parts) == 7
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "servicing"
+        and parts[6] == "receipt-review-events"
+        and method == "POST"
+    ):
+        return "deal", parts[3], "review_servicing_receipt_event"
     if (
         len(parts) == 7
         and parts[:3] == ["api", "v1", "deals"]

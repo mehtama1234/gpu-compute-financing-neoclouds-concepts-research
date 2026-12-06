@@ -180,6 +180,18 @@ class ServicingReceiptReview(Record):
     )
 
 
+class ServicingReceiptReviewEvent(Record):
+    __tablename__ = "servicing_receipt_review_events"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)
+    posting_reference = Column(String(160), nullable=False, index=True)
+    sequence = Column(Integer, nullable=False)
+    event_sha256 = Column(String(64), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "posting_reference", "sequence", name="uq_servicing_receipt_review_event_sequence"),
+        UniqueConstraint("deal_id", "event_sha256", name="uq_servicing_receipt_review_event_hash"),
+    )
+
+
 class FacilityOpening(Record):
     __tablename__ = "facility_openings"
     id = Column(ForeignKey("deals.id"), primary_key=True)

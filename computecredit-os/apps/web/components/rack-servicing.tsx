@@ -49,6 +49,7 @@ type Entry = {
     source_attestation?: { evidence_classification?: string; attestation?: { signer_reference?: string; key_id?: string } } | null;
     source_attestation_status?: string;
   };
+  receipt_review_history?: Array<{ action: string; status: string; reason: string; verified_by: string; verified_at: string; event_sha256: string }>;
   officer: string;
   recorded_at: string;
   rack_before: Rack;
@@ -86,6 +87,10 @@ export default function RackServicing({
   const [receiptEvidenceHash, setReceiptEvidenceHash] = useState("");
   const [receiptSettledAt, setReceiptSettledAt] = useState("");
   const [receiptSourceAttestation, setReceiptSourceAttestation] = useState("");
+  const [reviewEventCredential, setReviewEventCredential] = useState("");
+  const [reviewEventReason, setReviewEventReason] = useState("");
+  const [reviewEventAction, setReviewEventAction] = useState<"dispute" | "amend">("dispute");
+  const [amendedReceiptJson, setAmendedReceiptJson] = useState("");
   useEffect(() => {
     let active = true;
     api(route)
@@ -191,6 +196,36 @@ export default function RackServicing({
     if (retryPath) await clearPendingIdempotencyKey(retryPath);
     setRetryPath(null);
     setError("");
+  }
+  async function appendReceiptReviewEvent(e: FormEvent, posting: Entry) {
+    e.preventDefault();
+    if (busy || !reviewEventReason.trim()) return;
+    setError("");
+    setRetryPath(null);
+    setBusy(true);
+    try {
+      const payload: Record<string, unknown> = {
+        action: reviewEventAction,
+        reason: reviewEventReason.trim(),
+        disputed_fields: reviewEventAction === "dispute" ? ["receipt_reference", "source_attestation", "settlement"] : [],
+      };
+      if (reviewEventAction === "amend") {
+        const receipt: unknown = JSON.parse(amendedReceiptJson);
+        if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) throw new Error("Amended receipt must be a JSON object");
+        payload.receipt = receipt;
+      }
+      const path = route.split("/draws/")[0] + "/servicing/" + encodeURIComponent(posting.reference) + "/receipt-review-events";
+      await api(path, payload, reviewEventCredential);
+      await refresh();
+      setReviewEventReason("");
+      setReviewEventCredential("");
+      setAmendedReceiptJson("");
+    } catch (e) {
+      setError(String(e));
+      setRetryPath(retryPathForError(e));
+    } finally {
+      setBusy(false);
+    }
   }
   const restores =
     action === "release" ||
@@ -361,6 +396,24 @@ export default function RackServicing({
                           <small>
                             Receipt SHA-256 <code>{e.receipt_review.evidence_sha256}</code>. The application does not authenticate or store the underlying receipt bytes or prove settlement.
                           </small>
+                          {!!e.receipt_review_history?.length && (
+                            <ol aria-label="Receipt review event history">
+                              {e.receipt_review_history.map((event) => (
+                                <li key={event.event_sha256}>
+                                  {event.action.toUpperCase()} · {event.status} · {event.verified_by} · {event.verified_at} · {event.reason}
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                          <form onSubmit={(event) => void appendReceiptReviewEvent(event, e)}>
+                            <h5>Append receipt dispute or amendment</h5>
+                            <p>A separate custodian records an immutable review event. Amendments require source-signed receipt JSON and remain subject to offline trust verification.</p>
+                            <label>Review event <select value={reviewEventAction} onChange={(event) => setReviewEventAction(event.target.value as "dispute" | "amend")}><option value="dispute">Dispute receipt</option><option value="amend">Amend receipt</option></select></label>
+                            <label>Reason <input required maxLength={2000} value={reviewEventReason} onChange={(event) => setReviewEventReason(event.target.value)} /></label>
+                            {reviewEventAction === "amend" && <label>Replacement receipt review JSON<textarea required rows={8} value={amendedReceiptJson} onChange={(event) => setAmendedReceiptJson(event.target.value)} placeholder='{"receipt_reference":"...","source_identity":"...","source_authority":"...","evidence_sha256":"...","settled_at":"...Z","amount_cents":100,"source_attestation":{}}' /></label>}
+                            <label>Custodian credential or gateway assertion <input required type="password" value={reviewEventCredential} onChange={(event) => setReviewEventCredential(event.target.value)} /></label>
+                            <button className="button" disabled={busy || !reviewEventReason.trim()}>Append immutable review event</button>
+                          </form>
                         </>
                       ) : (
                         e.receipt_status === "POSTED_UNVERIFIED" && (

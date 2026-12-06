@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 57,
+  "route_count": 58,
   "routes": [
     {
       "analysis_errors": [],
@@ -550,6 +550,27 @@
         }
       ],
       "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility.append_servicing_receipt_review_event",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/servicing/{posting_reference}/receipt-review-events",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_servicing_receipt_event",
+          "resource_type": "deal"
+        },
+        {
+          "action": "review_servicing_receipt_event",
+          "resource_type": "servicing_posting"
+        }
+      ],
+      "reachable_link_call_count": 2,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {

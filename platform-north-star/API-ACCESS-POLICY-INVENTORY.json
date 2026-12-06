@@ -843,6 +843,19 @@
     "scope_kind": "PATH_RESOURCE_GRANT"
   },
   {
+    "action": "review_servicing_receipt_event",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/servicing/{posting_reference}/receipt-review-events",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
     "action": "verify_servicing_receipt",
     "classification": "EXACT_PATH_RESOURCE_GRANT",
     "method": "POST",

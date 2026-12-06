@@ -23,6 +23,7 @@ from .db import (
     DrawGateSnapshot,
     RviReceiptReview,
     ServicingReceiptReview,
+    ServicingReceiptReviewEvent,
     db,
     utc,
 )
@@ -201,6 +202,8 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
     source_keys = set()
     bound_source_manifests = 0
     legacy_unbound_source_manifests = 0
+    exception_count = 0
+    exception_status_counts = {}
 
     for idx, r in enumerate(remittances, start=1):
         if r["period_index"] != idx:
@@ -268,6 +271,39 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
                 raise ValueError(
                     f"Cash source manifest total differs at period {idx}"
                 )
+            exceptions = r.get("cash_source_exceptions", [])
+            if not isinstance(exceptions, list) or len(exceptions) > 10000:
+                raise ValueError(f"Invalid cash source exception manifest at period {idx}")
+            exception_keys = set()
+            collected_postings = {
+                (source.get("deal_id"), source.get("posting_reference"))
+                for source in sources
+                if source.get("source_type") == "servicing_repay"
+            }
+            for exception in exceptions:
+                if (
+                    not isinstance(exception, dict)
+                    or not isinstance(exception.get("deal_id"), str)
+                    or exception.get("source_type") != "servicing_repay"
+                    or not isinstance(exception.get("posting_reference"), str)
+                    or exception.get("status") not in {
+                        "RECEIPT_DISPUTED_NOT_COLLECTED",
+                        "DUPLICATE_RECEIPT_ALREADY_ALLOCATED",
+                    }
+                    or not isinstance(exception.get("reason"), str)
+                    or not exception["reason"].strip()
+                    or not isinstance(exception.get("recorded_at"), str)
+                    or type(exception.get("amount_cents")) is not int
+                    or exception["amount_cents"] <= 0
+                ):
+                    raise ValueError(f"Malformed cash source exception at period {idx}")
+                key = (exception["deal_id"], exception["posting_reference"])
+                if key in exception_keys or key in collected_postings:
+                    raise ValueError(f"Cash source exception is duplicated or also collected at period {idx}")
+                exception_keys.add(key)
+                status = exception["status"]
+                exception_status_counts[status] = exception_status_counts.get(status, 0) + 1
+                exception_count += 1
             bound_source_manifests += 1
         elif binding_version is not None:
             raise ValueError(f"Unknown cash source binding version at period {idx}")
@@ -300,6 +336,8 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
         if binding_version == 1:
             core["cash_source_binding_version"] = binding_version
             core["cash_sources"] = r["cash_sources"]
+            if "cash_source_exceptions" in r:
+                core["cash_source_exceptions"] = r["cash_source_exceptions"]
         digest = sha256(canonical(core)).hexdigest()
         if digest != r["remittance_sha256"]:
             raise ValueError(f"Remittance digest differs at period {idx}")
@@ -316,6 +354,8 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
         chain_head_sha256=prev_hash,
         cash_source_manifests_bound=bound_source_manifests,
         legacy_unbound_source_manifests=legacy_unbound_source_manifests,
+        cash_source_exception_count=exception_count,
+        cash_source_exception_status_counts=exception_status_counts,
     )
 
 
@@ -457,6 +497,7 @@ async def collect_and_post_remittance(
     )
 
     cash_sources = []
+    cash_source_exceptions = []
     for deal_id in sorted(member_ids):
         # 1. Servicing principal repayments
         events = await s.scalars(
@@ -471,33 +512,63 @@ async def collect_and_post_remittance(
                     ServicingReceiptReview.posting_reference == ev.reference,
                 )
             )
-            if receipt_review is not None and receipt_review.data.get("amount_cents") != ev.data.get("amount_cents"):
+            receipt_review_events = list(await s.scalars(
+                select(ServicingReceiptReviewEvent)
+                .where(
+                    ServicingReceiptReviewEvent.deal_id == deal_id,
+                    ServicingReceiptReviewEvent.posting_reference == ev.reference,
+                )
+                .order_by(ServicingReceiptReviewEvent.sequence)
+            ))
+            latest_review_event = receipt_review_events[-1] if receipt_review_events else None
+            effective_review = receipt_review.data if receipt_review is not None else None
+            receipt_disputed = False
+            for review_event in receipt_review_events:
+                if review_event.data.get("action") == "amend":
+                    effective_review = review_event.data.get("replacement_review")
+                    receipt_disputed = False
+                elif review_event.data.get("action") == "dispute":
+                    receipt_disputed = True
+            if receipt_disputed and latest_review_event is not None:
+                cash_source_exceptions.append({
+                    "deal_id": deal_id,
+                    "source_type": "servicing_repay",
+                    "posting_reference": ev.reference,
+                    "receipt_reference": (effective_review or {}).get("receipt_reference"),
+                    "amount_cents": ev.data.get("amount_cents"),
+                    "status": "RECEIPT_DISPUTED_NOT_COLLECTED",
+                    "review_event_sha256": latest_review_event.event_sha256,
+                    "reason": latest_review_event.data.get("reason"),
+                    "recorded_at": latest_review_event.data.get("verified_at"),
+                })
+                continue
+            if effective_review is not None and effective_review.get("amount_cents") != ev.data.get("amount_cents"):
                 raise HTTPException(422, "Reviewed receipt amount differs from the servicing posting")
             receipt_record = (
                 {
-                    **receipt_review.data,
-                    "receipt_source_identity": receipt_review.data.get("source_identity"),
-                    "receipt_source_authority": receipt_review.data.get("source_authority"),
-                    "receipt_source_sha256": receipt_review.data.get("evidence_sha256"),
-                    "receipt_settled_at": receipt_review.data.get("settled_at"),
-                    "receipt_verified_by": receipt_review.data.get("verified_by"),
-                    "receipt_verified_at": receipt_review.data.get("verified_at"),
+                    **effective_review,
+                    "receipt_source_identity": effective_review.get("source_identity"),
+                    "receipt_source_authority": effective_review.get("source_authority"),
+                    "receipt_source_sha256": effective_review.get("evidence_sha256"),
+                    "receipt_settled_at": effective_review.get("settled_at"),
+                    "receipt_verified_by": effective_review.get("verified_by"),
+                    "receipt_verified_at": effective_review.get("verified_at"),
                 }
-                if receipt_review
+                if effective_review
                 else ev.data
             )
-            receipt_status_field = "status" if receipt_review else "receipt_status"
+            receipt_status_field = "status" if effective_review else "receipt_status"
             expected_receipt_status = (
-                "REVIEWER_ATTESTATION_RECORDED" if receipt_review else "INDEPENDENTLY_VERIFIED"
+                "REVIEWER_ATTESTATION_RECORDED" if effective_review else "INDEPENDENTLY_VERIFIED"
             )
-            receipt_actor_field = "recorded_by" if receipt_review else "officer"
+            receipt_actor_field = "recorded_by" if effective_review else "officer"
             receipt = _verified_receipt_fields(
                 receipt_record,
                 receipt_status_field,
                 receipt_actor_field,
                 expected_status=expected_receipt_status,
             )
-            if receipt and receipt_review is not None and receipt_record.get("source_attestation") is not None:
+            if receipt and effective_review is not None and receipt_record.get("source_attestation") is not None:
                 receipt["source_attestation"] = receipt_record["source_attestation"]
                 receipt["source_attestation_status"] = receipt_record.get("source_attestation_status")
             if (
@@ -506,6 +577,9 @@ async def collect_and_post_remittance(
             ):
                 k = (deal_id, "servicing_repay", receipt["reference"])
                 if k not in already_collected:
+                    if latest_review_event is not None:
+                        receipt["receipt_review_event_sha256"] = latest_review_event.event_sha256
+                        receipt["receipt_review_revision"] = latest_review_event.sequence
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
@@ -515,6 +589,18 @@ async def collect_and_post_remittance(
                             amount_cents=int(ev.data["amount_cents"]),
                         )
                     )
+                    already_collected.add(k)
+                else:
+                    cash_source_exceptions.append({
+                        "deal_id": deal_id,
+                        "source_type": "servicing_repay",
+                        "posting_reference": ev.reference,
+                        "receipt_reference": receipt["reference"],
+                        "amount_cents": ev.data.get("amount_cents"),
+                        "status": "DUPLICATE_RECEIPT_ALREADY_ALLOCATED",
+                        "reason": "Receipt source is already allocated to an ABS remittance.",
+                        "recorded_at": utc().isoformat(),
+                    })
         # 2. Recovery liquidation proceeds
         disps = await s.scalars(
             select(RecoveryDisposition)
@@ -682,6 +768,7 @@ async def collect_and_post_remittance(
         collected_cash_cents=collected_cash_cents,
         cash_source_binding_version=1,
         cash_sources=cash_sources,
+        cash_source_exceptions=cash_source_exceptions,
         servicing_fee_bps=body.servicing_fee_bps,
         super_senior_coupon_bps=body.super_senior_coupon_bps,
         mezzanine_coupon_bps=body.mezzanine_coupon_bps,

@@ -508,7 +508,20 @@ def cross_reconcile_cash_sources(
 
     links = []
     used_targets = set()
+    exceptions = []
     for remittance in abs_record.get("remittances", []):
+        for exception in remittance.get("cash_source_exceptions") or []:
+            exceptions.append({
+                "remittance_id": remittance.get("id"),
+                "period_index": remittance.get("period_index"),
+                "deal_id": exception.get("deal_id"),
+                "facility_event_reference": exception.get("posting_reference"),
+                "receipt_reference": exception.get("receipt_reference"),
+                "amount_cents": exception.get("amount_cents"),
+                "status": exception.get("status"),
+                "review_event_sha256": exception.get("review_event_sha256"),
+                "reason": exception.get("reason"),
+            })
         for source in remittance.get("cash_sources") or []:
             deal_id = source.get("deal_id")
             source_type = source.get("source_type")
@@ -528,7 +541,7 @@ def cross_reconcile_cash_sources(
                         "posting_reference",
                         lambda item: item.get("amount_cents"),
                         [
-                            event
+                            {**event, "_effective_receipt_review": _effective_servicing_receipt_review(event)}
                             for event in facilities[deal_id].get("servicing", [])
                             if event.get("action") == "repay"
                         ],
@@ -650,9 +663,15 @@ def cross_reconcile_cash_sources(
                                 elif (
                                     source_type == "servicing_repay"
                                     and source.get("source_attestation")
-                                    != (match.get("receipt_review") or {}).get("source_attestation")
+                                    != (match.get("_effective_receipt_review") or match.get("receipt_review") or {}).get("source_attestation")
                                 ):
                                     status = "SOURCE_RECEIPT_ATTESTATION_MISMATCH"
+                                elif (
+                                    source_type == "servicing_repay"
+                                    and source.get("receipt_review_event_sha256")
+                                    != ((match.get("receipt_review_history") or [])[-1].get("event_sha256") if match.get("receipt_review_history") else None)
+                                ):
+                                    status = "RECEIPT_REVIEW_REVISION_MISMATCH"
                                 elif (
                                     source_type == "recovery_proceeds"
                                     and match.get("_receipt_review_count") != 1
@@ -723,6 +742,8 @@ def cross_reconcile_cash_sources(
         "cash_source_count": len(links),
         "status_counts": counts,
         "links": links,
+        "exception_count": len(exceptions),
+        "exceptions": exceptions,
         "scope": (
             "PACKAGE_INTEGRITY_AND_INTERNAL_REFERENCE/CENT/RECEIPT_DIGEST/STATUS_MATCHES_ONLY; "
             "SOURCE_AUTHORITY_SETTLEMENT_AND_CASH_CUSTODY_NOT_ESTABLISHED"
@@ -736,9 +757,23 @@ def _is_sha256(value) -> bool:
     )
 
 
+def _effective_servicing_receipt_review(event: dict) -> dict | None:
+    review = event.get("receipt_review")
+    disputed = False
+    for change in event.get("receipt_review_history") or []:
+        if change.get("action") == "amend":
+            review = change.get("replacement_review")
+            disputed = False
+        elif change.get("action") == "dispute":
+            disputed = True
+    if review is not None and disputed:
+        return {**review, "status": "RECEIPT_DISPUTED_NOT_COLLECTIBLE"}
+    return review
+
+
 def _facility_receipt_digest(source_type: str, event: dict) -> str | None:
     if source_type == "servicing_repay":
-        review = event.get("receipt_review") or {}
+        review = event.get("_effective_receipt_review") or event.get("receipt_review") or {}
         receipt_evidence = event.get("receipt_evidence") or {}
         return (
             review.get("evidence_sha256")
@@ -763,7 +798,7 @@ def _facility_receipt_reference(source_type: str, event: dict) -> str | None:
     if source_type == "recovery_proceeds":
         return event.get("_receipt_reference")
     if source_type == "servicing_repay":
-        return (event.get("receipt_review") or {}).get("receipt_reference") or event.get(
+        return (event.get("_effective_receipt_review") or event.get("receipt_review") or {}).get("receipt_reference") or event.get(
             "receipt_reference"
         )
     if source_type == "rvi_payout":
@@ -775,7 +810,7 @@ def _facility_receipt_reference(source_type: str, event: dict) -> str | None:
 
 def _facility_receipt_status(source_type: str, event: dict) -> str | None:
     if source_type == "servicing_repay":
-        review = event.get("receipt_review") or {}
+        review = event.get("_effective_receipt_review") or event.get("receipt_review") or {}
         if review.get("evidence_sha256"):
             return review.get("status")
         return event.get("receipt_status")

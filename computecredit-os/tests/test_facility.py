@@ -732,6 +732,82 @@ def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
     )
     assert reviewed_posting["receipt_review"]["source_attestation"] == source_attestation
 
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({"reviewer": "review-token", "disputing-officer": "dispute-token"}),
+    )
+    dispute_response = client.post(
+        f"{base}/servicing/repay-review/receipt-review-events",
+        headers={"Authorization": "Bearer dispute-token"},
+        json={
+            "action": "dispute",
+            "reason": "Synthetic rehearsal: source key was reported revoked after initial review.",
+            "disputed_fields": ["source_attestation", "settlement"],
+        },
+    )
+    assert dispute_response.status_code == 201, dispute_response.text
+    assert dispute_response.json()["status"] == "RECEIPT_DISPUTED_NOT_COLLECTIBLE"
+    disputed_posting = next(
+        item
+        for item in client.get(url).json()["history"]
+        if item["reference"] == "repay-review"
+    )
+    assert disputed_posting["receipt_review_history"][0]["reason"].startswith("Synthetic rehearsal")
+    assert disputed_posting["receipt_review_history"][0]["sequence"] == 1
+    amended_digest = sha256(b"synthetic corrected receipt").hexdigest()
+    amended_statement = {
+        **statement,
+        "receipt_reference": "receipt-review-amended",
+        "evidence_sha256": amended_digest,
+    }
+    amended_attestation = {
+        **amended_statement,
+        "attestation": {
+            "key_id": sha256(public_key).hexdigest()[:16],
+            "signer_reference": "synthetic receipt signer",
+            "signature": source_key.sign(canonical_json(amended_statement)).hex(),
+        },
+    }
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({
+            "reviewer": "review-token",
+            "disputing-officer": "dispute-token",
+            "amending-officer": "amend-token",
+        }),
+    )
+    amendment_response = client.post(
+        f"{base}/servicing/repay-review/receipt-review-events",
+        headers={"Authorization": "Bearer amend-token"},
+        json={
+            "action": "amend",
+            "reason": "Synthetic rehearsal: corrected source receipt replaces the disputed reference.",
+            "receipt": {
+                "receipt_reference": "receipt-review-amended",
+                "source_identity": "synthetic source",
+                "source_authority": "synthetic test",
+                "evidence_sha256": amended_digest,
+                "settled_at": settled_at.isoformat(),
+                "amount_cents": 500,
+                "source_attestation": amended_attestation,
+            },
+        },
+    )
+    assert amendment_response.status_code == 201, amendment_response.text
+    assert amendment_response.json()["replacement_review"]["receipt_reference"] == (
+        "receipt-review-amended"
+    )
+    amended_posting = next(
+        item
+        for item in client.get(url).json()["history"]
+        if item["reference"] == "repay-review"
+    )
+    assert [event["action"] for event in amended_posting["receipt_review_history"]] == [
+        "dispute", "amend"
+    ]
+    assert amended_posting["receipt_review_history"][1]["sequence"] == 2
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"reviewer": "review-token"}))
+
     async def attempt(statement):
         async with engine.begin() as conn:
             await conn.execute(text(statement))
@@ -739,6 +815,8 @@ def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
     for statement in [
         "UPDATE servicing_receipt_reviews SET receipt_reference=receipt_reference",
         "DELETE FROM servicing_receipt_reviews",
+        "UPDATE servicing_receipt_review_events SET sequence=sequence",
+        "DELETE FROM servicing_receipt_review_events",
     ]:
         with pytest.raises(DBAPIError):
             client.portal.call(attempt, statement)

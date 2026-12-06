@@ -4,6 +4,7 @@ from datetime import date, datetime, timezone
 from hashlib import sha256
 import os
 from typing import Annotated, Literal
+from uuid import NAMESPACE_URL, uuid5
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import AwareDatetime, ConfigDict, Field, model_validator
 from sqlalchemy import select, update
@@ -15,6 +16,7 @@ from .db import (
     DrawAuthorization,
     DrawReview,
     ServicingReceiptReview,
+    ServicingReceiptReviewEvent,
     DrawDisbursementStatement,
     DrawDisbursementReplayReview,
     DrawFundingInstruction,
@@ -77,6 +79,21 @@ class ServicingReceiptReviewRequest(RequestModel):
         int, Field(strict=True, gt=0, le=9_000_000_000_000_000)
     ]
     source_attestation: dict | None = None
+
+
+class ServicingReceiptReviewEventRequest(RequestModel):
+    action: Literal["dispute", "amend"]
+    reason: str = Field(min_length=1, max_length=2000)
+    disputed_fields: list[str] = Field(default_factory=list, max_length=32)
+    receipt: ServicingReceiptReviewRequest | None = None
+
+    @model_validator(mode="after")
+    def validate_action_payload(self):
+        if self.action == "amend" and self.receipt is None:
+            raise ValueError("An amendment requires replacement receipt evidence")
+        if self.action == "dispute" and self.receipt is not None:
+            raise ValueError("A dispute cannot replace receipt evidence")
+        return self
 
 
 class DrawDisbursementStatementRequest(RequestModel):
@@ -452,12 +469,25 @@ async def servicing_state(s, deal_id, review_id):
     reviews_by_posting = {
         row.posting_reference: row.data for row in receipt_rows
     }
+    review_event_rows = list(await s.scalars(
+        select(ServicingReceiptReviewEvent)
+        .where(ServicingReceiptReviewEvent.deal_id == deal_id)
+        .order_by(ServicingReceiptReviewEvent.posting_reference, ServicingReceiptReviewEvent.sequence)
+    ))
+    review_events_by_posting: dict[str, list[dict]] = {}
+    for row in review_event_rows:
+        review_events_by_posting.setdefault(row.posting_reference, []).append(row.data)
     history = [
         {
             **event,
             **(
                 {"receipt_review": reviews_by_posting[event["reference"]]}
                 if event.get("reference") in reviews_by_posting
+                else {}
+            ),
+            **(
+                {"receipt_review_history": review_events_by_posting[event["reference"]]}
+                if event.get("reference") in review_events_by_posting
                 else {}
             ),
         }
@@ -980,6 +1010,169 @@ async def verify_servicing_receipt(
         resource_id=deal_id,
     )
     return review_data
+
+
+@router.post("/servicing/{posting_reference}/receipt-review-events", status_code=201)
+async def append_servicing_receipt_review_event(
+    deal_id: str,
+    posting_reference: str,
+    body: ServicingReceiptReviewEventRequest,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    """Append an immutable dispute or source-backed amendment to a repayment receipt review."""
+    await lock_deal(s, deal_id)
+    posting = await s.scalar(
+        select(ServicingEvent).where(
+            ServicingEvent.deal_id == deal_id,
+            ServicingEvent.reference == posting_reference,
+        )
+    )
+    if posting is None or posting.data.get("action") != "repay":
+        raise HTTPException(404, "Servicing repayment posting not found")
+    base = await s.scalar(
+        select(ServicingReceiptReview).where(
+            ServicingReceiptReview.deal_id == deal_id,
+            ServicingReceiptReview.posting_reference == posting_reference,
+        )
+    )
+    if base is None:
+        raise HTTPException(409, "A receipt must have a second-person review before it can be disputed or amended")
+    rows = list(await s.scalars(
+        select(ServicingReceiptReviewEvent)
+        .where(
+            ServicingReceiptReviewEvent.deal_id == deal_id,
+            ServicingReceiptReviewEvent.posting_reference == posting_reference,
+        )
+        .order_by(ServicingReceiptReviewEvent.sequence)
+    ))
+    reviewer_ids = {base.data.get("verified_by")}
+    reviewer_ids.update(row.data.get("verified_by") for row in rows)
+    if actor == posting.data.get("officer") or actor in reviewer_ids:
+        raise HTTPException(403, "Receipt event reviewer must be distinct from the posting and prior reviewers")
+
+    base_digest = sha256(canonical(base.data)).hexdigest()
+    previous_digest = rows[-1].event_sha256 if rows else base_digest
+    sequence = len(rows) + 1
+    replacement = None
+    if body.action == "amend":
+        receipt = body.receipt
+        assert receipt is not None
+        if receipt.amount_cents != posting.data.get("amount_cents"):
+            raise HTTPException(422, "Amended receipt amount must equal the repayment posting")
+        if receipt.settled_at > utc():
+            raise HTTPException(422, "Amended receipt settlement time cannot be in the future")
+        if receipt.source_attestation is None:
+            raise HTTPException(422, "Amendments require a source-signed receipt attestation")
+        try:
+            from packages.servicing.receipt_attestation import receipt_statement
+
+            source_statement = receipt_statement(receipt.source_attestation)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        expected = {
+            "facility_reference": deal_id,
+            "posting_reference": posting_reference,
+            "receipt_reference": receipt.receipt_reference.strip(),
+            "source_system": receipt.source_identity.strip(),
+            "source_authority": receipt.source_authority.strip(),
+            "amount_cents": receipt.amount_cents,
+            "currency": "USD",
+            "settled_at": receipt.settled_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "evidence_sha256": receipt.evidence_sha256,
+        }
+        if any(source_statement.get(key) != value for key, value in expected.items()):
+            raise HTTPException(422, "Source receipt attestation differs from amended receipt facts")
+        if (
+            source_statement["evidence_classification"] == "SYNTHETIC_SCENARIO"
+            and os.getenv("COMPUTECREDIT_MODE") == "production"
+        ):
+            raise HTTPException(422, "Synthetic receipt amendments cannot be imported in production mode")
+        receipt_ref = receipt.receipt_reference.strip()
+        if not receipt_ref:
+            raise HTTPException(422, "Amended receipt reference cannot be blank")
+        other_rows = list(await s.scalars(
+            select(ServicingReceiptReview).where(
+                ServicingReceiptReview.deal_id == deal_id,
+                ServicingReceiptReview.receipt_reference == receipt_ref,
+            )
+        ))
+        if any(row.posting_reference != posting_reference for row in other_rows):
+            raise HTTPException(409, "Amended receipt reference is already bound to another posting")
+        other_amendments = list(await s.scalars(
+            select(ServicingReceiptReviewEvent).where(
+                ServicingReceiptReviewEvent.deal_id == deal_id,
+                ServicingReceiptReviewEvent.posting_reference != posting_reference,
+            )
+        ))
+        if any(
+            (row.data.get("replacement_review") or {}).get("receipt_reference") == receipt_ref
+            for row in other_amendments
+        ):
+            raise HTTPException(409, "Amended receipt reference is already bound to another posting")
+        replacement = {
+            "status": "REVIEWER_ATTESTATION_RECORDED",
+            "receipt_reference": receipt_ref,
+            "amount_cents": receipt.amount_cents,
+            "source_identity": receipt.source_identity.strip(),
+            "source_authority": receipt.source_authority.strip(),
+            "evidence_sha256": receipt.evidence_sha256,
+            "settled_at": receipt.settled_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "recorded_by": posting.data.get("officer"),
+            "verified_by": actor,
+            "verified_at": utc().isoformat(),
+            "posting_reference": posting_reference,
+            "posting_sha256": sha256(canonical(posting.data)).hexdigest(),
+            "source_attestation": receipt.source_attestation,
+            "source_attestation_status": "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
+        }
+
+    observed_at = utc()
+    event_core = {
+        "format": "computecredit-servicing-receipt-review-event/1",
+        "action": body.action,
+        "deal_id": deal_id,
+        "posting_reference": posting_reference,
+        "posting_sha256": sha256(canonical(posting.data)).hexdigest(),
+        "sequence": sequence,
+        "previous_event_sha256": previous_digest,
+        "base_receipt_review_sha256": base_digest,
+        "reason": body.reason.strip(),
+        "disputed_fields": sorted(set(item.strip() for item in body.disputed_fields if item.strip())),
+        "replacement_review": replacement,
+        "verified_by": actor,
+        "verified_at": observed_at.isoformat(),
+        "status": "RECEIPT_DISPUTED_NOT_COLLECTIBLE" if body.action == "dispute" else "RECEIPT_AMENDED_REVIEWED_COLLECTION_REELIGIBILITY_REQUIRES_OFFLINE_REPLAY",
+    }
+    event_sha256 = sha256(canonical(event_core)).hexdigest()
+    from .security.attestation import sign_reviewer_claim
+
+    event_data = await sign_reviewer_claim(
+        {**event_core, "event_sha256": event_sha256, "access_request_id": getattr(request.state, "request_id", None)},
+        actor,
+        request,
+        route="/api/v1/deals/{deal_id}/servicing/{posting_reference}/receipt-review-events",
+    )
+    event = ServicingReceiptReviewEvent(
+        id=str(uuid5(NAMESPACE_URL, f"servicing-receipt-review-event/{deal_id}/{posting_reference}/{sequence}/{event_sha256}")),
+        deal_id=deal_id,
+        posting_reference=posting_reference,
+        sequence=sequence,
+        event_sha256=event_sha256,
+        data=event_data,
+    )
+    s.add(event)
+    await s.flush()
+    link_request_resource(
+        s, request, action="review_servicing_receipt_event",
+        resource_type="servicing_posting", resource_id=f"{deal_id}:{posting_reference}",
+    )
+    link_request_resource(
+        s, request, action="review_servicing_receipt_event",
+        resource_type="deal", resource_id=deal_id,
+    )
+    return event_data
 
 
 async def append_posting(s, deal_id, review_id, body, actor, state, correction=None):

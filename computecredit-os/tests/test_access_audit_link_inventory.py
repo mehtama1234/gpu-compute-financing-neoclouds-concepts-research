@@ -10,7 +10,7 @@ from tools import export_access_audit_link_inventory as inventory_tool
 def test_registered_post_routes_have_resolved_audit_link_classification():
     rows = inventory_tool.build_inventory()
 
-    assert len(rows) == 57
+    assert len(rows) == 58
     assert all(not row["analysis_errors"] for row in rows)
     assert all(not row["dynamic_link_fields"] for row in rows)
     assert {row["classification"] for row in rows} == {
