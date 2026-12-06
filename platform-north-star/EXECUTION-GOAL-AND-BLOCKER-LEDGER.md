@@ -1,3 +1,7 @@
+## 2026-12-06 — Keep assertion revocation sticky and isolate PostgreSQL fixture
+
+The hosted run for `abecb91` exposed that the PostgreSQL rehearsal revoked the shared alpha fixture before a later grant-scope check, producing a false failure (`alpha_postgres_rejects_ungranted_resource_before_database_read`). The implementation denial and operator idempotency checks passed. The rehearsal now creates a distinct assertion for revocation, preserving the fixture for subsequent checks. Revocation is also sticky for as long as the signed assertion is otherwise valid: recorded `expires_at` is audit/retention metadata and cannot reactivate a token after an operator typo. Focused access/revocation tests pass (12), the local synthetic isolation rehearsal passes all eight checks, and full `make verify` passes (**465 passed, 22 PostgreSQL-only tests skipped, 9 warnings**). Hosted CI for this correction is pending. All evidence is synthetic/repository-side; no institution authority, deployed behavior, latency target, or acceptance is established, and all seven gates remain open.
+
 # ComputeCredit OS: North-Star Goal and Blocker Ledger
 
 ## 2026-12-06 — Exercise revocation in disposable PostgreSQL

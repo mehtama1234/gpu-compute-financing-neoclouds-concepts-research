@@ -41,9 +41,10 @@ stable subject, role, MFA claim, issue/not-before/expiration times, and exact
 resource-grant shape. It rejects assertions with a lifetime greater than five
 minutes. The API does not call the identity provider or consult a live
 resource-grant registry. It hashes the assertion `jti` and checks the
-workspace-specific revocation table on every protected request. A matching
-unexpired record returns 401; if the table cannot be checked, the API returns
-503 and does not dispatch the request.
+workspace-specific revocation table on every protected request. Any matching
+record returns 401 while the signed assertion is otherwise valid; recording
+expiry is metadata and does not reactivate the token. If the table cannot be
+checked, the API returns 503 and does not dispatch the request.
 The verifier accepts only the `alg`, `typ`, and `kid` JOSE header fields; it
 rejects critical extensions and key-location headers because it implements
 neither behavior.

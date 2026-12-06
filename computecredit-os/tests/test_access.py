@@ -800,7 +800,9 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
     [
         ("institution-001", 120, 401),
         ("different-workspace", 120, 200),
-        ("institution-001", -1, 200),
+        # An operator's recorded expiry is audit/retention metadata; it must
+        # never silently reactivate a still-valid signed assertion.
+        ("institution-001", -1, 401),
     ],
 )
 def test_workspace_assertion_revocation_is_workspace_scoped_and_expires(

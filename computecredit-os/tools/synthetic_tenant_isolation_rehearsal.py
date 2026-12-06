@@ -210,7 +210,12 @@ def _postgres_database_checks(
                     and facility == f"Synthetic facility {label}"
                 )
 
-            revoked_claims = _claims_from_assertion(assertions["alpha"])
+            revoked_assertion = _assertion(
+                Ed25519PrivateKey.from_private_bytes(bytes(range(32))),
+                workspace_id=WORKSPACES["alpha"],
+                deal_id=DEALS["alpha"],
+            )
+            revoked_claims = _claims_from_assertion(revoked_assertion)
             revocation_input = prepare_record(
                 {
                     "jti": revoked_claims["jti"],
@@ -238,7 +243,7 @@ def _postgres_database_checks(
             )
             accepted, dispatched, database_read, _facility = await _request_check_async(
                 configured_workspace=WORKSPACES["alpha"],
-                assertion=assertions["alpha"],
+                assertion=revoked_assertion,
                 deal_id=DEALS["alpha"],
                 expected_status=401,
                 session_factory=factories["alpha"],

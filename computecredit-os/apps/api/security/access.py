@@ -5,7 +5,6 @@ import hashlib
 import os
 import re
 import tempfile
-from datetime import datetime, timezone
 from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -795,14 +794,10 @@ class WorkspaceAccess:
                 revoked = await session.get(
                     WorkspaceAssertionRevocation, jti_sha256
                 )
-            expiry = revoked.expires_at if revoked is not None else None
-            if expiry is not None and expiry.tzinfo is None:
-                expiry = expiry.replace(tzinfo=timezone.utc)
             status = (
                 401
                 if revoked is not None
                 and revoked.workspace_id == os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
-                and expiry > datetime.now(timezone.utc)
                 else 200
             )
         except HTTPException as exc:
