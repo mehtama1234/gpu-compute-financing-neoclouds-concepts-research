@@ -1,0 +1,11 @@
+{
+  "format": "computecredit-telemetry-source-trust/1",
+  "keys": [
+    {
+      "key_id": "5c29b78f10a35a49",
+      "source_reference": "SYNTHETIC-TEST-FEED",
+      "public_key_hex": "1398f62c6d1a457c51ba6a4b5f3dbd2f69fca93216218dc8997e416bd17d93ca",
+      "status": "active"
+    }
+  ]
+}

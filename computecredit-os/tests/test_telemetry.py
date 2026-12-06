@@ -1,5 +1,12 @@
 import json
+import hashlib
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from packages.telemetry.source_attestation import canonical_observation_bytes
+from packages.reviewer.verify import verify
+from packages.reviewer.strict_json import loads as strict_json_loads
 
 
 def test_stream_reflects_committed_reading(client, monkeypatch):
@@ -49,6 +56,12 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
 ):
     monkeypatch.setenv("COMPUTECREDIT_TELEMETRY_MAX_AGE_SECONDS", "3600")
     monkeypatch.setenv("CUSTODIANS", json.dumps({"collector": "test-sensor"}))
+    trust_path = Path(__file__).parent / "fixtures/telemetry-source-trust.synthetic.json"
+    monkeypatch.setenv("TELEMETRY_SOURCE_TRUST_BUNDLE_PATH", str(trust_path))
+    monkeypatch.setenv(
+        "TELEMETRY_SOURCE_TRUST_BUNDLE_SHA256",
+        hashlib.sha256(trust_path.read_bytes()).hexdigest(),
+    )
     deal = client.post(
         "/api/v1/deals",
         json={
@@ -81,6 +94,15 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
         "observed_at": observed_at.isoformat(),
         "source_reference": "SYNTHETIC-TEST-FEED",
     }
+    source_key = Ed25519PrivateKey.from_private_bytes(bytes([8]) * 32)
+    key_id = hashlib.sha256(
+        source_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    ).hexdigest()[:16]
+    observation_claim = {key: value for key, value in reading.items() if key != "source_attestation"}
+    reading["source_attestation"] = {
+        "key_id": key_id,
+        "signature": source_key.sign(canonical_observation_bytes(observation_claim)).hex(),
+    }
     assert (
         client.post(base + "/telemetry", headers=headers, json=reading).status_code
         == 201
@@ -89,10 +111,15 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
         base + "/evaluate-draw-gate", json={"reference": "fresh-reading"}
     ).json()
     assert fresh["monitoring"]["telemetry_freshness"]["status"] == "FRESH"
-    assert fresh["monitoring"]["telemetry_source_status"] == "DECLARED_UNVERIFIED"
+    assert fresh["monitoring"]["telemetry_source_status"] == "SOURCE_SIGNATURE_VERIFIED"
     assert fresh["gate_call"] == "PASS"
 
     reading["observed_at"] = (observed_at - timedelta(hours=2)).isoformat()
+    observation_claim = {key: value for key, value in reading.items() if key != "source_attestation"}
+    reading["source_attestation"] = {
+        "key_id": key_id,
+        "signature": source_key.sign(canonical_observation_bytes(observation_claim)).hex(),
+    }
     assert (
         client.post(base + "/telemetry", headers=headers, json=reading).status_code
         == 201
@@ -103,3 +130,14 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
     assert stale["monitoring"]["telemetry_freshness"]["status"] == "STALE"
     assert stale["gate_call"] == "HOLD"
     assert any("freshness status is STALE" in reason for reason in stale["reasons"])
+
+    facility_files = "/api/v1/deals/" + deal["id"] + "/facility-files"
+    sealed_id = client.post(facility_files, json={}).json()["id"]
+    packet = client.get(facility_files + "/" + sealed_id).json()
+    trust_bundle = strict_json_loads(trust_path.read_text(encoding="utf-8"))
+    trust_digest = hashlib.sha256(trust_path.read_bytes()).hexdigest()
+    assert verify(
+        packet,
+        telemetry_source_trust_bundle=trust_bundle,
+        telemetry_source_trust_bundle_sha256=trust_digest,
+    )["draw_gates"] == 3

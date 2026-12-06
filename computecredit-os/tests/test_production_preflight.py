@@ -26,6 +26,22 @@ def _valid_environment():
         "MIGRATION_DATABASE_URL": "postgresql+asyncpg://migrator:private-db-password@db/credit",
         "IDENTITY_ASSERTION_ISSUER": "https://identity.example.test",
         "IDENTITY_ASSERTION_PUBLIC_KEYS": json.dumps({"gateway-kid": identity_key}),
+        "TELEMETRY_SOURCE_TRUST_BUNDLE_PATH": str(
+            REPOSITORY_ROOT
+            / "computecredit-os"
+            / "tests"
+            / "fixtures"
+            / "telemetry-source-trust.synthetic.json"
+        ),
+        "TELEMETRY_SOURCE_TRUST_BUNDLE_SHA256": hashlib.sha256(
+            (
+                REPOSITORY_ROOT
+                / "computecredit-os"
+                / "tests"
+                / "fixtures"
+                / "telemetry-source-trust.synthetic.json"
+            ).read_bytes()
+        ).hexdigest(),
         "CUSTODIANS": "{}",
         "WEB_ORIGINS": "https://credit.example.test",
         **{
@@ -45,6 +61,9 @@ def test_production_preflight_passes_static_checks_but_keeps_manual_gates_open()
     assert report["status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
     assert report["configuration_failures"] == []
     assert report["telemetry_freshness_max_age_seconds"] == 86400
+    assert report["telemetry_source_trust_bundle_sha256"] == _valid_environment()[
+        "TELEMETRY_SOURCE_TRUST_BUNDLE_SHA256"
+    ]
     assert report["checks"]["manual_control_gates"] == "OPEN"
     assert len(report["manual_control_gates"]) == 9
     assert {gate_id for gate_id, _control in CHECKLIST} == GATE_REQUIREMENTS[
@@ -63,6 +82,21 @@ def test_preflight_rejects_invalid_telemetry_freshness_window(value):
     assert report["status"] == "CONFIGURATION_BLOCKED"
     assert report["telemetry_freshness_max_age_seconds"] in {None, 0, -1}
     assert any("telemetry freshness window" in item for item in report["configuration_failures"])
+
+
+def test_preflight_requires_pinned_telemetry_source_trust():
+    env = _valid_environment()
+    env.pop("TELEMETRY_SOURCE_TRUST_BUNDLE_PATH")
+    env.pop("TELEMETRY_SOURCE_TRUST_BUNDLE_SHA256")
+    report = evaluate(env)
+    assert report["status"] == "CONFIGURATION_BLOCKED"
+    assert any("telemetry source trust bundle" in item for item in report["configuration_failures"])
+
+    env = _valid_environment()
+    env["TELEMETRY_SOURCE_TRUST_BUNDLE_SHA256"] = "0" * 64
+    report = evaluate(env)
+    assert report["status"] == "CONFIGURATION_BLOCKED"
+    assert any("telemetry source trust bundle or pin is invalid" == item for item in report["configuration_failures"])
 
 
 def test_preflight_checks_servicing_authorization_trust_bundle_and_pin(tmp_path):

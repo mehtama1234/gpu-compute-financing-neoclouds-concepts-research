@@ -52,6 +52,14 @@ def evaluate_draw_gate(critical_path: dict | None, monitoring: dict) -> dict:
             "Telemetry cannot clear the draw gate because its freshness status is "
             f"{freshness.get('status', 'UNKNOWN')}."
         )
+    if (
+        monitoring.get("telemetry_observation") is not None
+        and monitoring.get("telemetry_source_status") != "SOURCE_SIGNATURE_VERIFIED"
+    ):
+        reasons.append(
+            "Telemetry cannot clear the draw gate because the source signature "
+            "is not verified against the configured trust bundle."
+        )
 
     blocker_names = {
         "Days-to-pay drift",

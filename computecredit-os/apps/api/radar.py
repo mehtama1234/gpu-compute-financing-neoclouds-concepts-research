@@ -21,6 +21,11 @@ from .deals import find
 from .security.kms_escrow import custodian
 from .schema import RequestModel
 from pydantic import Field
+from pathlib import Path
+from packages.telemetry.source_attestation import (
+    load_pinned_trust_bundle as load_telemetry_source_trust_bundle,
+    verify_source_attestation,
+)
 
 router = APIRouter(prefix="/radar")
 
@@ -36,6 +41,22 @@ class Reading(RequestModel):
     deferral: bool
     observed_at: datetime | None = None
     source_reference: str | None = Field(default=None, max_length=200)
+    source_attestation: dict[str, str] | None = None
+
+
+def _configured_telemetry_source_trust_bundle(required=False):
+    path = os.getenv("TELEMETRY_SOURCE_TRUST_BUNDLE_PATH", "").strip()
+    digest = os.getenv("TELEMETRY_SOURCE_TRUST_BUNDLE_SHA256", "").strip()
+    if bool(path) != bool(digest):
+        raise HTTPException(503, "Telemetry source trust configuration is unavailable")
+    if not path:
+        if required:
+            raise HTTPException(503, "Telemetry source trust configuration is unavailable")
+        return None, None
+    try:
+        return load_telemetry_source_trust_bundle(Path(path), digest)
+    except (OSError, UnicodeDecodeError, ValueError):
+        raise HTTPException(503, "Telemetry source trust configuration is unavailable")
 
 
 @router.post("/{key}/telemetry", status_code=201)
@@ -51,6 +72,37 @@ async def record(
     payload = body.model_dump(mode="json")
     observed_at = payload.pop("observed_at")
     source_reference = payload.pop("source_reference")
+    source_attestation = payload.pop("source_attestation")
+    source_claim = {
+        **payload,
+        "observed_at": observed_at,
+        "source_reference": source_reference,
+    }
+    source_verification = {"status": "UNVERIFIED_DECLARATION"}
+    production = os.getenv("COMPUTECREDIT_MODE") == "production"
+    trust_bundle, trust_bundle_sha256 = _configured_telemetry_source_trust_bundle(
+        required=production
+    )
+    if source_attestation is None and production:
+        raise HTTPException(422, "Production telemetry requires a source signature")
+    if source_attestation is not None:
+        if trust_bundle is None:
+            source_verification = {"status": "UNVERIFIED_NO_TRUST_BUNDLE"}
+        else:
+            try:
+                verified = verify_source_attestation(
+                    source_claim,
+                    source_attestation,
+                    trust_bundle,
+                    expected_bundle_sha256=trust_bundle_sha256,
+                    allow_retired=False,
+                )
+            except ValueError as exc:
+                raise HTTPException(422, "Telemetry source signature is invalid") from exc
+            source_verification = {
+                **verified,
+                "status": "SOURCE_SIGNATURE_VERIFIED",
+            }
     row = Telemetry(
         deal_id=key,
         utilization=body.utilization,
@@ -60,6 +112,8 @@ async def record(
             "actor": actor,
             "observed_at": observed_at,
             "source_reference": source_reference,
+            "source_attestation": source_attestation,
+            "source_verification": source_verification,
         },
     )
     s.add(row)
@@ -218,6 +272,29 @@ async def snapshot(key, s):
     telemetry_freshness = assess_telemetry_freshness(
         a.get("observed_at"), assessed_at, max_age_seconds
     )
+    source_verification = a.get("source_verification") or {
+        "status": "UNVERIFIED_DECLARATION"
+    }
+    telemetry_observation = (
+        {
+            "claim": {
+                "utilization": t.utilization,
+                "runway": a.get("runway"),
+                "dscr": a.get("dscr"),
+                "ltv": a.get("ltv"),
+                "limit": a.get("limit"),
+                "arrears": a.get("arrears"),
+                "serial_drift": a.get("serial_drift"),
+                "deferral": a.get("deferral"),
+                "observed_at": a.get("observed_at"),
+                "source_reference": a.get("source_reference"),
+            },
+            "attestation": a.get("source_attestation"),
+            "verification": source_verification,
+        }
+        if t
+        else None
+    )
     imported, exceptions = (
         await s.execute(
             select(
@@ -274,8 +351,9 @@ async def snapshot(key, s):
         ts=t.ts.isoformat() if t else None,
         utilization=t.utilization if t else None,
         telemetry_freshness=telemetry_freshness,
+        telemetry_observation=telemetry_observation,
         telemetry_source_reference=a.get("source_reference"),
-        telemetry_source_status=("DECLARED_UNVERIFIED" if t else "NOT_REPORTED"),
+        telemetry_source_status=(source_verification["status"] if t else "NOT_REPORTED"),
         breakeven=69.79,
         signals=[
             dict(name=n, status="UNKNOWN" if b is None else "BLOCKER" if b else "PASS")

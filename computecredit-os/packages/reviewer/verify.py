@@ -901,6 +901,8 @@ def verify(
     require_servicing_receipt_artifacts=True,
     recovery_receipt_artifacts=None,
     require_recovery_receipt_artifacts=True,
+    telemetry_source_trust_bundle=None,
+    telemetry_source_trust_bundle_sha256=None,
 ):
     r = file["record"]
     require(
@@ -1542,6 +1544,53 @@ def verify(
                 "RVI receipt review is not linked to a permissioned, independently reviewed oracle print",
             )
     for gate in r.get("draw_gates", []):
+        monitoring = gate.get("monitoring", {})
+        observation = monitoring.get("telemetry_observation")
+        if observation is not None:
+            require(
+                isinstance(observation, dict)
+                and set(observation) == {"claim", "attestation", "verification"},
+                "Draw gate telemetry observation is malformed",
+            )
+            attestation = observation["attestation"]
+            verification = observation["verification"]
+            if attestation is not None:
+                require(
+                    telemetry_source_trust_bundle is not None
+                    and telemetry_source_trust_bundle_sha256 is not None,
+                    "Telemetry source trust bundle is required for offline verification",
+                )
+                from packages.telemetry.source_attestation import verify_source_attestation
+
+                try:
+                    checked_source = verify_source_attestation(
+                        observation["claim"],
+                        attestation,
+                        telemetry_source_trust_bundle,
+                        expected_bundle_sha256=telemetry_source_trust_bundle_sha256,
+                        allow_retired=True,
+                    )
+                except ValueError as exc:
+                    raise ValueError(f"Telemetry source attestation failed: {exc}") from exc
+                expected_source_verification = {
+                    **checked_source,
+                    "status": "SOURCE_SIGNATURE_VERIFIED",
+                }
+                require(
+                    verification == expected_source_verification
+                    and monitoring.get("telemetry_source_status")
+                    == "SOURCE_SIGNATURE_VERIFIED",
+                    "Draw gate telemetry source verification differs",
+                )
+            else:
+                require(
+                    isinstance(verification, dict)
+                    and verification.get("status")
+                    in {"UNVERIFIED_DECLARATION", "UNVERIFIED_NO_TRUST_BUNDLE"}
+                    and monitoring.get("telemetry_source_status")
+                    == verification.get("status"),
+                    "Unsigned telemetry source status differs",
+                )
         freshness = gate.get("monitoring", {}).get("telemetry_freshness")
         if freshness is not None:
             require(
@@ -1858,6 +1907,12 @@ def main(argv=None):
     parser.add_argument("--trust-bundle", type=Path)
     parser.add_argument("--trust-bundle-sha256")
     parser.add_argument(
+        "--telemetry-source-trust-bundle",
+        type=Path,
+        help="Supply the pinned public-key bundle used to verify signed telemetry observations.",
+    )
+    parser.add_argument("--telemetry-source-trust-bundle-sha256")
+    parser.add_argument(
         "--servicing-source",
         action="append",
         default=[],
@@ -1906,6 +1961,21 @@ def main(argv=None):
 
         trust_bundle, trust_bundle_digest = load_pinned_bundle(
             args.trust_bundle, args.trust_bundle_sha256
+        )
+    if bool(args.telemetry_source_trust_bundle) != bool(
+        args.telemetry_source_trust_bundle_sha256
+    ):
+        parser.error(
+            "--telemetry-source-trust-bundle and its SHA-256 pin must be supplied together"
+        )
+    telemetry_source_trust = None
+    telemetry_source_trust_digest = None
+    if args.telemetry_source_trust_bundle:
+        from packages.telemetry.source_attestation import load_pinned_trust_bundle
+
+        telemetry_source_trust, telemetry_source_trust_digest = load_pinned_trust_bundle(
+            args.telemetry_source_trust_bundle,
+            args.telemetry_source_trust_bundle_sha256,
         )
     if bool(args.servicing_authorization_trust_bundle) != bool(
         args.servicing_authorization_trust_bundle_sha256
@@ -1967,6 +2037,8 @@ def main(argv=None):
         servicing_receipt_artifacts=receipt_artifacts,
         require_servicing_receipt_artifacts=not args.allow_missing_receipt_records,
         recovery_receipt_artifacts=recovery_receipt_artifacts,
+        telemetry_source_trust_bundle=telemetry_source_trust,
+        telemetry_source_trust_bundle_sha256=telemetry_source_trust_digest,
     )
     if trust_bundle_digest:
         result["trust_bundle_sha256"] = trust_bundle_digest
@@ -1975,6 +2047,8 @@ def main(argv=None):
         result["servicing_authorization_trust_bundle_sha256"] = (
             servicing_authorization_trust_digest
         )
+    if telemetry_source_trust_digest:
+        result["telemetry_source_trust_bundle_sha256"] = telemetry_source_trust_digest
     print(json.dumps(result, indent=2))
     return 0
 

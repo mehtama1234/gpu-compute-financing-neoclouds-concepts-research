@@ -17,6 +17,9 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy.engine import make_url
 from packages.servicing.authorization import load_pinned_trust_bundle
 from packages.oracle.permission import load_pinned_trust_bundle as load_oracle_permission_trust_bundle
+from packages.telemetry.source_attestation import (
+    load_pinned_trust_bundle as load_telemetry_source_trust_bundle,
+)
 
 ROLES = ("CREDIT_OFFICER", "COLLATERAL_AGENT", "TRUSTEE")
 MANUAL_GATES = (
@@ -158,6 +161,27 @@ def evaluate(env: dict[str, str]) -> dict:
         except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
             failures.append("oracle permission trust bundle or pin is invalid")
 
+    telemetry_source_trust_path = env.get(
+        "TELEMETRY_SOURCE_TRUST_BUNDLE_PATH", ""
+    ).strip()
+    telemetry_source_trust_pin = env.get(
+        "TELEMETRY_SOURCE_TRUST_BUNDLE_SHA256", ""
+    ).strip()
+    telemetry_source_trust_digest = None
+    if not telemetry_source_trust_path and not telemetry_source_trust_pin:
+        failures.append("telemetry source trust bundle and SHA-256 pin are required")
+    elif bool(telemetry_source_trust_path) != bool(telemetry_source_trust_pin):
+        failures.append(
+            "telemetry source trust bundle path and SHA-256 must be configured together"
+        )
+    else:
+        try:
+            _, telemetry_source_trust_digest = load_telemetry_source_trust_bundle(
+                Path(telemetry_source_trust_path), telemetry_source_trust_pin
+            )
+        except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
+            failures.append("telemetry source trust bundle or pin is invalid")
+
     static_credentials = env.get("CUSTODIANS", "").strip()
     try:
         decoded_credentials = json.loads(static_credentials or "{}")
@@ -205,6 +229,7 @@ def evaluate(env: dict[str, str]) -> dict:
             "manual_control_gates": "OPEN",
         },
         "telemetry_freshness_max_age_seconds": telemetry_max_age_seconds,
+        "telemetry_source_trust_bundle_sha256": telemetry_source_trust_digest,
         "configuration_failures": failures,
         "manual_control_gates": [
             {"gate": gate, "status": "REQUIRES_DEPLOYMENT_EVIDENCE_AND_INSTITUTIONAL_REVIEW"}
