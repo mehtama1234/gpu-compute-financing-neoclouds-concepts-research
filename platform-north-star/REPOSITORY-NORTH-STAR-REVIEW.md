@@ -117,3 +117,8 @@ Focused v6 payout receipt verification passes (13 lifecycle/ABS/Stage 0 tests); 
 ### Current checkpoint — December 6, 2026
 
 A shared payout evidence summary now joins plan obligations, receipt reviews, and trustee/bank statement rows in both the operator API and offline investor-package verifier. The workbench shows the same per-payment state and top-level exceptions; duplicate statement observations remain explicit. Full local `make verify` passes (585 passed, 22 PostgreSQL-only skipped), focused payout/lifecycle tests pass (20), and the browser smoke test compiles with its new assertion for the roll-up. Actual settlement and all institutional evidence gates remain open.
+
+
+### Current checkpoint — December 6, 2026
+
+Per-payment ABS evidence now links back to the exact parent remittance and its cash-source receipts. When the portable package includes facility evidence, the offline result attaches each source's facility event match status; without it, the UI and verifier show that the facility package was not supplied. The operator display labels this as remittance-period context rather than a payout allocation. Focused tests: 11 passed. Full `make verify`: 585 passed, 22 PostgreSQL-only skipped; documentation/access inventories, synthetic restore and tenant-isolation rehearsals, TypeScript, and production build passed. These remain synthetic/internal claims; source authority, settlement, institutional acceptance, and independent review are not established.

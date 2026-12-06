@@ -117,7 +117,11 @@ def reconcile_distribution_statement(plan: dict, lines: list[dict]) -> dict:
 
 
 def summarize_distribution_evidence(
-    plans: list[dict], reviews: list[dict], statements: list[dict]
+    plans: list[dict],
+    reviews: list[dict],
+    statements: list[dict],
+    remittances: list[dict] | None = None,
+    facility_cash_links: list[dict] | None = None,
 ) -> dict:
     """Join current payout obligations to receipt reviews and statement rows.
 
@@ -148,10 +152,52 @@ def summarize_distribution_evidence(
         plan_id = statement.get("plan_id")
         if plan_id in plans_by_id:
             statements_by_plan.setdefault(plan_id, []).append(statement)
+    remittances_by_id = {
+        item.get("id"): item for item in (remittances or []) if isinstance(item, dict)
+    }
+    facility_links_by_source = {
+        (
+            item.get("remittance_id"),
+            item.get("deal_id"),
+            item.get("source_type"),
+            item.get("receipt_reference"),
+        ): item
+        for item in (facility_cash_links or [])
+    }
 
     payment_rows = []
     for plan in current_plans:
         plan_id = plan["id"]
+        remittance = remittances_by_id.get(plan.get("remittance_id"), {})
+        remittance_sources = []
+        for source in remittance.get("cash_sources", []):
+            facility_link = facility_links_by_source.get(
+                (
+                    remittance.get("id"),
+                    source.get("deal_id"),
+                    source.get("source_type"),
+                    source.get("reference"),
+                )
+            )
+            event_reference = next((
+                source.get(field)
+                for field in ("posting_reference", "disposition_reference", "remark_reference")
+                if source.get(field)
+            ), None)
+            remittance_sources.append({
+                "deal_id": source.get("deal_id"),
+                "source_type": source.get("source_type"),
+                "receipt_reference": source.get("reference"),
+                "facility_event_reference": (
+                    facility_link.get("facility_event_reference") if facility_link else event_reference
+                ),
+                "amount_cents": source.get("amount_cents"),
+                "receipt_status": source.get("receipt_status"),
+                "evidence_sha256": source.get("evidence_sha256"),
+                "facility_link_status": (
+                    facility_link.get("status") if facility_link else "FACILITY_PACKAGE_NOT_SUPPLIED"
+                ),
+            })
         for payment in sorted(
             plan.get("payments", []), key=lambda item: item.get("payment_reference", "")
         ):
@@ -202,7 +248,13 @@ def summarize_distribution_evidence(
                 combined_status = "AWAITING_RECEIPT_AND_STATEMENT"
             payment_rows.append({
                 "plan_id": plan_id,
+                "plan_reference": plan.get("plan_reference"),
                 "plan_revision": plan.get("revision"),
+                "remittance_id": plan.get("remittance_id"),
+                "period_index": remittance.get("period_index", plan.get("period_index")),
+                "period_ref": remittance.get("period_ref", plan.get("period_ref")),
+                "remittance_collected_cash_cents": remittance.get("collected_cash_cents"),
+                "remittance_cash_sources": remittance_sources,
                 "payment_reference": payment_ref,
                 "component": payment.get("component"),
                 "beneficiary_reference": payment.get("beneficiary_reference"),
@@ -243,5 +295,8 @@ def summarize_distribution_evidence(
             for line in statement_lines
         ),
         "payments": payment_rows,
+        "remittance_source_scope": (
+            "PERIOD_LEVEL_CASH_INPUT_CONTEXT; NOT_ALLOCATED_ONE_TO_ONE_TO_PAYOUTS"
+        ),
         "scope": "CURRENT_PLAN_LINKAGE_AND_DECLARED_EVIDENCE_ONLY; RECEIPT_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED",
     }

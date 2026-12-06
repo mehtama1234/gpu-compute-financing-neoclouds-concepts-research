@@ -45,6 +45,20 @@ type DistributionPlan = {
     statement_exception_count: number;
     unplanned_statement_payment_count: number;
     payments: {
+      remittance_id?: string;
+      period_index?: number;
+      period_ref?: string;
+      remittance_collected_cash_cents?: number;
+      remittance_cash_sources?: {
+        deal_id?: string;
+        source_type?: string;
+        receipt_reference?: string;
+        facility_event_reference?: string;
+        amount_cents?: number;
+        receipt_status?: string;
+        evidence_sha256?: string;
+        facility_link_status?: string;
+      }[];
       payment_reference: string;
       evidence_status: string;
       statement_observations: { statement_reference: string; line_reference: string; status: string }[];
@@ -223,6 +237,13 @@ function DistributionSettlement({ poolId, remittance, plan, statements, onSaved,
         <strong>Payout evidence roll-up</strong>
         <p className="muted">{plan.distribution_evidence_summary.receipt_reviewed_count}/{plan.distribution_evidence_summary.payment_count} plan payments have a declared receipt review · {plan.distribution_evidence_summary.statement_observation_count} statement rows linked · {plan.distribution_evidence_summary.statement_exception_count} statement exceptions · {plan.distribution_evidence_summary.unplanned_statement_payment_count} unplanned payment rows.</p>
         <p className="muted">Joined plan, receipt-review, and statement references are for reconciliation only; they do not prove source authority or cash settlement.</p>
+        {plan.distribution_evidence_summary.payments[0]?.remittance_cash_sources && <>
+          <strong>Remittance input evidence</strong>
+          <p className="muted">These facility source records contribute to the remittance period as a pool. They are not allocated one-to-one to any beneficiary payout.</p>
+          <ul>{plan.distribution_evidence_summary.payments[0].remittance_cash_sources.map((source, index) => <li key={`${source.deal_id}-${source.source_type}-${source.receipt_reference}-${index}`}>
+            {source.deal_id} · {source.source_type?.replaceAll("_", " ")} · {source.facility_event_reference || source.receipt_reference || "unreferenced"} · {source.amount_cents != null ? usd(source.amount_cents) : "amount unavailable"} · receipt {source.receipt_status || "status unavailable"} · facility link {source.facility_link_status || "not supplied"} · SHA-256 <code>{source.evidence_sha256 || "not supplied"}</code>
+          </li>)}</ul>
+        </>}
       </section>}
       <ul>{plan.payments.map((payment) => {
         const receipt = plan.receipt_reviews.find((item) => item.payment_reference === payment.payment_reference);

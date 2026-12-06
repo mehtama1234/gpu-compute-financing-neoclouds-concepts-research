@@ -664,6 +664,9 @@ def cross_reconcile_cash_sources(
                                     )
             links.append(
                 {
+                    "remittance_id": remittance.get("id"),
+                    "period_index": remittance.get("period_index"),
+                    "period_ref": remittance.get("period_ref"),
                     "deal_id": deal_id,
                     "source_type": source.get("source_type"),
                     "receipt_reference": source.get("reference"),
@@ -1001,6 +1004,7 @@ def verify_abs_package(
             record.get("distribution_plans", []),
             record.get("distribution_receipt_reviews", []),
             record.get("distribution_statements", []),
+            record.get("remittances", []),
         ),
         distribution_statement_artifact_bytes_status=(
             "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
@@ -1158,6 +1162,13 @@ def verify_abs_package(
             )
         result["cross_component_cash_links"] = cross_reconcile_cash_sources(
             record, facility_packages
+        )
+        result["distribution_evidence_summary"] = summarize_distribution_evidence(
+            record.get("distribution_plans", []),
+            record.get("distribution_receipt_reviews", []),
+            record.get("distribution_statements", []),
+            record.get("remittances", []),
+            result["cross_component_cash_links"].get("links", []),
         )
         result["facility_package_verifications"] = facility_verifications
     return result

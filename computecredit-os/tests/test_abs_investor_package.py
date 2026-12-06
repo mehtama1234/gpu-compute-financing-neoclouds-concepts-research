@@ -257,6 +257,13 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert joined_status["payments"][0]["evidence_status"] == (
         "RECEIPT_REVIEWED_AND_STATEMENT_MATCHED_UNVERIFIED"
     )
+    assert joined_status["payments"][0]["remittance_id"] == r2["id"]
+    assert joined_status["payments"][0]["remittance_collected_cash_cents"] == 4000
+    assert len(joined_status["payments"][0]["remittance_cash_sources"]) == 2
+    assert {source["deal_id"] for source in joined_status["payments"][0]["remittance_cash_sources"]} == {deal_1, deal_2}
+    assert all(source["facility_link_status"] == (
+        "FACILITY_PACKAGE_NOT_SUPPLIED"
+    ) for source in joined_status["payments"][0]["remittance_cash_sources"])
 
     # 5. Export the signed v4 package with allocation, payout, and statement evidence.
     pkg = client.get(remit_base + "/investor-package").json()
@@ -360,6 +367,13 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["cross_component_cash_links"]["status_counts"] == {
         "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
     }
+    linked_payment = summary["distribution_evidence_summary"]["payments"][0]
+    assert linked_payment["remittance_id"] == r2["id"]
+    assert linked_payment["remittance_cash_sources"]
+    assert all(
+        source["facility_link_status"] == "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED"
+        for source in linked_payment["remittance_cash_sources"]
+    )
     assert all(
         package["servicing_receipt_review_signature_statuses"]
         == ["LEGACY_UNSIGNED_REVIEW"]

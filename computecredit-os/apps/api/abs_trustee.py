@@ -878,6 +878,9 @@ async def get_distribution_plan(
     )
     if plan is None:
         raise HTTPException(404, "ABS distribution plan not found")
+    remittance = await s.scalar(
+        select(AbsRemittance).where(AbsRemittance.id == plan.remittance_id)
+    )
     reviews = list(
         await s.scalars(
             select(AbsDistributionReceiptReview)
@@ -901,6 +904,7 @@ async def get_distribution_plan(
         [payload],
         review_records,
         [_distribution_statement_payload(statement) for statement in statements],
+        ([{"id": remittance.id, **remittance.data}] if remittance else []),
     )
     return payload
 
