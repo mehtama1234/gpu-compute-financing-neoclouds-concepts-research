@@ -7,9 +7,9 @@ test:
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
 
-.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-retention-disposition verify-docs verify-web
+.PHONY: verify verify-python verify-postgres verify-review verify-recovery-tabletop verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-retention-disposition verify-retention-inventory verify-docs verify-web
 
-verify: verify-python verify-review verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-retention-disposition verify-docs verify-web
+verify: verify-python verify-review verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-retention-disposition verify-retention-inventory verify-docs verify-web
 
 verify-python:
 	python -m pytest -q
@@ -44,6 +44,9 @@ verify-north-star-evidence:
 
 verify-retention-disposition:
 	python -m packages.reviewer.retention_disposition fixtures/synthetic-retention-disposition-review.json
+
+verify-retention-inventory:
+	python -m tools.check_retention_domain_inventory
 
 verify-docs:
 	python tools/check_north_star_docs.py
