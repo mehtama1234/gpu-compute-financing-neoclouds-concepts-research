@@ -987,8 +987,10 @@ class WorkspaceAccess:
         except UnicodeDecodeError:
             idempotency_key = ""
         idempotency_key_digest = None
-        idempotency_invalid = raw_idempotency_key is not None and not idempotency_key
-        if idempotency_key and method == "POST" and status == 200:
+        idempotency_invalid = method == "POST" and status == 200 and (
+            raw_idempotency_key is None or not idempotency_key
+        )
+        if method == "POST" and status == 200:
             if idempotency_invalid or not re.fullmatch(
                 r"[A-Za-z0-9._:-]{16,128}", idempotency_key
             ):
@@ -1099,7 +1101,7 @@ class WorkspaceAccess:
                         {
                             "detail": "Workspace access audit unavailable"
                             if audit_failed
-                            else "Idempotency-Key must contain 16 to 128 letters, digits, or . _ : - characters"
+                            else "Every production POST requires an Idempotency-Key containing 16 to 128 letters, digits, or . _ : - characters"
                             if idempotency_invalid
                             else "An earlier request used this idempotency key; inspect its outcome before submitting a new request"
                             if idempotency_conflict is not None

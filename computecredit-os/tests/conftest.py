@@ -1,11 +1,12 @@
 import os
 from pathlib import Path
+import secrets
 import tempfile
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as FastAPITestClient
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
@@ -15,6 +16,16 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or (
 )
 from apps.api.main import app
 from apps.api.seed import seed
+
+
+class TestClient(FastAPITestClient):
+    def request(self, method, url, *args, **kwargs):
+        if method.upper() == "POST" and os.getenv("COMPUTECREDIT_MODE") == "production":
+            headers = dict(kwargs.get("headers") or {})
+            if not any(key.lower() == "idempotency-key" for key in headers):
+                headers["Idempotency-Key"] = "pytest-" + secrets.token_urlsafe(18)
+            kwargs["headers"] = headers
+        return super().request(method, url, *args, **kwargs)
 
 
 @pytest.fixture(autouse=True)

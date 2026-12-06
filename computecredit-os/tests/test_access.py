@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as FastAPITestClient
 from starlette.websockets import WebSocketDisconnect
 from sqlalchemy import delete, update
 from sqlalchemy.exc import DBAPIError
@@ -38,6 +38,16 @@ from apps.api.security.access import (
     workspace_grant_requirement,
 )
 from apps.api.security.kms_escrow import verified_workspace_identity
+
+
+class TestClient(FastAPITestClient):
+    def request(self, method, url, *args, **kwargs):
+        if method.upper() == "POST" and os.getenv("COMPUTECREDIT_MODE") == "production":
+            headers = dict(kwargs.get("headers") or {})
+            if not any(key.lower() == "idempotency-key" for key in headers):
+                headers["Idempotency-Key"] = "pytest-" + secrets.token_urlsafe(18)
+            kwargs["headers"] = headers
+        return super().request(method, url, *args, **kwargs)
 
 
 def _b64url(value):
@@ -950,7 +960,7 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
         CORSMiddleware,
         allow_origins=["https://portal.example.test"],
         allow_methods=["GET"],
-        allow_headers=["X-Workspace-Assertion"],
+        allow_headers=["X-Workspace-Assertion", "Idempotency-Key"],
         expose_headers=["X-Request-ID"],
     )
 
@@ -1003,13 +1013,17 @@ def test_production_access_emits_append_only_audit_events(monkeypatch, client):
             )
             rejected_write = await http_client.post(
                 "/api/v1/deals",
-                headers={"X-Workspace-Assertion": assertion},
+                headers={
+                    "X-Workspace-Assertion": assertion,
+                    "Idempotency-Key": "test-rejected-write-key-001",
+                },
             )
             body_denied_write = await http_client.post(
                 "/api/v1/deals",
                 headers={
                     "X-Workspace-Assertion": assertion,
                     "X-Test-Body-Deny": "true",
+                    "Idempotency-Key": "test-body-denied-write-001",
                 },
             )
             unauthenticated = await http_client.get("/api/v1/deals")
@@ -1340,6 +1354,49 @@ def test_production_api_does_not_acknowledge_success_without_durable_outcome(
         "detail": "Access audit outcome could not be recorded; request result is indeterminate. Check operation state before retrying.",
         "request_id": response.headers["x-request-id"],
     }
+
+
+def test_production_post_requires_idempotency_key_before_dispatch(monkeypatch, client):
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "analyst",
+            resource_grants=[
+                {
+                    "resource_type": "workspace",
+                    "resource_id": "institution-001",
+                    "actions": ["create_deal"],
+                }
+            ],
+        ),
+    )
+    dispatched = []
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.post("/api/v1/deals")
+    def create_deal():
+        dispatched.append(True)
+        return {"created": True}
+
+    with FastAPITestClient(app) as test_client:
+        missing = test_client.post(
+            "/api/v1/deals",
+            headers={"X-Workspace-Assertion": assertion},
+        )
+        headers = {
+            "X-Workspace-Assertion": assertion,
+            "Idempotency-Key": "production-write-key-0001",
+        }
+        first = test_client.post("/api/v1/deals", headers=headers)
+        retry = test_client.post("/api/v1/deals", headers=headers)
+
+    assert missing.status_code == 400
+    assert "requires an Idempotency-Key" in missing.json()["detail"]
+    assert first.status_code == 200
+    assert retry.status_code == 409
+    assert len(dispatched) == 1
 
 
 def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
