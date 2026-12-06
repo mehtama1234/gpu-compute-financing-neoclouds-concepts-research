@@ -33,6 +33,7 @@ from apps.api.db import Base, Deal, WorkspaceAssertionRevocation
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
 from apps.api.security.workspace import bind_database_to_workspace
+from tools.revoke_workspace_assertion import prepare_record, record as record_workspace_revocation
 
 
 ISSUER = "https://synthetic.identity.example.test"
@@ -46,6 +47,15 @@ DEALS = {"alpha": "synthetic-deal-alpha", "beta": "synthetic-deal-beta"}
 
 def _b64url(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).decode("ascii").rstrip("=")
+
+
+def _claims_from_assertion(assertion: str) -> dict[str, object]:
+    claims_segment = assertion.split(".")[1]
+    return json.loads(
+        base64.urlsafe_b64decode(
+            claims_segment + "=" * (-len(claims_segment) % 4)
+        )
+    )
 
 
 def _assertion(private_key: Ed25519PrivateKey, *, workspace_id: str, deal_id: str) -> str:
@@ -200,6 +210,43 @@ def _postgres_database_checks(
                     and facility == f"Synthetic facility {label}"
                 )
 
+            revoked_claims = _claims_from_assertion(assertions["alpha"])
+            revocation_input = prepare_record(
+                {
+                    "jti": revoked_claims["jti"],
+                    "workspace_id": WORKSPACES["alpha"],
+                    "expires_at": datetime.fromtimestamp(
+                        revoked_claims["exp"], timezone.utc
+                    ).isoformat(),
+                    "revoked_by": "synthetic:operator",
+                    "evidence_ref": "synthetic:revocation-review",
+                }
+            )
+            writer_url = url.set(database=database_names["alpha"]).render_as_string(
+                hide_password=False
+            )
+            first_record = await record_workspace_revocation(
+                revocation_input, writer_url
+            )
+            repeat_record = await record_workspace_revocation(
+                revocation_input, writer_url
+            )
+            checks["postgres_operator_revocation_is_idempotent"] = (
+                first_record["status"] == "recorded"
+                and repeat_record["status"] == "already_recorded"
+                and first_record["jti_sha256"] == repeat_record["jti_sha256"]
+            )
+            accepted, dispatched, database_read, _facility = await _request_check_async(
+                configured_workspace=WORKSPACES["alpha"],
+                assertion=assertions["alpha"],
+                deal_id=DEALS["alpha"],
+                expected_status=401,
+                session_factory=factories["alpha"],
+            )
+            checks["alpha_postgres_revoked_assertion_denied_before_handler"] = (
+                accepted and not dispatched and not database_read
+            )
+
             for owner, other in (("alpha", "beta"), ("beta", "alpha")):
                 accepted, dispatched, database_read, _facility = await _request_check_async(
                     configured_workspace=WORKSPACES[owner],
@@ -297,12 +344,7 @@ def _request_check(
                 )
             )
             if revoked:
-                claims_segment = assertion.split(".")[1]
-                claims = json.loads(
-                    base64.urlsafe_b64decode(
-                        claims_segment + "=" * (-len(claims_segment) % 4)
-                    )
-                )
+                claims = _claims_from_assertion(assertion)
                 session.add(
                     WorkspaceAssertionRevocation(
                         jti_sha256=hashlib.sha256(claims["jti"].encode()).hexdigest(),
@@ -459,7 +501,7 @@ def rehearse(postgres_url: str | None = None) -> dict:
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_SYNTHETIC_FACILITY_READS_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_BINDING_AND_FACILITY_READS; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_SYNTHETIC_FACILITY_READS_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_BINDING_FACILITY_READS_AND_ASSERTION_REVOCATION; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 
