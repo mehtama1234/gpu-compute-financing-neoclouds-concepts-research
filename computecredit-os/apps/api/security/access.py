@@ -98,6 +98,7 @@ WRITE_ROLE_POLICIES = {
 # Every API GET route is assigned deliberately. New reads fail closed until
 # their role policy is added and covered by the route-inventory test.
 READ_ROLE_POLICIES = {
+    "/api/v1/security/idempotency-status": _WORKSPACE_READ,
     "/api/v1/security/access-audit": _ADMIN,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _ABS_READ,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
@@ -149,6 +150,7 @@ WORKSPACE_GRANT_REQUIREMENTS = {
 # the body, is a collection, or does not identify a persisted business object.
 # Parameterized object routes are classified by _resource_grant_requirement.
 ROOT_RESOURCE_SCOPE_POLICIES = {
+    ("GET", "/api/v1/security/idempotency-status"): "WORKSPACE_SCOPED_SELF_STATUS",
     ("GET", "/api/v1/attestations/public-keys"): "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
     ("GET", "/api/v1/security/access-audit"): "WORKSPACE_ADMIN_AUDIT_EXPORT",
     ("GET", "/api/v1/deals"): "FILTERED_DEAL_COLLECTION",
@@ -282,6 +284,8 @@ def _resource_scope_kind(classification):
         return "PUBLIC_GLOBAL_EXCEPTION"
     if classification.startswith(("ROLE_SCOPED_", "WORKSPACE_ROLE_", "WORKSPACE_ADMIN_")):
         return "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+    if classification.startswith("WORKSPACE_SCOPED_"):
+        return "WORKSPACE_SCOPED_SELF_SERVICE"
     return "UNCLASSIFIED"
 
 

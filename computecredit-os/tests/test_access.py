@@ -1854,6 +1854,7 @@ def test_generated_access_inventory_is_complete_and_has_resource_actions():
         "PATH_RESOURCE_GRANT",
         "BODY_RESOLVED_RESOURCE_GRANT",
         "WORKSPACE_SCOPED_CAPABILITY",
+        "WORKSPACE_SCOPED_SELF_SERVICE",
         "GRANT_FILTERED_COLLECTION",
         "GRANT_FILTERED_AGGREGATE",
         "ALL_INCLUDED_RESOURCES_REQUIRE_GRANT",

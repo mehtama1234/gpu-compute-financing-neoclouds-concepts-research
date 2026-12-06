@@ -1821,5 +1821,33 @@
     ],
     "scope": "WORKSPACE_ADMIN_AUDIT_EXPORT",
     "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "WORKSPACE_SCOPED_SELF_STATUS",
+    "method": "GET",
+    "path": "/api/v1/security/idempotency-status",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "WORKSPACE_SCOPED_SELF_STATUS",
+    "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
+  },
+  {
+    "classification": "WORKSPACE_SCOPED_SELF_STATUS",
+    "method": "HEAD",
+    "path": "/api/v1/security/idempotency-status",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "WORKSPACE_SCOPED_SELF_STATUS",
+    "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
   }
 ]

@@ -2,9 +2,9 @@ import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from fastapi import Response
+from fastapi import HTTPException, Response
 
-from apps.api.security.audit_export import access_audit
+from apps.api.security.audit_export import access_audit, idempotency_status
 
 
 def test_access_audit_export_marks_reserved_requests_without_exporting_digest():
@@ -112,3 +112,65 @@ def test_access_audit_export_marks_only_its_pending_self_outcome():
     record = result["records"][0]
     assert record["outcome_snapshot"] == "PENDING_SELF_EXPORT"
     assert record["response_status"] is None
+
+
+def test_idempotency_status_is_caller_scoped_and_returns_reconciliation_links():
+    import hashlib
+
+    now = datetime.now(timezone.utc)
+    key = "retry-key-00000001"
+    workspace_id = "workspace-a"
+    principal = "officer-a"
+    digest = hashlib.sha256(f"{workspace_id}\0{principal}\0{key}".encode()).hexdigest()
+    reservation = SimpleNamespace(
+        key_digest=digest,
+        request_id="request-1",
+        workspace_id=workspace_id,
+        principal=principal,
+        method="POST",
+        resource="/api/v1/deals",
+    )
+    attempt = SimpleNamespace(
+        request_id="request-1", workspace_id=workspace_id,
+        principal=principal, occurred_at=now,
+    )
+    outcome = SimpleNamespace(
+        response_status=201, decision="ALLOW", occurred_at=now,
+    )
+    link = SimpleNamespace(
+        action="create", resource_type="deal", resource_id="deal-7",
+        occurred_at=now,
+    )
+
+    class Session:
+        async def get(self, model, _identity):
+            return reservation if model.__name__ == "AccessIdempotencyReservation" else attempt
+
+        async def scalar(self, _statement):
+            return outcome
+
+        async def scalars(self, _statement):
+            return [link]
+
+    request = SimpleNamespace(
+        state=SimpleNamespace(workspace_id=workspace_id, actor=principal),
+        headers={"idempotency-key": key},
+    )
+    response = Response()
+    result = asyncio.run(idempotency_status(request, response, Session()))
+
+    assert result["request_id"] == "request-1"
+    assert result["outcome_state"] == "RECORDED"
+    assert result["response_status"] == 201
+    assert result["resource_links"][0]["resource_id"] == "deal-7"
+    assert "key_digest" not in result and key not in str(result)
+    assert response.headers["cache-control"] == "no-store"
+
+    request.state.actor = "officer-b"
+    try:
+        asyncio.run(idempotency_status(request, Response(), Session()))
+    except HTTPException as exc:
+        assert exc.status_code == 404
+        assert exc.headers["Cache-Control"] == "no-store"
+    else:
+        raise AssertionError("a different principal must not discover the request")

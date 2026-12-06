@@ -1,5 +1,7 @@
-"""Read-only, workspace-scoped export of access audit records."""
+"""Read-only, workspace-scoped access audit and write-reconciliation views."""
 
+import hashlib
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -195,4 +197,94 @@ async def access_audit(
         ),
         "records": records,
         "next_cursor": next_cursor,
+    }
+
+
+@router.get("/idempotency-status")
+async def idempotency_status(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(db),
+):
+    """Return only this caller's recorded status and links for a write key."""
+    response.headers["Cache-Control"] = "no-store"
+    workspace_id = getattr(request.state, "workspace_id", None)
+    principal = getattr(request.state, "actor", None)
+    raw_key = request.headers.get("idempotency-key", "")
+    # Keep malformed, unknown, and cross-principal keys indistinguishable.
+    if (
+        not workspace_id
+        or not principal
+        or not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", raw_key)
+    ):
+        raise HTTPException(
+            404, "Write status not found", headers={"Cache-Control": "no-store"}
+        )
+    key_digest = hashlib.sha256(
+        f"{workspace_id}\0{principal}\0{raw_key}".encode("utf-8")
+    ).hexdigest()
+    reservation = await session.get(AccessIdempotencyReservation, key_digest)
+    if (
+        reservation is None
+        or reservation.workspace_id != workspace_id
+        or reservation.principal != principal
+    ):
+        raise HTTPException(
+            404, "Write status not found", headers={"Cache-Control": "no-store"}
+        )
+
+    attempt = await session.get(AccessAuditAttempt, reservation.request_id)
+    if (
+        attempt is None
+        or attempt.workspace_id != workspace_id
+        or attempt.principal != principal
+    ):
+        raise HTTPException(
+            404, "Write status not found", headers={"Cache-Control": "no-store"}
+        )
+    event = await session.scalar(
+        select(AccessAuditEvent).where(
+            AccessAuditEvent.request_id == reservation.request_id,
+            AccessAuditEvent.workspace_id == workspace_id,
+            AccessAuditEvent.principal == principal,
+        )
+    )
+    links = list(
+        await session.scalars(
+            select(AccessAuditResourceLink)
+            .where(
+                AccessAuditResourceLink.request_id == reservation.request_id,
+                AccessAuditResourceLink.workspace_id == workspace_id,
+                AccessAuditResourceLink.principal == principal,
+            )
+            .order_by(
+                AccessAuditResourceLink.resource_type,
+                AccessAuditResourceLink.resource_id,
+                AccessAuditResourceLink.action,
+            )
+        )
+    )
+    return {
+        "request_id": reservation.request_id,
+        "method": reservation.method,
+        "resource": reservation.resource,
+        "attempted_at": _utc_timestamp(attempt.occurred_at),
+        "outcome_state": (
+            "RECORDED"
+            if event is not None and event.response_status is not None
+            else "INDETERMINATE"
+        ),
+        "response_status": event.response_status if event else None,
+        "outcome_decision": event.decision if event else None,
+        "completed_at": _utc_timestamp(event.occurred_at) if event else None,
+        "resource_links": [
+            {
+                "action": link.action,
+                "resource_type": link.resource_type,
+                "resource_id": link.resource_id,
+                "occurred_at": _utc_timestamp(link.occurred_at),
+            }
+            for link in links
+        ],
+        "business_result": "Inspect the linked resource; access outcome does not prove business success or settlement.",
     }
