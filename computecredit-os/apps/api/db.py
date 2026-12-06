@@ -245,6 +245,10 @@ class WorkspaceAssertionRevocation(Base):
     revoked_at = Column(DateTime(timezone=True), nullable=False, default=utc)
     revoked_by = Column(String(128), nullable=False)
     evidence_ref = Column(String(256), nullable=False)
+    approved_by = Column(String(128), nullable=True)
+    approver_key_id = Column(String(16), nullable=True)
+    approval_signature = Column(LargeBinary(64), nullable=True)
+    approver_bundle_sha256 = Column(String(64), nullable=True)
 
 
 class AccessAuditEvent(Base):

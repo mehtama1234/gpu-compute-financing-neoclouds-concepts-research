@@ -64,11 +64,18 @@ GRANT SELECT, INSERT ON TABLE workspace_assertion_revocations TO computecredit_r
 
 The revocation-operator role must receive its own secret and connection URL,
 `WORKSPACE_REVOCATION_DATABASE_URL`; do not reuse the migration URL. Feed only
-approved revocation records to `python -m tools.revoke_workspace_assertion`
-through stdin. Workspace `jti` values are hashed before storage. The runtime
-application role has `SELECT` only, and startup rejects extra write privileges
-on the revocation table. Review the operator identity, approval evidence, and
-database grants with the institution before relying on this path.
+signed revocation approvals to `python -m tools.revoke_workspace_assertion`
+through stdin. The operator tool requires the exact bytes of a public-key trust
+bundle and its independently delivered SHA-256 pin in
+`WORKSPACE_REVOCATION_APPROVER_BUNDLE` and
+`WORKSPACE_REVOCATION_APPROVER_BUNDLE_SHA256`. The approver signs a canonical
+statement binding the hashed workspace assertion ID, workspace, expiry,
+operator reference, evidence reference, approver reference, and key ID. The
+database retains the signature and trust-bundle digest for later review.
+Workspace `jti` values are hashed before storage. The runtime application role
+has `SELECT` only, and startup rejects extra write privileges on the revocation
+table. Review key authority, rotation/recovery, approval evidence, operator
+identity, and database grants with the institution before relying on this path.
 
 Set the passwords interactively in `psql` with `\password computecredit_migrator` and `\password computecredit_app`; place the resulting connection URLs in `MIGRATION_DATABASE_URL` and `APPLICATION_DATABASE_URL`. Review these grants with the institution's DBA: the runtime role needs writes for application workflows but must not own tables or have schema creation rights. Startup enforces PostgreSQL-only production, rejects privileged roles, limits all trigger-protected evidence and access-journal tables to `SELECT`/`INSERT`, limits `alembic_version` to `SELECT`, and gives `custodian_assertion_uses` only `SELECT`/`INSERT`; expired-token cleanup runs through a migration-owned security-definer function with a fixed predicate, so the runtime account cannot delete active replay records. The startup guard also rejects effective `EXECUTE` access to any other non-system `SECURITY DEFINER` function. Mutable application tables use an explicit code allowlist for full DML. Any new table must be classified in the startup guard before production can serve traffic; this catches an unclassified table even if default privileges grant it DML. Triggers and grants jointly prevent runtime updates/deletes to immutable records and prevent runtime migration metadata writes. The guard does not certify the institution's deployed grants or complete least privilege for mutable application tables. Add any institution-specific row-level policies only within the selected deployment model; this application remains one workspace per database. This is a provisioning example, not a validated grant set or production-control review.
 

@@ -33,7 +33,12 @@ from apps.api.db import Base, Deal, WorkspaceAssertionRevocation
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
 from apps.api.security.workspace import bind_database_to_workspace
-from tools.revoke_workspace_assertion import prepare_record, record as record_workspace_revocation
+from tools.revoke_workspace_assertion import (
+    APPROVER_BUNDLE_FORMAT,
+    approval_statement,
+    prepare_record,
+    record as record_workspace_revocation,
+)
 
 
 ISSUER = "https://synthetic.identity.example.test"
@@ -43,6 +48,50 @@ WORKSPACES = {
     "beta": "synthetic-workspace-beta",
 }
 DEALS = {"alpha": "synthetic-deal-alpha", "beta": "synthetic-deal-beta"}
+
+
+def _synthetic_revocation_approval(*, jti, workspace_id, expires_at):
+    private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32, 64)))
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    key_id = hashlib.sha256(public_key).hexdigest()[:16]
+    bundle = {
+        "format": APPROVER_BUNDLE_FORMAT,
+        "keys": [{
+            "key_id": key_id,
+            "approver_reference": "synthetic:identity-owner",
+            "public_key_hex": public_key.hex(),
+            "status": "active",
+        }],
+    }
+    bundle_sha256 = hashlib.sha256(
+        json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    expiry = expires_at.astimezone(timezone.utc)
+    signed = approval_statement(
+        jti_sha256=hashlib.sha256(jti.encode()).hexdigest(),
+        workspace_id=workspace_id,
+        expires_at=expiry,
+        revoked_by="synthetic:operator",
+        evidence_ref="synthetic:revocation-review",
+        approved_by="synthetic:identity-owner",
+        approver_key_id=key_id,
+    )
+    signature = private_key.sign(
+        json.dumps(signed, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hex()
+    payload = {
+        "jti": jti,
+        "workspace_id": workspace_id,
+        "expires_at": expiry.isoformat(),
+        "revoked_by": "synthetic:operator",
+        "evidence_ref": "synthetic:revocation-review",
+        "approved_by": "synthetic:identity-owner",
+        "approver_key_id": key_id,
+        "approval_signature": signature,
+    }
+    return payload, bundle, bundle_sha256
 
 
 def _b64url(value: bytes) -> str:
@@ -216,16 +265,15 @@ def _postgres_database_checks(
                 deal_id=DEALS["alpha"],
             )
             revoked_claims = _claims_from_assertion(revoked_assertion)
+            approval_payload, approver_bundle, approver_bundle_sha256 = _synthetic_revocation_approval(
+                jti=revoked_claims["jti"],
+                workspace_id=WORKSPACES["alpha"],
+                expires_at=datetime.fromtimestamp(revoked_claims["exp"], timezone.utc),
+            )
             revocation_input = prepare_record(
-                {
-                    "jti": revoked_claims["jti"],
-                    "workspace_id": WORKSPACES["alpha"],
-                    "expires_at": datetime.fromtimestamp(
-                        revoked_claims["exp"], timezone.utc
-                    ).isoformat(),
-                    "revoked_by": "synthetic:operator",
-                    "evidence_ref": "synthetic:revocation-review",
-                }
+                approval_payload,
+                approver_bundle=approver_bundle,
+                approver_bundle_sha256=approver_bundle_sha256,
             )
             writer_url = url.set(database=database_names["alpha"]).render_as_string(
                 hide_password=False
@@ -350,13 +398,27 @@ def _request_check(
             )
             if revoked:
                 claims = _claims_from_assertion(assertion)
+                approval_payload, approver_bundle, approver_bundle_sha256 = _synthetic_revocation_approval(
+                    jti=claims["jti"],
+                    workspace_id=configured_workspace,
+                    expires_at=datetime.fromtimestamp(claims["exp"], timezone.utc),
+                )
+                approved = prepare_record(
+                    approval_payload,
+                    approver_bundle=approver_bundle,
+                    approver_bundle_sha256=approver_bundle_sha256,
+                )
                 session.add(
                     WorkspaceAssertionRevocation(
-                        jti_sha256=hashlib.sha256(claims["jti"].encode()).hexdigest(),
+                        jti_sha256=approved["jti_sha256"],
                         workspace_id=configured_workspace,
                         expires_at=datetime.fromtimestamp(claims["exp"], timezone.utc),
-                        revoked_by="synthetic:operator",
-                        evidence_ref="synthetic:revocation-review",
+                        revoked_by=approved["revoked_by"],
+                        evidence_ref=approved["evidence_ref"],
+                        approved_by=approved["approved_by"],
+                        approver_key_id=approved["approver_key_id"],
+                        approval_signature=approved["approval_signature"],
+                        approver_bundle_sha256=approved["approver_bundle_sha256"],
                     )
                 )
 

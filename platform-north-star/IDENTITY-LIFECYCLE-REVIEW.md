@@ -18,20 +18,28 @@ The report remains a structural declaration. The validator cannot authenticate t
 Production workspace assertions now check a PostgreSQL revocation table on each
 authenticated request. The application stores only SHA-256 digests of `jti`
 values and reads this table; it does not have INSERT, UPDATE, or DELETE rights.
-Database lookup failures return 503 and do not dispatch the request. A valid
-revocation rejects the assertion while its recorded expiration remains in the
-future. The independent operator tool
+Database lookup failures return 503 and do not dispatch the request. A matching
+revocation record rejects the assertion while the signed assertion is
+otherwise valid; `expires_at` is audit and retention metadata and never
+reactivates a token. The independent operator tool
 `python -m tools.revoke_workspace_assertion` accepts one JSON record on stdin
 and requires a separately provisioned `WORKSPACE_REVOCATION_DATABASE_URL` role
-with only `SELECT` and `INSERT` on this table. The input record carries the
-workspace, assertion `jti`, expiry, operator reference, and approved evidence
-reference; the command never prints the raw `jti`.
+with only `SELECT` and `INSERT` on this table. Before writing, the tool verifies
+an Ed25519 approval against the exact-digest-pinned bundle configured by
+`WORKSPACE_REVOCATION_APPROVER_BUNDLE` and
+`WORKSPACE_REVOCATION_APPROVER_BUNDLE_SHA256`. The signed canonical statement
+binds the `jti` digest, workspace, expiry, operator, evidence reference,
+approver reference, and key ID. The raw `jti` is never signed, stored, or
+printed. The database retains the signature, approver key ID, and bundle
+digest alongside the revocation for later review.
 
 This repository flow does not connect to an identity provider, authenticate
-operator approval, guarantee a measured revocation window, or prove that the
-institution has provisioned the separate writer correctly. Operators must
-follow the institution's approval and secret-handling process. The generated
-synthetic fixture and CI prove only the local implementation contract.
+the human approver's identity or authority, validate the evidence reference,
+guarantee a measured revocation window, or prove that the institution has
+provisioned either trust bundle or database writer correctly. The institution
+must govern key issuance, rotation, emergency recovery, bundle digest delivery,
+and operator separation. The generated synthetic fixture and CI prove only the
+local signature and persistence contract.
 
 ## Current API boundary
 
