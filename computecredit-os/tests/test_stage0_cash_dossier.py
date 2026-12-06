@@ -38,6 +38,26 @@ def test_stage0_cash_dossier_rebuilds_and_links_synthetic_cash(tmp_path):
         distribution_statement_artifacts={EXPECTED_STATEMENT_SHA256: statement},
     )
     cash = report["cash_evidence_summary"]
+    aster_repayment = next(
+        item for item in cash["facility_repayment_statement_links"]
+        if item["posting_reference"] == "SYNTH-ASTER-A01-REPAY"
+    )
+    assert aster_repayment["status"] == "STATEMENT_EXCEPTION"
+    assert aster_repayment["observations"][0]["line_status"] == "amount_mismatch"
+    assert aster_repayment["observations"][0]["affected_cents"] == 100
+    assert aster_repayment["observations"][0]["csv_line"] == 4
+    assert aster_repayment["observations"][0]["source_record_reference"] == (
+        "SYNTH-SOURCE-ASTER-003"
+    )
+    assert aster_repayment["observations"][0]["source_row_mapping_status"] == (
+        "SOURCE_ROW_MAPPED_DECLARED"
+    )
+    assert aster_repayment["observations"][0]["source_snapshot_status"] == (
+        "SNAPSHOT_AND_ALL_ROWS_MATCHED"
+    )
+    assert "SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_ESTABLISHED" in (
+        aster_repayment["observations"][0]["scope"]
+    )
     assert cash["facility_repayment_posted_cents"] == 44_000_000
     assert cash["abs_collected_cash_cents"] == 40_000_000
     assert cash["abs_to_facility_cash_links"] == {

@@ -147,7 +147,21 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     assert report["servicing_source_count"] == 2
     assert report["signer_trust"] == "NOT_ESTABLISHED"
     assert report["source_authenticity"] == "NOT_ESTABLISHED_BY_DOSSIER"
-    assert report["cash_evidence_summary"] == {
+    cash_statement_links = report["cash_evidence_summary"][
+        "facility_repayment_statement_links"
+    ]
+    assert {
+        (item["posting_reference"], item["status"])
+        for item in cash_statement_links
+    } == {
+        ("SYNTH-ASTER-A01-REPAY", "STATEMENT_EXCEPTION"),
+        ("SYNTH-CINDER-C01-REPAY", "STATEMENT_EXCEPTION"),
+    }
+    assert {
+        key: value
+        for key, value in report["cash_evidence_summary"].items()
+        if key != "facility_repayment_statement_links"
+    } == {
         "facility_repayments": [
             {
                 "deal_id": "cebf672a-d6ff-5252-a0f6-c1d457c7837f",

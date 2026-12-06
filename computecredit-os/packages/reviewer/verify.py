@@ -145,6 +145,104 @@ def statement_postings_without_receipt_reviews(events, start, end, through):
     }
 
 
+def repayment_statement_lineage(record: dict, source_snapshot_checks: list[dict]) -> dict:
+    """Join repayment ledger events to their replayed statement rows and source mapping.
+
+    This is a navigation and exception summary. It does not upgrade declared source
+    mappings into authenticated evidence or establish settlement.
+    """
+    snapshot_check_by_statement = {
+        item.get("reference"): item for item in source_snapshot_checks
+    }
+    observations_by_reference = {}
+    for statement in record.get("statements", []):
+        manifest = statement.get("conversion_manifest") or {}
+        source_rows = {}
+        for classification, rows in (
+            ("included", manifest.get("included_records", [])),
+            ("excluded", manifest.get("excluded_records", [])),
+        ):
+            for item in rows:
+                if isinstance(item, dict) and isinstance(
+                    item.get("transaction_reference"), str
+                ):
+                    source_rows.setdefault(item["transaction_reference"], []).append(
+                        (classification, item)
+                    )
+        snapshot_check = snapshot_check_by_statement.get(statement.get("reference"), {})
+        for line in statement.get("lines", []):
+            reference = line.get("reference")
+            if not isinstance(reference, str):
+                continue
+            source_matches = source_rows.get(reference, [])
+            source_classification, source_row = (
+                source_matches[0] if len(source_matches) == 1 else (None, {})
+            )
+            ledger = line.get("ledger") or {}
+            statement_row = line.get("statement") or {}
+            observations_by_reference.setdefault(reference, []).append({
+                "statement_reference": statement.get("reference"),
+                "period_start": statement.get("period_start"),
+                "period_end": statement.get("period_end"),
+                "statement_sha256": statement.get("source_sha256"),
+                "conversion_manifest_sha256": (
+                    hashlib.sha256(canonical(manifest)).hexdigest()
+                    if manifest else None
+                ),
+                "source_snapshot_sha256": manifest.get("source_snapshot_sha256"),
+                "source_snapshot_status": snapshot_check.get(
+                    "status", "SOURCE_SNAPSHOT_NOT_SUPPLIED"
+                ),
+                "source_row_mapping_status": (
+                    "SOURCE_ROW_MAPPED_DECLARED"
+                    if len(source_matches) == 1
+                    else "AMBIGUOUS_SOURCE_ROW_MAPPING"
+                    if len(source_matches) > 1
+                    else "NO_MATCHING_SOURCE_ROW"
+                    if manifest
+                    else "NO_CONVERSION_MANIFEST"
+                ),
+                "source_row_classification": source_classification,
+                "source_record_reference": source_row.get("source_record_reference"),
+                "source_record_sha256": source_row.get("source_record_sha256"),
+                "source_record_status": source_row.get("source_status"),
+                "csv_line": statement_row.get("csv_line"),
+                "statement_amount_cents": statement_row.get("amount_cents"),
+                "ledger_amount_cents": ledger.get("amount_cents"),
+                "line_status": line.get("status"),
+                "affected_cents": line.get("affected_cents", 0),
+                "disposition_outcome": (line.get("disposition") or {}).get("outcome"),
+                "recovery_case_id": (line.get("disposition") or {}).get("case_id"),
+                "scope": (
+                    "STATEMENT_CSV_AND_LEDGER_REPLAYED; SOURCE_MAPPING_DECLARED; "
+                    "SOURCE_AUTHORITY_AND_CASH_SETTLEMENT_NOT_ESTABLISHED"
+                ),
+            })
+
+    result = {}
+    for event in record.get("servicing", []):
+        if event.get("action") != "repay" or not isinstance(event.get("reference"), str):
+            continue
+        observations = sorted(
+            observations_by_reference.get(event["reference"], []),
+            key=lambda item: (item.get("statement_reference") or "", item.get("csv_line") or 0),
+        )
+        statuses = {item.get("line_status") for item in observations}
+        if not observations:
+            status = "NO_LINKED_STATEMENT_LINE"
+        elif len(observations) > 1:
+            status = "MULTIPLE_STATEMENT_OBSERVATIONS"
+        elif statuses == {"matched"}:
+            status = "MATCHED_DECLARED_STATEMENT_ROW"
+        else:
+            status = "STATEMENT_EXCEPTION"
+        result[event["reference"]] = {
+            "status": status,
+            "observations": observations,
+        }
+    return result
+
+
 def check_authorization_artifacts(statements, supplied_authorizations=None):
     supplied = supplied_authorizations or {}
     known_digests = {
@@ -1295,6 +1393,7 @@ def verify(
                     ),
                     "Recovery link differs",
                 )
+    repayment_statement_links = repayment_statement_lineage(r, source_snapshot_checks)
     recovery_receipt_reviews = []
     seen_recovery_receipt_references = set()
     for case in r["recovery"]:
@@ -1863,6 +1962,12 @@ def verify(
                     event.get("reference")
                 ),
                 "sequence": event.get("sequence"),
+                "statement_reconciliation_status": repayment_statement_links.get(
+                    event.get("reference"), {}
+                ).get("status", "NO_LINKED_STATEMENT_LINE"),
+                "statement_reconciliation_observations": repayment_statement_links.get(
+                    event.get("reference"), {}
+                ).get("observations", []),
             }
             for event in repayment_postings
         ],

@@ -122,3 +122,8 @@ A shared payout evidence summary now joins plan obligations, receipt reviews, an
 ### Current checkpoint — December 6, 2026
 
 Per-payment ABS evidence now links back to the exact parent remittance and its cash-source receipts. When the portable package includes facility evidence, the offline result attaches each source's facility event match status; without it, the UI and verifier show that the facility package was not supplied. The operator display labels this as remittance-period context rather than a payout allocation. Focused tests: 11 passed. Full `make verify`: 585 passed, 22 PostgreSQL-only skipped; documentation/access inventories, synthetic restore and tenant-isolation rehearsals, TypeScript, and production build passed. These remain synthetic/internal claims; source authority, settlement, institutional acceptance, and independent review are not established.
+
+
+### Current checkpoint — December 6, 2026
+
+Repayment entries in the offline facility report now link to reconciled statement rows and the declared conversion-manifest source record. The record preserves CSV line, source/snapshot digests and match status, amount mismatch, affected cents, disposition, and recovery case. Stage 0 reproduces the synthetic 100-cent Aster servicing exception and confirms the source snapshot rows match while keeping authority and settlement unverified. Focused tests pass (11); full local `make verify` passes (585 passed, 22 PostgreSQL-only skipped), including synthetic restore/isolation, docs/access inventories, TypeScript, and production build. The feature improves reviewer navigation across servicing and recovery; it is not institutional evidence or acceptance.

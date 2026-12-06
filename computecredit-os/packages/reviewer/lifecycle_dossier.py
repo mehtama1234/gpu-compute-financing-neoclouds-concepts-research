@@ -1184,6 +1184,19 @@ def verify_dossier(
             "components": components,
             "verification": reports,
             "cash_evidence_summary": {
+                "facility_repayment_statement_links": [
+                    {
+                        "deal_id": item.get("deal_id"),
+                        "posting_reference": posting.get("reference"),
+                        "amount_cents": posting.get("amount_cents"),
+                        "status": posting.get("statement_reconciliation_status"),
+                        "observations": posting.get(
+                            "statement_reconciliation_observations", []
+                        ),
+                    }
+                    for item in facility_components
+                    for posting in item["verification"].get("repayment_postings", [])
+                ],
                 "facility_repayments": [
                     {
                         "deal_id": item.get("deal_id"),
