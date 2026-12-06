@@ -30,9 +30,18 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import apps.api.db as db_module
-from apps.api.db import Base, Deal, Document, DrawReview, WorkspaceAssertionRevocation
+from apps.api.db import (
+    Base,
+    Deal,
+    Document,
+    DrawReview,
+    FacilityStatement,
+    StatementDisposition,
+    WorkspaceAssertionRevocation,
+)
 from apps.api.deals import router as deals_router
 from apps.api.draws import router as draws_router
+from apps.api.reconciliation import router as reconciliation_router
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
 from apps.api.security.workspace import bind_database_to_workspace
@@ -122,7 +131,7 @@ def _assertion(private_key: Ed25519PrivateKey, *, workspace_id: str, deal_id: st
         "aud": "computecredit-workspace",
         "sub": f"operator-{deal_id}",
         "workspace_id": workspace_id,
-        "role": "analyst",
+        "role": "officer",
         "amr": ["pwd", "mfa"],
         "iat": now,
         "exp": now + 240,
@@ -131,7 +140,12 @@ def _assertion(private_key: Ed25519PrivateKey, *, workspace_id: str, deal_id: st
             {
                 "resource_type": "deal",
                 "resource_id": deal_id,
-                "actions": ["read_deal", "read_red_flags", "read_draws"],
+                "actions": [
+                    "read_deal",
+                    "read_red_flags",
+                    "read_draws",
+                    "read_statements",
+                ],
             }
         ],
     }
@@ -159,6 +173,43 @@ def _synthetic_draw_review(label: str) -> DrawReview:
             "packet_sha256": "a" * 64,
             "racks": [],
         },
+    )
+
+
+def _seed_synthetic_statement(session, label: str) -> None:
+    statement_id = f"synthetic-statement-{label}"
+    session.add(
+        FacilityStatement(
+            id=statement_id,
+            deal_id=DEALS[label],
+            reference=f"synthetic-recon-{label}",
+            exception_count=0,
+            data={
+                "reference": f"synthetic-recon-{label}",
+                "imported_at": datetime.now(timezone.utc).isoformat(),
+                "lines": [
+                    {
+                        "reference": f"synthetic-line-{label}",
+                        "rack": "synthetic-rack",
+                        "action": "repay",
+                        "amount_cents": 15000,
+                        "status": "matched",
+                    }
+                ],
+            },
+        )
+    )
+    session.add(
+        StatementDisposition(
+            id=f"synthetic-statement-disposition-{label}",
+            deal_id=DEALS[label],
+            statement_id=statement_id,
+            data={
+                "line_reference": f"synthetic-line-{label}",
+                "outcome": "explained",
+                "evidence": "synthetic-evidence",
+            },
+        )
     )
 
 
@@ -272,6 +323,7 @@ def _postgres_database_checks(
                         )
                     )
                     session.add(_synthetic_draw_review(label))
+                    _seed_synthetic_statement(session, label)
                     session.add(
                         Document(
                             id=f"synthetic-document-peer-{label}",
@@ -356,6 +408,20 @@ def _postgres_database_checks(
                     and dispatched
                     and database_read
                     and draw_result == f"synthetic-draw-{label}|outcome-redacted"
+                )
+                accepted, dispatched, database_read, reconciliation = await _request_check_async(
+                    configured_workspace=workspace_id,
+                    assertion=assertions[label],
+                    deal_id=DEALS[label],
+                    expected_status=200,
+                    statements=True,
+                    session_factory=factories[label],
+                )
+                checks[f"{label}_postgres_statement_reconciliation_scoped"] = (
+                    accepted
+                    and dispatched
+                    and database_read
+                    and reconciliation == f"synthetic-recon-{label}|explained"
                 )
 
             revoked_assertion = _assertion(
@@ -442,6 +508,17 @@ def _postgres_database_checks(
                 checks[
                     f"{owner}_postgres_rejects_ungranted_draw_history_before_database_read"
                 ] = accepted and not dispatched and not database_read
+                accepted, dispatched, database_read, _reconciliation = await _request_check_async(
+                    configured_workspace=WORKSPACES[owner],
+                    assertion=assertions[owner],
+                    deal_id=PEER_DEALS[owner],
+                    expected_status=403,
+                    statements=True,
+                    session_factory=factories[owner],
+                )
+                checks[
+                    f"{owner}_postgres_rejects_ungranted_statement_history_before_database_read"
+                ] = accepted and not dispatched and not database_read
             return checks
         finally:
             for engine in tenant_engines:
@@ -488,6 +565,7 @@ def _request_check(
     collection: bool = False,
     red_flags: bool = False,
     draws: bool = False,
+    statements: bool = False,
     revoked: bool = False,
     session_factory=None,
 ) -> tuple[bool, bool, bool, str | None]:
@@ -530,6 +608,7 @@ def _request_check(
                 )
             )
             session.add(_synthetic_draw_review(workspace))
+            _seed_synthetic_statement(session, workspace)
             session.add(
                 Document(
                     id=f"synthetic-document-peer-{workspace}",
@@ -583,6 +662,7 @@ def _request_check(
                 collection=collection,
                 red_flags=red_flags,
                 draws=draws,
+                statements=statements,
                 session_factory=session_factory,
             )
         )
@@ -601,12 +681,14 @@ async def _request_check_async(
     collection: bool = False,
     red_flags: bool = False,
     draws: bool = False,
+    statements: bool = False,
 ) -> tuple[bool, bool, bool, str | None]:
     database_reads = []
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
     app.include_router(deals_router, prefix="/api/v1")
     app.include_router(draws_router, prefix="/api/v1")
+    app.include_router(reconciliation_router, prefix="/api/v1")
 
     database_engine = session_factory.kw["bind"]
 
@@ -618,6 +700,8 @@ async def _request_check_async(
             " from deals " in f" {normalized} "
             or " from documents " in f" {normalized} "
             or " from draw_reviews " in f" {normalized} "
+            or " from facility_statements " in f" {normalized} "
+            or " from statement_dispositions " in f" {normalized} "
         ):
             database_reads.append(statement)
 
@@ -658,6 +742,8 @@ async def _request_check_async(
                     if red_flags
                     else f"/api/v1/deals/{deal_id}/draws"
                     if draws
+                    else f"/api/v1/deals/{deal_id}/statements"
+                    if statements
                     else f"/api/v1/deals/{deal_id}"
                 )
                 response = await client.get(
@@ -688,6 +774,13 @@ async def _request_check_async(
             f"{rows[0]['id']}|outcome-redacted"
             if rows and "fund_cents" not in rows[0]
             else "outcome-exposed-or-missing"
+        )
+    elif statements:
+        rows = response.json()
+        returned_facility = (
+            f"{rows[0]['reference']}|{rows[0]['lines'][0]['disposition']['outcome']}"
+            if rows and rows[0].get("lines") and rows[0]["lines"][0].get("disposition")
+            else "statement-or-disposition-missing"
         )
     else:
         returned_facility = response.json().get("name")
@@ -760,6 +853,19 @@ def rehearse(postgres_url: str | None = None) -> dict:
             and database_read
             and draw_result == f"synthetic-draw-{label}|outcome-redacted"
         )
+        accepted, dispatched, database_read, reconciliation = _request_check(
+            configured_workspace=workspace_id,
+            assertion=assertions[label],
+            deal_id=DEALS[label],
+            expected_status=200,
+            statements=True,
+        )
+        request_checks[f"{label}_statement_reconciliation_scoped"] = (
+            accepted
+            and dispatched
+            and database_read
+            and reconciliation == f"synthetic-recon-{label}|explained"
+        )
 
     for owner, other in (("alpha", "beta"), ("beta", "alpha")):
         accepted, dispatched, database_read, _facility = _request_check(
@@ -801,6 +907,16 @@ def rehearse(postgres_url: str | None = None) -> dict:
     request_checks["alpha_rejects_ungranted_draw_history_before_database_read"] = (
         accepted and not dispatched and not database_read
     )
+    accepted, dispatched, database_read, _reconciliation = _request_check(
+        configured_workspace=WORKSPACES["alpha"],
+        assertion=assertions["alpha"],
+        deal_id=PEER_DEALS["alpha"],
+        expected_status=403,
+        statements=True,
+    )
+    request_checks["alpha_rejects_ungranted_statement_history_before_database_read"] = (
+        accepted and not dispatched and not database_read
+    )
 
     accepted, dispatched, database_read, _facility = _request_check(
         configured_workspace=WORKSPACES["alpha"],
@@ -820,14 +936,14 @@ def rehearse(postgres_url: str | None = None) -> dict:
 
     checks = {**database_checks, **request_checks}
     return {
-        "format": "computecredit-synthetic-tenant-isolation-rehearsal/7",
+        "format": "computecredit-synthetic-tenant-isolation-rehearsal/8",
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "status": "SYNTHETIC_REHEARSAL_PASSED" if all(checks.values()) else "SYNTHETIC_REHEARSAL_FAILED",
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_AND_DRAW_HISTORY_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_FOUR_DEAL_READ_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_AND_STATEMENT_RECONCILIATION_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_FIVE_DEAL_READ_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 
