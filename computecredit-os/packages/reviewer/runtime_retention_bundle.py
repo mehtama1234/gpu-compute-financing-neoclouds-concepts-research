@@ -30,7 +30,7 @@ def evaluate(runtime_raw: str, retention_raw: str) -> dict:
     if (runtime.evidence_kind, runtime.review_decision) != (retention.evidence_kind, retention.review_decision):
         raise ValueError("runtime and retention review evidence kinds and decisions must agree")
 
-    runtime_domains: dict[str, list[tuple[str, str, str, date | None]]] = {domain: [] for domain in REQUIRED_DATA_DOMAINS}
+    runtime_domains: dict[str, list[tuple[str, str, str, date | None, str | None]]] = {domain: [] for domain in REQUIRED_DATA_DOMAINS}
     for surface in runtime.surfaces:
         dispositions = {item.domain_id: item for item in surface.domains}
         copies_by_domain: dict[str, list] = {domain: [] for domain in dispositions}
@@ -40,18 +40,39 @@ def evaluate(runtime_raw: str, retention_raw: str) -> dict:
         for domain, disposition in dispositions.items():
             if disposition.inventory_status == "present":
                 for copy in copies_by_domain[domain]:
-                    runtime_domains[domain].append((copy.inventory_ref, copy.legal_hold_status, copy.legal_hold_ref or "", copy.next_review_on))
+                    runtime_domains.setdefault(domain, []).append((copy.inventory_ref, copy.legal_hold_status, copy.legal_hold_ref or "", copy.next_review_on, None))
             else:
-                runtime_domains[domain].append((disposition.inventory_status, "", disposition.scope_evidence_ref or "", None))
+                runtime_domains.setdefault(domain, []).append((disposition.inventory_status, "", disposition.scope_evidence_ref or "", None, None))
+    for surface in runtime.deployment_specific_surfaces:
+        dispositions = {item.domain_id: item for item in surface.domains}
+        copies_by_domain: dict[str, list] = {domain: [] for domain in dispositions}
+        for copy in surface.copies:
+            for domain in copy.domain_ids:
+                copies_by_domain[domain].append(copy)
+        for domain, disposition in dispositions.items():
+            if disposition.inventory_status == "present":
+                for copy in copies_by_domain[domain]:
+                    runtime_domains.setdefault(domain, []).append((copy.inventory_ref, copy.legal_hold_status, copy.legal_hold_ref or "", copy.next_review_on, surface.surface_ref))
+            else:
+                runtime_domains.setdefault(domain, []).append((disposition.inventory_status, "", disposition.scope_evidence_ref or "", None, surface.surface_ref))
 
     retention_by_domain = {item.domain_id: item for item in retention.classes}
+    if set(runtime_domains) != set(retention_by_domain):
+        raise ValueError("runtime and retention manifests must cover the same lifecycle domains")
     checked_domain_count = 0
     checked_copy_count = 0
-    for domain in sorted(REQUIRED_DATA_DOMAINS):
-        declared = retention_by_domain[domain]
+    for domain in sorted(set(runtime_domains) - set(REQUIRED_DATA_DOMAINS)):
+        # Deployment-specific domains must be backed by at least one explicitly
+        # inventoried deployment surface; they have no repository-known source map.
+        if not any(item[4] is not None for item in runtime_domains[domain]):
+            raise ValueError("deployment-specific domain has no external surface reference: " + domain)
+
+    for domain, declared in retention_by_domain.items():
         observations = runtime_domains[domain]
         present = [item for item in observations if item[1] in {"none", "active", "pending"}]
-        # A present-copy tuple carries a hold state; absent/out-of-scope tuples carry a status.
+        external_refs = {item[4] for item in observations if item[4] is not None}
+        if set(declared.additional_surface_refs) != external_refs:
+            raise ValueError("retention external surface references differ for " + domain)
         present_refs = {item[0] for item in present}
         if present_refs:
             if len(present_refs) != len(present):
@@ -62,7 +83,7 @@ def evaluate(runtime_raw: str, retention_raw: str) -> dict:
             if disposition_refs != present_refs:
                 raise ValueError("runtime and retention copy references differ for " + domain)
             by_ref = {copy.inventory_ref: copy for copy in declared.copies}
-            for ref, hold_status, hold_ref, next_review_on in present:
+            for ref, hold_status, hold_ref, next_review_on, _external_ref in present:
                 copy_record = by_ref[ref]
                 decision = copy_record.decision
                 if hold_status in {"active", "pending"} and decision != "legal_hold":
@@ -101,6 +122,8 @@ def evaluate(runtime_raw: str, retention_raw: str) -> dict:
         "review_decision": runtime.review_decision,
         "domain_count_reconciled": checked_domain_count,
         "copy_reference_count_reconciled": checked_copy_count,
+        "deployment_specific_surface_count": len(runtime.deployment_specific_surfaces),
+        "deployment_specific_domain_count": len(set(runtime_domains) - set(REQUIRED_DATA_DOMAINS)),
         "scope": "DECLARED_MANIFESTS_CROSS_CHECKED; SOURCE_AUTHORITY_INVENTORY_COMPLETENESS_AND_ACCEPTANCE_NOT_AUTHENTICATED",
     }
 

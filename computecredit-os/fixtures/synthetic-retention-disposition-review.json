@@ -228,10 +228,21 @@
           "decision_ref": "synthetic:decision-database_backups_wal-2",
           "disposition_on": "2026-12-01",
           "expiry_or_review_on": "2027-06-06"
+        },
+        {
+          "copy_class": "copy-3",
+          "inventory_ref": "synthetic:inventory-provider-database-backup",
+          "decision": "retain",
+          "decision_ref": "synthetic:decision-provider-backup",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-06"
         }
       ],
       "runtime_surface_ids": [
         "application_database"
+      ],
+      "additional_surface_refs": [
+        "synthetic:surface-managed-backups-and-audit-logs"
       ]
     },
     {
@@ -284,6 +295,33 @@
       ],
       "runtime_surface_ids": [
         "audited_response_spool_and_logging"
+      ]
+    },
+    {
+      "class_id": "provider-audit-logs",
+      "domain_id": "provider_audit_logs",
+      "runtime_surface_ids": [],
+      "additional_surface_refs": [
+        "synthetic:surface-managed-backups-and-audit-logs"
+      ],
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-provider-audit",
+      "record_scope_ref": "synthetic:scope-provider-audit",
+      "policy_ref": "synthetic:policy-provider-audit",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-cloud-platform",
+      "retention_trigger_ref": "synthetic:trigger-log-generation",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-provider-audit",
+      "copies": [
+        {
+          "copy_class": "provider-log-sink",
+          "inventory_ref": "synthetic:inventory-provider-audit-log",
+          "decision": "retain",
+          "decision_ref": "synthetic:decision-provider-audit-retain",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-06"
+        }
       ]
     }
   ]

@@ -313,5 +313,57 @@
         }
       ]
     }
+  ],
+  "deployment_specific_surfaces": [
+    {
+      "surface_ref": "synthetic:surface-managed-backups-and-audit-logs",
+      "surface_kind": "provider_backup",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-cloud-platform",
+      "domains": [
+        {
+          "domain_id": "database_backups_wal",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "provider_audit_logs",
+          "inventory_status": "present"
+        }
+      ],
+      "copies": [
+        {
+          "copy_id": "external-provider-database-backup",
+          "copy_type": "backup",
+          "domain_ids": [
+            "database_backups_wal"
+          ],
+          "inventory_ref": "synthetic:inventory-provider-database-backup",
+          "owner_ref": "synthetic:owner-cloud-platform",
+          "access_boundary_ref": "synthetic:boundary-cloud-platform",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "external-provider-audit-log",
+          "copy_type": "log",
+          "domain_ids": [
+            "provider_audit_logs"
+          ],
+          "inventory_ref": "synthetic:inventory-provider-audit-log",
+          "owner_ref": "synthetic:owner-cloud-platform",
+          "access_boundary_ref": "synthetic:boundary-cloud-platform",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ]
+    }
   ]
 }

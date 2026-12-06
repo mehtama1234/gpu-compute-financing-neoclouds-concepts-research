@@ -146,6 +146,48 @@ class SurfaceReview(StrictModel):
         return self
 
 
+class DeploymentSpecificSurfaceReview(StrictModel):
+    surface_ref: str
+    surface_kind: Literal[
+        "provider_backup", "replica", "log_sink", "temporary_storage", "kms_service",
+        "recipient_system", "operator_workstation", "export_destination", "other",
+    ]
+    deployment_status: Literal["deployed", "not_deployed", "out_of_scope"]
+    owner_ref: str | None = None
+    domains: list[DomainDisposition] = Field(min_length=1, max_length=40)
+    copies: list[ManagedCopy] = Field(default_factory=list, max_length=400)
+
+    @field_validator("surface_ref", "owner_ref")
+    @classmethod
+    def opaque_external_reference_only(cls, value):
+        if value is not None and not OPAQUE_REF.fullmatch(value):
+            raise ValueError("deployment-specific surface and owner references must be opaque")
+        return value
+
+    @model_validator(mode="after")
+    def reconcile_external_domains_and_copies(self):
+        ids = [item.domain_id for item in self.domains]
+        if len(ids) != len(set(ids)):
+            raise ValueError("deployment-specific surface domain identifiers must be unique")
+        dispositions = {item.domain_id: item for item in self.domains}
+        present_domains = {key for key, item in dispositions.items() if item.inventory_status == "present"}
+        expected_status = (
+            "deployed" if present_domains else
+            "out_of_scope" if all(item.inventory_status == "out_of_scope" for item in self.domains) else
+            "not_deployed"
+        )
+        if self.deployment_status != expected_status:
+            raise ValueError("deployment-specific surface status conflicts with its domain dispositions")
+        if present_domains and (not self.owner_ref or not self.copies):
+            raise ValueError("deployed external surface requires an owner and inventoried copies")
+        if not present_domains and (self.owner_ref or self.copies):
+            raise ValueError("non-deployed external surface cannot list an owner or copies")
+        copied_domains = {domain for copy in self.copies for domain in copy.domain_ids}
+        if copied_domains != present_domains:
+            raise ValueError("external copy domains must match present domain dispositions exactly")
+        return self
+
+
 class ReviewManifest(StrictModel):
     format: Literal["computecredit-runtime-data-surface-deployment-review/1"]
     evidence_kind: Literal["synthetic", "institutional"]
@@ -158,6 +200,7 @@ class ReviewManifest(StrictModel):
     review_decision: Literal["open", "accepted", "rejected"]
     review_record_ref: str
     surfaces: list[SurfaceReview] = Field(min_length=1)
+    deployment_specific_surfaces: list[DeploymentSpecificSurfaceReview] = Field(default_factory=list, max_length=100)
 
     @field_validator("institution_ref", "deployment_ref", "prepared_by_ref", "independent_reviewer_ref", "review_record_ref")
     @classmethod
@@ -175,13 +218,27 @@ class ReviewManifest(StrictModel):
         ids = [item.surface_id for item in self.surfaces]
         if len(set(ids)) != len(ids):
             raise ValueError("runtime surface identifiers must be unique")
+        external_refs = [item.surface_ref for item in self.deployment_specific_surfaces]
+        if len(set(external_refs)) != len(external_refs):
+            raise ValueError("deployment-specific surface references must be unique")
         missing = set(SURFACE_DOMAINS) - set(ids)
         if missing:
             raise ValueError("runtime surfaces are missing: " + ", ".join(sorted(missing)))
-        copy_ids = [copy.copy_id for surface in self.surfaces for copy in surface.copies]
+        copy_ids = [
+            copy.copy_id
+            for surface in [*self.surfaces, *self.deployment_specific_surfaces]
+            for copy in surface.copies
+        ]
         if len(set(copy_ids)) != len(copy_ids):
             raise ValueError("managed copy identifiers must be unique across the deployment")
         for surface in self.surfaces:
+            for disposition in surface.domains:
+                if disposition.scope_determined_on and not self.prepared_on <= disposition.scope_determined_on <= self.reviewed_on:
+                    raise ValueError("scope determination date must fall within the review period")
+            for copy in surface.copies:
+                if copy.next_review_on < self.reviewed_on:
+                    raise ValueError("copy review date cannot predate the deployment review")
+        for surface in self.deployment_specific_surfaces:
             for disposition in surface.domains:
                 if disposition.scope_determined_on and not self.prepared_on <= disposition.scope_determined_on <= self.reviewed_on:
                     raise ValueError("scope determination date must fall within the review period")
@@ -197,6 +254,7 @@ def evaluate(raw: str) -> dict:
     parsed = strict_json_loads(raw)
     value = ReviewManifest.model_validate_json(json.dumps(parsed, allow_nan=False))
     copies = [copy for surface in value.surfaces for copy in surface.copies]
+    external_copies = [copy for surface in value.deployment_specific_surfaces for copy in surface.copies]
     return {
         "format": FORMAT,
         "status": (
@@ -209,8 +267,13 @@ def evaluate(raw: str) -> dict:
         "deployment_ref": value.deployment_ref,
         "review_decision": value.review_decision,
         "surface_count": len(value.surfaces),
+        "deployment_specific_surface_count": len(value.deployment_specific_surfaces),
         "deployment_statuses": {
             item.surface_id: item.deployment_status for item in sorted(value.surfaces, key=lambda item: item.surface_id)
+        },
+        "deployment_specific_surface_statuses": {
+            item.surface_ref: item.deployment_status
+            for item in sorted(value.deployment_specific_surfaces, key=lambda item: item.surface_ref)
         },
         "domain_inventory_statuses": {
             item.surface_id: {
@@ -218,10 +281,16 @@ def evaluate(raw: str) -> dict:
             }
             for item in sorted(value.surfaces, key=lambda row: row.surface_id)
         },
-        "copy_count": len(copies),
-        "copy_types": sorted({copy.copy_type for copy in copies}),
-        "domains_inventoried": sorted({domain for copy in copies for domain in copy.domain_ids}),
-        "next_review_dates_recorded": len(copies),
+        "deployment_specific_domain_inventory_statuses": {
+            item.surface_ref: {
+                domain.domain_id: domain.inventory_status for domain in sorted(item.domains, key=lambda row: row.domain_id)
+            }
+            for item in sorted(value.deployment_specific_surfaces, key=lambda row: row.surface_ref)
+        },
+        "copy_count": len(copies) + len(external_copies),
+        "copy_types": sorted({copy.copy_type for copy in [*copies, *external_copies]}),
+        "domains_inventoried": sorted({domain for copy in [*copies, *external_copies] for domain in copy.domain_ids}),
+        "next_review_dates_recorded": len(copies) + len(external_copies),
         "acceptance_scope": "DECLARED_REVIEW_ONLY; REFERENCES_NOT_AUTHENTICATED; PROVIDER_COPY_COMPLETENESS_NOT_AUTHENTICATED",
     }
 

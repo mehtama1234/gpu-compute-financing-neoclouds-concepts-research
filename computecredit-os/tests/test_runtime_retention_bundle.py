@@ -23,8 +23,10 @@ def test_runtime_inventory_and_retention_disposition_reconcile_end_to_end():
     report = evaluate(json.dumps(runtime), json.dumps(retention))
     assert report["status"] == "BUNDLE_RECONCILED_OPEN"
     assert report["evidence_kind"] == "synthetic"
-    assert report["domain_count_reconciled"] == 9
-    assert report["copy_reference_count_reconciled"] == 13
+    assert report["domain_count_reconciled"] == 10
+    assert report["copy_reference_count_reconciled"] == 15
+    assert report["deployment_specific_surface_count"] == 1
+    assert report["deployment_specific_domain_count"] == 1
     assert "ACCEPTANCE_NOT_AUTHENTICATED" in report["scope"]
 
 
@@ -71,6 +73,14 @@ def test_bundle_links_absence_evidence_between_manifests():
         "scope_determined_on": "2026-12-06",
     })
     db["copies"] = [item for item in db["copies"] if "database_backups_wal" not in item["domain_ids"]]
+    external = runtime["deployment_specific_surfaces"][0]
+    external_domain = next(item for item in external["domains"] if item["domain_id"] == "database_backups_wal")
+    external_domain.update({
+        "inventory_status": "out_of_scope",
+        "scope_evidence_ref": "synthetic:backup-scope-review",
+        "scope_determined_on": "2026-12-06",
+    })
+    external["copies"] = [item for item in external["copies"] if "database_backups_wal" not in item["domain_ids"]]
     retention_domain = next(item for item in retention["classes"] if item["domain_id"] == "database_backups_wal")
     retention_domain.update({
         "inventory_status": "out_of_scope",
@@ -82,6 +92,33 @@ def test_bundle_links_absence_evidence_between_manifests():
 
     retention_domain["scope_basis_ref"] = "synthetic:different-scope-record"
     with pytest.raises(ValueError, match="scope evidence is not linked"):
+        evaluate(json.dumps(runtime), json.dumps(retention))
+
+
+def test_bundle_reconciles_deployment_specific_domain_and_surface_references():
+    runtime, retention = _inputs()
+    runtime_domain = next(
+        item for item in runtime["deployment_specific_surfaces"][0]["domains"]
+        if item["domain_id"] == "provider_audit_logs"
+    )
+    runtime_domain.update({
+        "inventory_status": "out_of_scope",
+        "scope_evidence_ref": "synthetic:provider-log-scope",
+        "scope_determined_on": "2026-12-06",
+    })
+    external = runtime["deployment_specific_surfaces"][0]
+    external["copies"] = [item for item in external["copies"] if "provider_audit_logs" not in item["domain_ids"]]
+    domain = next(item for item in retention["classes"] if item["domain_id"] == "provider_audit_logs")
+    domain.update({
+        "inventory_status": "out_of_scope",
+        "scope_basis_ref": "synthetic:provider-log-scope",
+        "copies": [],
+    })
+    report = evaluate(json.dumps(runtime), json.dumps(retention))
+    assert report["status"] == "BUNDLE_RECONCILED_OPEN"
+
+    domain["additional_surface_refs"] = ["synthetic:different-external-surface"]
+    with pytest.raises(ValueError, match="external surface references differ"):
         evaluate(json.dumps(runtime), json.dumps(retention))
 
 

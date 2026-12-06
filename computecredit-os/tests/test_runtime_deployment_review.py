@@ -23,8 +23,12 @@ def test_synthetic_deployment_surface_review_is_complete_and_stays_open():
     assert report["status"] == "REVIEW_OPEN"
     assert report["evidence_kind"] == "synthetic"
     assert report["surface_count"] == 5
-    assert report["copy_count"] == 13
-    assert len(report["domains_inventoried"]) == 9
+    assert report["copy_count"] == 15
+    assert report["deployment_specific_surface_count"] == 1
+    assert report["deployment_specific_surface_statuses"] == {
+        "synthetic:surface-managed-backups-and-audit-logs": "deployed"
+    }
+    assert len(report["domains_inventoried"]) == 10
     assert "PROVIDER_COPY_COMPLETENESS_NOT_AUTHENTICATED" in report["acceptance_scope"]
 
 
@@ -62,6 +66,14 @@ def test_absent_domain_requires_no_copy_and_scope_dates_within_review_period():
     domain["scope_evidence_ref"] = "synthetic:scope-backups"
     domain["scope_determined_on"] = "2026-12-06"
     surface["copies"] = [item for item in surface["copies"] if "database_backups_wal" not in item["domain_ids"]]
+    external = manifest["deployment_specific_surfaces"][0]
+    external_domain = next(item for item in external["domains"] if item["domain_id"] == "database_backups_wal")
+    external_domain.update({
+        "inventory_status": "out_of_scope",
+        "scope_evidence_ref": "synthetic:scope-backups",
+        "scope_determined_on": "2026-12-06",
+    })
+    external["copies"] = [item for item in external["copies"] if "database_backups_wal" not in item["domain_ids"]]
     _validate(manifest)
     domain["scope_determined_on"] = "2026-11-30"
     with pytest.raises(ValidationError, match="within the review period"):

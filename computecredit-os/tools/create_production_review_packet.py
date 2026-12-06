@@ -91,8 +91,9 @@ their author, reviewer, source, or acceptance.
    recipient copies. Complete it only in the institution's approved restricted
    evidence system; the copy included in this generated packet remains blank.
    `runtime-data-surface-deployment-review.schema.json` defines a strict intake
-   manifest for declaring every known source surface deployed, absent, or out of
-   scope and listing each declared managed copy. Use the local synthetic fixture
+   manifest for declaring every known source surface and deployment-specific
+   provider/recipient surface deployed, absent, or out of scope and listing each
+   declared managed copy. Use the local synthetic fixture
    with `make verify-runtime-deployment-review` to rehearse it. A valid report
    remains self-declared and cannot authenticate inventory completeness.
    Run `make verify-runtime-retention-bundle` to cross-check that the runtime

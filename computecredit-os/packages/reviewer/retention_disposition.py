@@ -136,8 +136,6 @@ class DataClass(StrictModel):
         if allowed_surfaces is not None:
             if not self.runtime_surface_ids:
                 raise ValueError("repository-known domain requires a runtime surface link")
-            if self.additional_surface_refs:
-                raise ValueError("repository-known domain cannot replace source links with deployment references")
             if not set(self.runtime_surface_ids) <= allowed_surfaces:
                 raise ValueError("runtime surface does not map to the selected repository domain")
         elif not self.additional_surface_refs:
@@ -235,6 +233,10 @@ def evaluate(raw: str) -> dict:
         "data_domains": sorted(item.domain_id for item in value.classes),
         "runtime_surface_links": {
             item.domain_id: sorted(item.runtime_surface_ids)
+            for item in value.classes
+        },
+        "additional_surface_links": {
+            item.domain_id: sorted(item.additional_surface_refs)
             for item in value.classes
         },
         "required_repository_domains_covered": sorted(REQUIRED_DATA_DOMAINS),
