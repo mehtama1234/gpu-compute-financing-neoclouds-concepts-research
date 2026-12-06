@@ -31,7 +31,9 @@ an Ed25519 approval against the exact-digest-pinned bundle configured by
 binds the `jti` digest, workspace, expiry, operator, evidence reference,
 approver reference, and key ID. The raw `jti` is never signed, stored, or
 printed. The database retains the signature, approver key ID, and bundle
-digest alongside the revocation for later review.
+digest alongside the revocation for later review. The signed approver reference
+must differ from the operator reference; the implementation cannot establish
+whether either reference corresponds to a distinct human.
 
 This repository flow does not connect to an identity provider, authenticate
 the human approver's identity or authority, validate the evidence reference,

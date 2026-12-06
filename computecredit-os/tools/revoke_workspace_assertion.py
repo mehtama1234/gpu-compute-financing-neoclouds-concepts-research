@@ -129,6 +129,8 @@ def prepare_record(
         raise ValueError("invalid revocation record")
     if not isinstance(approved_by, str) or not approved_by.strip() or len(approved_by) > 128:
         raise ValueError("invalid revocation record")
+    if approved_by.strip() == revoked_by.strip():
+        raise ValueError("revocation approver and operator must be distinct")
     if not isinstance(evidence_ref, str) or not re.fullmatch(r"[A-Za-z0-9._:/-]{1,256}", evidence_ref):
         raise ValueError("invalid revocation record")
     if not isinstance(expires_at, str):

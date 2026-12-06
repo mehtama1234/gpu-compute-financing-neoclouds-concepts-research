@@ -126,6 +126,13 @@ def test_revocation_rejects_revoked_approver_key(approval):
         _prepare(make_payload(), bundle, pin)
 
 
+def test_revocation_rejects_self_approval_by_operator(approval):
+    bundle, pin, make_payload = approval
+    bundle["keys"][0]["approver_reference"] = "operator-ref-7"
+    with pytest.raises(ValueError, match="approver and operator must be distinct"):
+        _prepare(make_payload(approved_by="operator-ref-7"), bundle, pin)
+
+
 def test_pinned_approver_bundle_checks_exact_bytes_and_schema(tmp_path, approval):
     bundle, _, _ = approval
     raw = (json.dumps(bundle, sort_keys=True) + "\n").encode()

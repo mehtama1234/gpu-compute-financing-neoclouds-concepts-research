@@ -1,3 +1,7 @@
+## 2026-12-06 — Reject revocation self-approval references
+
+The signed revocation verifier now rejects a request when the approver and operator references are identical; the regression signs a valid request under the same reference and confirms rejection. Focused signature and packet tests pass (**15 passed**), and full local `make verify` passes (**471 passed, 22 PostgreSQL-only skipped, 9 warnings**). Hosted CI for this follow-up is pending. Reference inequality does not authenticate either person or prove the references belong to different humans; institution identity and separation-of-duties review remain required. All seven gates remain open.
+
 ## 2026-12-06 — Include revocation authorization intake in production packet
 
 Added strict JSON Schemas for the revocation approver trust bundle and signed request to the digest-pinned production control packet. The packet explains which canonical fields the approver signs and that human identity/authority and out-of-band bundle pin delivery still need institutional governance. Focused packet and signature tests pass (**14 passed**); full local `make verify` passes (**470 passed, 22 PostgreSQL-only skipped, 9 warnings**). This documents and distributes the repo-side verifier contract; it does not establish deployed key authority, institutional review, or acceptance. All seven gates remain open.

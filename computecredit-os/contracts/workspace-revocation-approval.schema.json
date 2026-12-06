@@ -24,5 +24,5 @@
     "approver_key_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
     "approval_signature": { "type": "string", "pattern": "^[0-9a-f]{128}$" }
   },
-  "$comment": "The signature is Ed25519 over canonical UTF-8 JSON with sorted keys, compact separators, ensure_ascii=false, and fields format, jti_sha256, workspace_id, expires_at, revoked_by, evidence_ref, approved_by, approver_key_id. The jti_sha256 is SHA-256 of the raw jti; expires_at is normalized to UTC ISO-8601 with Z."
+  "$comment": "The signature is Ed25519 over canonical UTF-8 JSON with sorted keys, compact separators, ensure_ascii=false, and fields format, jti_sha256, workspace_id, expires_at, revoked_by, evidence_ref, approved_by, approver_key_id. The jti_sha256 is SHA-256 of the raw jti; expires_at is normalized to UTC ISO-8601 with Z. approved_by must differ from revoked_by."
 }
