@@ -194,6 +194,13 @@ type Case = {
     recorded_by: string;
     verified_by: string;
     verified_at: string;
+    review_version?: number;
+    workspace_id?: string;
+    reviewer_role?: string;
+    review_attestation?: {
+      signer_role?: string;
+      key_id?: string;
+    };
   }[];
 };
 export function Recovery({ id }: { id: string }) {
@@ -333,11 +340,20 @@ export function Recovery({ id }: { id: string }) {
                       <p>
                         SECOND-PERSON RECEIPT REVIEW RECORDED · {receipt.receipt_reference} · {money(receipt.amount_cents / 100)} · reviewer {receipt.verified_by} · {receipt.verified_at}
                       </p>
+                      <p role="status">
+                        {receipt.review_version === 2
+                          ? "SIGNED REVIEW CLAIM · OFFLINE TRUST VERIFICATION REQUIRED"
+                          : "LEGACY UNSIGNED REVIEW CLAIM"}
+                        {receipt.review_attestation?.signer_role &&
+                          ` · platform key role ${receipt.review_attestation.signer_role}`}
+                        {receipt.review_attestation?.key_id &&
+                          ` · key ${receipt.review_attestation.key_id}`}
+                      </p>
                       <p>
                         {receipt.source_identity} · {receipt.source_authority} · settled {receipt.settled_at}
                       </p>
                       <small>
-                        Receipt SHA-256 <code>{receipt.evidence_sha256}</code>. The reviewer attests to the artifact; the application does not authenticate or store the underlying bank evidence.
+                        Receipt SHA-256 <code>{receipt.evidence_sha256}</code>. An offline verifier and separately trusted signing bundle are required to validate a signed claim. Neither signature nor digest authenticates or stores the underlying bank evidence or proves settlement.
                       </small>
                     </div>
                   ))}

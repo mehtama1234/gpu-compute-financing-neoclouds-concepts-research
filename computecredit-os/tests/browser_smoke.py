@@ -349,6 +349,7 @@ with sync_playwright() as p:
     page.get_by_label("Custodian credential or gateway assertion").fill("browser-two")
     page.get_by_role("button", name="Record independent receipt review").click()
     page.get_by_text("SECOND-PERSON RECEIPT REVIEW RECORDED", exact=False).wait_for()
+    page.get_by_text("LEGACY UNSIGNED REVIEW CLAIM", exact=True).wait_for()
 
     other_deal = next(item for item in deals if item["id"] != aster["id"])
     with httpx.Client(base_url=api, timeout=15) as backend:
