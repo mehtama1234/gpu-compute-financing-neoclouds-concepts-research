@@ -3,6 +3,7 @@
 import pytest
 
 from apps.api import stress_engine
+from apps.api.security import access as access_module
 from apps.api.main import app
 from apps.api.stress_engine import StressTestRequest, run_portfolio_stress
 
@@ -246,3 +247,60 @@ def test_pure_stress_engine_waterfall_exhaustion_and_synthetic_min_gpus():
     assert sum(t["stressed_loss_cents"] for t in pool["tranches"]) == min(
         pool["pool_loss_cents"], pool["total_pool_cents"]
     )
+
+
+def test_stress_result_is_filtered_by_exact_object_grants(client, monkeypatch):
+    authorized = client.post(
+        "/api/v1/deals",
+        json=dict(
+            name="Authorized Stress Scope Facility",
+            principal=10_000_000,
+            annual_revenue=5_000_000,
+            tenor_months=36,
+            rate=0.10,
+        ),
+    )
+    unauthorized = client.post(
+        "/api/v1/deals",
+        json=dict(
+            name="Outside Stress Scope Facility",
+            principal=20_000_000,
+            annual_revenue=8_000_000,
+            tenor_months=36,
+            rate=0.10,
+        ),
+    )
+    assert authorized.status_code == unauthorized.status_code == 201
+    authorized_id = authorized.json()["id"]
+    unauthorized_id = unauthorized.json()["id"]
+    assert authorized_id != unauthorized_id
+
+    scoped_ids = {
+        ("deal", "read_exposure"): {authorized_id},
+        ("oracle_index", "read"): set(),
+        ("abs_pool", "read"): set(),
+    }
+    monkeypatch.setattr(
+        access_module,
+        "granted_resource_ids",
+        lambda _request, resource_type, action: scoped_ids[(resource_type, action)],
+    )
+    result = client.post(
+        "/api/v1/portfolio/stress-test",
+        json=dict(
+            scenario_name="Exact grant scope",
+            spot_rate_shock_pct=0.0,
+            utilization_shock_pct=0.0,
+            pue_delta=0.0,
+            power_cost_cents_per_kwh=8,
+            annual_depreciation_pct=20.0,
+            horizon_months=12,
+            ltv_limit_pct=90.0,
+        ),
+    )
+
+    assert result.status_code == 200, result.text
+    payload = result.json()
+    assert {facility["deal_id"] for facility in payload["facilities"]} == {authorized_id}
+    assert unauthorized_id not in {facility["deal_id"] for facility in payload["facilities"]}
+    assert payload["abs_pools"] == []

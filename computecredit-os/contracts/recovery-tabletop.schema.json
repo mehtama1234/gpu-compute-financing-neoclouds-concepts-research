@@ -1,0 +1,463 @@
+{
+  "$defs": {
+    "EvidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "sha256"
+      ],
+      "title": "EvidenceReference",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "blocker_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Blocker Id",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "owner_participant": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Owner Participant",
+          "type": "string"
+        },
+        "due_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "title": "Due Date",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OPEN",
+            "CLOSED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "closure_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "closed_by": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Closed By"
+        }
+      },
+      "required": [
+        "blocker_id",
+        "description",
+        "owner_participant",
+        "due_date",
+        "status"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "Handoff": {
+      "additionalProperties": false,
+      "properties": {
+        "handoff_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Handoff Id",
+          "type": "string"
+        },
+        "gate": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gate"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "from_participant": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "From Participant",
+          "type": "string"
+        },
+        "to_participant": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "To Participant",
+          "type": "string"
+        },
+        "decision": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Decision",
+          "type": "string"
+        },
+        "acknowledged_at": {
+          "format": "date-time",
+          "title": "Acknowledged At",
+          "type": "string"
+        },
+        "acknowledged_by": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Acknowledged By",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "handoff_id",
+        "occurred_at",
+        "from_participant",
+        "to_participant",
+        "decision",
+        "acknowledged_at",
+        "acknowledged_by",
+        "evidence"
+      ],
+      "title": "Handoff",
+      "type": "object"
+    },
+    "Participant": {
+      "additionalProperties": false,
+      "properties": {
+        "participant_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Participant Id",
+          "type": "string"
+        },
+        "role": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        },
+        "authority_evidence": {
+          "$ref": "#/$defs/EvidenceReference"
+        }
+      },
+      "required": [
+        "participant_id",
+        "role",
+        "authority_evidence"
+      ],
+      "title": "Participant",
+      "type": "object"
+    },
+    "RecoveryGate": {
+      "additionalProperties": false,
+      "properties": {
+        "gate": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Gate",
+          "type": "string"
+        },
+        "handoff_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Handoff Id"
+        },
+        "outcome": {
+          "enum": [
+            "CONFIRMED",
+            "BLOCKED",
+            "NOT_TESTED"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "accountable_participant": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Accountable Participant",
+          "type": "string"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "maxItems": 20,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "blocker_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocker Id"
+        },
+        "rationale": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate",
+        "outcome",
+        "accountable_participant",
+        "decided_at",
+        "rationale"
+      ],
+      "title": "RecoveryGate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "enum": [
+        "computecredit-recovery-tabletop/1",
+        "computecredit-recovery-tabletop/2"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "evidence_classification": {
+      "enum": [
+        "SYNTHETIC_SCENARIO",
+        "PARTNER_AUTHORIZED"
+      ],
+      "title": "Evidence Classification",
+      "type": "string"
+    },
+    "exercise_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Exercise Id",
+      "type": "string"
+    },
+    "institution_reference": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Institution Reference",
+      "type": "string"
+    },
+    "facility_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Facility Reference",
+      "type": "string"
+    },
+    "recovery_case_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Recovery Case Reference",
+      "type": "string"
+    },
+    "servicing_trigger_evidence": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "sealed_facility_snapshot": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "affected_collateral": {
+      "items": {
+        "$ref": "#/$defs/EvidenceReference"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Affected Collateral",
+      "type": "array"
+    },
+    "exercise_date": {
+      "format": "date-time",
+      "title": "Exercise Date",
+      "type": "string"
+    },
+    "authorization_evidence": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "participants": {
+      "items": {
+        "$ref": "#/$defs/Participant"
+      },
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Participants",
+      "type": "array"
+    },
+    "handoffs": {
+      "items": {
+        "$ref": "#/$defs/Handoff"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Handoffs",
+      "type": "array"
+    },
+    "gates": {
+      "items": {
+        "$ref": "#/$defs/RecoveryGate"
+      },
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Gates",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "maxItems": 200,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "evidence_classification",
+    "exercise_id",
+    "institution_reference",
+    "facility_reference",
+    "recovery_case_reference",
+    "servicing_trigger_evidence",
+    "sealed_facility_snapshot",
+    "affected_collateral",
+    "exercise_date",
+    "participants",
+    "handoffs",
+    "gates"
+  ],
+  "title": "RecoveryTabletopPacket",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "computecredit-recovery-tabletop/2"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "properties": {
+          "handoffs": {
+            "items": {
+              "required": [
+                "gate"
+              ]
+            }
+          },
+          "gates": {
+            "items": {
+              "if": {
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "CONFIRMED",
+                      "BLOCKED"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome"
+                ]
+              },
+              "then": {
+                "required": [
+                  "handoff_id"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "handoff_id": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, Field, StrictBool, StringConstraints, model_validator
 from apps.api.schema import RequestModel
 
 LEGACY_POLICY = "rack-draw/1"
@@ -36,6 +36,7 @@ class EvidenceInput(RequestModel):
     text: Annotated[
         str, StringConstraints(strip_whitespace=False, min_length=1, max_length=60000)
     ]
+    synthetic: StrictBool = False
     excerpt: Annotated[
         str, StringConstraints(strip_whitespace=False, min_length=1, max_length=4000)
     ]
@@ -59,11 +60,18 @@ class RackLine(RequestModel):
     rack: Identifier
     order: Identifier
     requested_cents: Cents
+    # Optional for compatibility with historical API clients. New operator
+    # workflows require it and the value is sealed into the packet.
+    rationale: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+    ] | None = Field(default=None, exclude=True)
 
 
 class DrawRequest(RequestModel):
     reference: Identifier
     as_of: date
+    deadline_at: AwareDatetime | None = None
     racks: list[RackLine] = Field(min_length=1, max_length=100)
 
     @model_validator(mode="after")

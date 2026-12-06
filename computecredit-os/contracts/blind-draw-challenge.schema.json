@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.local/contracts/blind-draw-challenge/1",
+  "title": "ComputeCredit OS source-only draw challenge",
+  "description": "Frozen synthetic request and source evidence without any saved call, authorization, exposure result, or reviewer output. This is a challenge input, not an institutional record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "evidence_classification", "scenario_label", "draw_request", "sources"],
+  "properties": {
+    "format": { "const": "computecredit-blind-draw-challenge/1" },
+    "evidence_classification": { "const": "SYNTHETIC_SCENARIO" },
+    "scenario_label": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "facility_reference": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Optional exact deal ID used to link a signed replay challenge to an included facility lifecycle record." },
+    "draw_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference", "as_of", "policy", "racks"],
+      "properties": {
+        "reference": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "as_of": { "type": "string", "format": "date" },
+        "policy": { "const": "rack-draw/2" },
+        "racks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rack", "order", "requested_cents"],
+            "properties": {
+              "rack": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "order": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "requested_cents": { "type": "integer", "minimum": 1, "maximum": 100000000000000 }
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rack", "order", "kind", "title", "issuer", "issued_on", "available_on", "fact_date", "milestone", "text", "synthetic", "excerpt"],
+        "properties": {
+          "rack": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "order": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "kind": { "enum": ["signed_order", "signed_extension", "extension_email", "borrower_schedule_free", "shipment", "site_schedule", "acceptance"] },
+          "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "issuer": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "issued_on": { "type": "string", "format": "date" },
+          "available_on": { "type": "string", "format": "date" },
+          "fact_date": { "type": "string", "format": "date" },
+          "milestone": { "enum": ["shipment", "acceptance", null] },
+          "text": { "type": "string", "minLength": 1, "maxLength": 60000 },
+          "synthetic": { "const": true },
+          "excerpt": { "type": "string", "minLength": 1, "maxLength": 4000 }
+        }
+      }
+    }
+  }
+}

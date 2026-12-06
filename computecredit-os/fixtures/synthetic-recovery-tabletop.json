@@ -1,0 +1,158 @@
+{
+  "format": "computecredit-recovery-tabletop/2",
+  "evidence_classification": "SYNTHETIC_SCENARIO",
+  "exercise_id": "SYNTHETIC-RECOVERY-TABLETOP-001",
+  "institution_reference": "SYNTHETIC-INSTITUTION-001",
+  "exercise_date": "2026-12-05T11:00:00Z",
+  "authorization_evidence": null,
+  "participants": [
+    {
+      "participant_id": "lender-01",
+      "role": "lender_incident_lead",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-lender-01",
+        "sha256": "8b18cf257e702c820e95ff22e0b7b9001e764e83da8f358fd32e933565e52267"
+      }
+    },
+    {
+      "participant_id": "site-01",
+      "role": "site_representative",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-site-01",
+        "sha256": "2da9a035c332e95f16148a5a55dad70bdf3d8fbc7cde54c48947635b447c3422"
+      }
+    },
+    {
+      "participant_id": "agent-01",
+      "role": "collateral_agent",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-agent-01",
+        "sha256": "cd9a590caa97049ae35cf93022cb14f809a23ca0b1a28cb389206db4219368fd"
+      }
+    },
+    {
+      "participant_id": "operator-01",
+      "role": "backup_operator",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-operator-01",
+        "sha256": "e797ca4b70f9c555808f962d009a704ba79023d46042fc2745f5de62ef8ef68a"
+      }
+    },
+    {
+      "participant_id": "recorder-01",
+      "role": "recorder",
+      "authority_evidence": {
+        "reference": "protected://synthetic-rehearsal/participant-recorder-01",
+        "sha256": "8f86d1ff8b1f9f4bddf1c3066ae3b5ad1ac8e3ba48707bcb2e5b37456772a78c"
+      }
+    }
+  ],
+  "handoffs": [
+    {
+      "handoff_id": "HANDOFF-001",
+      "occurred_at": "2026-12-05T11:01:00Z",
+      "from_participant": "lender-01",
+      "to_participant": "site-01",
+      "decision": "Facilitator identifies missing site-access and step-in consent; receiver records the first stop",
+      "acknowledged_at": "2026-12-05T11:02:00Z",
+      "acknowledged_by": "site-01",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/handoff-001",
+          "sha256": "ea7737a15b0d359812522185a42b39d3f1a0fe438d343fe637dfb44b61a75e2b"
+        }
+      ],
+      "gate": "site_access"
+    }
+  ],
+  "gates": [
+    {
+      "gate": "site_access",
+      "outcome": "BLOCKED",
+      "evidence": [
+        {
+          "reference": "protected://synthetic-rehearsal/handoff-001",
+          "sha256": "ea7737a15b0d359812522185a42b39d3f1a0fe438d343fe637dfb44b61a75e2b"
+        }
+      ],
+      "rationale": "Scenario stops because executed site-access consent is absent",
+      "blocker_id": "SYNTHETIC-BLOCKER-001",
+      "accountable_participant": "site-01",
+      "decided_at": "2026-12-05T11:03:00Z",
+      "handoff_id": "HANDOFF-001"
+    },
+    {
+      "gate": "power_continuity",
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
+    },
+    {
+      "gate": "custody",
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
+    },
+    {
+      "gate": "notice_and_cure",
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
+    },
+    {
+      "gate": "sale_authority",
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
+    },
+    {
+      "gate": "disposition",
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
+    },
+    {
+      "gate": "cash_posting",
+      "outcome": "NOT_TESTED",
+      "evidence": [],
+      "rationale": "Not reached after the site-access stop",
+      "accountable_participant": "lender-01",
+      "decided_at": "2026-12-05T11:04:00Z"
+    }
+  ],
+  "findings": [
+    {
+      "blocker_id": "SYNTHETIC-BLOCKER-001",
+      "description": "Executed site-access and step-in consent is missing",
+      "owner_participant": "lender-01",
+      "due_date": "2026-12-06",
+      "status": "OPEN"
+    }
+  ],
+  "facility_reference": "ref:SYNTHETIC-FACILITY-001",
+  "recovery_case_reference": "ref:SYNTHETIC-RECOVERY-CASE-001",
+  "servicing_trigger_evidence": {
+    "reference": "protected://synthetic-rehearsal/servicing-trigger",
+    "sha256": "5963eb465c91e9e37cfb78cec5a041d91119029085671e00cb8f88c0a0c90bba"
+  },
+  "sealed_facility_snapshot": {
+    "reference": "protected://synthetic-rehearsal/sealed-facility-snapshot",
+    "sha256": "5682e6a795c2b39695649d22dd57bd2569f80f2dd12051a2cce576322d1f81fa"
+  },
+  "affected_collateral": [
+    {
+      "reference": "protected://synthetic-rehearsal/affected-rack-001",
+      "sha256": "b87fb8194254a4556ed099a767b6998b16cc89cdf64b2c6a24b9cf5c11e36711"
+    }
+  ]
+}

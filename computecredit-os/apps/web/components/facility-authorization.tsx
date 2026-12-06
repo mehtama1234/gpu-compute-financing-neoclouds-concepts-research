@@ -4,7 +4,8 @@ import HoldPlan from "./hold-plan";
 import RackServicing from "./rack-servicing";
 import { usd, readCents } from "./credit-money";
 import { SourceConflicts, type Conflict } from "./source-conflicts";
-import { api } from "./api";
+import { api, clearPendingIdempotencyKey, retryPathForError } from "./api";
+import { RequestError } from "./shared";
 
 type Position = {
   as_of: string;
@@ -61,6 +62,7 @@ export default function FacilityAuthorization({
   const [position, setResult] = useState<Result | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [retryPath, setRetryPath] = useState<string | null>(null);
   const [rationale, setRationale] = useState(""),
     [hold, setHold] = useState(false);
   useEffect(() => {
@@ -78,14 +80,21 @@ export default function FacilityAuthorization({
   }, [route, ledgerRevision]);
   async function run(f: () => Promise<void>) {
     setError("");
+    setRetryPath(null);
     setBusy(true);
     try {
       await f();
     } catch (e) {
       setError(String(e));
+      setRetryPath(retryPathForError(e));
     } finally {
       setBusy(false);
     }
+  }
+  async function allowNewAttempt() {
+    if (retryPath) await clearPendingIdempotencyKey(retryPath);
+    setRetryPath(null);
+    setError("");
   }
   function opening(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -128,7 +137,13 @@ export default function FacilityAuthorization({
   return (
     <section className="panel">
       <h2>Facility authorization</h2>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <RequestError
+          error={error}
+          retryPath={retryPath}
+          allowNewAttempt={allowNewAttempt}
+        />
+      )}
       {!result && !error && <p>Loading facility position…</p>}
       {result?.status === "unconfigured" && (
         <form onSubmit={opening}>

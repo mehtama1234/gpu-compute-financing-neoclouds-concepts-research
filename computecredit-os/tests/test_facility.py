@@ -29,6 +29,25 @@ def opening():
     )
 
 
+def test_new_deal_can_be_sealed_immediately(client):
+    created = client.post(
+        "/api/v1/deals",
+        json=dict(
+            name="Immediate seal",
+            principal=1000,
+            annual_revenue=1000,
+            tenor_months=12,
+            rate=0.1,
+        ),
+    )
+    assert created.status_code == 201
+    deal_id = created.json()["id"]
+
+    assert client.get(f"/api/v1/deals/{deal_id}").status_code == 200
+    sealed = client.post(f"/api/v1/deals/{deal_id}/facility-files", json={})
+    assert sealed.status_code == 201
+
+
 def draw(client, base, ref, racks):
     for rack, amount in racks:
         for kind, fact in [
@@ -258,6 +277,116 @@ def test_servicing_events_are_immutable(client):
     for statement in [
         "UPDATE servicing_events SET reference=reference",
         "DELETE FROM servicing_events",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt, statement)
+
+
+def test_attestation_cosignatures_are_immutable(client):
+    from uuid import uuid4
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    target_id = str(uuid4())
+
+    async def exercise():
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            await conn.execute(
+                text(
+                    "INSERT INTO attestation_cosignatures "
+                    "(target_type, target_id, digest, signer_role, seq, attestation_json) "
+                    "VALUES ('facility_file', :target_id, :digest, 'reviewer', 1, '{}')"
+                ),
+                {"target_id": target_id, "digest": "a" * 64},
+            )
+            for statement in [
+                "UPDATE attestation_cosignatures SET attestation_json='{}' "
+                "WHERE target_id=:target_id",
+                "DELETE FROM attestation_cosignatures WHERE target_id=:target_id",
+            ]:
+                savepoint = await conn.begin_nested()
+                with pytest.raises(DBAPIError):
+                    await conn.execute(text(statement), {"target_id": target_id})
+                await savepoint.rollback()
+            await transaction.rollback()
+
+    client.portal.call(exercise)
+
+
+def test_workspace_assertion_revocations_are_immutable(client):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    async def exercise():
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            await conn.execute(
+                text(
+                    "INSERT INTO workspace_assertion_revocations "
+                    "(jti_sha256, workspace_id, expires_at, revoked_at, revoked_by, evidence_ref) "
+                    "VALUES (:jti, 'synthetic-workspace', CURRENT_TIMESTAMP, "
+                    "CURRENT_TIMESTAMP, 'synthetic-operator', 'synthetic:approval')"
+                ),
+                {"jti": "a" * 64},
+            )
+            for statement in [
+                "UPDATE workspace_assertion_revocations SET evidence_ref='changed' "
+                "WHERE jti_sha256=:jti",
+                "DELETE FROM workspace_assertion_revocations WHERE jti_sha256=:jti",
+            ]:
+                savepoint = await conn.begin_nested()
+                with pytest.raises(DBAPIError):
+                    await conn.execute(text(statement), {"jti": "a" * 64})
+                await savepoint.rollback()
+            await transaction.rollback()
+
+    client.portal.call(exercise)
+
+
+def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from hashlib import sha256
+    import json
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"reviewer": "review-token"}))
+    base, _, url, _ = reserved_draw(client)
+    client.post(url, json=post_command(client, url, "book", 1000, "book-review")).raise_for_status()
+    client.post(url, json=post_command(client, url, "repay", 500, "repay-review")).raise_for_status()
+    response = client.post(
+        f"{base}/servicing/repay-review/verify-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json={
+            "receipt_reference": "receipt-review",
+            "source_identity": "synthetic source",
+            "source_authority": "synthetic test",
+            "evidence_sha256": sha256(b"synthetic receipt").hexdigest(),
+            "settled_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            "amount_cents": 500,
+        },
+    )
+    assert response.status_code == 201, response.text
+    servicing_state = client.get(url)
+    assert servicing_state.status_code == 200, servicing_state.text
+    reviewed_posting = next(
+        item
+        for item in servicing_state.json()["history"]
+        if item["reference"] == "repay-review"
+    )
+    assert reviewed_posting["receipt_review"]["receipt_reference"] == "receipt-review"
+
+    async def attempt(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE servicing_receipt_reviews SET receipt_reference=receipt_reference",
+        "DELETE FROM servicing_receipt_reviews",
     ]:
         with pytest.raises(DBAPIError):
             client.portal.call(attempt, statement)

@@ -2,17 +2,42 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
+import os
+from pathlib import Path
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from uuid import uuid4
+from fastapi import APIRouter, Depends, HTTPException, Request
 from .schema import RequestModel
-from pydantic import Field, PositiveFloat
-from sqlalchemy import select
+from pydantic import Field, PositiveFloat, StrictBool, model_validator
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from .db import Deal, Print, db
+from .db import (
+    Asset,
+    Deal,
+    Print,
+    RecoveryDisposition,
+    RecoveryObservationReview,
+    RecoverySaleObservation,
+    db,
+)
 from .deals import find
 from .radar import snapshot
-from .db import Document, Asset, Policy
+from .db import Document, Policy
+from packages.oracle.permission import (
+    load_pinned_trust_bundle as load_oracle_permission_trust_bundle,
+    verify_permission_attestation,
+)
+from .security.kms_escrow import custodian
+from .security.audit import link_request_resource
+from packages.oracle.recovery import (
+    canonical,
+    observation_packet,
+    observation_packet_sha256,
+    reconciliation_packet,
+    reconciliation_sha256,
+    recovery_review_statement_sha256,
+)
 
 Family = Literal["rental_dscr", "resale_ltv"]
 router = APIRouter(prefix="/oracle")
@@ -34,6 +59,784 @@ class Window(RequestModel):
     sku: str = Field(min_length=1, max_length=50)
     day: date
     trades: list[Trade] = Field(min_length=1, max_length=50000)
+    synthetic: StrictBool
+
+
+class OraclePermissionAttestation(RequestModel):
+    key_id: str = Field(pattern=r"^[0-9a-f]{16}$")
+    signer_reference: str = Field(min_length=1, max_length=128)
+    signature: str = Field(pattern=r"^[0-9a-f]{128}$")
+
+
+class RecoveryDataRights(RequestModel):
+    grantor: str = Field(min_length=1, max_length=128)
+    permission_reference: str = Field(min_length=1, max_length=500)
+    permission_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    covers_evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    allowed_uses: list[Literal["retain", "anonymize", "index", "credit_decision"]] = Field(
+        min_length=1, max_length=4
+    )
+    effective_on: date
+    expires_on: date
+    attestation: OraclePermissionAttestation | None = None
+
+    @model_validator(mode="after")
+    def validate_permission_period(self):
+        required_uses = {"retain", "anonymize", "index", "credit_decision"}
+        if self.effective_on > self.expires_on or len(set(self.allowed_uses)) != len(
+            self.allowed_uses
+        ):
+            raise ValueError("Invalid data-rights scope or permission period")
+        if not required_uses.issubset(self.allowed_uses):
+            raise ValueError(
+                "Observed sale permission must include retention, anonymization, index, and credit-decision use"
+            )
+        return self
+
+
+def verify_configured_permission_attestation(permission):
+    path = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_PATH", "").strip()
+    digest = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_SHA256", "").strip()
+    if not path or not digest:
+        raise HTTPException(
+            503, "Oracle permission signature verification is unavailable"
+        )
+    try:
+        trust_bundle, actual_digest = load_oracle_permission_trust_bundle(
+            Path(path), digest
+        )
+    except (OSError, ValueError):
+        raise HTTPException(
+            503, "Oracle permission signature verification is unavailable"
+        )
+    try:
+        return verify_permission_attestation(
+            permission,
+            trust_bundle,
+            expected_bundle_sha256=actual_digest,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, "Oracle permission signature is invalid") from exc
+
+
+def permission_covers_sale_and_publication(
+    permission: RecoveryDataRights, sale_day: date, publication_day: date
+) -> bool:
+    """Check declared dates only; this does not authenticate the grantor or rights."""
+    return (
+        permission.effective_on <= sale_day <= permission.expires_on
+        and permission.effective_on <= publication_day <= permission.expires_on
+    )
+
+
+def permission_covers_sale_evidence(
+    permission: RecoveryDataRights, evidence_sha256: str
+) -> bool:
+    """Match a declared permission claim to the exact sale evidence digest."""
+    return permission.covers_evidence_sha256 == evidence_sha256
+
+
+class RecoveryObservationInput(RequestModel):
+    disposition_id: str
+    sku: str = Field(min_length=1, max_length=50)
+    sale_day: date
+    serials: list[str] = Field(min_length=1, max_length=10000)
+    participant: str = Field(min_length=16, max_length=128)
+    unit_proceeds_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    unit_gross_proceeds_cents: int | None = Field(
+        default=None, strict=True, gt=0, le=9_000_000_000_000_000
+    )
+    unit_costs_cents: int | None = Field(
+        default=None, strict=True, ge=0, le=9_000_000_000_000_000
+    )
+    buyer_independent: bool
+    share_permission: bool
+    evidence_reference: str = Field(min_length=1, max_length=500)
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    permission_evidence: RecoveryDataRights | None = None
+    synthetic: StrictBool = True
+
+    @model_validator(mode="after")
+    def validate_net_sale_proceeds(self):
+        if (self.unit_gross_proceeds_cents is None) != (self.unit_costs_cents is None):
+            raise ValueError("Gross proceeds and costs must be supplied together")
+        if self.unit_gross_proceeds_cents is not None and (
+            self.unit_gross_proceeds_cents - self.unit_costs_cents
+            != self.unit_proceeds_cents
+        ):
+            raise ValueError("Net proceeds must equal gross proceeds less costs")
+        if self.permission_evidence is not None and not permission_covers_sale_evidence(
+            self.permission_evidence, self.evidence_sha256
+        ):
+            raise ValueError(
+                "Data permission claim must reference this sale-evidence digest"
+            )
+        return self
+
+
+class RecoveryWindowInput(RequestModel):
+    sku: str = Field(min_length=1, max_length=50)
+    day: date
+    observation_ids: list[str] = Field(min_length=10, max_length=50000)
+
+
+class RecoveryObservationReviewInput(RequestModel):
+    decision: Literal["accept", "reject"]
+    evidence_reference: str = Field(min_length=1, max_length=500)
+
+
+@router.get("/recovery-observations/{observation_id}")
+async def recovery_observation_review_packet(
+    observation_id: str,
+    reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    observation = await s.get(RecoverySaleObservation, observation_id)
+    if observation is None:
+        raise HTTPException(404, "Recovery observation not found")
+    disposition = await s.get(RecoveryDisposition, observation.disposition_id)
+    reviews = list(
+        await s.scalars(
+            select(RecoveryObservationReview).where(
+                RecoveryObservationReview.observation_id == observation_id
+            )
+        )
+    )
+    status = (
+        "SYNTHETIC_SCENARIO"
+        if observation.synthetic
+        else "REJECTED"
+        if any(review.decision == "reject" for review in reviews)
+        else "ACCEPTED"
+        if len(reviews) == 2 and all(review.decision == "accept" for review in reviews)
+        else "PENDING_REVIEW"
+    )
+    return {
+        "id": observation.id,
+        "disposition_reference": disposition.reference,
+        "sku": observation.sku,
+        "sale_day": observation.sale_day,
+        "serials": observation.data["serials"],
+        "quantity": observation.quantity,
+        "proceeds_cents": observation.proceeds_cents,
+        "participant": observation.participant,
+        "recorded_by": observation.data.get("recorded_by"),
+        "buyer_independent": observation.data["buyer_independent"],
+        "share_permission": observation.data["share_permission"],
+        "permission_evidence": observation.data["input"].get("permission_evidence"),
+        "permission_status": observation.data.get("permission_status"),
+        "evidence_reference": observation.data["input"]["evidence_reference"],
+        "evidence_sha256": observation.data["evidence_sha256"],
+        "synthetic": observation.synthetic,
+        "review_status": status,
+        "observation_sha256": observation_packet_sha256(observation),
+        "reviews": [
+            {
+                "id": row.id,
+                "reviewer": row.reviewer,
+                "decision": row.decision,
+                "observation_sha256": row.data["observation_sha256"],
+                "evidence_reference": row.data["evidence_reference"],
+                "ts": row.ts,
+            }
+            for row in reviews
+        ],
+    }
+
+
+@router.post("/recovery-observations/{observation_id}/review", status_code=201)
+async def review_recovery_observation(
+    observation_id: str,
+    body: RecoveryObservationReviewInput,
+    request: Request,
+    reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    dialect = s.get_bind().dialect.name
+    if dialect == "sqlite":
+        await s.execute(text("BEGIN IMMEDIATE"))
+        observation = await s.get(RecoverySaleObservation, observation_id)
+    elif dialect == "postgresql":
+        observation = await s.scalar(
+            select(RecoverySaleObservation)
+            .where(RecoverySaleObservation.id == observation_id)
+            .with_for_update()
+        )
+    else:
+        observation = await s.get(RecoverySaleObservation, observation_id)
+    if observation is None:
+        raise HTTPException(404, "Recovery observation not found")
+    if observation.synthetic:
+        raise HTTPException(409, "Synthetic observations do not enter evidence review")
+    recorded_by = observation.data.get("recorded_by")
+    if recorded_by and recorded_by == reviewer:
+        raise HTTPException(409, "Observation submitters cannot review their own observation")
+    reviews = list(
+        await s.scalars(
+            select(RecoveryObservationReview).where(
+                RecoveryObservationReview.observation_id == observation_id
+            )
+        )
+    )
+    if any(review.decision == "reject" for review in reviews):
+        raise HTTPException(409, "Observation review is closed after a rejection")
+    if len(reviews) >= 2:
+        raise HTTPException(409, "Observation already has two independent reviews")
+    from .security.attestation import (
+        production_cosigner_subject_hash,
+        sign_digest,
+    )
+
+    review_id = str(uuid4())
+    observation_hash = observation_packet_sha256(observation)
+    review_fields = {
+        "review_id": review_id,
+        "observation_id": observation_id,
+        "reviewer": reviewer,
+        "decision": body.decision,
+        "evidence_reference": body.evidence_reference,
+        "observation_sha256": observation_hash,
+    }
+    statement_digest = recovery_review_statement_sha256(**review_fields)
+    subject_hash = production_cosigner_subject_hash(
+        request, "credit_officer", [], original_actor=recorded_by
+    )
+    if subject_hash is None:
+        subject_hash = sha256(reviewer.encode("utf-8")).hexdigest()
+    if subject_hash != sha256(reviewer.encode("utf-8")).hexdigest():
+        raise HTTPException(403, "Review signer does not match the authenticated reviewer")
+    review_attestation = await sign_digest(
+        statement_digest,
+        role="credit_officer",
+        signer_subject_hash=subject_hash,
+    )
+    row = RecoveryObservationReview(
+        id=review_id,
+        observation_id=observation_id,
+        reviewer=reviewer,
+        decision=body.decision,
+        data={
+            "evidence_reference": body.evidence_reference,
+            "reviewer": reviewer,
+            "decision": body.decision,
+            "observation_sha256": observation_hash,
+            "statement_sha256": statement_digest,
+            "attestation": review_attestation,
+        },
+    )
+    s.add(row)
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "Reviewer has already reviewed this observation") from exc
+    link_request_resource(
+        s,
+        request,
+        action="review_recovery_observation",
+        resource_type="recovery_observation_review",
+        resource_id=row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="review_recovery_observation",
+        resource_type="recovery_observation",
+        resource_id=observation.id,
+    )
+    reviews.append(row)
+    status = (
+        "REJECTED"
+        if any(review.decision == "reject" for review in reviews)
+        else "ACCEPTED"
+        if len(reviews) == 2
+        else "PENDING_SECOND_REVIEW"
+    )
+    return {
+        "observation_id": observation_id,
+        "status": status,
+        "reviews": len(reviews),
+        "observation_sha256": row.data["observation_sha256"],
+        "review_id": row.id,
+        "review_statement_sha256": statement_digest,
+        "review_attestation": review_attestation,
+    }
+
+
+@router.post("/recovery-observations", status_code=201)
+async def record_recovery_observation(
+    body: RecoveryObservationInput,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    from .security.access import require_resource_grant
+
+    case_id = await s.scalar(
+        select(RecoveryDisposition.case_id).where(
+            RecoveryDisposition.id == body.disposition_id
+        )
+    )
+    if case_id is None:
+        raise HTTPException(404, "Resource not found")
+    require_resource_grant(
+        request,
+        "recovery_case",
+        case_id,
+        "record_observation",
+        hide_existence=True,
+    )
+
+    dialect = s.get_bind().dialect.name
+    if dialect == "sqlite":
+        await s.execute(text("BEGIN IMMEDIATE"))
+        disposition = await s.get(RecoveryDisposition, body.disposition_id)
+    elif dialect == "postgresql":
+        disposition = await s.scalar(
+            select(RecoveryDisposition)
+            .where(RecoveryDisposition.id == body.disposition_id)
+            .with_for_update()
+        )
+    else:
+        disposition = await s.get(RecoveryDisposition, body.disposition_id)
+    if disposition is None:
+        raise HTTPException(404, "Resource not found")
+    if disposition.case_id != case_id:
+        raise HTTPException(409, "Recovery disposition parent changed during authorization")
+    disposition_synthetic = disposition.data.get("synthetic")
+    if not isinstance(disposition_synthetic, bool):
+        raise HTTPException(
+            409,
+            "Recovery disposition has no evidence classification; it cannot enter the oracle",
+        )
+    if body.synthetic is not disposition_synthetic:
+        raise HTTPException(422, "Observation classification must match its recovery disposition")
+    if not body.buyer_independent or not body.share_permission:
+        raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
+    permission = body.permission_evidence
+    permission_attestation_verification = None
+    if not body.synthetic:
+        if permission is None or not {"retain", "anonymize", "index", "credit_decision"}.issubset(
+            permission.allowed_uses
+        ):
+            raise HTTPException(
+                422,
+                "Observed sales require permission claims for retention, anonymization, index, and credit-decision use",
+            )
+        permission_attestation_verification = verify_configured_permission_attestation(
+            permission
+        )
+        today = datetime.now(timezone.utc).date()
+        if not permission_covers_sale_and_publication(
+            permission, body.sale_day, today
+        ):
+            raise HTTPException(
+                422,
+                "Observed-sale permission must cover the sale date and current evidence intake",
+            )
+    if permission is not None and not permission_covers_sale_evidence(
+        permission, body.evidence_sha256
+    ):
+        raise HTTPException(
+            422,
+            "Data permission claim must reference this sale-evidence digest",
+        )
+    if not body.synthetic and body.unit_gross_proceeds_cents is None:
+        raise HTTPException(
+            422,
+            "Observed sales require gross proceeds and transaction costs",
+        )
+    if body.sale_day > datetime.now(timezone.utc).date():
+        raise HTTPException(422, "Sale date cannot be in the future")
+    if len(set(body.serials)) != len(body.serials):
+        raise HTTPException(422, "Sale serials must be unique")
+    sold_serials = set(disposition.data["command"]["serials"])
+    if not set(body.serials).issubset(sold_serials):
+        raise HTTPException(422, "Observation serials must belong to the recovery disposition")
+    assets = list(await s.scalars(select(Asset).where(Asset.deal_id == disposition.deal_id)))
+    assets_by_serial = {asset.serial: asset for asset in assets}
+    if any(
+        serial not in assets_by_serial
+        or assets_by_serial[serial].data.get("sku") != body.sku
+        for serial in body.serials
+    ):
+        raise HTTPException(422, "Every sold serial must match the observation SKU")
+    proceeds = body.unit_proceeds_cents * len(body.serials)
+    if proceeds > 9_000_000_000_000_000:
+        raise HTTPException(422, "Observation proceeds exceed supported precision")
+    existing_rows = list(
+        await s.scalars(select(RecoverySaleObservation).where(
+            RecoverySaleObservation.disposition_id == body.disposition_id,
+        ))
+    )
+    existing_sku = next((row for row in existing_rows if row.sku == body.sku), None)
+    if existing_sku:
+        if existing_sku.data.get("input") == body.model_dump(mode="json"):
+            link_request_resource(
+                s,
+                request,
+                action="record_recovery_observation",
+                resource_type="recovery_observation",
+                resource_id=existing_sku.id,
+            )
+            link_request_resource(
+                s,
+                request,
+                action="record_recovery_observation",
+                resource_type="recovery_case",
+                resource_id=disposition.case_id,
+            )
+            return {"id": existing_sku.id, "status": "recorded", "synthetic": existing_sku.synthetic}
+        raise HTTPException(409, "A sale observation for this disposition and SKU is already fixed")
+    existing_serials = {
+        serial for row in existing_rows for serial in row.data.get("serials", [])
+    }
+    if existing_serials.intersection(body.serials):
+        raise HTTPException(422, "A serial cannot be included in multiple sale observations")
+    combined_serials = existing_serials.union(body.serials)
+    combined_proceeds = proceeds + sum(row.proceeds_cents for row in existing_rows)
+    disposition_proceeds = disposition.data["command"]["proceeds_cents"]
+    if combined_proceeds > disposition_proceeds:
+        raise HTTPException(422, "Observed proceeds exceed recovery disposition proceeds")
+    if combined_serials == sold_serials and combined_proceeds != disposition_proceeds:
+        raise HTTPException(422, "Sale proceeds must reconcile to the recovery disposition")
+    if combined_proceeds == disposition_proceeds and combined_serials != sold_serials:
+        raise HTTPException(422, "All disposition serials must be allocated to sale observations")
+    observation = RecoverySaleObservation(
+        deal_id=disposition.deal_id,
+        disposition_id=body.disposition_id,
+        sku=body.sku,
+        participant=body.participant,
+        sale_day=body.sale_day,
+        quantity=len(body.serials),
+        proceeds_cents=proceeds,
+        synthetic=body.synthetic,
+        data={
+            "input": body.model_dump(mode="json"),
+            "serials": sorted(body.serials),
+            "evidence_sha256": body.evidence_sha256,
+            "buyer_independent": body.buyer_independent,
+            "share_permission": body.share_permission,
+            "permission_status": (
+                "NOT_APPLICABLE_SYNTHETIC"
+                if body.synthetic
+                else "REPORTED_PERMISSION_CLAIM"
+                if permission is not None
+                else "UNVERIFIED_LEGACY_PERMISSION"
+            ),
+            "permission_attestation_verification": permission_attestation_verification,
+            "evidence_reference": body.evidence_reference,
+            "validation_status": "SYNTHETIC_SCENARIO" if body.synthetic else "PENDING_INDEPENDENT_REVIEW",
+            "recorded_by": getattr(request.state, "actor", None),
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    s.add(observation)
+    await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="record_recovery_observation",
+        resource_type="recovery_observation",
+        resource_id=observation.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="record_recovery_observation",
+        resource_type="recovery_case",
+        resource_id=disposition.case_id,
+    )
+    return {"id": observation.id, "status": "recorded", "synthetic": observation.synthetic}
+
+
+@router.post("/recovery-ticks", status_code=201)
+async def settle_recovery_observations(
+    body: RecoveryWindowInput,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    if body.day >= datetime.now(timezone.utc).date():
+        raise HTTPException(422, "Settlement window must have closed")
+    if len(set(body.observation_ids)) != len(body.observation_ids):
+        raise HTTPException(422, "Observation IDs must be unique")
+    from .security.access import require_resource_grant
+
+    for observation_id in body.observation_ids:
+        require_resource_grant(
+            request,
+            "recovery_observation",
+            observation_id,
+            "settle",
+            hide_existence=True,
+        )
+    require_resource_grant(
+        request,
+        "oracle_index",
+        f"resale_ltv/{body.sku}",
+        "publish_recovery_print",
+        hide_existence=True,
+    )
+    observations = list(
+        await s.scalars(
+            select(RecoverySaleObservation).where(
+                RecoverySaleObservation.id.in_(body.observation_ids)
+            )
+        )
+    )
+    if len(observations) != len(body.observation_ids):
+        raise HTTPException(404, "Resource not found")
+    synthetic_values = {o.synthetic for o in observations}
+    if len(synthetic_values) != 1:
+        raise HTTPException(422, "Synthetic and real observations cannot share a print")
+    if not observations[0].synthetic:
+        reviews = list(
+            await s.scalars(
+                select(RecoveryObservationReview).where(
+                    RecoveryObservationReview.observation_id.in_(body.observation_ids)
+                )
+            )
+        )
+        reviews_by_observation = defaultdict(list)
+        for review in reviews:
+            reviews_by_observation[review.observation_id].append(review)
+        for observation in observations:
+            observation_reviews = reviews_by_observation[observation.id]
+            if (
+                len(observation_reviews) != 2
+                or len({review.reviewer for review in observation_reviews}) != 2
+                or any(review.decision != "accept" for review in observation_reviews)
+            ):
+                raise HTTPException(409, "Each real observation requires two distinct accepted reviews")
+            if any(
+                not isinstance(review.data, dict)
+                or not isinstance(review.data.get("statement_sha256"), str)
+                or not isinstance(review.data.get("attestation"), dict)
+                for review in observation_reviews
+            ):
+                raise HTTPException(
+                    409,
+                    "Each real observation requires signed review attestations",
+                )
+    dispositions = {
+        row.id: row
+        for row in await s.scalars(
+            select(RecoveryDisposition).where(
+                RecoveryDisposition.id.in_({o.disposition_id for o in observations})
+            )
+        )
+    }
+    all_observations = list(
+        await s.scalars(
+            select(RecoverySaleObservation).where(
+                RecoverySaleObservation.disposition_id.in_(dispositions)
+            )
+        )
+    )
+    by_disposition = defaultdict(list)
+    for observation in all_observations:
+        by_disposition[observation.disposition_id].append(observation)
+    for disposition_id, linked in by_disposition.items():
+        disposition = dispositions[disposition_id]
+        serials = {
+            serial for row in linked for serial in row.data.get("serials", [])
+        }
+        proceeds = sum(row.proceeds_cents for row in linked)
+        if (
+            serials != set(disposition.data["command"]["serials"])
+            or proceeds != disposition.data["command"]["proceeds_cents"]
+        ):
+            raise HTTPException(422, "Every source disposition must fully reconcile before settlement")
+    trades = []
+    seen_participants = set()
+    permission_attestation_verifications = []
+    for observation in observations:
+        if observation.sku != body.sku or not body.day - timedelta(days=2) <= observation.sale_day <= body.day:
+            raise HTTPException(422, "Observation SKU or sale date is outside this settlement window")
+        if not observation.data.get("buyer_independent") or not observation.data.get("share_permission"):
+            raise HTTPException(422, "Observation is missing required eligibility evidence")
+        permission = observation.data.get("input", {}).get("permission_evidence")
+        if permission is None:
+            if not observation.synthetic:
+                raise HTTPException(409, "Observed sale lacks structured data-rights evidence")
+        else:
+            allowed_uses = permission.get("allowed_uses", [])
+            if not observation.synthetic and not {
+                "retain", "anonymize", "index", "credit_decision"
+            }.issubset(allowed_uses):
+                raise HTTPException(
+                    422,
+                    "Permission does not cover retention, anonymization, index, and credit-decision use",
+                )
+            if not observation.synthetic:
+                verification = verify_configured_permission_attestation(permission)
+                saved_verification = observation.data.get(
+                    "permission_attestation_verification"
+                )
+                if not isinstance(saved_verification, dict) or any(
+                    saved_verification.get(field) != verification[field]
+                    for field in ("key_id", "statement_sha256")
+                ):
+                    raise HTTPException(
+                        409,
+                        "Stored oracle permission verification does not match the signed claim",
+                    )
+                permission_attestation_verifications.append(verification)
+            effective_on = date.fromisoformat(permission["effective_on"])
+            expires_on = date.fromisoformat(permission["expires_on"])
+            if (
+                effective_on > body.day
+                or expires_on < body.day
+                or effective_on > datetime.now(timezone.utc).date()
+                or expires_on < datetime.now(timezone.utc).date()
+            ):
+                raise HTTPException(422, "Data permission is not active for index publication")
+        if observation.participant in seen_participants:
+            raise HTTPException(422, "Only one observation per participant is allowed in a window")
+        seen_participants.add(observation.participant)
+        trades.append(
+            Trade(
+                reference=observation.id,
+                participant=observation.participant,
+                day=observation.sale_day,
+                price=Decimal(observation.proceeds_cents) / Decimal(observation.quantity * 100),
+                volume=Decimal(observation.quantity),
+                arm_length=True,
+                family="resale_ltv",
+                sku=observation.sku,
+            )
+        )
+    window = Window(
+        family="resale_ltv",
+        sku=body.sku,
+        day=body.day,
+        trades=trades,
+        synthetic=observations[0].synthetic,
+    )
+    result = settle(window)
+    result["synthetic"] = observations[0].synthetic
+    result["source_observation_ids"] = sorted(body.observation_ids)
+    result["permission_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "REVIEWED_PERMISSION_CLAIM"
+        if all(
+            observation.data.get("input", {}).get("permission_evidence")
+            and observation.data.get("permission_status") == "REPORTED_PERMISSION_CLAIM"
+            for observation in observations
+        )
+        else "UNVERIFIED_LEGACY_PERMISSION"
+    )
+    result["credit_decision_use_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "DECLARED_FOR_ALL_SOURCES"
+        if all(
+            observation.data.get("input", {}).get("permission_evidence")
+            and "credit_decision"
+            in observation.data["input"]["permission_evidence"].get(
+                "allowed_uses", []
+            )
+            for observation in observations
+        )
+        else "NOT_ESTABLISHED_LEGACY_PERMISSION"
+    )
+    result["anonymize_use_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "DECLARED_FOR_ALL_SOURCES"
+        if all(
+            observation.data.get("input", {}).get("permission_evidence")
+            and "anonymize"
+            in observation.data["input"]["permission_evidence"].get("allowed_uses", [])
+            for observation in observations
+        )
+        else "NOT_ESTABLISHED_LEGACY_PERMISSION"
+    )
+    result["permission_attestation_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "VERIFIED_FOR_ALL_SOURCES"
+        if len(permission_attestation_verifications) == len(observations)
+        else "NOT_ESTABLISHED_LEGACY_PERMISSION"
+    )
+    if permission_attestation_verifications:
+        trust_digests = {
+            item["trust_bundle_sha256"]
+            for item in permission_attestation_verifications
+        }
+        if len(trust_digests) != 1:
+            raise HTTPException(503, "Oracle permission trust bundle changed during settlement")
+        result["permission_trust_bundle_sha256"] = next(iter(trust_digests))
+    result["source_reviews"] = (
+        []
+        if observations[0].synthetic
+        else sorted(
+            [
+                {
+                    "observation_id": review.observation_id,
+                    "review_id": review.id,
+                    "reviewer": review.reviewer,
+                    "decision": review.decision,
+                    "observation_sha256": review.data["observation_sha256"],
+                    "evidence_reference": review.data["evidence_reference"],
+                    "statement_sha256": review.data["statement_sha256"],
+                    "attestation": review.data["attestation"],
+                }
+                for review in reviews
+            ],
+            key=lambda item: (item["observation_id"], item["reviewer"]),
+        )
+    )
+    if not observations[0].synthetic:
+        reconciliation = reconciliation_packet(
+            all_observations,
+            [
+                {"id": row.id, "reference": row.reference, "data": row.data}
+                for row in dispositions.values()
+            ],
+        )
+        result["source_reconciliation_sha256"] = reconciliation_sha256(reconciliation)
+    print_row = Print(
+        family="resale_ltv", sku=body.sku, day=body.day.isoformat(), data=result
+    )
+    s.add(print_row)
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "First recovery print already locked") from exc
+    link_request_resource(
+        s,
+        request,
+        action="publish_recovery_print",
+        resource_type="oracle_print",
+        resource_id=print_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="publish_recovery_print",
+        resource_type="oracle_index",
+        resource_id=f"resale_ltv/{body.sku}",
+    )
+    linked_case_ids = set()
+    for observation in observations:
+        link_request_resource(
+            s,
+            request,
+            action="publish_recovery_print",
+            resource_type="recovery_observation",
+            resource_id=observation.id,
+        )
+        case_id = dispositions[observation.disposition_id].case_id
+        if case_id not in linked_case_ids:
+            link_request_resource(
+                s,
+                request,
+                action="publish_recovery_print",
+                resource_type="recovery_case",
+                resource_id=case_id,
+            )
+            linked_case_ids.add(case_id)
+    return result
 
 
 def settle(b):
@@ -79,25 +882,65 @@ def settle(b):
         window_days=3,
         max_share_pct=float(max(weights.values()) * 100),
         locked=True,
+        synthetic=b.synthetic,
         manifest=sha256(b.model_dump_json().encode()).hexdigest(),
     )
 
 
 @router.post("/ticks", status_code=201)
-async def tick(b: Window, s: AsyncSession = Depends(db)):
+async def tick(b: Window, request: Request, s: AsyncSession = Depends(db)):
+    if not b.synthetic:
+        raise HTTPException(
+            422,
+            "Observed trade windows require a permissioned, independently reviewed ingestion path; only synthetic windows are supported here",
+        )
     if b.day >= datetime.now(timezone.utc).date():
         raise HTTPException(422, "Settlement window must have closed")
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request,
+        "oracle_index",
+        f"{b.family}/{b.sku}",
+        "publish_synthetic_print",
+    )
     result = settle(b)
-    s.add(Print(family=b.family, sku=b.sku, day=b.day.isoformat(), data=result))
+    print_row = Print(
+        family=b.family, sku=b.sku, day=b.day.isoformat(), data=result
+    )
+    s.add(print_row)
     try:
         await s.flush()
     except IntegrityError as exc:
         raise HTTPException(409, "First print already locked") from exc
+    link_request_resource(
+        s,
+        request,
+        action="publish_synthetic_print",
+        resource_type="oracle_print",
+        resource_id=print_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="publish_synthetic_print",
+        resource_type="oracle_index",
+        resource_id=f"{b.family}/{b.sku}",
+    )
     return result
 
 
 @router.get("/indices/{family}/{sku}")
-async def indices(family: Family, sku: str, s: AsyncSession = Depends(db)):
+async def indices(
+    family: Family, sku: str, request: Request, s: AsyncSession = Depends(db)
+):
+    link_request_resource(
+        s,
+        request,
+        action="read",
+        resource_type="oracle_index",
+        resource_id=f"{family}/{sku}",
+    )
     return [
         dict(day=p.day, **p.data)
         for p in await s.scalars(
@@ -109,8 +952,9 @@ async def indices(family: Family, sku: str, s: AsyncSession = Depends(db)):
 
 
 @router.get("/indices/{family}/{sku}/signed-bundle")
-async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depends(db)):
-    from .draws import canonical
+async def signed_index_bundle(
+    family: Family, sku: str, request: Request, s: AsyncSession = Depends(db)
+):
     from .security.attestation import sign_digest
 
     ticks = [
@@ -129,12 +973,128 @@ async def signed_index_bundle(family: Family, sku: str, s: AsyncSession = Depend
         "ticks": ticks,
     }
     digest = sha256(canonical(record)).hexdigest()
-    attestation = sign_digest(digest, role="trustee")
+    attestation = await sign_digest(digest, role="trustee")
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="oracle_index",
+        resource_id=f"{family}/{sku}",
+    )
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="oracle_bundle",
+        resource_id=f"{family}/{sku}:{digest}",
+    )
     return {
         "record": record,
         "sha256": digest,
         "attestation": attestation,
     }
+
+
+@router.get("/indices/resale_ltv/{sku}/recovery-witness/{day}")
+async def recovery_index_witness(
+    sku: str,
+    day: date,
+    request: Request,
+    reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    row = await s.scalar(
+        select(Print).where(
+            Print.family == "resale_ltv",
+            Print.sku == sku,
+            Print.day == day.isoformat(),
+        )
+    )
+    if row is None or "source_observation_ids" not in row.data:
+        raise HTTPException(404, "Recovery oracle print not found")
+    link_request_resource(
+        s,
+        request,
+        action="read_recovery_witness",
+        resource_type="oracle_index",
+        resource_id=f"resale_ltv/{sku}",
+    )
+    if row.data.get("synthetic"):
+        raise HTTPException(409, "Synthetic prints do not have a private evidence witness")
+
+    source_ids = row.data["source_observation_ids"]
+    observations = list(
+        await s.scalars(
+            select(RecoverySaleObservation).where(
+                RecoverySaleObservation.disposition_id.in_(
+                    select(RecoverySaleObservation.disposition_id).where(
+                        RecoverySaleObservation.id.in_(source_ids)
+                    )
+                )
+            )
+        )
+    )
+    by_id = {observation.id: observation for observation in observations}
+    if not set(source_ids).issubset(by_id):
+        raise HTTPException(409, "Recovery source observations are incomplete")
+    disposition_ids = {observation.disposition_id for observation in observations}
+    dispositions = list(
+        await s.scalars(
+            select(RecoveryDisposition).where(RecoveryDisposition.id.in_(disposition_ids))
+        )
+    )
+    reviews = list(
+        await s.scalars(
+            select(RecoveryObservationReview).where(
+                RecoveryObservationReview.observation_id.in_(source_ids)
+            )
+        )
+    )
+    signed_review_flags = [
+        isinstance(review.data, dict)
+        and isinstance(review.data.get("statement_sha256"), str)
+        and isinstance(review.data.get("attestation"), dict)
+        for review in reviews
+    ]
+    if any(signed_review_flags) and not all(signed_review_flags):
+        raise HTTPException(
+            409,
+            "Recovery witness cannot mix signed and legacy review records",
+        )
+    tick = {"day": row.day, **row.data}
+    reconciliation = reconciliation_packet(
+        observations,
+        [
+            {"id": disposition.id, "reference": disposition.reference, "data": disposition.data}
+            for disposition in dispositions
+        ],
+    )
+    if reconciliation_sha256(reconciliation) != row.data.get("source_reconciliation_sha256"):
+        raise HTTPException(409, "Recovery reconciliation no longer matches the locked print")
+    witness = {
+        "format": (
+            "computecredit-recovery-witness/2"
+            if signed_review_flags and all(signed_review_flags)
+            else "computecredit-recovery-witness/1"
+        ),
+        "family": "resale_ltv",
+        "sku": sku,
+        "day": row.day,
+        "tick_sha256": sha256(canonical(tick)).hexdigest(),
+        "reconciliation": reconciliation,
+        "source_observation_ids": sorted(source_ids),
+        "reviews": [
+            {
+                "id": review.id,
+                "observation_id": review.observation_id,
+                "reviewer": review.reviewer,
+                "decision": review.decision,
+                "data": review.data,
+            }
+            for review in sorted(reviews, key=lambda item: (item.observation_id, item.reviewer))
+        ],
+    }
+    return witness
 
 
 class Quote(RequestModel):
@@ -146,8 +1106,22 @@ class Quote(RequestModel):
 
 
 @router.post("/risk-transfer/quote")
-async def quote(b: Quote, s: AsyncSession = Depends(db)):
-    d = await find(s, Deal, b.deal_id)
+async def quote(b: Quote, request: Request, s: AsyncSession = Depends(db)):
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request,
+        "deal",
+        b.deal_id,
+        "read_risk_transfer_quote",
+        hide_existence=True,
+    )
+    try:
+        d = await find(s, Deal, b.deal_id)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(404, "Resource not found") from exc
+        raise
     issues = []
     if b.product == "All-Risk EDP":
         if b.limit < 0.8 * b.insured_value:

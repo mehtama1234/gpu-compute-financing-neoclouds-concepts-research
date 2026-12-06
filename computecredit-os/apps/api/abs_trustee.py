@@ -1,39 +1,108 @@
 """Monthly ABS Trustee Priority-of-Payments Waterfall, Rapid-Amortization Triggers & Hash-Chained Replay."""
 
 from hashlib import sha256
+import json
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .db import (
     AbsPool,
+    AbsCashSourceAllocation,
+    AbsDistributionPlan,
+    AbsDistributionReceiptReview,
     AbsRemittance,
     CollateralRemark,
     DrawGateSnapshot,
+    RviReceiptReview,
+    ServicingReceiptReview,
     db,
     utc,
 )
 from .draws import canonical
 from .facility import identity
-from .portfolio import build_exposure_graph
+from .portfolio import build_exposure_graph, related_exposure_deal_ids
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
+PositiveCents = Annotated[int, Field(strict=True, gt=0, le=9_000_000_000_000_000)]
+CASH_SOURCE_RECEIPT_STATUSES = {
+    "servicing_repay": frozenset(
+        {
+            "INDEPENDENTLY_VERIFIED",
+            "PAID_VERIFIED",
+            "REVIEWER_ATTESTATION_RECORDED",
+        }
+    ),
+    "recovery_proceeds": frozenset({"REVIEWER_ATTESTATION_RECORDED"}),
+    "rvi_payout": frozenset(
+        {"PAID_VERIFIED", "REVIEWER_ATTESTATION_RECORDED"}
+    ),
+}
 
 
-class RemittanceRequest(RequestModel):
-    period_ref: str = Field(min_length=1, max_length=64)
-    collected_cash_cents: Cents
-    servicing_fee_bps: int = Field(ge=0, le=500, default=50)
-    super_senior_coupon_bps: int = Field(ge=0, le=2000, default=650)  # SOFR+225 equiv
-    mezzanine_coupon_bps: int = Field(ge=0, le=3000, default=1100)
-    scheduled_senior_principal_cents: Cents = 0
-    scheduled_mezz_principal_cents: Cents = 0
+def _monthly_charge_cents(principal_cents: int, annual_rate_bps: int) -> int:
+    """Round a monthly basis-point charge to cents, with exact half-cent-up rounding."""
+    if type(principal_cents) is not int or principal_cents < 0:
+        raise ValueError("Principal must be a non-negative integer number of cents")
+    if type(annual_rate_bps) is not int or annual_rate_bps < 0:
+        raise ValueError("Annual rate must be a non-negative integer number of basis points")
+    # annual rate / 10,000 / 12. Adding half the denominator implements
+    # round-half-up without floating point or banker-rounding ambiguity.
+    numerator = principal_cents * annual_rate_bps
+    denominator = 120_000
+    return (numerator + denominator // 2) // denominator
+
+
+def _verified_receipt_fields(
+    record: dict,
+    status_field: str,
+    actor_field: str,
+    expected_status: str = "INDEPENDENTLY_VERIFIED",
+):
+    """Return only independently reviewed receipt metadata with a retained source digest."""
+    receipt_reference = record.get("receipt_reference")
+    source_identity = record.get("receipt_source_identity")
+    source_authority = record.get("receipt_source_authority")
+    evidence_sha256 = record.get("receipt_source_sha256")
+    settled_at = record.get("receipt_settled_at")
+    verified_by = record.get("receipt_verified_by")
+    verified_at = record.get("receipt_verified_at")
+    recorded_by = record.get(actor_field)
+    if (
+        record.get(status_field) != expected_status
+        or not receipt_reference
+        or not source_identity
+        or not source_authority
+        or not isinstance(evidence_sha256, str)
+        or len(evidence_sha256) != 64
+        or any(c not in "0123456789abcdef" for c in evidence_sha256)
+        or not verified_by
+        or not verified_at
+        or not settled_at
+        or not recorded_by
+        or verified_by == recorded_by
+    ):
+        return None
+    return dict(
+        reference=receipt_reference,
+        receipt_status=record[status_field],
+        source_identity=source_identity,
+        source_authority=source_authority,
+        evidence_sha256=evidence_sha256,
+        settled_at=settled_at,
+        verified_by=verified_by,
+        verified_at=verified_at,
+        recorded_by=recorded_by,
+    )
 
 
 def run_monthly_waterfall(
@@ -56,17 +125,17 @@ def run_monthly_waterfall(
     cash = collected_cash_cents
 
     # 1. Senior Trustee / Backup-Operator Servicing Fee (monthly = annual bps / 12)
-    fee_due = int(round(total_open * (servicing_fee_bps / 10_000.0) / 12.0))
+    fee_due = _monthly_charge_cents(total_open, servicing_fee_bps)
     fee_paid = min(cash, fee_due)
     cash -= fee_paid
 
     # 2. Super-Senior Interest
-    ss_int_due = int(round(ss_open * (super_senior_coupon_bps / 10_000.0) / 12.0))
+    ss_int_due = _monthly_charge_cents(ss_open, super_senior_coupon_bps)
     ss_int_paid = min(cash, ss_int_due)
     cash -= ss_int_paid
 
     # 3. Mezzanine Interest
-    mz_int_due = int(round(mz_open * (mezzanine_coupon_bps / 10_000.0) / 12.0))
+    mz_int_due = _monthly_charge_cents(mz_open, mezzanine_coupon_bps)
     mz_int_paid = min(cash, mz_int_due)
     cash -= mz_int_paid
 
@@ -123,6 +192,9 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
     """Independently replay and verify the entire multi-period ABS trustee hash chain."""
     expected_balances = {t["name"]: t["principal_cents"] for t in pool["tranches"]}
     prev_hash = pool["pool_sha256"]
+    source_keys = set()
+    bound_source_manifests = 0
+    legacy_unbound_source_manifests = 0
 
     for idx, r in enumerate(remittances, start=1):
         if r["period_index"] != idx:
@@ -131,6 +203,70 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
             raise ValueError(f"Hash chain broken at period {idx}")
         if r["opening_balances"] != expected_balances:
             raise ValueError(f"Opening balances mismatch at period {idx}")
+
+        binding_version = r.get("cash_source_binding_version")
+        if binding_version == 1:
+            sources = r.get("cash_sources")
+            if not isinstance(sources, list):
+                raise ValueError(f"Cash source manifest missing at period {idx}")
+            source_sum = 0
+            for src in sources:
+                required = (
+                    "deal_id",
+                    "source_type",
+                    "reference",
+                    "amount_cents",
+                    "receipt_status",
+                    "source_identity",
+                    "source_authority",
+                    "evidence_sha256",
+                    "settled_at",
+                    "verified_by",
+                    "verified_at",
+                    "recorded_by",
+                )
+                if any(k not in src for k in required):
+                    raise ValueError(f"Malformed cash source at period {idx}")
+                if (
+                    not isinstance(src["deal_id"], str)
+                    or not src["deal_id"]
+                    or not isinstance(src["source_type"], str)
+                    or not isinstance(src["reference"], str)
+                    or not src["reference"]
+                    or src["receipt_status"]
+                    not in CASH_SOURCE_RECEIPT_STATUSES.get(src["source_type"], ())
+                ):
+                    raise ValueError(f"Invalid cash source identity at period {idx}")
+                amount = src["amount_cents"]
+                if type(amount) is not int or amount <= 0:
+                    raise ValueError(f"Invalid cash source amount at period {idx}")
+                digest = src["evidence_sha256"]
+                if (
+                    not isinstance(digest, str)
+                    or len(digest) != 64
+                    or any(c not in "0123456789abcdef" for c in digest)
+                    or not src["source_identity"]
+                    or not src["source_authority"]
+                    or not src["settled_at"]
+                    or not src["verified_at"]
+                    or not src["verified_by"]
+                    or src["verified_by"] == src["recorded_by"]
+                ):
+                    raise ValueError(f"Invalid cash source evidence at period {idx}")
+                key = (src["deal_id"], src["source_type"], src["reference"])
+                if key in source_keys:
+                    raise ValueError(f"Duplicate cash source across periods: {key}")
+                source_keys.add(key)
+                source_sum += amount
+            if source_sum != r["collected_cash_cents"]:
+                raise ValueError(
+                    f"Cash source manifest total differs at period {idx}"
+                )
+            bound_source_manifests += 1
+        elif binding_version is not None:
+            raise ValueError(f"Unknown cash source binding version at period {idx}")
+        elif r.get("cash_sources") or r.get("collected_cash_cents", 0) > 0:
+            legacy_unbound_source_manifests += 1
 
         replayed = run_monthly_waterfall(
             opening_balances=r["opening_balances"],
@@ -155,6 +291,9 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
             scheduled_mezz_principal_cents=r["scheduled_mezz_principal_cents"],
             **replayed,
         )
+        if binding_version == 1:
+            core["cash_source_binding_version"] = binding_version
+            core["cash_sources"] = r["cash_sources"]
         digest = sha256(canonical(core)).hexdigest()
         if digest != r["remittance_sha256"]:
             raise ValueError(f"Remittance digest differs at period {idx}")
@@ -169,10 +308,23 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
         periods_verified=len(remittances),
         final_balances=expected_balances,
         chain_head_sha256=prev_hash,
+        cash_source_manifests_bound=bound_source_manifests,
+        legacy_unbound_source_manifests=legacy_unbound_source_manifests,
     )
 
 
-async def _collect_pool_triggers(s: AsyncSession, member_deal_ids: list[str]) -> list[str]:
+async def _collect_pool_triggers(
+    s: AsyncSession,
+    member_deal_ids: list[str],
+    authorized_scope: set[str] | Request,
+) -> list[str]:
+    graph_deal_ids = (
+        authorized_scope
+        if isinstance(authorized_scope, set)
+        else await _authorize_pool_collection_scope(
+            s, member_deal_ids, authorized_scope
+        )
+    )
     reasons = []
     deal_set = set(member_deal_ids)
     # 1. Check latest Collateral Re-Mark LTV covenant breaches across pooled facilities
@@ -199,91 +351,31 @@ async def _collect_pool_triggers(s: AsyncSession, member_deal_ids: list[str]) ->
                 reasons.append(
                     f"Facility {deal_id}: Telemetry draw gate HOLD ({latest_gate['reference']})."
                 )
-    # 2. Check cross-facility contagion alerts touching the pool
-    graph = await build_exposure_graph(s)
+    # 2. Check cross-facility contagion alerts touching the pre-authorized pool scope.
+    graph = await build_exposure_graph(s, deal_ids=graph_deal_ids)
     for alert in graph["contagion_alerts"]:
         if deal_set & (set(alert["source_deals"]) | set(alert["exposed_deals"])):
             reasons.append(f"Portfolio contagion ({alert['vector']}): {alert['entity']}.")
     return reasons
 
 
-@router.post("", status_code=201)
-async def post_remittance(
-    pool_id: str,
-    body: RemittanceRequest,
-    request: Request,
-    s: AsyncSession = Depends(db),
-):
-    pool_row = await s.get(AbsPool, pool_id)
-    if not pool_row:
-        raise HTTPException(404, "ABS pool not found")
+async def _authorize_pool_collection_scope(
+    s: AsyncSession, member_deal_ids: list[str], request: Request
+) -> set[str]:
+    """Authorize every pool member and exposure peer before reading cash evidence."""
+    from .security.access import require_resource_grant
 
-    prior_rows = list(
-        await s.scalars(
-            select(AbsRemittance)
-            .where(AbsRemittance.pool_id == pool_id)
-            .order_by(AbsRemittance.period_index)
+    graph_deal_ids = set(member_deal_ids)
+    for deal_id in sorted(set(member_deal_ids)):
+        require_resource_grant(
+            request, "deal", deal_id, "read_exposure", hide_existence=True
         )
-    )
-    existing = next((r for r in prior_rows if r.period_ref == body.period_ref), None)
-    if existing:
-        raise HTTPException(409, "Remittance period already recorded for this pool")
-
-    if prior_rows:
-        last = prior_rows[-1].data
-        opening_balances = last["closing_balances"]
-        prev_sha256 = last["remittance_sha256"]
-        period_index = prior_rows[-1].period_index + 1
-    else:
-        opening_balances = {
-            t["name"]: t["principal_cents"] for t in pool_row.data["tranches"]
-        }
-        prev_sha256 = pool_row.data["pool_sha256"]
-        period_index = 1
-
-    member_ids = [m["deal_id"] for m in pool_row.data["members"]]
-    triggers = await _collect_pool_triggers(s, member_ids)
-    wf = run_monthly_waterfall(
-        opening_balances=opening_balances,
-        collected_cash_cents=body.collected_cash_cents,
-        servicing_fee_bps=body.servicing_fee_bps,
-        super_senior_coupon_bps=body.super_senior_coupon_bps,
-        mezzanine_coupon_bps=body.mezzanine_coupon_bps,
-        scheduled_senior_principal_cents=body.scheduled_senior_principal_cents,
-        scheduled_mezz_principal_cents=body.scheduled_mezz_principal_cents,
-        trigger_reasons=triggers,
-    )
-    core = dict(
-        pool_id=pool_id,
-        period_index=period_index,
-        period_ref=body.period_ref,
-        prev_sha256=prev_sha256,
-        collected_cash_cents=body.collected_cash_cents,
-        servicing_fee_bps=body.servicing_fee_bps,
-        super_senior_coupon_bps=body.super_senior_coupon_bps,
-        mezzanine_coupon_bps=body.mezzanine_coupon_bps,
-        scheduled_senior_principal_cents=body.scheduled_senior_principal_cents,
-        scheduled_mezz_principal_cents=body.scheduled_mezz_principal_cents,
-        **wf,
-    )
-    digest = sha256(canonical(core)).hexdigest()
-    payload = dict(
-        **core,
-        remittance_sha256=digest,
-        recorded_by=identity(request),
-        recorded_at=utc().isoformat(),
-    )
-    key = str(uuid5(NAMESPACE_URL, f"abs_remit/{pool_id}/{body.period_ref}"))
-    row = AbsRemittance(
-        id=key,
-        pool_id=pool_id,
-        period_index=period_index,
-        period_ref=body.period_ref,
-        data=payload,
-    )
-    s.add(row)
-    await s.flush()
-    return {"id": row.id, **payload}
+        graph_deal_ids.update(await related_exposure_deal_ids(s, deal_id))
+    for deal_id in sorted(graph_deal_ids):
+        require_resource_grant(
+            request, "deal", deal_id, "read_exposure", hide_existence=True
+        )
+    return graph_deal_ids
 
 
 @router.get("")
@@ -328,11 +420,14 @@ async def collect_and_post_remittance(
     s: AsyncSession = Depends(db),
 ):
     """Automatically collect all unallocated servicing repayments, recovery proceeds, and RVI payouts from member facilities."""
-    from .db import RecoveryDisposition, ServicingEvent
+    from .db import Event, RecoveryDisposition, ServicingEvent
 
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
         raise HTTPException(404, "ABS pool not found")
+
+    member_ids = [m["deal_id"] for m in pool_row.data["members"]]
+    graph_deal_ids = await _authorize_pool_collection_scope(s, member_ids, request)
 
     prior_rows = list(
         await s.scalars(
@@ -345,11 +440,16 @@ async def collect_and_post_remittance(
         raise HTTPException(409, "Remittance period already recorded for this pool")
 
     already_collected = set()
-    for pr in prior_rows:
-        for src in pr.data.get("cash_sources", []):
-            already_collected.add((src["deal_id"], src["source_type"], src["reference"]))
+    allocations = await s.scalars(
+        select(AbsCashSourceAllocation).where(
+            AbsCashSourceAllocation.deal_id.in_(member_ids)
+        )
+    )
+    already_collected.update(
+        (allocation.deal_id, allocation.source_type, allocation.reference)
+        for allocation in allocations
+    )
 
-    member_ids = [m["deal_id"] for m in pool_row.data["members"]]
     cash_sources = []
     for deal_id in sorted(member_ids):
         # 1. Servicing principal repayments
@@ -359,14 +459,50 @@ async def collect_and_post_remittance(
             .order_by(ServicingEvent.id)
         )
         for ev in events:
-            if ev.data.get("action") == "repay":
-                k = (deal_id, "servicing_repay", ev.reference)
+            receipt_review = await s.scalar(
+                select(ServicingReceiptReview).where(
+                    ServicingReceiptReview.deal_id == deal_id,
+                    ServicingReceiptReview.posting_reference == ev.reference,
+                )
+            )
+            if receipt_review is not None and receipt_review.data.get("amount_cents") != ev.data.get("amount_cents"):
+                raise HTTPException(422, "Reviewed receipt amount differs from the servicing posting")
+            receipt_record = (
+                {
+                    **receipt_review.data,
+                    "receipt_source_identity": receipt_review.data.get("source_identity"),
+                    "receipt_source_authority": receipt_review.data.get("source_authority"),
+                    "receipt_source_sha256": receipt_review.data.get("evidence_sha256"),
+                    "receipt_settled_at": receipt_review.data.get("settled_at"),
+                    "receipt_verified_by": receipt_review.data.get("verified_by"),
+                    "receipt_verified_at": receipt_review.data.get("verified_at"),
+                }
+                if receipt_review
+                else ev.data
+            )
+            receipt_status_field = "status" if receipt_review else "receipt_status"
+            expected_receipt_status = (
+                "REVIEWER_ATTESTATION_RECORDED" if receipt_review else "INDEPENDENTLY_VERIFIED"
+            )
+            receipt_actor_field = "recorded_by" if receipt_review else "officer"
+            receipt = _verified_receipt_fields(
+                receipt_record,
+                receipt_status_field,
+                receipt_actor_field,
+                expected_status=expected_receipt_status,
+            )
+            if (
+                ev.data.get("action") == "repay"
+                and receipt
+            ):
+                k = (deal_id, "servicing_repay", receipt["reference"])
                 if k not in already_collected:
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
                             source_type="servicing_repay",
-                            reference=ev.reference,
+                            **receipt,
+                            posting_reference=ev.reference,
                             amount_cents=int(ev.data["amount_cents"]),
                         )
                     )
@@ -377,15 +513,65 @@ async def collect_and_post_remittance(
             .order_by(RecoveryDisposition.id)
         )
         for dp in disps:
+            events = await s.scalars(select(Event).where(Event.case_id == dp.case_id))
+            receipt_reviews = [
+                event.data.get("receipt_review")
+                for event in events
+                if event.data.get("action") == "recovery proceeds receipt reviewed"
+            ]
+            if len(receipt_reviews) > 1:
+                raise HTTPException(422, "Multiple receipt reviews exist for one recovery disposition")
+            receipt = None
+            if receipt_reviews:
+                review = receipt_reviews[0] or {}
+                if (
+                    review.get("status") != "REVIEWER_ATTESTATION_RECORDED"
+                    or type(review.get("amount_cents")) is not int
+                    or review.get("amount_cents")
+                    != dp.data.get("command", {}).get("proceeds_cents")
+                    or review.get("disposition_reference") != dp.reference
+                    or review.get("disposition_source_sha256") != dp.data.get("source_sha256")
+                    or dp.data.get("synthetic") is not False
+                    or review.get("recorded_by") != dp.data.get("officer")
+                ):
+                    raise HTTPException(422, "Recovery receipt review does not match its disposition")
+                reviewed_record = {
+                    **dp.data,
+                    "receipt_status": review.get("status"),
+                    "receipt_reference": review.get("receipt_reference"),
+                    "receipt_source_identity": review.get("source_identity"),
+                    "receipt_source_authority": review.get("source_authority"),
+                    "receipt_source_sha256": review.get("evidence_sha256"),
+                    "receipt_settled_at": review.get("settled_at"),
+                    "receipt_verified_by": review.get("verified_by"),
+                    "receipt_verified_at": review.get("verified_at"),
+                }
+                receipt = _verified_receipt_fields(
+                    reviewed_record,
+                    "receipt_status",
+                    "officer",
+                    expected_status="REVIEWER_ATTESTATION_RECORDED",
+                )
+                if receipt is None:
+                    raise HTTPException(422, "Recovery receipt review is incomplete")
+            # Scenario, reported, and legacy-unclassified proceeds are not
+            # trustee cash receipts. Preserve the weaker reviewer-attestation
+            # status in the cash manifest when the cited artifact stays external.
+            if (
+                dp.data.get("synthetic") is not False
+                or not receipt
+            ):
+                continue
             proceeds = int(dp.data.get("command", {}).get("proceeds_cents", 0))
             if proceeds > 0:
-                k = (deal_id, "recovery_proceeds", dp.reference)
+                k = (deal_id, "recovery_proceeds", receipt["reference"])
                 if k not in already_collected:
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
                             source_type="recovery_proceeds",
-                            reference=dp.reference,
+                            **receipt,
+                            disposition_reference=dp.reference,
                             amount_cents=proceeds,
                         )
                     )
@@ -397,14 +583,60 @@ async def collect_and_post_remittance(
         )
         for rm in remarks:
             rvi = rm.data.get("rvi_claim")
-            if rvi and int(rvi.get("rvi_payout_cents", 0)) > 0:
-                k = (deal_id, "rvi_payout", rm.reference)
+            receipt_review = await s.scalar(
+                select(RviReceiptReview).where(
+                    RviReceiptReview.deal_id == deal_id,
+                    RviReceiptReview.remark_reference == rm.reference,
+                )
+            )
+            receipt = None
+            if receipt_review and rvi:
+                review = receipt_review.data
+                if (
+                    review.get("status") != "REVIEWER_ATTESTATION_RECORDED"
+                    or review.get("amount_cents") != rvi.get("rvi_payout_cents")
+                    or review.get("remark_sha256") != rm.data.get("remark_sha256")
+                    or review.get("remark_reference") != rm.reference
+                    or review.get("recorded_by") != rm.data.get("recorded_by")
+                ):
+                    raise HTTPException(422, "RVI receipt review does not match its collateral remark")
+                reviewed_record = {
+                    **review,
+                    "payment_status": review.get("status"),
+                    "receipt_source_identity": review.get("source_identity"),
+                    "receipt_source_authority": review.get("source_authority"),
+                    "receipt_source_sha256": review.get("evidence_sha256"),
+                    "receipt_settled_at": review.get("settled_at"),
+                    "receipt_verified_by": review.get("verified_by"),
+                    "receipt_verified_at": review.get("verified_at"),
+                    "recorded_by": review.get("recorded_by"),
+                }
+                receipt = _verified_receipt_fields(
+                    reviewed_record,
+                    "payment_status",
+                    "recorded_by",
+                    expected_status="REVIEWER_ATTESTATION_RECORDED",
+                )
+            elif rvi:
+                receipt = _verified_receipt_fields(
+                    {**rvi, "recorded_by": rm.data.get("recorded_by")},
+                    "payment_status",
+                    "recorded_by",
+                    expected_status="PAID_VERIFIED",
+                )
+            if (
+                rvi
+                and receipt
+                and int(rvi.get("rvi_payout_cents", 0)) > 0
+            ):
+                k = (deal_id, "rvi_payout", receipt["reference"])
                 if k not in already_collected:
                     cash_sources.append(
                         dict(
                             deal_id=deal_id,
                             source_type="rvi_payout",
-                            reference=rm.reference,
+                            **receipt,
+                            remark_reference=rm.reference,
                             amount_cents=int(rvi["rvi_payout_cents"]),
                         )
                     )
@@ -422,7 +654,7 @@ async def collect_and_post_remittance(
         prev_sha256 = pool_row.data["pool_sha256"]
         period_index = 1
 
-    triggers = await _collect_pool_triggers(s, member_ids)
+    triggers = await _collect_pool_triggers(s, member_ids, graph_deal_ids)
     wf = run_monthly_waterfall(
         opening_balances=opening_balances,
         collected_cash_cents=collected_cash_cents,
@@ -439,6 +671,8 @@ async def collect_and_post_remittance(
         period_ref=body.period_ref,
         prev_sha256=prev_sha256,
         collected_cash_cents=collected_cash_cents,
+        cash_source_binding_version=1,
+        cash_sources=cash_sources,
         servicing_fee_bps=body.servicing_fee_bps,
         super_senior_coupon_bps=body.super_senior_coupon_bps,
         mezzanine_coupon_bps=body.mezzanine_coupon_bps,
@@ -449,7 +683,6 @@ async def collect_and_post_remittance(
     digest = sha256(canonical(core)).hexdigest()
     payload = dict(
         **core,
-        cash_sources=cash_sources,
         remittance_sha256=digest,
         recorded_by=identity(request),
         recorded_at=utc().isoformat(),
@@ -464,6 +697,52 @@ async def collect_and_post_remittance(
     )
     s.add(row)
     await s.flush()
+    for source in cash_sources:
+        source_key = [source["deal_id"], source["source_type"], source["reference"]]
+        source_key_bytes = json.dumps(
+            source_key, ensure_ascii=False, separators=(",", ":")
+        )
+        allocation_id = str(
+            uuid5(
+                NAMESPACE_URL,
+                f"abs-cash-source-allocation/{source_key_bytes}",
+            )
+        )
+        s.add(
+            AbsCashSourceAllocation(
+                id=allocation_id,
+                deal_id=source["deal_id"],
+                source_type=source["source_type"],
+                reference=source["reference"],
+                pool_id=pool_id,
+                remittance_id=row.id,
+                amount_cents=source["amount_cents"],
+            )
+        )
+        link_request_resource(
+            s,
+            request,
+            action="collect_abs_remittance",
+            resource_type="abs_cash_source_allocation",
+            resource_id=allocation_id,
+        )
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        message = str(exc.orig)
+        constraint_name = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if (
+            constraint_name == "uq_abs_cash_source_allocation"
+            or "UNIQUE constraint failed: abs_cash_source_allocations.deal_id" in message
+        ):
+            raise HTTPException(
+                409, "Cash receipt is already allocated to an ABS remittance"
+            ) from exc
+        raise
+    link_request_resource(s, request, action="collect_abs_remittance", resource_type="abs_remittance", resource_id=row.id)
+    link_request_resource(s, request, action="collect_abs_remittance", resource_type="abs_pool", resource_id=pool_id)
+    for deal_id in sorted(member_ids):
+        link_request_resource(s, request, action="collect_abs_remittance", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, **payload}
 
 
@@ -473,37 +752,486 @@ class CosignInvestorPackageRequest(RequestModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+DistributionComponent = Literal[
+    "servicing_fee",
+    "super_senior_interest",
+    "mezzanine_interest",
+    "super_senior_principal",
+    "mezzanine_principal",
+    "equity_distribution",
+]
+DISTRIBUTION_COMPONENT_FIELDS = {
+    "servicing_fee": "servicing_fee_paid_cents",
+    "super_senior_interest": "super_senior_interest_paid_cents",
+    "mezzanine_interest": "mezzanine_interest_paid_cents",
+    "super_senior_principal": "super_senior_principal_paid_cents",
+    "mezzanine_principal": "mezzanine_principal_paid_cents",
+    "equity_distribution": "equity_distribution_paid_cents",
+}
+
+
+class DistributionPayment(RequestModel):
+    payment_reference: str = Field(min_length=1, max_length=160)
+    component: DistributionComponent
+    beneficiary_reference: str = Field(min_length=1, max_length=160)
+    amount_cents: PositiveCents
+
+
+class CreateDistributionPlanRequest(RequestModel):
+    plan_reference: str = Field(min_length=1, max_length=160)
+    supersedes_plan_id: str | None = Field(default=None, min_length=1, max_length=36)
+    payments: list[DistributionPayment] = Field(min_length=1, max_length=500)
+
+
+class VerifyDistributionReceiptRequest(RequestModel):
+    receipt_reference: str = Field(min_length=1, max_length=160)
+    source_identity: str = Field(min_length=1, max_length=160)
+    source_authority: str = Field(min_length=1, max_length=500)
+    evidence_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    settled_at: AwareDatetime
+    amount_cents: PositiveCents
+
+
+def _distribution_plan_payload(row: AbsDistributionPlan, reviews: list[AbsDistributionReceiptReview]):
+    plan = row.data
+    reviews_by_payment = {review.payment_reference: review for review in reviews}
+    payment_statuses = [
+        {
+            "payment_reference": payment["payment_reference"],
+            "status": (
+                "REVIEWER_ATTESTATION_RECORDED"
+                if payment["payment_reference"] in reviews_by_payment
+                else "AWAITING_RECEIPT_REVIEW"
+            ),
+        }
+        for payment in plan["payments"]
+    ]
+    complete = all(
+        item["status"] == "REVIEWER_ATTESTATION_RECORDED"
+        for item in payment_statuses
+    )
+    return {
+        "id": row.id,
+        "row_binding": {
+            "pool_id": row.pool_id,
+            "remittance_id": row.remittance_id,
+            "revision": row.revision,
+            "supersedes_plan_id": row.supersedes_plan_id,
+        },
+        **plan,
+        "payment_statuses": payment_statuses,
+        "settlement_status": (
+            "ALL_RECEIPTS_REVIEWED_UNVERIFIED"
+            if complete
+            else "AWAITING_RECEIPT_REVIEW"
+        ),
+        "receipt_reviews": [
+            {
+                "id": review.id,
+                "row_binding": {
+                    "plan_id": review.plan_id,
+                    "payment_reference": review.payment_reference,
+                    "receipt_reference": review.receipt_reference,
+                    "source_identity": review.source_identity,
+                    "amount_cents": review.amount_cents,
+                    "evidence_sha256": review.evidence_sha256,
+                },
+                **review.data,
+            }
+            for review in reviews
+        ],
+    }
+
+
+@router.get("/{period_index}/distribution-plan")
+async def get_distribution_plan(
+    pool_id: str, period_index: int, s: AsyncSession = Depends(db)
+):
+    plan = await s.scalar(
+        select(AbsDistributionPlan).where(
+            AbsDistributionPlan.pool_id == pool_id,
+            AbsDistributionPlan.remittance_id.in_(
+                select(AbsRemittance.id).where(
+                    AbsRemittance.pool_id == pool_id,
+                    AbsRemittance.period_index == period_index,
+                )
+            ),
+        )
+        .order_by(AbsDistributionPlan.revision.desc())
+        .limit(1)
+    )
+    if plan is None:
+        raise HTTPException(404, "ABS distribution plan not found")
+    reviews = list(
+        await s.scalars(
+            select(AbsDistributionReceiptReview)
+            .where(AbsDistributionReceiptReview.plan_id == plan.id)
+            .order_by(AbsDistributionReceiptReview.payment_reference)
+        )
+    )
+    return _distribution_plan_payload(plan, reviews)
+
+
+@router.post("/{period_index}/distribution-plan", status_code=201)
+async def create_distribution_plan(
+    pool_id: str,
+    period_index: int,
+    body: CreateDistributionPlanRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    pool = await s.get(AbsPool, pool_id)
+    if pool is None:
+        raise HTTPException(404, "ABS pool not found")
+    remittance = await s.scalar(
+        select(AbsRemittance).where(
+            AbsRemittance.pool_id == pool_id,
+            AbsRemittance.period_index == period_index,
+        )
+    )
+    if remittance is None:
+        raise HTTPException(404, "ABS remittance not found")
+    prior_plans = list(
+        await s.scalars(
+            select(AbsDistributionPlan)
+            .where(AbsDistributionPlan.remittance_id == remittance.id)
+            .order_by(AbsDistributionPlan.revision)
+        )
+    )
+    latest = prior_plans[-1] if prior_plans else None
+    payments = [payment.model_dump(mode="json") for payment in body.payments]
+    references = [payment["payment_reference"] for payment in payments]
+    if len(references) != len(set(references)):
+        raise HTTPException(422, "Payment references must be unique within a plan")
+
+    waterfall = remittance.data.get("waterfall") or {}
+    expected = {
+        component: waterfall.get(field, 0)
+        for component, field in DISTRIBUTION_COMPONENT_FIELDS.items()
+        if waterfall.get(field, 0) > 0
+    }
+    planned = {}
+    for payment in payments:
+        component = payment["component"]
+        planned[component] = planned.get(component, 0) + payment["amount_cents"]
+    if planned != expected:
+        raise HTTPException(
+            422,
+            {"message": "Distribution plan must allocate every payable waterfall component exactly", "expected_cents": expected, "planned_cents": planned},
+        )
+
+    if latest is None:
+        if body.supersedes_plan_id is not None:
+            raise HTTPException(409, "Initial distribution plan cannot supersede another plan")
+        revision = 1
+    else:
+        if (
+            latest.data.get("plan_reference") == body.plan_reference
+            and latest.data.get("payments") == payments
+            and latest.data.get("supersedes_plan_id") == body.supersedes_plan_id
+        ):
+            latest_reviews = list(
+                await s.scalars(
+                    select(AbsDistributionReceiptReview)
+                    .where(AbsDistributionReceiptReview.plan_id == latest.id)
+                    .order_by(AbsDistributionReceiptReview.payment_reference)
+                )
+            )
+            return _distribution_plan_payload(latest, latest_reviews)
+        if body.supersedes_plan_id != latest.id:
+            raise HTTPException(409, "A revised plan must name the current plan it supersedes")
+        prior_reviews = await s.scalar(
+            select(AbsDistributionReceiptReview.id)
+            .where(AbsDistributionReceiptReview.plan_id == latest.id)
+            .limit(1)
+        )
+        if prior_reviews is not None:
+            raise HTTPException(409, "A distribution plan cannot be revised after receipt review begins")
+        revision = latest.revision + 1
+
+    plan_id = str(
+        uuid5(NAMESPACE_URL, f"abs_distribution_plan/{pool_id}/{remittance.id}/{revision}")
+    )
+    existing = await s.get(AbsDistributionPlan, plan_id)
+    if existing is not None:
+        raise HTTPException(409, "Distribution plan revision already exists")
+
+    recorded_by = identity(request)
+    core = {
+        "pool_id": pool_id,
+        "remittance_id": remittance.id,
+        "period_index": period_index,
+        "period_ref": remittance.period_ref,
+        "revision": revision,
+        "supersedes_plan_id": body.supersedes_plan_id,
+        "plan_reference": body.plan_reference,
+        "payments": payments,
+        "recorded_by": recorded_by,
+        "recorded_at": utc().isoformat(),
+    }
+    payload = {**core, "plan_sha256": sha256(canonical(core)).hexdigest()}
+    row = AbsDistributionPlan(
+        id=plan_id,
+        pool_id=pool_id,
+        remittance_id=remittance.id,
+        revision=revision,
+        supersedes_plan_id=body.supersedes_plan_id,
+        data=payload,
+    )
+    s.add(row)
+    link_request_resource(
+        s, request, action="create_abs_distribution_plan",
+        resource_type="abs_distribution_plan", resource_id=plan_id,
+    )
+    link_request_resource(
+        s, request, action="create_abs_distribution_plan",
+        resource_type="abs_pool", resource_id=pool_id,
+    )
+    try:
+        await s.flush()
+    except IntegrityError:
+        raise HTTPException(409, "A conflicting immutable distribution plan revision was recorded") from None
+    return _distribution_plan_payload(row, [])
+
+
+@router.post("/{period_index}/distribution-plan/{payment_reference}/verify-receipt", status_code=201)
+async def verify_distribution_receipt(
+    pool_id: str,
+    period_index: int,
+    payment_reference: str,
+    body: VerifyDistributionReceiptRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    plan = await s.scalar(
+        select(AbsDistributionPlan).where(
+            AbsDistributionPlan.pool_id == pool_id,
+            AbsDistributionPlan.remittance_id.in_(
+                select(AbsRemittance.id).where(
+                    AbsRemittance.pool_id == pool_id,
+                    AbsRemittance.period_index == period_index,
+                )
+            ),
+        )
+        .order_by(AbsDistributionPlan.revision.desc())
+        .limit(1)
+    )
+    if plan is None:
+        raise HTTPException(404, "ABS distribution plan not found")
+    payment = next(
+        (item for item in plan.data.get("payments", [])
+         if item.get("payment_reference") == payment_reference),
+        None,
+    )
+    if payment is None:
+        raise HTTPException(404, "ABS distribution payment not found")
+    if body.amount_cents != payment["amount_cents"]:
+        raise HTTPException(422, "Receipt amount differs from the planned distribution")
+    if body.settled_at > utc():
+        raise HTTPException(422, "Distribution receipt settlement time cannot be in the future")
+    try:
+        plan_recorded_at = datetime.fromisoformat(plan.data["recorded_at"].replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(422, "Distribution plan timestamp is invalid") from None
+    if body.settled_at < plan_recorded_at:
+        raise HTTPException(422, "Distribution receipt settlement must follow its plan")
+    verified_by = identity(request)
+    if verified_by == plan.data.get("recorded_by"):
+        raise HTTPException(403, "Distribution receipt reviewer must differ from the plan preparer")
+    existing = await s.scalar(
+        select(AbsDistributionReceiptReview).where(
+            AbsDistributionReceiptReview.plan_id == plan.id,
+            AbsDistributionReceiptReview.payment_reference == payment_reference,
+        )
+    )
+    review_core = {
+        **body.model_dump(mode="json"),
+        "payment_reference": payment_reference,
+        "status": "REVIEWER_ATTESTATION_RECORDED",
+        "verified_by": verified_by,
+        "verified_at": utc().isoformat(),
+        "recorded_by": verified_by,
+        "plan_prepared_by": plan.data.get("recorded_by"),
+        "plan_sha256": plan.data["plan_sha256"],
+        "beneficiary_reference": payment["beneficiary_reference"],
+        "component": payment["component"],
+    }
+    if existing is not None:
+        if all(existing.data.get(key) == value for key, value in review_core.items() if key != "verified_at"):
+            return {"id": existing.id, **existing.data}
+        raise HTTPException(409, "A receipt review already exists for this planned payment")
+    review_id = str(
+        uuid5(NAMESPACE_URL, f"abs_distribution_receipt/{plan.id}/{payment_reference}")
+    )
+    row = AbsDistributionReceiptReview(
+        id=review_id,
+        plan_id=plan.id,
+        payment_reference=payment_reference,
+        receipt_reference=body.receipt_reference,
+        source_identity=body.source_identity,
+        amount_cents=body.amount_cents,
+        evidence_sha256=body.evidence_sha256,
+        data=review_core,
+    )
+    s.add(row)
+    link_request_resource(
+        s, request, action="verify_abs_distribution_receipt",
+        resource_type="abs_distribution_plan", resource_id=plan.id,
+    )
+    link_request_resource(
+        s, request, action="verify_abs_distribution_receipt",
+        resource_type="abs_distribution_receipt", resource_id=review_id,
+    )
+    try:
+        await s.flush()
+    except IntegrityError:
+        raise HTTPException(409, "This receipt is already allocated to another distribution payment") from None
+    return {"id": row.id, **row.data}
+
+
 def _build_investor_package_record(
-    pool_row: AbsPool, rows: list[AbsRemittance]
+    pool_row: AbsPool,
+    rows: list[AbsRemittance],
+    allocations: list[AbsCashSourceAllocation],
+    distribution_plans: list[AbsDistributionPlan],
+    distribution_reviews: list[AbsDistributionReceiptReview],
 ) -> dict:
     pool_data = {
         k: v for k, v in pool_row.data.items() if k != "package_cosignatures"
     }
-    remittances = [r.data for r in rows]
-    sealed_at = (
-        remittances[-1]["recorded_at"]
-        if remittances
-        else pool_data.get("created_at", "")
+    pool_data["id"] = pool_row.id
+    remittances = [{"id": r.id, **r.data} for r in rows]
+    distribution_plan_records = [
+        {
+            "id": plan.id,
+            "row_binding": {
+                "pool_id": plan.pool_id,
+                "remittance_id": plan.remittance_id,
+                "revision": plan.revision,
+                "supersedes_plan_id": plan.supersedes_plan_id,
+            },
+            **plan.data,
+        }
+        for plan in distribution_plans
+    ]
+    distribution_review_records = [
+        {
+            "id": review.id,
+            "row_binding": {
+                "plan_id": review.plan_id,
+                "payment_reference": review.payment_reference,
+                "receipt_reference": review.receipt_reference,
+                "source_identity": review.source_identity,
+                "amount_cents": review.amount_cents,
+                "evidence_sha256": review.evidence_sha256,
+            },
+            "plan_id": review.plan_id,
+            **review.data,
+        }
+        for review in distribution_reviews
+    ]
+    seal_events = [
+        (item.get("recorded_at", ""), item.get("recorded_by", ""))
+        for item in [*remittances, *distribution_plan_records]
+    ]
+    seal_events.extend(
+        (item.get("verified_at", ""), item.get("verified_by", ""))
+        for item in distribution_review_records
     )
-    sealed_by = (
-        remittances[-1]["recorded_by"]
-        if remittances
-        else pool_data.get("created_by", "")
+    seal_at, sealed_by = max(seal_events, default=("", pool_data.get("created_by", "")))
+    sealed_at = seal_at or pool_data.get("created_at", "")
+    scope_deal_ids = sorted(
+        member["deal_id"] for member in pool_data.get("members", [])
     )
+    entries = []
+    for allocation in allocations:
+        source = {
+            "deal_id": allocation.deal_id,
+            "source_type": allocation.source_type,
+            "reference": allocation.reference,
+        }
+        owner = {
+            "pool_id": allocation.pool_id,
+            "remittance_id": allocation.remittance_id,
+            "amount_cents": allocation.amount_cents,
+        }
+        entries.append(
+            {
+                "source_sha256": sha256(canonical(source)).hexdigest(),
+                "owner_sha256": sha256(canonical(owner)).hexdigest(),
+            }
+        )
+    entries.sort(key=lambda entry: (entry["source_sha256"], entry["owner_sha256"]))
+    witness_core = {
+        "format": "computecredit-abs-cash-allocation-witness/1",
+        "scope_deal_ids": scope_deal_ids,
+        "entry_count": len(entries),
+        "entries": entries,
+    }
+    witness = {
+        **witness_core,
+        "sha256": sha256(canonical(witness_core)).hexdigest(),
+    }
     return dict(
-        format="computecredit-abs-trustee/1",
+        format="computecredit-abs-trustee/3",
         sealed_at=sealed_at,
         sealed_by=sealed_by,
         pool=pool_data,
         remittances=remittances,
+        cash_allocation_witness=witness,
+        distribution_plans=distribution_plan_records,
+        distribution_receipt_reviews=distribution_review_records,
     )
+
+
+async def _investor_package_allocations(s: AsyncSession, pool_row: AbsPool):
+    member_ids = sorted(
+        member["deal_id"] for member in (pool_row.data or {}).get("members", [])
+    )
+    if not member_ids:
+        return []
+    return list(
+        await s.scalars(
+            select(AbsCashSourceAllocation)
+            .where(AbsCashSourceAllocation.deal_id.in_(member_ids))
+            .order_by(
+                AbsCashSourceAllocation.deal_id,
+                AbsCashSourceAllocation.source_type,
+                AbsCashSourceAllocation.reference,
+            )
+        )
+    )
+
+
+async def _investor_distribution_rows(s: AsyncSession, pool_id: str):
+    plans = list(
+        await s.scalars(
+            select(AbsDistributionPlan)
+            .join(AbsRemittance, AbsRemittance.id == AbsDistributionPlan.remittance_id)
+            .where(AbsDistributionPlan.pool_id == pool_id)
+            .order_by(AbsRemittance.period_index)
+        )
+    )
+    if not plans:
+        return [], []
+    reviews = list(
+        await s.scalars(
+            select(AbsDistributionReceiptReview)
+            .where(AbsDistributionReceiptReview.plan_id.in_([plan.id for plan in plans]))
+            .order_by(
+                AbsDistributionReceiptReview.plan_id,
+                AbsDistributionReceiptReview.payment_reference,
+            )
+        )
+    )
+    return plans, reviews
 
 
 @router.get("/investor-package")
 async def export_investor_package(
     pool_id: str, request: Request, s: AsyncSession = Depends(db)
 ):
-    """Seal a portable computecredit-abs-trustee/1 investor package for offline rating-agency replay."""
+    """Seal a portable computecredit-abs-trustee/3 package for offline replay."""
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
         raise HTTPException(404, "ABS pool not found")
@@ -514,11 +1242,29 @@ async def export_investor_package(
             .order_by(AbsRemittance.period_index)
         )
     )
-    record = _build_investor_package_record(pool_row, rows)
+    allocations = await _investor_package_allocations(s, pool_row)
+    distribution_plans, distribution_reviews = await _investor_distribution_rows(s, pool_id)
+    record = _build_investor_package_record(
+        pool_row, rows, allocations, distribution_plans, distribution_reviews
+    )
     from .security.attestation import load_cosignatures, sign_digest
 
     digest = sha256(canonical(record)).hexdigest()
-    trustee_att = sign_digest(digest, role="trustee")
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="abs_pool",
+        resource_id=pool_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="export",
+        resource_type="abs_investor_package",
+        resource_id=f"{pool_row.id}:{digest}",
+    )
+    trustee_att = await sign_digest(digest, role="trustee")
     stored_cosigns = await load_cosignatures(
         s, "abs_investor_package", pool_row.id, digest
     )
@@ -540,10 +1286,16 @@ async def export_investor_package(
 async def cosign_investor_package(
     pool_id: str,
     body: CosignInvestorPackageRequest,
+    request: Request,
     s: AsyncSession = Depends(db),
 ):
     """Co-sign the current ABS investor package digest to achieve 2-party quorum."""
-    from .security.attestation import load_cosignatures, save_cosignature, sign_digest
+    from .security.attestation import (
+        load_cosignatures,
+        production_cosigner_subject_hash,
+        save_cosignature,
+        sign_digest,
+    )
 
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
@@ -555,7 +1307,11 @@ async def cosign_investor_package(
             .order_by(AbsRemittance.period_index)
         )
     )
-    record = _build_investor_package_record(pool_row, rows)
+    allocations = await _investor_package_allocations(s, pool_row)
+    distribution_plans, distribution_reviews = await _investor_distribution_rows(s, pool_id)
+    record = _build_investor_package_record(
+        pool_row, rows, allocations, distribution_plans, distribution_reviews
+    )
     digest = sha256(canonical(record)).hexdigest()
     if body.expected_sha256 != digest:
         raise HTTPException(
@@ -571,7 +1327,15 @@ async def cosign_investor_package(
             409, f"Role '{body.role}' has already co-signed this investor package"
         )
 
-    cosig = sign_digest(digest, role=body.role)
+    subject_hash = production_cosigner_subject_hash(
+        request,
+        body.role,
+        stored_cosigns,
+        original_actor=record.get("sealed_by"),
+    )
+    cosig = await sign_digest(
+        digest, role=body.role, signer_subject_hash=subject_hash
+    )
     cosig["signed_at"] = utc().isoformat()
     if body.note is not None:
         cosig["note"] = body.note
@@ -585,9 +1349,31 @@ async def cosign_investor_package(
         len(stored_cosigns) + 1,
         cosig,
     )
+    link_request_resource(
+        s,
+        request,
+        action="cosign_investor_package",
+        resource_type="abs_pool",
+        resource_id=pool_row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="cosign_investor_package",
+        resource_type="abs_investor_package",
+        resource_id=f"{pool_row.id}:{digest}",
+    )
+    for member in pool_row.data["members"]:
+        link_request_resource(
+            s,
+            request,
+            action="cosign_investor_package",
+            resource_type="deal",
+            resource_id=member["deal_id"],
+        )
     stored_cosigns.append(cosig)
 
-    trustee_att = sign_digest(digest, role="trustee")
+    trustee_att = await sign_digest(digest, role="trustee")
     attestations = [trustee_att, *stored_cosigns]
     distinct_roles = {
         a.get("signer_role") for a in attestations if a.get("signer_role")

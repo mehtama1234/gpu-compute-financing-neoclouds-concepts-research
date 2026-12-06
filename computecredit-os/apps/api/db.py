@@ -3,12 +3,15 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     Date,
     Float,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     LargeBinary,
@@ -16,11 +19,17 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import DeclarativeBase
 
+engine_options = {"pool_pre_ping": True}
+if os.environ.get("COMPUTECREDIT_TESTING") == "1":
+    # TestClient creates a short-lived event loop per isolated client. Never
+    # retain async driver connections across those loops in the test harness.
+    engine_options["poolclass"] = NullPool
 engine = create_async_engine(
     os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db"),
-    pool_pre_ping=True,
+    **engine_options,
 )
 Session = async_sessionmaker(engine, expire_on_commit=False)
 
@@ -66,6 +75,24 @@ class DrawReview(Linked):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
 
 
+class DrawReplaySession(Linked):
+    __tablename__ = "draw_replay_sessions"
+    review_id = Column(ForeignKey("draw_reviews.id"), nullable=False, index=True)
+    reviewer = Column(String(128), nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("review_id", "reviewer"),)
+
+
+class DrawReplayReview(Linked):
+    __tablename__ = "draw_replay_reviews"
+    review_id = Column(ForeignKey("draw_reviews.id"), nullable=False, index=True)
+    reviewer = Column(String(128), nullable=False)
+    session_id = Column(String(36), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("review_id", "reviewer"),)
+
+
 class FacilityStatement(Linked):
     __tablename__ = "facility_statements"
     reference = Column(String(160), nullable=False)
@@ -101,6 +128,17 @@ class ServicingEvent(Record):
     reference = Column(String(160), nullable=False)
     __table_args__ = (
         UniqueConstraint("deal_id", "reference", name="uq_servicing_reference"),
+    )
+
+
+class ServicingReceiptReview(Record):
+    __tablename__ = "servicing_receipt_reviews"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)
+    posting_reference = Column(String(160), nullable=False)
+    receipt_reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "posting_reference", name="uq_servicing_receipt_posting"),
+        UniqueConstraint("deal_id", "receipt_reference", name="uq_servicing_receipt_reference"),
     )
 
 
@@ -143,6 +181,15 @@ class Telemetry(Linked):
     __tablename__ = "cluster_telemetry"
     ts = Column(DateTime(timezone=True), nullable=False, index=True, default=utc)
     utilization = Column(Float, nullable=False)
+    source_observation_id = Column(String(160), nullable=True)
+    __table_args__ = (
+        Index(
+            "uq_cluster_telemetry_deal_source_observation_id",
+            "deal_id",
+            "source_observation_id",
+            unique=True,
+        ),
+    )
 
 
 class Invoice(Linked):
@@ -163,6 +210,153 @@ class RecoveryDisposition(Linked):
     __tablename__ = "recovery_dispositions"
     case_id = Column(ForeignKey("recovery_cases.id"), nullable=False, unique=True)
     reference = Column(String(160), nullable=False)
+
+
+class RecoverySaleObservation(Linked):
+    __tablename__ = "recovery_sale_observations"
+    disposition_id = Column(
+        ForeignKey("recovery_dispositions.id"), nullable=False
+    )
+    sku = Column(String(50), nullable=False)
+    participant = Column(String(128), nullable=False)
+    sale_day = Column(Date, nullable=False)
+    quantity = Column(Integer, nullable=False)
+    proceeds_cents = Column(BigInteger, nullable=False)
+    synthetic = Column(Boolean, nullable=False)
+    __table_args__ = (UniqueConstraint("disposition_id", "sku"),)
+
+
+class RecoveryObservationReview(Record):
+    __tablename__ = "recovery_observation_reviews"
+    observation_id = Column(
+        ForeignKey("recovery_sale_observations.id"), nullable=False
+    )
+    reviewer = Column(String(128), nullable=False)
+    decision = Column(String(16), nullable=False)
+    ts = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("observation_id", "reviewer"),)
+
+
+class CustodianAssertionUse(Base):
+    __tablename__ = "custodian_assertion_uses"
+    jti = Column(String(128), primary_key=True)
+    subject = Column(String(128), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class WorkspaceDatabaseBinding(Base):
+    __tablename__ = "workspace_database_binding"
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(String(128), nullable=False, unique=True)
+    bound_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (CheckConstraint("id = 1", name="ck_workspace_binding_singleton"),)
+
+
+class WorkspaceAssertionRevocation(Base):
+    __tablename__ = "workspace_assertion_revocations"
+    jti_sha256 = Column(String(64), primary_key=True)
+    workspace_id = Column(String(128), nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    revoked_by = Column(String(128), nullable=False)
+    evidence_ref = Column(String(256), nullable=False)
+    approved_by = Column(String(128), nullable=True)
+    approver_key_id = Column(String(16), nullable=True)
+    approval_signature = Column(LargeBinary(64), nullable=True)
+    approver_bundle_sha256 = Column(String(64), nullable=True)
+
+
+class AccessAuditEvent(Base):
+    __tablename__ = "workspace_access_audit"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    request_id = Column(String(36), nullable=False, unique=True)
+    principal = Column(String(128), nullable=True)
+    role = Column(String(32), nullable=True)
+    workspace_id = Column(String(128), nullable=True)
+    identity_policy_sha256 = Column(String(64), nullable=True)
+    identity_groups_sha256 = Column(String(64), nullable=True)
+    resource_grants_sha256 = Column(String(64), nullable=True)
+    assertion_jti_sha256 = Column(String(64), nullable=True)
+    oidc_signing_key_id = Column(String(256), nullable=True)
+    oidc_id_token_sha256 = Column(String(64), nullable=True)
+    method = Column(String(16), nullable=False)
+    resource = Column(String(256), nullable=False)
+    decision = Column(String(16), nullable=False)
+    response_status = Column(Integer, nullable=True)
+    socket_close_code = Column(Integer, nullable=True)
+    policy_version = Column(String(32), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        Index("ix_workspace_access_audit_workspace_time", "workspace_id", "occurred_at"),
+        Index("ix_workspace_access_audit_principal_time", "principal", "occurred_at"),
+    )
+
+
+class AccessAuditAttempt(Base):
+    """Durable request decision written before production API dispatch."""
+
+    __tablename__ = "workspace_access_attempts"
+    request_id = Column(String(36), primary_key=True)
+    principal = Column(String(128), nullable=True)
+    role = Column(String(32), nullable=True)
+    workspace_id = Column(String(128), nullable=True)
+    identity_policy_sha256 = Column(String(64), nullable=True)
+    identity_groups_sha256 = Column(String(64), nullable=True)
+    resource_grants_sha256 = Column(String(64), nullable=True)
+    assertion_jti_sha256 = Column(String(64), nullable=True)
+    oidc_signing_key_id = Column(String(256), nullable=True)
+    oidc_id_token_sha256 = Column(String(64), nullable=True)
+    method = Column(String(16), nullable=False)
+    resource = Column(String(256), nullable=False)
+    decision = Column(String(16), nullable=False)
+    policy_version = Column(String(32), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        Index("ix_workspace_access_attempts_workspace_time", "workspace_id", "occurred_at"),
+        Index("ix_workspace_access_attempts_principal_time", "principal", "occurred_at"),
+    )
+
+
+class AccessAuditResourceLink(Base):
+    """Tie a dispatched request to a business record in its write transaction."""
+
+    __tablename__ = "workspace_access_resource_links"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    request_id = Column(
+        ForeignKey("workspace_access_attempts.request_id"), nullable=False
+    )
+    workspace_id = Column(String(128), nullable=False)
+    principal = Column(String(128), nullable=False)
+    action = Column(String(64), nullable=False)
+    resource_type = Column(String(64), nullable=False)
+    resource_id = Column(String(256), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        UniqueConstraint(
+            "request_id", "action", "resource_type", "resource_id",
+            name="uq_workspace_access_resource_link",
+        ),
+        Index("ix_workspace_access_resource_links_resource", "resource_type", "resource_id"),
+        Index("ix_workspace_access_resource_links_workspace_time", "workspace_id", "occurred_at"),
+    )
+
+
+class AccessIdempotencyReservation(Base):
+    """One-use reservation preventing a client retry from redispatching a write."""
+
+    __tablename__ = "workspace_access_idempotency"
+    key_digest = Column(String(64), primary_key=True)
+    request_id = Column(
+        ForeignKey("workspace_access_attempts.request_id"), nullable=False, unique=True
+    )
+    principal = Column(String(128), nullable=False)
+    workspace_id = Column(String(128), nullable=False)
+    method = Column(String(16), nullable=False)
+    resource = Column(String(256), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (
+        Index("ix_workspace_access_idempotency_workspace_time", "workspace_id", "occurred_at"),
+    )
 
 
 class Vault(Linked):
@@ -199,6 +393,17 @@ class CollateralRemark(Linked):
     __table_args__ = (UniqueConstraint("deal_id", "reference"),)
 
 
+class RviReceiptReview(Record):
+    __tablename__ = "rvi_receipt_reviews"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)
+    remark_reference = Column(String(160), nullable=False)
+    receipt_reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "remark_reference", name="uq_rvi_receipt_remark"),
+        UniqueConstraint("deal_id", "receipt_reference", name="uq_rvi_receipt_reference"),
+    )
+
+
 class DrawGateSnapshot(Linked):
     __tablename__ = "draw_gate_snapshots"
     reference = Column(String(160), nullable=False)
@@ -210,6 +415,19 @@ class AbsPool(Record):
     reference = Column(String(160), nullable=False, unique=True)
 
 
+class AbsPoolMembership(Base):
+    """Normalized, append-only membership index for immutable ABS pool records."""
+
+    __tablename__ = "abs_pool_memberships"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    pool_id = Column(ForeignKey("abs_pools.id"), nullable=False)
+    deal_id = Column(ForeignKey("deals.id"), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("pool_id", "deal_id", name="uq_abs_pool_membership"),
+        Index("ix_abs_pool_memberships_deal_id", "deal_id"),
+    )
+
+
 class AbsRemittance(Record):
     __tablename__ = "abs_remittances"
     pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
@@ -218,6 +436,61 @@ class AbsRemittance(Record):
     __table_args__ = (
         UniqueConstraint("pool_id", "period_index"),
         UniqueConstraint("pool_id", "period_ref"),
+    )
+
+
+class AbsCashSourceAllocation(Base):
+    """Globally unique, immutable allocation of a cash receipt to one remittance."""
+
+    __tablename__ = "abs_cash_source_allocations"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    deal_id = Column(ForeignKey("deals.id"), nullable=False)
+    source_type = Column(String(32), nullable=False)
+    reference = Column(String(512), nullable=False)
+    pool_id = Column(ForeignKey("abs_pools.id"), nullable=False)
+    remittance_id = Column(ForeignKey("abs_remittances.id"), nullable=False)
+    amount_cents = Column(BigInteger, nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "deal_id",
+            "source_type",
+            "reference",
+            name="uq_abs_cash_source_allocation",
+        ),
+        CheckConstraint("amount_cents > 0", name="ck_abs_cash_source_allocation_amount"),
+        Index("ix_abs_cash_source_allocations_pool_id", "pool_id"),
+        Index("ix_abs_cash_source_allocations_remittance_id", "remittance_id"),
+    )
+
+
+class AbsDistributionPlan(Record):
+    """Immutable, one-per-remittance plan for allocating waterfall obligations."""
+
+    __tablename__ = "abs_distribution_plans"
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    remittance_id = Column(ForeignKey("abs_remittances.id"), index=True, nullable=False)
+    revision = Column(Integer, nullable=False)
+    supersedes_plan_id = Column(ForeignKey("abs_distribution_plans.id"), nullable=True)
+    __table_args__ = (
+        UniqueConstraint("pool_id", "remittance_id", "revision"),
+        CheckConstraint("revision > 0", name="ck_abs_distribution_plan_revision"),
+    )
+
+
+class AbsDistributionReceiptReview(Record):
+    """Independent reviewer record tying a planned payout to receipt bytes."""
+
+    __tablename__ = "abs_distribution_receipt_reviews"
+    plan_id = Column(ForeignKey("abs_distribution_plans.id"), index=True, nullable=False)
+    payment_reference = Column(String(160), nullable=False)
+    receipt_reference = Column(String(160), nullable=False)
+    source_identity = Column(String(160), nullable=False)
+    amount_cents = Column(BigInteger, nullable=False)
+    evidence_sha256 = Column(String(64), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("plan_id", "payment_reference", name="uq_abs_distribution_payment_review"),
+        UniqueConstraint("source_identity", "receipt_reference", name="uq_abs_distribution_receipt_source"),
+        CheckConstraint("amount_cents > 0", name="ck_abs_distribution_receipt_amount"),
     )
 
 

@@ -1,0 +1,153 @@
+{
+  "format": "computecredit-lender-pilot-measurement/1",
+  "classification": "SYNTHETIC_SCENARIO",
+  "study_ref": "study:synthetic-02",
+  "institution_ref": "institution:synthetic-02",
+  "captured_on": "2026-12-05",
+  "reviews": [
+    {
+      "review_ref": "review:synthetic-02-1",
+      "review_type": "clean_draw",
+      "completeness": "complete",
+      "baseline": {
+        "elapsed_review_seconds": 7200,
+        "analyst_seconds": 3600,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "reviewer_citation_gaps": 1,
+        "funding_condition_changes": 1,
+        "borrower_evidence_requests": 3,
+        "borrower_resubmissions": 1,
+        "borrower_evidence_seconds": 1800
+      },
+      "pilot": {
+        "elapsed_review_seconds": 5400,
+        "analyst_seconds": 2700,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "reviewer_citation_gaps": 0,
+        "funding_condition_changes": 1,
+        "borrower_evidence_requests": 2,
+        "borrower_resubmissions": 0,
+        "borrower_evidence_seconds": 1200
+      },
+      "draw_packet": {
+        "reference": "ref:synthetic-02-draw-clean",
+        "sha256": "b76708b068239f6baddea8e3faf4af161ada64de302ce0379002c54f79e98358"
+      },
+      "baseline_source": {
+        "reference": "ref:synthetic-02-baseline-clean",
+        "sha256": "21f6dadfc771ad22b5e116d7b326911322efaba784ba8610be5142ad204003df"
+      },
+      "pilot_source": {
+        "reference": "ref:synthetic-02-pilot-clean",
+        "sha256": "a34731ab80331af54114b25e7ee2a7ec849c9aa54ee7656f805dac45b986f633"
+      },
+      "independent_replay": {
+        "reference": "ref:synthetic-02-replay-clean",
+        "sha256": "89d045a19ba470e9ed366e1dd854510850a8775ca4346481770811bc171937fe"
+      },
+      "reproduction": {
+        "attempted": true,
+        "rack_calls_match": true,
+        "exposure_match": true,
+        "required_actions_match": true,
+        "source_citations_match": true,
+        "before_deadline": true
+      }
+    },
+    {
+      "review_ref": "review:synthetic-02-2",
+      "review_type": "delay",
+      "completeness": "incomplete",
+      "baseline": {
+        "elapsed_review_seconds": 10800,
+        "analyst_seconds": 5400,
+        "false_holds": 0,
+        "missed_exceptions": 1,
+        "reviewer_citation_gaps": 1,
+        "funding_condition_changes": 2,
+        "borrower_evidence_requests": 5,
+        "borrower_resubmissions": 2,
+        "borrower_evidence_seconds": 3600
+      },
+      "pilot": {
+        "elapsed_review_seconds": 9000,
+        "analyst_seconds": 4800,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "reviewer_citation_gaps": 0,
+        "funding_condition_changes": 2,
+        "borrower_evidence_requests": 4,
+        "borrower_resubmissions": 1,
+        "borrower_evidence_seconds": 3000
+      },
+      "draw_packet": {
+        "reference": "ref:synthetic-02-draw-delay",
+        "sha256": "f39dc343205e95b2a5d24c846a481775e19ed5e7c89ac63e15a145a5f1aa1ed9"
+      },
+      "baseline_source": {
+        "reference": "ref:synthetic-02-baseline-delay",
+        "sha256": "6502cd8968643bb63884fc2a033565617ce6a43e59388f7ea1dc08ef39dedf6e"
+      },
+      "pilot_source": {
+        "reference": "ref:synthetic-02-pilot-delay",
+        "sha256": "411718442315a160792125c6959a4771a3de030b3bf8fc426fc372be8f047f3d"
+      },
+      "reproduction": {
+        "attempted": false
+      }
+    },
+    {
+      "review_ref": "review:synthetic-02-3",
+      "review_type": "waiver",
+      "completeness": "complete",
+      "baseline": {
+        "elapsed_review_seconds": 14400,
+        "analyst_seconds": 7200,
+        "false_holds": 1,
+        "missed_exceptions": 0,
+        "reviewer_citation_gaps": 1,
+        "funding_condition_changes": 2,
+        "borrower_evidence_requests": 4,
+        "borrower_resubmissions": 2,
+        "borrower_evidence_seconds": 2400
+      },
+      "pilot": {
+        "elapsed_review_seconds": 10800,
+        "analyst_seconds": 6000,
+        "false_holds": 0,
+        "missed_exceptions": 0,
+        "reviewer_citation_gaps": 0,
+        "funding_condition_changes": 1,
+        "borrower_evidence_requests": 3,
+        "borrower_resubmissions": 1,
+        "borrower_evidence_seconds": 1800
+      },
+      "draw_packet": {
+        "reference": "ref:synthetic-02-draw-waiver",
+        "sha256": "b195e6c724f79fffdc5f85cde4e35e535b9675c4731de3863b16bb326a85594e"
+      },
+      "baseline_source": {
+        "reference": "ref:synthetic-02-baseline-waiver",
+        "sha256": "226e3d6eda1f6865f7d51851ba2e1ec47bab418f47a6728eab97a4318e829c59"
+      },
+      "pilot_source": {
+        "reference": "ref:synthetic-02-pilot-waiver",
+        "sha256": "c74414f7f2f75338b4cd1dfaf1c42cd8511b4b2dc760a5ac1031f922b332f122"
+      },
+      "independent_replay": {
+        "reference": "ref:synthetic-02-replay-waiver",
+        "sha256": "111c9c03260c65127607f8d8234d72c84b34557b1e4a6c52da43f0a3b07dcb89"
+      },
+      "reproduction": {
+        "attempted": true,
+        "rack_calls_match": false,
+        "exposure_match": true,
+        "required_actions_match": true,
+        "source_citations_match": false,
+        "before_deadline": true
+      }
+    }
+  ]
+}

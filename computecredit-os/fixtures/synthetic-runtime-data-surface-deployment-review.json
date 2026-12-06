@@ -1,0 +1,396 @@
+{
+  "format": "computecredit-runtime-data-surface-deployment-review/1",
+  "evidence_kind": "synthetic",
+  "institution_ref": "synthetic:example-institution",
+  "deployment_ref": "synthetic:example-deployment",
+  "prepared_on": "2026-12-06",
+  "prepared_by_ref": "synthetic:operator-a",
+  "reviewed_on": "2026-12-06",
+  "independent_reviewer_ref": "synthetic:reviewer-b",
+  "review_decision": "open",
+  "review_record_ref": "synthetic:review-record",
+  "surfaces": [
+    {
+      "surface_id": "application_database",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-application-database",
+      "copies": [
+        {
+          "copy_id": "application-database-business-decision-records-1",
+          "copy_type": "primary",
+          "domain_ids": [
+            "business_decision_records"
+          ],
+          "inventory_ref": "synthetic:inventory-application-database-business_decision_records-1",
+          "owner_ref": "synthetic:owner-application-database",
+          "access_boundary_ref": "synthetic:boundary-application-database",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "application-database-access-audit-1",
+          "copy_type": "primary",
+          "domain_ids": [
+            "access_audit"
+          ],
+          "inventory_ref": "synthetic:inventory-application-database-access_audit-1",
+          "owner_ref": "synthetic:owner-application-database",
+          "access_boundary_ref": "synthetic:boundary-application-database",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "application-database-recovery-vault-1",
+          "copy_type": "primary",
+          "domain_ids": [
+            "recovery_vault"
+          ],
+          "inventory_ref": "synthetic:inventory-application-database-recovery_vault-1",
+          "owner_ref": "synthetic:owner-application-database",
+          "access_boundary_ref": "synthetic:boundary-application-database",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "active",
+          "next_review_on": "2027-06-06",
+          "legal_hold_ref": "synthetic:active-hold-authorization"
+        },
+        {
+          "copy_id": "application-database-custodian-assertion-use-1",
+          "copy_type": "primary",
+          "domain_ids": [
+            "custodian_assertion_use"
+          ],
+          "inventory_ref": "synthetic:inventory-application-database-custodian_assertion_use-1",
+          "owner_ref": "synthetic:owner-application-database",
+          "access_boundary_ref": "synthetic:boundary-application-database",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "application-database-database-backups-wal-1",
+          "copy_type": "primary",
+          "domain_ids": [
+            "database_backups_wal"
+          ],
+          "inventory_ref": "synthetic:inventory-application-database-database_backups_wal-1",
+          "owner_ref": "synthetic:owner-application-database",
+          "access_boundary_ref": "synthetic:boundary-application-database",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "application-database-database-backups-wal-2",
+          "copy_type": "backup",
+          "domain_ids": [
+            "database_backups_wal"
+          ],
+          "inventory_ref": "synthetic:inventory-application-database-database_backups_wal-2",
+          "owner_ref": "synthetic:owner-application-database",
+          "access_boundary_ref": "synthetic:boundary-application-database",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ],
+      "domains": [
+        {
+          "domain_id": "access_audit",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "business_decision_records",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "custodian_assertion_use",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "database_backups_wal",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "recovery_vault",
+          "inventory_status": "present"
+        }
+      ]
+    },
+    {
+      "surface_id": "uploaded_document_ingest",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-uploaded-document-ingest",
+      "copies": [
+        {
+          "copy_id": "uploaded-document-ingest-business-decision-records-1",
+          "copy_type": "temporary",
+          "domain_ids": [
+            "business_decision_records"
+          ],
+          "inventory_ref": "synthetic:inventory-uploaded-document-ingest-business_decision_records-1",
+          "owner_ref": "synthetic:owner-uploaded-document-ingest",
+          "access_boundary_ref": "synthetic:boundary-uploaded-document-ingest",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "uploaded-document-ingest-source-manifests-uploads-1",
+          "copy_type": "temporary",
+          "domain_ids": [
+            "source_manifests_uploads"
+          ],
+          "inventory_ref": "synthetic:inventory-uploaded-document-ingest-source_manifests_uploads-1",
+          "owner_ref": "synthetic:owner-uploaded-document-ingest",
+          "access_boundary_ref": "synthetic:boundary-uploaded-document-ingest",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ],
+      "domains": [
+        {
+          "domain_id": "business_decision_records",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "source_manifests_uploads",
+          "inventory_status": "present"
+        }
+      ]
+    },
+    {
+      "surface_id": "screening_snapshot_file_and_feed",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-screening-snapshot-file-and-feed",
+      "copies": [
+        {
+          "copy_id": "screening-snapshot-file-and-feed-screening-telemetry-1",
+          "copy_type": "snapshot",
+          "domain_ids": [
+            "screening_telemetry"
+          ],
+          "inventory_ref": "synthetic:inventory-screening-snapshot-file-and-feed-screening_telemetry-1",
+          "owner_ref": "synthetic:owner-screening-snapshot-file-and-feed",
+          "access_boundary_ref": "synthetic:boundary-screening-snapshot-file-and-feed",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ],
+      "domains": [
+        {
+          "domain_id": "screening_telemetry",
+          "inventory_status": "present"
+        }
+      ]
+    },
+    {
+      "surface_id": "external_aws_kms",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-external-aws-kms",
+      "copies": [
+        {
+          "copy_id": "external-aws-kms-recovery-vault-1",
+          "copy_type": "kms_key",
+          "domain_ids": [
+            "recovery_vault"
+          ],
+          "inventory_ref": "synthetic:inventory-external-aws-kms-recovery_vault-1",
+          "owner_ref": "synthetic:owner-external-aws-kms",
+          "access_boundary_ref": "synthetic:boundary-external-aws-kms",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "active",
+          "next_review_on": "2027-06-06",
+          "legal_hold_ref": "synthetic:active-hold-authorization"
+        },
+        {
+          "copy_id": "external-aws-kms-signing-identity-material-1",
+          "copy_type": "kms_key",
+          "domain_ids": [
+            "signing_identity_material"
+          ],
+          "inventory_ref": "synthetic:inventory-external-aws-kms-signing_identity_material-1",
+          "owner_ref": "synthetic:owner-external-aws-kms",
+          "access_boundary_ref": "synthetic:boundary-external-aws-kms",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ],
+      "domains": [
+        {
+          "domain_id": "recovery_vault",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "signing_identity_material",
+          "inventory_status": "present"
+        }
+      ]
+    },
+    {
+      "surface_id": "audited_response_spool_and_logging",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-audited-response-spool-and-logging",
+      "copies": [
+        {
+          "copy_id": "audited-response-spool-and-logging-access-audit-1",
+          "copy_type": "log",
+          "domain_ids": [
+            "access_audit"
+          ],
+          "inventory_ref": "synthetic:inventory-audited-response-spool-and-logging-access_audit-1",
+          "owner_ref": "synthetic:owner-audited-response-spool-and-logging",
+          "access_boundary_ref": "synthetic:boundary-audited-response-spool-and-logging",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "audited-response-spool-and-logging-external-evidence-exports-1",
+          "copy_type": "export",
+          "domain_ids": [
+            "external_evidence_exports"
+          ],
+          "inventory_ref": "synthetic:inventory-audited-response-spool-and-logging-external_evidence_exports-1",
+          "owner_ref": "synthetic:owner-audited-response-spool-and-logging",
+          "access_boundary_ref": "synthetic:boundary-audited-response-spool-and-logging",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ],
+      "domains": [
+        {
+          "domain_id": "access_audit",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "external_evidence_exports",
+          "inventory_status": "present"
+        }
+      ]
+    },
+    {
+      "surface_id": "browser_idempotency_storage",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-browser-idempotency-storage",
+      "copies": [
+        {
+          "copy_id": "browser-idempotency-local-profile",
+          "copy_type": "workstation",
+          "domain_ids": ["access_audit"],
+          "inventory_ref": "synthetic:inventory-browser-idempotency-storage-access_audit-1",
+          "owner_ref": "synthetic:owner-browser-idempotency-storage",
+          "access_boundary_ref": "synthetic:boundary-browser-profile",
+          "purpose_ref": "synthetic:purpose-retry-reconciliation",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-write-completion-or-approved-clear",
+          "lifecycle_procedure_ref": "synthetic:procedure-browser-profile-expiry",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ],
+      "domains": [
+        {
+          "domain_id": "access_audit",
+          "inventory_status": "present"
+        }
+      ]
+    }
+  ],
+  "deployment_specific_surfaces": [
+    {
+      "surface_ref": "synthetic:surface-managed-backups-and-audit-logs",
+      "surface_kind": "provider_backup",
+      "deployment_status": "deployed",
+      "owner_ref": "synthetic:owner-cloud-platform",
+      "domains": [
+        {
+          "domain_id": "database_backups_wal",
+          "inventory_status": "present"
+        },
+        {
+          "domain_id": "provider_audit_logs",
+          "inventory_status": "present"
+        }
+      ],
+      "copies": [
+        {
+          "copy_id": "external-provider-database-backup",
+          "copy_type": "backup",
+          "domain_ids": [
+            "database_backups_wal"
+          ],
+          "inventory_ref": "synthetic:inventory-provider-database-backup",
+          "owner_ref": "synthetic:owner-cloud-platform",
+          "access_boundary_ref": "synthetic:boundary-cloud-platform",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        },
+        {
+          "copy_id": "external-provider-audit-log",
+          "copy_type": "log",
+          "domain_ids": [
+            "provider_audit_logs"
+          ],
+          "inventory_ref": "synthetic:inventory-provider-audit-log",
+          "owner_ref": "synthetic:owner-cloud-platform",
+          "access_boundary_ref": "synthetic:boundary-cloud-platform",
+          "purpose_ref": "synthetic:purpose-retention-review",
+          "retention_policy_ref": "synthetic:policy-example-only",
+          "retention_trigger_ref": "synthetic:trigger-example-only",
+          "lifecycle_procedure_ref": "synthetic:procedure-example-only",
+          "legal_hold_status": "none",
+          "next_review_on": "2027-06-06"
+        }
+      ]
+    }
+  ]
+}

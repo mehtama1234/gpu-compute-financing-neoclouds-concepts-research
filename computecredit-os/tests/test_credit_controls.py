@@ -6,10 +6,12 @@
 
 from copy import deepcopy
 from datetime import date, timedelta
+from hashlib import sha256
 import json
 import pytest
 
 from packages.reviewer.verify import verify
+from apps.api.draws import canonical
 from test_facility import facility, reserved_draw
 
 
@@ -32,7 +34,7 @@ def _seed_locked_oracle_print(client, family: str, sku: str, day: str, price: fl
         )
     res = client.post(
         "/api/v1/oracle/ticks",
-        json=dict(family=family, sku=sku, day=day, trades=trades),
+        json=dict(family=family, sku=sku, day=day, trades=trades, synthetic=True),
     )
     assert res.status_code == 201, res.text
     return res.json()
@@ -154,7 +156,18 @@ def test_goal2_double_pledge_guard_and_contagion_graph(client, monkeypatch):
         and deal_b in a["exposed_deals"]
         for a in graph["contagion_alerts"]
     )
+    from apps.api import portfolio
+
+    original_graph = portfolio.build_exposure_graph
+    scoped_ids = set()
+
+    async def capture_scoped_graph(session, *, deal_ids=None):
+        scoped_ids.update(deal_ids or set())
+        return await original_graph(session, deal_ids=deal_ids)
+
+    monkeypatch.setattr(portfolio, "build_exposure_graph", capture_scoped_graph)
     exp_b = client.get(base_b + "/exposure").json()
+    assert scoped_ids == {deal_a, deal_b}
     assert len(exp_b["contagion_alerts"]) == 1
 
 
@@ -255,3 +268,9 @@ def test_goal3_telemetry_draw_gate_holds_authorization_and_replays(client, monke
     sealed_id = client.post(base + "/facility-files", json={}).json()["id"]
     packet = client.get(base + "/facility-files/" + sealed_id).json()
     assert verify(packet)["draw_gates"] == 1
+    tampered = deepcopy(packet)
+    tampered_gate = tampered["record"]["draw_gates"][0]
+    tampered_gate["monitoring"]["telemetry_freshness"]["status"] = "FRESH"
+    tampered["sha256"] = sha256(canonical(tampered["record"])).hexdigest()
+    with pytest.raises(ValueError, match="Draw gate telemetry freshness status differs"):
+        verify(tampered)

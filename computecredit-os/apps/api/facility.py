@@ -2,18 +2,29 @@
 
 from datetime import date, datetime
 from hashlib import sha256
+import os
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field, model_validator
+from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from .db import db, Deal, FacilityOpening, DrawAuthorization, DrawReview, utc
+from .db import (
+    db,
+    Deal,
+    FacilityOpening,
+    DrawAuthorization,
+    DrawReview,
+    ServicingReceiptReview,
+    utc,
+)
 from .draws import canonical
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 from packages.draw_policy.review import POLICY
 from .schema import RequestModel
 from .db import ServicingEvent, OpeningRelease
 from .servicing import Posting, ledger, redraw_policy, movement
+from .security.audit import link_request_resource
+from .security.kms_escrow import custodian
 
 router = APIRouter(prefix="/deals/{deal_id}")
 Money = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
@@ -47,7 +58,28 @@ class Instruction(RequestModel):
     rationale: str = Field(min_length=1, max_length=2000)
 
 
+class ServicingReceiptReviewRequest(RequestModel):
+    receipt_reference: str = Field(min_length=1, max_length=160)
+    source_identity: str = Field(min_length=1, max_length=200)
+    source_authority: str = Field(min_length=1, max_length=200)
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    settled_at: AwareDatetime
+    amount_cents: Annotated[
+        int, Field(strict=True, gt=0, le=9_000_000_000_000_000)
+    ]
+
+
 def identity(request):
+    # The browser smoke suite needs to exercise two distinct principals
+    # without configuring a real identity gateway. Never honor this test-only
+    # override in production deployments.
+    if (
+        os.getenv("COMPUTECREDIT_TESTING") == "1"
+        and os.getenv("COMPUTECREDIT_MODE") != "production"
+    ):
+        test_actor = request.headers.get("X-Test-Actor")
+        if test_actor:
+            return test_actor
     return getattr(request.state, "actor", "local officer")
 
 
@@ -89,10 +121,14 @@ async def open_facility(
     if existing:
         previous = {"redraw_policy": "non_revolving", **existing.data}
         if all(previous[k] == v for k, v in data.items()):
+            link_request_resource(s, request, action="record_facility_opening", resource_type="facility_opening", resource_id=deal_id)
+            link_request_resource(s, request, action="record_facility_opening", resource_type="deal", resource_id=deal_id)
             return existing.data
         raise HTTPException(409, "The facility already has an opening position")
     data["recorded_by"] = identity(request)
     s.add(FacilityOpening(id=deal_id, data=data))
+    link_request_resource(s, request, action="record_facility_opening", resource_type="facility_opening", resource_id=deal_id)
+    link_request_resource(s, request, action="record_facility_opening", resource_type="deal", resource_id=deal_id)
     return data
 
 
@@ -229,6 +265,8 @@ async def authorize(
     actor = identity(request)
     if saved:
         if saved.data["instruction"] == command and saved.data["officer"] == actor:
+            link_request_resource(s, request, action="authorize_draw", resource_type="draw_authorization", resource_id=review_id)
+            link_request_resource(s, request, action="authorize_draw", resource_type="deal", resource_id=deal_id)
             return saved.data
         raise HTTPException(
             409, "This review already has a recorded decision. Reload to inspect it."
@@ -276,6 +314,8 @@ async def authorize(
         recorded_at=recorded_at.isoformat(),
     )
     s.add(DrawAuthorization(id=review_id, deal_id=deal_id, data=p))
+    link_request_resource(s, request, action="authorize_draw", resource_type="draw_authorization", resource_id=review_id)
+    link_request_resource(s, request, action="authorize_draw", resource_type="deal", resource_id=deal_id)
     return p
 
 
@@ -285,6 +325,28 @@ async def servicing_state(s, deal_id, review_id):
         raise HTTPException(404, "Recorded authorization not found for this facility")
     opening = await s.get(FacilityOpening, deal_id)
     positions, events, balance, version = await ledger(s, deal_id, opening.data)
+    receipt_rows = list(
+        await s.scalars(
+            select(ServicingReceiptReview).where(
+                ServicingReceiptReview.deal_id == deal_id
+            )
+        )
+    )
+    reviews_by_posting = {
+        row.posting_reference: row.data for row in receipt_rows
+    }
+    history = [
+        {
+            **event,
+            **(
+                {"receipt_review": reviews_by_posting[event["reference"]]}
+                if event.get("reference") in reviews_by_posting
+                else {}
+            ),
+        }
+        for event in events
+        if event["review_id"] == review_id
+    ]
     return dict(
         review_id=review_id,
         redraw_policy=redraw_policy(opening.data),
@@ -295,7 +357,7 @@ async def servicing_state(s, deal_id, review_id):
             for line in saved.data["racks"]
             if line["approved_cents"]
         ],
-        history=[e for e in events if e["review_id"] == review_id],
+        history=history,
         last_sequence=len(events),
     )
 
@@ -315,7 +377,164 @@ async def post_servicing(
 ):
     await lock_deal(s, deal_id)
     state = await servicing_state(s, deal_id, review_id)
-    return await append_posting(s, deal_id, review_id, body, identity(request), state)
+    receipt = await append_posting(
+        s, deal_id, review_id, body, identity(request), state
+    )
+    link_request_resource(
+        s,
+        request,
+        action=f"servicing_{body.action}",
+        resource_type="servicing_posting",
+        resource_id=f"{deal_id}:{body.reference}",
+    )
+    link_request_resource(
+        s,
+        request,
+        action=f"servicing_{body.action}",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    return receipt
+
+
+@router.post("/servicing/{posting_reference}/verify-receipt", status_code=201)
+async def verify_servicing_receipt(
+    deal_id: str,
+    posting_reference: str,
+    body: ServicingReceiptReviewRequest,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    """Append a separate, second-person review of a servicing repayment receipt."""
+    await lock_deal(s, deal_id)
+    event = await s.scalar(
+        select(ServicingEvent)
+        .where(
+            ServicingEvent.deal_id == deal_id,
+            ServicingEvent.reference == posting_reference,
+        )
+        .with_for_update()
+    )
+    if event is None:
+        raise HTTPException(404, "Servicing posting not found")
+    if event.data.get("action") != "repay":
+        raise HTTPException(422, "Only repayment postings have cash receipts")
+    if body.amount_cents != event.data.get("amount_cents"):
+        raise HTTPException(422, "Receipt amount must equal the repayment posting")
+    reviewer = actor
+    if reviewer == event.data.get("officer"):
+        raise HTTPException(403, "The repayment officer cannot verify its receipt")
+    reviewed_at = utc()
+    if body.settled_at > reviewed_at:
+        raise HTTPException(422, "Receipt settlement time cannot be in the future")
+    receipt_reference = body.receipt_reference.strip()
+    source_identity = body.source_identity.strip()
+    source_authority = body.source_authority.strip()
+    if not receipt_reference or not source_identity or not source_authority:
+        raise HTTPException(422, "Receipt and source identifiers cannot be blank")
+
+    existing = await s.scalar(
+        select(ServicingReceiptReview).where(
+            ServicingReceiptReview.deal_id == deal_id,
+            ServicingReceiptReview.posting_reference == posting_reference,
+        )
+    )
+    other_receipt = await s.scalar(
+        select(ServicingReceiptReview).where(
+            ServicingReceiptReview.deal_id == deal_id,
+            ServicingReceiptReview.receipt_reference == receipt_reference,
+        )
+    )
+    if other_receipt is not None and other_receipt.posting_reference != posting_reference:
+        raise HTTPException(409, "Receipt reference is already bound to another posting")
+    review_data = {
+        "status": "REVIEWER_ATTESTATION_RECORDED",
+        "receipt_reference": receipt_reference,
+        "amount_cents": body.amount_cents,
+        "source_identity": source_identity,
+        "source_authority": source_authority,
+        "evidence_sha256": body.evidence_sha256,
+        "settled_at": body.settled_at.isoformat(),
+        "recorded_by": event.data.get("officer"),
+        "verified_by": reviewer,
+        "verified_at": reviewed_at.isoformat(),
+        "posting_reference": posting_reference,
+        "posting_sha256": sha256(canonical(event.data)).hexdigest(),
+        "access_request_id": getattr(request.state, "request_id", None),
+    }
+    from .security.attestation import sign_reviewer_claim
+
+    review_data = await sign_reviewer_claim(
+        review_data,
+        reviewer,
+        request,
+        route="/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt",
+    )
+    if existing is not None:
+        prior_comparable = {
+            key: value
+            for key, value in existing.data.items()
+            if key
+            not in {
+                "verified_at",
+                "access_request_id",
+                "statement_sha256",
+                "review_attestation",
+            }
+        }
+        requested_comparable = {
+            key: value
+            for key, value in review_data.items()
+            if key
+            not in {
+                "verified_at",
+                "access_request_id",
+                "statement_sha256",
+                "review_attestation",
+            }
+        }
+        if prior_comparable == requested_comparable:
+            link_request_resource(
+                s,
+                request,
+                action="verify_servicing_receipt",
+                resource_type="servicing_posting",
+                resource_id=f"{deal_id}:{posting_reference}",
+            )
+            link_request_resource(
+                s,
+                request,
+                action="verify_servicing_receipt",
+                resource_type="deal",
+                resource_id=deal_id,
+            )
+            return existing.data
+        raise HTTPException(409, "A receipt review is already fixed for this posting")
+
+    row = ServicingReceiptReview(
+        deal_id=deal_id,
+        posting_reference=posting_reference,
+        receipt_reference=receipt_reference,
+        data=review_data,
+    )
+    s.add(row)
+    await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="verify_servicing_receipt",
+        resource_type="servicing_posting",
+        resource_id=f"{deal_id}:{posting_reference}",
+    )
+    link_request_resource(
+        s,
+        request,
+        action="verify_servicing_receipt",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    return review_data
 
 
 async def append_posting(s, deal_id, review_id, body, actor, state, correction=None):
@@ -366,6 +585,10 @@ async def append_posting(s, deal_id, review_id, body, actor, state, correction=N
         facility_before=state["facility"],
         facility_after=balances,
     )
+    if body.action == "repay":
+        # A ledger instruction does not prove that cash settled. A future
+        # evidence intake must bind an independently verified receipt here.
+        event["receipt_status"] = "POSTED_UNVERIFIED"
     if correction:
         event["correction"] = correction
     s.add(

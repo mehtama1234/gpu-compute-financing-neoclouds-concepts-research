@@ -2,12 +2,21 @@
 
 from collections import Counter, defaultdict
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db import AbsPool, Asset, Deal, FacilityOpening, Print, Telemetry, db
+from .db import (
+    AbsPool,
+    AbsPoolMembership,
+    Asset,
+    Deal,
+    FacilityOpening,
+    Print,
+    Telemetry,
+    db,
+)
 from .schema import RequestModel
 
 router = APIRouter(prefix="/portfolio/stress-test")
@@ -404,26 +413,51 @@ async def get_stress_presets():
 
 @router.post("")
 async def run_stress_test(
-    body: StressTestRequest, s: AsyncSession = Depends(db)
+    body: StressTestRequest, request: Request, s: AsyncSession = Depends(db)
 ):
-    deal_rows = list(await s.scalars(select(Deal).order_by(Deal.name, Deal.id)))
-    opening_rows = {
-        o.id: o for o in await s.scalars(select(FacilityOpening))
-    }
-    asset_rows = list(await s.scalars(select(Asset).order_by(Asset.serial)))
-    telemetry_rows = list(
-        await s.scalars(select(Telemetry).order_by(Telemetry.ts.asc(), Telemetry.id.asc()))
+    from .security.access import granted_resource_ids
+
+    granted_deal_ids = granted_resource_ids(request, "deal", "read_exposure")
+    deal_query = select(Deal).order_by(Deal.name, Deal.id)
+    if granted_deal_ids is not None:
+        deal_query = deal_query.where(Deal.id.in_(granted_deal_ids))
+    deal_rows = list(await s.scalars(deal_query))
+    scoped_deal_ids = {deal.id for deal in deal_rows}
+
+    opening_query = select(FacilityOpening)
+    asset_query = select(Asset).order_by(Asset.serial)
+    telemetry_query = select(Telemetry).order_by(Telemetry.ts.asc(), Telemetry.id.asc())
+    if granted_deal_ids is not None:
+        opening_query = opening_query.where(FacilityOpening.id.in_(scoped_deal_ids))
+        asset_query = asset_query.where(Asset.deal_id.in_(scoped_deal_ids))
+        telemetry_query = telemetry_query.where(Telemetry.deal_id.in_(scoped_deal_ids))
+    opening_rows = {o.id: o for o in await s.scalars(opening_query)}
+    asset_rows = list(await s.scalars(asset_query))
+    telemetry_rows = list(await s.scalars(telemetry_query))
+
+    print_query = (
+        select(Print)
+        .where(Print.family == "rental_dscr")
+        .order_by(Print.day.asc(), Print.id.asc())
     )
-    print_rows = list(
-        await s.scalars(
-            select(Print)
-            .where(Print.family == "rental_dscr")
-            .order_by(Print.day.asc(), Print.id.asc())
+    pool_query = select(AbsPool).order_by(AbsPool.reference, AbsPool.id)
+    if granted_deal_ids is not None:
+        granted_index_ids = granted_resource_ids(request, "oracle_index", "read")
+        granted_skus = {
+            resource_id.split("/", 1)[1]
+            for resource_id in granted_index_ids
+            if resource_id.startswith("rental_dscr/")
+        }
+        granted_pool_ids = granted_resource_ids(request, "abs_pool", "read")
+        print_query = print_query.where(Print.sku.in_(granted_skus))
+        pool_query = pool_query.where(AbsPool.id.in_(granted_pool_ids))
+        unauthorized_member = select(AbsPoolMembership.id).where(
+            AbsPoolMembership.pool_id == AbsPool.id,
+            AbsPoolMembership.deal_id.not_in(scoped_deal_ids),
         )
-    )
-    pool_rows = list(
-        await s.scalars(select(AbsPool).order_by(AbsPool.reference, AbsPool.id))
-    )
+        pool_query = pool_query.where(~unauthorized_member.exists())
+    print_rows = list(await s.scalars(print_query))
+    pool_rows = list(await s.scalars(pool_query))
 
     deals_payload: list[dict] = []
     for d in deal_rows:

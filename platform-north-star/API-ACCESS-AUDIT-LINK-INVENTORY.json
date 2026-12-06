@@ -1,0 +1,1136 @@
+{
+  "format": "computecredit-api-audit-link-inventory/1",
+  "route_count": 53,
+  "routes": [
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.collateral.bands",
+      "method": "POST",
+      "path": "/api/v1/collateral/residual-bands",
+      "rationale": "Pure collateral-band calculation; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.collateral.floor",
+      "method": "POST",
+      "path": "/api/v1/collateral/size-rvi",
+      "rationale": "Pure RVI sizing calculation; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.collateral.stress",
+      "method": "POST",
+      "path": "/api/v1/collateral/stress-test",
+      "rationale": "Pure collateral stress calculation; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.deals.create",
+      "method": "POST",
+      "path": "/api/v1/deals",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_deal",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.portfolio.register_asset",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/assets",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "add_assets",
+          "resource_type": "asset"
+        },
+        {
+          "action": "add_assets",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.collateral_lifecycle.create_remark",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/collateral-remarks",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "read_oracle_print",
+          "resource_type": "oracle_index"
+        },
+        {
+          "action": "record_collateral_remark",
+          "resource_type": "collateral_remark"
+        },
+        {
+          "action": "record_collateral_remark",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 6,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.collateral_lifecycle.verify_rvi_receipt",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/collateral-remarks/{remark_reference}/verify-rvi-receipt",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "verify_rvi_receipt",
+          "resource_type": "collateral_remark"
+        },
+        {
+          "action": "verify_rvi_receipt",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.covenant_breach.record_cure_payment",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/cure",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_cure",
+          "resource_type": "covenant_breach"
+        },
+        {
+          "action": "record_cure",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.covenant_breach.escalate_default",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/escalate-default",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "escalate_default",
+          "resource_type": "covenant_breach"
+        },
+        {
+          "action": "escalate_default",
+          "resource_type": "deal"
+        },
+        {
+          "action": "escalate_default",
+          "resource_type": "recovery_case"
+        },
+        {
+          "action": "read_abs_tranche_impact",
+          "resource_type": "abs_pool"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.covenant_breach.simulate_breach",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/covenants/simulate-breach",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "simulate_breach",
+          "resource_type": "covenant_breach"
+        },
+        {
+          "action": "simulate_breach",
+          "resource_type": "deal"
+        },
+        {
+          "action": "simulate_breach",
+          "resource_type": "telemetry"
+        }
+      ],
+      "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.draws.add_evidence",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draw-evidence",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record",
+          "resource_type": "draw_evidence"
+        },
+        {
+          "action": "record_draw_evidence",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.draws.create",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create",
+          "resource_type": "draw_review"
+        },
+        {
+          "action": "create_draw_review",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility.authorize",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/authorization",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "authorize_draw",
+          "resource_type": "deal"
+        },
+        {
+          "action": "authorize_draw",
+          "resource_type": "draw_authorization"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.holds.assign",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_hold_plan",
+          "resource_type": "deal"
+        },
+        {
+          "action": "create_hold_plan",
+          "resource_type": "hold_plan"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.draws.record_independent_review",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_independent_draw_review",
+          "resource_type": "deal"
+        },
+        {
+          "action": "record_independent_draw_review",
+          "resource_type": "draw_replay_review"
+        },
+        {
+          "action": "record_independent_draw_review",
+          "resource_type": "draw_review"
+        }
+      ],
+      "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.holds.release",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/opening-release",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "release_opening_encumbrance",
+          "resource_type": "deal"
+        },
+        {
+          "action": "release_opening_encumbrance",
+          "resource_type": "opening_release"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.holds.reconsider",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/redecision",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "redecide_draw",
+          "resource_type": "deal"
+        },
+        {
+          "action": "redecide_draw",
+          "resource_type": "draw_review"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.draws.start_replay_session",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/replay-session",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "start_independent_draw_review",
+          "resource_type": "deal"
+        },
+        {
+          "action": "start_independent_draw_review",
+          "resource_type": "draw_replay_session"
+        },
+        {
+          "action": "start_independent_draw_review",
+          "resource_type": "draw_review"
+        }
+      ],
+      "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility.post_servicing",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/servicing",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "servicing_book",
+          "resource_type": "deal"
+        },
+        {
+          "action": "servicing_book",
+          "resource_type": "servicing_posting"
+        },
+        {
+          "action": "servicing_release",
+          "resource_type": "deal"
+        },
+        {
+          "action": "servicing_release",
+          "resource_type": "servicing_posting"
+        },
+        {
+          "action": "servicing_repay",
+          "resource_type": "deal"
+        },
+        {
+          "action": "servicing_repay",
+          "resource_type": "servicing_posting"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility_file.seal",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/facility-files",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "seal_facility_file",
+          "resource_type": "deal"
+        },
+        {
+          "action": "seal_facility_file",
+          "resource_type": "facility_file"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility_file.cosign",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "cosign_facility_file",
+          "resource_type": "deal"
+        },
+        {
+          "action": "cosign_facility_file",
+          "resource_type": "facility_file"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility.open_facility",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/facility-opening",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_facility_opening",
+          "resource_type": "deal"
+        },
+        {
+          "action": "record_facility_opening",
+          "resource_type": "facility_opening"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility.verify_servicing_receipt",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "verify_servicing_receipt",
+          "resource_type": "deal"
+        },
+        {
+          "action": "verify_servicing_receipt",
+          "resource_type": "servicing_posting"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.reconciliation.ingest",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/statements",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "import_statement",
+          "resource_type": "deal"
+        },
+        {
+          "action": "import_statement",
+          "resource_type": "facility_statement"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.reconciliation.dispose",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/statements/{statement_id}/disposition",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "disposition_corrected",
+          "resource_type": "deal"
+        },
+        {
+          "action": "disposition_corrected",
+          "resource_type": "facility_statement"
+        },
+        {
+          "action": "disposition_corrected",
+          "resource_type": "statement_disposition"
+        },
+        {
+          "action": "disposition_escalated",
+          "resource_type": "deal"
+        },
+        {
+          "action": "disposition_escalated",
+          "resource_type": "facility_statement"
+        },
+        {
+          "action": "disposition_escalated",
+          "resource_type": "statement_disposition"
+        },
+        {
+          "action": "disposition_explained",
+          "resource_type": "deal"
+        },
+        {
+          "action": "disposition_explained",
+          "resource_type": "facility_statement"
+        },
+        {
+          "action": "disposition_explained",
+          "resource_type": "statement_disposition"
+        },
+        {
+          "action": "escalate_recovery",
+          "resource_type": "recovery_case"
+        },
+        {
+          "action": "reconciliation_repay",
+          "resource_type": "servicing_posting"
+        }
+      ],
+      "reachable_link_call_count": 9,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.step_in_readiness.register_backup_operator",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/step-in/backup-operator",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "configure_backup_operator",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.step_in_readiness.bind_risk_transfer_policy",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/step-in/bind-policy",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "bind_step_in_policy",
+          "resource_type": "deal"
+        },
+        {
+          "action": "bind_step_in_policy",
+          "resource_type": "risk_transfer_policy"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.deals.ingest",
+      "method": "POST",
+      "path": "/api/v1/deals/{key}/ingest-documents",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "ingest_documents",
+          "resource_type": "deal"
+        },
+        {
+          "action": "ingest_documents",
+          "resource_type": "document"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.deals.simulate",
+      "method": "POST",
+      "path": "/api/v1/deals/{key}/simulate-structure",
+      "rationale": "Pure financing-structure simulation; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.record_recovery_observation",
+      "method": "POST",
+      "path": "/api/v1/oracle/recovery-observations",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_recovery_observation",
+          "resource_type": "recovery_case"
+        },
+        {
+          "action": "record_recovery_observation",
+          "resource_type": "recovery_observation"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.review_recovery_observation",
+      "method": "POST",
+      "path": "/api/v1/oracle/recovery-observations/{observation_id}/review",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_recovery_observation",
+          "resource_type": "recovery_observation"
+        },
+        {
+          "action": "review_recovery_observation",
+          "resource_type": "recovery_observation_review"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.settle_recovery_observations",
+      "method": "POST",
+      "path": "/api/v1/oracle/recovery-ticks",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "publish_recovery_print",
+          "resource_type": "oracle_index"
+        },
+        {
+          "action": "publish_recovery_print",
+          "resource_type": "oracle_print"
+        },
+        {
+          "action": "publish_recovery_print",
+          "resource_type": "recovery_case"
+        },
+        {
+          "action": "publish_recovery_print",
+          "resource_type": "recovery_observation"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.quote",
+      "method": "POST",
+      "path": "/api/v1/oracle/risk-transfer/quote",
+      "rationale": "Pure risk-transfer quote calculation; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.tick",
+      "method": "POST",
+      "path": "/api/v1/oracle/ticks",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "publish_synthetic_print",
+          "resource_type": "oracle_index"
+        },
+        {
+          "action": "publish_synthetic_print",
+          "resource_type": "oracle_print"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.securitization.create_pool",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_abs_pool",
+          "resource_type": "abs_pool"
+        },
+        {
+          "action": "create_abs_pool",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.collect_and_post_remittance",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "collect_abs_remittance",
+          "resource_type": "abs_cash_source_allocation"
+        },
+        {
+          "action": "collect_abs_remittance",
+          "resource_type": "abs_pool"
+        },
+        {
+          "action": "collect_abs_remittance",
+          "resource_type": "abs_remittance"
+        },
+        {
+          "action": "collect_abs_remittance",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.cosign_investor_package",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "cosign_investor_package",
+          "resource_type": "abs_investor_package"
+        },
+        {
+          "action": "cosign_investor_package",
+          "resource_type": "abs_pool"
+        },
+        {
+          "action": "cosign_investor_package",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.verify_chain",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify",
+      "rationale": "Read-only remittance-chain verification; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.create_distribution_plan",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_abs_distribution_plan",
+          "resource_type": "abs_distribution_plan"
+        },
+        {
+          "action": "create_abs_distribution_plan",
+          "resource_type": "abs_pool"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.verify_distribution_receipt",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan/{payment_reference}/verify-receipt",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "verify_abs_distribution_receipt",
+          "resource_type": "abs_distribution_plan"
+        },
+        {
+          "action": "verify_abs_distribution_receipt",
+          "resource_type": "abs_distribution_receipt"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.securitization.replay_pool",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/verify",
+      "rationale": "Read-only ABS-pool replay; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.stress_engine.run_stress_test",
+      "method": "POST",
+      "path": "/api/v1/portfolio/stress-test",
+      "rationale": "Pure portfolio stress calculation; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.draw_gate.create_gate",
+      "method": "POST",
+      "path": "/api/v1/radar/{deal_id}/evaluate-draw-gate",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "evaluate_draw_gate",
+          "resource_type": "deal"
+        },
+        {
+          "action": "evaluate_draw_gate",
+          "resource_type": "draw_gate_snapshot"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.radar.set_plan",
+      "method": "POST",
+      "path": "/api/v1/radar/{key}/critical-path",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "configure_critical_path",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.radar.record_invoice",
+      "method": "POST",
+      "path": "/api/v1/radar/{key}/invoices",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_invoice",
+          "resource_type": "deal"
+        },
+        {
+          "action": "record_invoice",
+          "resource_type": "invoice"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.radar.record",
+      "method": "POST",
+      "path": "/api/v1/radar/{key}/telemetry",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_telemetry",
+          "resource_type": "deal"
+        },
+        {
+          "action": "record_telemetry",
+          "resource_type": "telemetry"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.provision",
+      "method": "POST",
+      "path": "/api/v1/recovery/{deal_id}/vault",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "provision_vault",
+          "resource_type": "deal"
+        },
+        {
+          "action": "provision_vault",
+          "resource_type": "recovery_vault"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.advance",
+      "method": "POST",
+      "path": "/api/v1/recovery/{key}/advance-step",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "advance_recovery_step",
+          "resource_type": "deal"
+        },
+        {
+          "action": "advance_recovery_step",
+          "resource_type": "recovery_case"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.approve",
+      "method": "POST",
+      "path": "/api/v1/recovery/{key}/approve-escrow",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "approve_escrow",
+          "resource_type": "deal"
+        },
+        {
+          "action": "approve_escrow",
+          "resource_type": "recovery_case"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.record_disposition",
+      "method": "POST",
+      "path": "/api/v1/recovery/{key}/disposition",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "close_recovery",
+          "resource_type": "recovery_case"
+        },
+        {
+          "action": "record_disposition",
+          "resource_type": "recovery_disposition"
+        },
+        {
+          "action": "record_recovery_disposition",
+          "resource_type": "deal"
+        }
+      ],
+      "reachable_link_call_count": 5,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.release",
+      "method": "POST",
+      "path": "/api/v1/recovery/{key}/release/{vault_id}",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "release_escrow",
+          "resource_type": "deal"
+        },
+        {
+          "action": "release_escrow",
+          "resource_type": "recovery_case"
+        },
+        {
+          "action": "release_escrow",
+          "resource_type": "recovery_vault"
+        }
+      ],
+      "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.trigger",
+      "method": "POST",
+      "path": "/api/v1/recovery/{key}/trigger",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "open_recovery",
+          "resource_type": "deal"
+        },
+        {
+          "action": "trigger",
+          "resource_type": "recovery_case"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.verify_proceeds_receipt",
+      "method": "POST",
+      "path": "/api/v1/recovery/{key}/verify-proceeds-receipt",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "verify_proceeds_receipt",
+          "resource_type": "recovery_case"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    }
+  ],
+  "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+}

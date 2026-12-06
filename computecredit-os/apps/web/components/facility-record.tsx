@@ -23,12 +23,14 @@ type Line = {
   disposition: {
     outcome: string;
     evidence: string;
+    evidence_status?: string;
     rationale: string;
     case_id: string | null;
     officer: string;
     confirmation_text?: string;
     receipt_reference?: string;
     receipt_sequence?: number;
+    ledger_posting_status?: string;
     available_before_cents?: number;
     available_after_cents?: number;
   } | null;
@@ -37,11 +39,32 @@ type Statement = {
   id: string;
   reference: string;
   source_sha256: string;
+  source_status?: string;
   period_start: string;
   period_end: string;
   imported_at: string;
   imported_by: string;
   csv_text: string;
+  conversion_manifest_status?: string;
+  conversion_manifest_verification?: {
+    signer_reference: string;
+    key_id: string;
+    trust_bundle_sha256: string;
+    statement_sha256: string;
+  } | null;
+  conversion_manifest?: {
+    evidence_classification: string;
+    facility_reference: string;
+    source_system: string;
+    source_snapshot_sha256: string;
+    included_source_statuses: string[];
+    included_records: Array<{
+      transaction_reference: string;
+      source_status: string;
+      receipt_status: string;
+    }>;
+    limitations: string[];
+  } | null;
   lines: Line[];
 };
 type FileInfo = { id: string; sealed_at: string; sha256: string };
@@ -66,6 +89,7 @@ export default function FacilityRecord({
     [current, setCurrent] = useState(""),
     [selected, setSelected] = useState("");
   const [csv, setCsv] = useState(""),
+    [manifestText, setManifestText] = useState(""),
     [problem, setProblem] = useState(""),
     [busy, setBusy] = useState(false),
     [outcome, setOutcome] = useState("explained");
@@ -97,11 +121,25 @@ export default function FacilityRecord({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     void run(async () => {
+      const rawManifest = String(f.get("conversion_manifest") ?? "").trim();
+      let conversionManifest: Record<string, unknown> | undefined;
+      if (rawManifest) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(rawManifest);
+        } catch {
+          throw Error("Conversion manifest must be valid JSON");
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw Error("Conversion manifest must be a JSON object");
+        conversionManifest = parsed as Record<string, unknown>;
+      }
       const r = await api(base + "/statements", {
         reference: f.get("reference"),
         period_start: f.get("start"),
         period_end: f.get("end"),
         csv_text: csv,
+        ...(conversionManifest ? { conversion_manifest: conversionManifest } : {}),
       });
       await load();
       setCurrent(r.id);
@@ -187,6 +225,34 @@ export default function FacilityRecord({
               onChange={(e) => setCsv(e.target.value)}
             />
           </label>
+          <label>
+            Optional converter provenance manifest
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file)
+                  void run(async () => {
+                    if (file.size > 10000000)
+                      throw Error("Manifest file exceeds 10 MB");
+                    setManifestText(await file.text());
+                  });
+              }}
+            />
+            <textarea
+              name="conversion_manifest"
+              value={manifestText}
+              rows={4}
+              maxLength={10000000}
+              onChange={(e) => setManifestText(e.target.value)}
+            />
+          </label>
+          <p>
+            Paste or select the offline converter's manifest JSON to bind its
+            status and source references to this CSV. The match does not
+            authenticate the source or verify cash settlement.
+          </p>
           <button disabled={busy}>Compare statement</button>
         </form>
       </details>
@@ -220,10 +286,45 @@ export default function FacilityRecord({
           <details>
             <summary>Statement source</summary>
             <p>
-              {statement.imported_at} · {statement.imported_by}
+              {statement.source_status ?? "SOURCE STATUS UNKNOWN"} · CSV supplied by{" "}
+              {statement.imported_by} at {statement.imported_at}. Its digest records
+              the imported bytes; source authenticity is not independently verified.
             </p>
             <code>{statement.source_sha256}</code>
             <pre>{statement.csv_text}</pre>
+            {statement.conversion_manifest && (
+              <>
+                <h3>Conversion provenance</h3>
+                <p>
+                  {statement.conversion_manifest_status ?? "MANIFEST STATUS UNKNOWN"} ·{" "}
+                  {statement.conversion_manifest.evidence_classification} ·{" "}
+                  {statement.conversion_manifest.source_system} · source snapshot{" "}
+                  <code>{statement.conversion_manifest.source_snapshot_sha256}</code>
+                </p>
+                <p>
+                  Selected source statuses: {statement.conversion_manifest.included_source_statuses.join(", ") || "none"}.
+                  Receipt evidence remains reported and unverified.
+                </p>
+                {statement.conversion_manifest_verification && (
+                  <p>
+                    Authorization signature verified for{" "}
+                    {statement.conversion_manifest_verification.signer_reference} · key{" "}
+                    <code>{statement.conversion_manifest_verification.key_id}</code> · pinned trust bundle{" "}
+                    <code>{statement.conversion_manifest_verification.trust_bundle_sha256}</code>.
+                    This verifies the attested bytes, not human or legal authority.
+                  </p>
+                )}
+                <ul>
+                  {statement.conversion_manifest.limitations.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <details>
+                  <summary>Full conversion manifest</summary>
+                  <pre>{JSON.stringify(statement.conversion_manifest, null, 2)}</pre>
+                </details>
+              </>
+            )}
           </details>
           <table>
             <caption>Reconciled statement lines</caption>
@@ -287,15 +388,21 @@ export default function FacilityRecord({
               {line.disposition ? (
                 <>
                   <p>
-                    {line.disposition.officer} · {line.disposition.rationale} ·{" "}
-                    {line.disposition.evidence}
+                    {line.disposition.officer} ·{" "}
+                    {line.disposition.evidence_status ?? "EVIDENCE STATUS UNKNOWN"} ·{" "}
+                    {line.disposition.rationale} · {line.disposition.evidence}
                   </p>
                   {line.disposition.outcome === "corrected" && (
-                    <div aria-label="Repayment correction receipt">
+                    <div aria-label="Repayment ledger correction posting">
                       <p>
-                        Corrective repayment {usd(line.affected_cents)} ·
-                        receipt {line.disposition.receipt_sequence} ·{" "}
+                        Ledger adjustment {usd(line.affected_cents)} ·{" "}
+                        {line.disposition.ledger_posting_status ?? "POSTED STATUS UNKNOWN"} · ledger record{" "}
+                        {line.disposition.receipt_sequence} ·{" "}
                         {line.disposition.receipt_reference}
+                      </p>
+                      <p>
+                        This adjusts the servicing ledger from officer-reported
+                        confirmation text; cash settlement is not verified.
                       </p>
                       <p>
                         Available capacity{" "}
@@ -328,7 +435,7 @@ export default function FacilityRecord({
                           line.statement!.amount_cents >
                             line.ledger.amount_cents && (
                             <option value="corrected">
-                              Post confirmed repayment difference
+                              Post confirmed repayment difference (cash unverified)
                             </option>
                           )}
                         <option value="escalated">Escalate to recovery</option>
@@ -344,7 +451,7 @@ export default function FacilityRecord({
                             : "Repaid principal retires capacity under this facility."}
                         </p>
                         <label>
-                          Cash confirmation text
+                          Cash confirmation text (officer-reported; not receipt verification)
                           <textarea
                             required
                             name="confirmation"
@@ -376,13 +483,17 @@ export default function FacilityRecord({
                       Supporting evidence reference
                       <input required maxLength={1000} name="evidence" />
                     </label>
+                    <p className="muted">
+                      Evidence references and officer statements are retained as
+                      assertions; the application does not authenticate them.
+                    </p>
                     <label>
                       Officer rationale
                       <textarea required maxLength={2000} name="rationale" />
                     </label>
                     <button disabled={busy}>
                       {outcome === "corrected"
-                        ? "Post corrective repayment"
+                        ? "Post corrective repayment (cash unverified)"
                         : "Record disposition"}
                     </button>
                   </form>

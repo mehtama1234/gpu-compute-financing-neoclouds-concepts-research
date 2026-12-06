@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api, Deal, money } from "./api";
-import { Metric, useError } from "./shared";
+import { Metric, useError, RequestError } from "./shared";
 import { Room, Collateral } from "./underwriting";
 import FacilityRecord from "./facility-record";
 import { DrawReview } from "./draw-review";
@@ -28,7 +28,7 @@ export default function Terminal({
   const [deals, set] = useState<Deal[]>([]),
     [selected, pick] = useState(""),
     [loaded, ready] = useState(false);
-  const { error, run } = useError();
+  const { error, run, retryPath, allowNewAttempt } = useError();
   const router = useRouter();
   useEffect(() => {
     void run(async () => {
@@ -125,11 +125,7 @@ export default function Terminal({
             }[mode]
           }
         </h1>
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
+        {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
         {error === "Workspace access required" && (
           <form
             className="panel"
@@ -138,13 +134,14 @@ export default function Terminal({
               const data = new FormData(e.currentTarget);
               sessionStorage.setItem(
                 "credit.workspace",
-                String(data.get("token")),
+                String(data.get("assertion")),
               );
               location.reload();
             }}
           >
             <label>
-              Workspace token <input type="password" name="token" required />
+              Identity gateway assertion{" "}
+              <input type="password" name="assertion" required />
             </label>{" "}
             <button className="button primary">Sign in</button>
           </form>
