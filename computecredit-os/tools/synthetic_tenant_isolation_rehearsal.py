@@ -3,7 +3,7 @@
 
 The default uses temporary SQLite databases; an explicit local test PostgreSQL
 URL adds disposable PostgreSQL databases. Both use synthetic Ed25519
-assertions, synthetic facility rows, and a memory-only audit sink. Production
+assertions, synthetic facility rows, and each workspace's audit database. Production
 mode and non-test database targets are rejected. A pass validates repository
 mechanics only.
 """
@@ -13,6 +13,7 @@ import asyncio
 import base64
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -28,7 +29,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from apps.api.db import Base, Deal
+from apps.api.db import Base, Deal, WorkspaceAssertionRevocation
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
 from apps.api.security.workspace import bind_database_to_workspace
@@ -83,23 +84,6 @@ def _environment(values: dict[str, str]):
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-
-
-class _DiscardAuditSession:
-    """Keep this rehearsal's audit sink in memory and outside application DBs."""
-
-    @classmethod
-    def begin(cls):
-        return cls()
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *_args):
-        return False
-
-    def add(self, _event):
-        pass
 
 
 def _database_checks(directory: Path) -> dict[str, bool]:
@@ -280,6 +264,7 @@ def _request_check(
     assertion: str,
     deal_id: str,
     expected_status: int,
+    revoked: bool = False,
     session_factory=None,
 ) -> tuple[bool, bool, bool, str | None]:
     if session_factory is not None:
@@ -311,6 +296,22 @@ def _request_check(
                     data={"synthetic_workspace": configured_workspace},
                 )
             )
+            if revoked:
+                claims_segment = assertion.split(".")[1]
+                claims = json.loads(
+                    base64.urlsafe_b64decode(
+                        claims_segment + "=" * (-len(claims_segment) % 4)
+                    )
+                )
+                session.add(
+                    WorkspaceAssertionRevocation(
+                        jti_sha256=hashlib.sha256(claims["jti"].encode()).hexdigest(),
+                        workspace_id=configured_workspace,
+                        expires_at=datetime.fromtimestamp(claims["exp"], timezone.utc),
+                        revoked_by="synthetic:operator",
+                        evidence_ref="synthetic:revocation-review",
+                    )
+                )
 
     asyncio.run(initialize())
     try:
@@ -366,7 +367,9 @@ async def _request_check_async(
         "IDENTITY_ASSERTION_PUBLIC_KEYS": json.dumps({KEY_ID: public_key.hex()}),
     }
     original_session = access_module.Session
-    access_module.Session = _DiscardAuditSession
+    # Use the selected workspace database for both the revocation lookup and
+    # the durable access journal; these are disposable synthetic databases.
+    access_module.Session = session_factory
     try:
         with _environment(values):
             async with httpx.AsyncClient(
@@ -431,6 +434,17 @@ def rehearse(postgres_url: str | None = None) -> dict:
         accepted and not dispatched and not database_read
     )
 
+    accepted, dispatched, database_read, _facility = _request_check(
+        configured_workspace=WORKSPACES["alpha"],
+        assertion=assertions["alpha"],
+        deal_id=DEALS["alpha"],
+        expected_status=401,
+        revoked=True,
+    )
+    request_checks["alpha_revoked_assertion_rejected_before_handler"] = (
+        accepted and not dispatched and not database_read
+    )
+
     with tempfile.TemporaryDirectory(prefix="computecredit-tenant-isolation-") as temporary:
         database_checks = _database_checks(Path(temporary))
     if postgres_url:
@@ -438,14 +452,14 @@ def rehearse(postgres_url: str | None = None) -> dict:
 
     checks = {**database_checks, **request_checks}
     return {
-        "format": "computecredit-synthetic-tenant-isolation-rehearsal/2",
+        "format": "computecredit-synthetic-tenant-isolation-rehearsal/3",
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "status": "SYNTHETIC_REHEARSAL_PASSED" if all(checks.values()) else "SYNTHETIC_REHEARSAL_FAILED",
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_SYNTHETIC_FACILITY_READS; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_SYNTHETIC_FACILITY_READS; NO_REAL_GATEWAY_NETWORK_DEPLOYMENT_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_SYNTHETIC_FACILITY_READS_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_BINDING_AND_FACILITY_READS; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 

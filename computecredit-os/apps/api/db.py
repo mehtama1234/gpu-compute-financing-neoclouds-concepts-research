@@ -237,6 +237,16 @@ class WorkspaceDatabaseBinding(Base):
     __table_args__ = (CheckConstraint("id = 1", name="ck_workspace_binding_singleton"),)
 
 
+class WorkspaceAssertionRevocation(Base):
+    __tablename__ = "workspace_assertion_revocations"
+    jti_sha256 = Column(String(64), primary_key=True)
+    workspace_id = Column(String(128), nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=False, default=utc)
+    revoked_by = Column(String(128), nullable=False)
+    evidence_ref = Column(String(256), nullable=False)
+
+
 class AccessAuditEvent(Base):
     __tablename__ = "workspace_access_audit"
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))

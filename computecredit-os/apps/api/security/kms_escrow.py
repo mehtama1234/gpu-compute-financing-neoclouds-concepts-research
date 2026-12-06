@@ -281,7 +281,7 @@ def _workspace_resource_grants(value):
 
 def verified_workspace_identity_context(
     assertion: str,
-) -> tuple[str, str, frozenset[tuple[str, str, str]]]:
+) -> tuple[str, str, frozenset[tuple[str, str, str]], str]:
     """Verify an MFA-backed workspace assertion and its exact resource grants."""
     try:
         if len(assertion) > 8192:
@@ -344,14 +344,14 @@ def verified_workspace_identity_context(
         ):
             raise ValueError("Invalid workspace assertion claims")
         grants = _workspace_resource_grants(claims.get("resource_grants"))
-        return subject.strip(), role, grants
+        return subject.strip(), role, grants, claims["jti"]
     except (InvalidSignature, KeyError, TypeError, ValueError, json.JSONDecodeError):
         raise HTTPException(401, "A valid workspace assertion is required") from None
 
 
 def verified_workspace_identity(assertion: str) -> tuple[str, str]:
     """Compatibility helper for callers needing only principal and role."""
-    subject, role, _ = verified_workspace_identity_context(assertion)
+    subject, role, _, _ = verified_workspace_identity_context(assertion)
     return subject, role
 
 

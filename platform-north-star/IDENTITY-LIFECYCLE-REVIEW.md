@@ -13,26 +13,50 @@ The generated production packet includes `identity-lifecycle-review.schema.json`
 
 The report remains a structural declaration. The validator cannot authenticate the identity provider, evidence references, measured behavior, or human roles. Synthetic evidence cannot declare acceptance, and an institutional acceptance declaration still requires external validation. Keep institution-specific records in the institution's approved evidence system and preserve the gate as **OPEN** until the institution accepts the tested deployed identity lifecycle.
 
+## Workspace assertion revocation path
+
+Production workspace assertions now check a PostgreSQL revocation table on each
+authenticated request. The application stores only SHA-256 digests of `jti`
+values and reads this table; it does not have INSERT, UPDATE, or DELETE rights.
+Database lookup failures return 503 and do not dispatch the request. A valid
+revocation rejects the assertion while its recorded expiration remains in the
+future. The independent operator tool
+`python -m tools.revoke_workspace_assertion` accepts one JSON record on stdin
+and requires a separately provisioned `WORKSPACE_REVOCATION_DATABASE_URL` role
+with only `SELECT` and `INSERT` on this table. The input record carries the
+workspace, assertion `jti`, expiry, operator reference, and approved evidence
+reference; the command never prints the raw `jti`.
+
+This repository flow does not connect to an identity provider, authenticate
+operator approval, guarantee a measured revocation window, or prove that the
+institution has provisioned the separate writer correctly. Operators must
+follow the institution's approval and secret-handling process. The generated
+synthetic fixture and CI prove only the local implementation contract.
+
 ## Current API boundary
 
 In production, each protected request must present an Ed25519-signed workspace
 assertion. The API checks the configured issuer, audience, workspace, key ID,
 stable subject, role, MFA claim, issue/not-before/expiration times, and exact
 resource-grant shape. It rejects assertions with a lifetime greater than five
-minutes. The API does not call the identity provider, consult a live grant
-registry, or check a workspace assertion's `jti` against a revocation list.
+minutes. The API does not call the identity provider or consult a live
+resource-grant registry. It hashes the assertion `jti` and checks the
+workspace-specific revocation table on every protected request. A matching
+unexpired record returns 401; if the table cannot be checked, the API returns
+503 and does not dispatch the request.
 The verifier accepts only the `alg`, `typ`, and `kid` JOSE header fields; it
 rejects critical extensions and key-location headers because it implements
 neither behavior.
 Therefore, disabling an account or removing a resource grant at the gateway
-prevents future assertions, while an already issued assertion can remain
-usable until expiry (up to five minutes, plus the documented clock allowance).
-Removing an affected public key from the deployment trust set invalidates
-assertions signed with that key after the new configuration is deployed.
+prevents future assertions. An already issued assertion remains usable until
+expiry unless an authorized operator records its `jti` in the revocation table.
+The code path enforces the record once committed; it does not measure the
+operator approval or feed latency. Removing an affected public key from the
+deployment trust set invalidates assertions signed with that key after the new
+configuration is deployed.
 
-The custodian assertion has a separate one-use `jti` record, but that mechanism
-does not revoke ordinary workspace assertions. Do not present custodian replay
-protection as a general session or access revocation feature.
+The custodian assertion also has a separate one-use `jti` record. It remains a
+distinct control from ordinary workspace assertion revocation.
 
 ## Authorization and test preparation
 

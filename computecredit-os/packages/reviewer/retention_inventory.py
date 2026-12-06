@@ -48,6 +48,7 @@ ORM_TABLE_DOMAIN = {
     "workspace_access_audit": "access_audit",
     "workspace_access_idempotency": "access_audit",
     "workspace_access_resource_links": "access_audit",
+    "workspace_assertion_revocations": "access_audit",
     "workspace_database_binding": "access_audit",
 }
 

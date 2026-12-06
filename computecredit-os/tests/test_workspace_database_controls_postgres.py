@@ -10,6 +10,7 @@ from sqlalchemy.engine import make_url
 
 from apps.api.security.workspace import (
     APPEND_ONLY_RUNTIME_TABLES,
+    READ_ONLY_RUNTIME_TABLES,
     validate_production_database_role,
 )
 from tools.production_database_role_probe import probe as probe_database_role
@@ -34,6 +35,7 @@ from tools.production_database_role_probe import probe as probe_database_role
         "mutable_immutable_business_table",
         "missing_read_only_table_privilege",
         "mutable_read_only_table",
+        "mutable_workspace_assertion_revocations",
         "missing_cleanup_function_privilege",
         "direct_cleanup_table_delete",
         "unneeded_table_privilege",
@@ -57,6 +59,7 @@ from tools.production_database_role_probe import probe as probe_database_role
         "mutable-immutable-business-table",
         "missing-read-only-table-privilege",
         "mutable-read-only-table",
+        "mutable-workspace-assertion-revocations",
         "missing-cleanup-function-privilege",
         "direct-cleanup-table-delete",
         "unneeded-table-privilege",
@@ -123,6 +126,10 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                     f'"{schema_name}"."{name}"'
                     for name in APPEND_ONLY_RUNTIME_TABLES
                 )
+                read_only_tables = ", ".join(
+                    f'"{schema_name}"."{name}"'
+                    for name in READ_ONLY_RUNTIME_TABLES
+                )
                 await connection.execute(
                     text(
                         f'REVOKE UPDATE, DELETE ON {immutable_tables} '
@@ -132,7 +139,8 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 await connection.execute(
                     text(
                         f'REVOKE INSERT, UPDATE, DELETE ON '
-                        f'"{schema_name}"."alembic_version" FROM "{role_name}"'
+                        f'{read_only_tables} '
+                        f'FROM "{role_name}"'
                     )
                 )
                 await connection.execute(
@@ -195,12 +203,21 @@ def test_postgresql_role_guard_uses_effective_runtime_privileges(capability):
                 elif capability in {
                     "missing_read_only_table_privilege",
                     "mutable_read_only_table",
+                    "mutable_workspace_assertion_revocations",
                 }:
                     if capability == "missing_read_only_table_privilege":
                         await connection.execute(
                             text(
                                 f'REVOKE SELECT ON "{schema_name}"."alembic_version" '
                                 f'FROM "{role_name}"'
+                            )
+                        )
+                    elif capability == "mutable_workspace_assertion_revocations":
+                        await connection.execute(
+                            text(
+                                f'GRANT INSERT ON "{schema_name}".'
+                                f'"workspace_assertion_revocations" '
+                                f'TO "{role_name}"'
                             )
                         )
                     else:

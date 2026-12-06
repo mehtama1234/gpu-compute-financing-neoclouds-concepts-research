@@ -201,6 +201,9 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
         async def __aexit__(self, *_args):
             return False
 
+        async def get(self, *_args):
+            return None
+
         def add(self, _event):
             pass
 
@@ -792,6 +795,96 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
         ).status_code == 401
 
 
+@pytest.mark.parametrize(
+    ("workspace_id", "expires_in", "expected_status"),
+    [
+        ("institution-001", 120, 401),
+        ("different-workspace", 120, 200),
+        ("institution-001", -1, 200),
+    ],
+)
+def test_workspace_assertion_revocation_is_workspace_scoped_and_expires(
+    monkeypatch, workspace_id, expires_in, expected_status
+):
+    import hashlib
+    from datetime import datetime, timedelta, timezone
+    from apps.api.security import access as access_module
+
+    private_key = _configure_identity(monkeypatch)
+    claims = _claims("reader", jti="revocation-test-identifier-0001")
+    assertion = _workspace_assertion(private_key, claims)
+    revoked = SimpleNamespace(
+        workspace_id=workspace_id,
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=expires_in),
+    )
+
+    class RevocationSession:
+        @classmethod
+        def begin(cls):
+            return cls()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def get(self, _model, jti_sha256):
+            assert jti_sha256 == hashlib.sha256(claims["jti"].encode()).hexdigest()
+            return revoked
+
+        def add(self, _event):
+            pass
+
+    monkeypatch.setattr(access_module, "Session", RevocationSession)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.get("/deals")
+    def deals():
+        return []
+
+    with TestClient(app) as client:
+        response = client.get("/deals", headers={"X-Workspace-Assertion": assertion})
+    assert response.status_code == expected_status
+
+
+def test_workspace_revocation_lookup_failure_fails_closed(monkeypatch):
+    from apps.api.security import access as access_module
+
+    private_key = _configure_identity(monkeypatch)
+    assertion = _workspace_assertion(private_key, _claims("reader"))
+
+    class UnavailableRevocationSession:
+        @classmethod
+        def begin(cls):
+            return cls()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def get(self, *_args):
+            raise RuntimeError("synthetic database outage")
+
+        def add(self, _event):
+            pass
+
+    monkeypatch.setattr(access_module, "Session", UnavailableRevocationSession)
+    app = FastAPI()
+    app.add_middleware(WorkspaceAccess)
+
+    @app.get("/deals")
+    def deals():
+        return []
+
+    with TestClient(app) as client:
+        response = client.get("/deals", headers={"X-Workspace-Assertion": assertion})
+    assert response.status_code == 503
+
+
 def test_production_access_emits_append_only_audit_events(monkeypatch, client):
     from sqlalchemy import delete, select, update
     from sqlalchemy.exc import DBAPIError
@@ -1161,6 +1254,15 @@ def test_production_api_does_not_acknowledge_success_without_durable_outcome(
     class AuditSession:
         calls = 0
 
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def get(self, _model, _key):
+            return None
+
         @classmethod
         def begin(cls):
             cls.calls += 1
@@ -1226,6 +1328,9 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
 
     class FailOutcomeSession:
         calls = 0
+
+        def __new__(cls):
+            return real_session()
 
         @classmethod
         def begin(cls):
@@ -3303,6 +3408,9 @@ def test_workspace_scoped_creation_denies_before_route_dispatch(monkeypatch):
         @classmethod
         def begin(cls):
             return cls()
+
+        async def get(self, _model, _key):
+            return None
 
         async def __aenter__(self):
             return self

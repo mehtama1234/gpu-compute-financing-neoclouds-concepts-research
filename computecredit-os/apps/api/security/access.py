@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import tempfile
+from datetime import datetime, timezone
 from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +14,7 @@ from ..db import (
     AccessAuditAttempt,
     AccessAuditEvent,
     AccessIdempotencyReservation,
+    WorkspaceAssertionRevocation,
     Session,
 )
 from .kms_escrow import (
@@ -785,15 +787,32 @@ class WorkspaceAccess:
                 (p[7:] for p in tokens if p.startswith("credit.")), ""
             )
         try:
-            actor, role, resource_grants = verified_workspace_identity_context(
+            actor, role, resource_grants, jti = verified_workspace_identity_context(
                 assertion
             )
-            status = 200
+            jti_sha256 = hashlib.sha256(jti.encode("utf-8")).hexdigest()
+            async with Session() as session:
+                revoked = await session.get(
+                    WorkspaceAssertionRevocation, jti_sha256
+                )
+            expiry = revoked.expires_at if revoked is not None else None
+            if expiry is not None and expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            status = (
+                401
+                if revoked is not None
+                and revoked.workspace_id == os.getenv("COMPUTECREDIT_WORKSPACE_ID", "")
+                and expiry > datetime.now(timezone.utc)
+                else 200
+            )
         except HTTPException as exc:
             actor, role, resource_grants = None, None, frozenset()
             status = exc.status_code
+        except Exception:
+            actor, role, resource_grants = None, None, frozenset()
+            status = 503
         method = scope.get("method")
-        if role and method in _WRITE_METHODS:
+        if status == 200 and role and method in _WRITE_METHODS:
             # Route policy is deliberately method-specific. Only POST routes
             # currently have reviewed policies; a future PUT/PATCH/DELETE
             # must be denied until its own policy is added.
@@ -803,14 +822,15 @@ class WorkspaceAccess:
         # FastAPI/Starlette routes generally accept HEAD wherever GET is
         # registered. Apply the same read policy so the bodyless variant
         # cannot bypass route-level authorization.
-        if role and method in {"GET", "HEAD"}:
+        if status == 200 and role and method in {"GET", "HEAD"}:
             allowed = roles_for_read(scope["path"])
             if scope["path"].startswith("/api/v1/") and (
                 allowed is None or role not in allowed
             ):
                 status = 403
         if (
-            role
+            status == 200
+            and role
             and scope["type"] == "http"
             and scope["path"].startswith("/api/v1/")
             and method not in _WRITE_METHODS | {"GET", "HEAD"}
@@ -818,7 +838,7 @@ class WorkspaceAccess:
             # Unknown verbs must not become authorized implicitly if a route
             # is added before its method-specific policy is reviewed.
             status = 403
-        if role and is_socket and scope["path"].startswith("/api/v1/"):
+        if status == 200 and role and is_socket and scope["path"].startswith("/api/v1/"):
             allowed = roles_for_websocket(scope["path"])
             if allowed is None or role not in allowed:
                 status = 403
@@ -1047,6 +1067,8 @@ class WorkspaceAccess:
                             if idempotency_invalid
                             else "An earlier request used this idempotency key; inspect its outcome before submitting a new request"
                             if idempotency_conflict is not None
+                            else "Workspace access unavailable"
+                            if status == 503
                             else "Workspace access required"
                             if status == 401
                             else "Role cannot perform this operation",

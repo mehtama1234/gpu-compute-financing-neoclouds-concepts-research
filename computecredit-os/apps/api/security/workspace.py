@@ -51,7 +51,7 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "workspace_access_idempotency",
     "custodian_assertion_uses",
 )
-READ_ONLY_RUNTIME_TABLES = ("alembic_version",)
+READ_ONLY_RUNTIME_TABLES = ("alembic_version", "workspace_assertion_revocations")
 REQUIRED_CLEANUP_FUNCTION = "expire_custodian_assertion_uses"
 
 
@@ -258,7 +258,7 @@ async def validate_production_database_role(*, session_factory=Session) -> None:
                 "runtime role without superuser, BYPASSRLS, CREATEDB, CREATEROLE, "
                 "REPLICATION, CREATE, or application-object ownership, and grant only "
                 "mutable-table DML, SELECT/INSERT on append-only evidence tables, "
-                "SELECT only on read-only version metadata, narrowly scoped cleanup "
+                "SELECT only on read-only revocation and version tables, narrowly scoped cleanup "
                 "function execution, no other SECURITY DEFINER execution, and the "
                 "documented sequence privileges"
             )

@@ -222,7 +222,10 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     source_identity = REPOSITORY_ROOT / "platform-north-star" / "IDENTITY-LIFECYCLE-REVIEW.md"
     assert identity_copy.read_bytes() == source_identity.read_bytes()
     identity_text = " ".join(identity_copy.read_text().split())
-    assert "an already issued assertion can remain usable until expiry" in identity_text
+    assert (
+        "An already issued assertion remains usable until expiry unless an authorized "
+        "operator records its `jti` in the revocation table"
+    ) in identity_text
     assert "Keep the production control gate `identity_lifecycle_review` **OPEN**" in identity_text
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
