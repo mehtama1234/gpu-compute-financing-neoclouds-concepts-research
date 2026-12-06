@@ -27,8 +27,12 @@ def test_synthetic_retention_disposition_is_reviewable_but_never_closes_gate():
 def test_active_hold_blocks_delete_disposition_for_any_copy():
     manifest = _manifest()
     manifest["classes"][2]["copies"][0]["decision"] = "delete"
+    manifest["classes"][2]["copies"][0]["approved_by_ref"] = "synthetic:legal-approver"
+    manifest["classes"][2]["copies"][0]["actioned_by_ref"] = "synthetic:db-operator"
     manifest["classes"][2]["copies"][0]["approved_method_ref"] = "synthetic:method"
     manifest["classes"][2]["copies"][0]["verification_ref"] = "synthetic:verify"
+    manifest["classes"][2]["copies"][0]["verified_by_ref"] = "synthetic:db-reviewer"
+    manifest["classes"][2]["copies"][0]["verified_on"] = "2026-12-02"
     with pytest.raises(ValidationError, match="hold must cover every extant copy"):
         ReviewManifest.model_validate_json(json.dumps(manifest))
 
@@ -37,6 +41,22 @@ def test_delete_requires_approved_method_and_independent_verification():
     manifest = _manifest()
     manifest["classes"][1]["copies"][0].pop("verification_ref")
     with pytest.raises(ValidationError, match="independent verification"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_delete_approver_operator_and_verifier_must_be_distinct():
+    manifest = _manifest()
+    copy = manifest["classes"][1]["copies"][0]
+    copy["verified_by_ref"] = copy["actioned_by_ref"]
+    with pytest.raises(ValidationError, match="must be distinct"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_deletion_verification_must_follow_the_disposition():
+    manifest = _manifest()
+    copy = manifest["classes"][1]["copies"][0]
+    copy["verified_on"] = "2026-11-30"
+    with pytest.raises(ValidationError, match="verification predates its disposition"):
         ReviewManifest.model_validate_json(json.dumps(manifest))
 
 

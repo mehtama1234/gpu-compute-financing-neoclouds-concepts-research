@@ -25,6 +25,7 @@
           "inventory_ref": "synthetic:inventory-primary",
           "decision": "retain",
           "decision_ref": "synthetic:decision-retain",
+          "disposition_on": "2026-12-01",
           "expiry_or_review_on": "2027-12-01"
         },
         {
@@ -32,6 +33,7 @@
           "inventory_ref": "synthetic:inventory-pitr",
           "decision": "retain",
           "decision_ref": "synthetic:decision-backup",
+          "disposition_on": "2026-12-01",
           "expiry_or_review_on": "2027-06-01"
         }
       ]
@@ -51,8 +53,13 @@
           "inventory_ref": "synthetic:inventory-assertion-row",
           "decision": "delete",
           "decision_ref": "synthetic:decision-expired-row",
+          "disposition_on": "2026-12-01",
+          "approved_by_ref": "synthetic:identity-owner",
+          "actioned_by_ref": "synthetic:db-operator",
           "approved_method_ref": "synthetic:approved-expiry-function",
-          "verification_ref": "synthetic:verification-row-absent"
+          "verification_ref": "synthetic:verification-row-absent",
+          "verified_by_ref": "synthetic:db-reviewer",
+          "verified_on": "2026-12-02"
         }
       ]
     },
@@ -71,6 +78,8 @@
           "inventory_ref": "synthetic:inventory-held-copy",
           "decision": "legal_hold",
           "decision_ref": "synthetic:hold-preserved",
+          "disposition_on": "2026-12-01",
+          "approved_by_ref": "synthetic:legal-owner",
           "expiry_or_review_on": "2027-01-15"
         }
       ]

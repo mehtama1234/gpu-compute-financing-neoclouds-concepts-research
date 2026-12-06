@@ -25,11 +25,19 @@ class CopyDisposition(StrictModel):
     inventory_ref: str
     decision: Literal["retain", "delete", "minimize", "legal_hold", "not_present"]
     decision_ref: str
+    disposition_on: date
+    approved_by_ref: str | None = None
+    actioned_by_ref: str | None = None
     approved_method_ref: str | None = None
     verification_ref: str | None = None
+    verified_by_ref: str | None = None
+    verified_on: date | None = None
     expiry_or_review_on: date | None = None
 
-    @field_validator("inventory_ref", "decision_ref", "approved_method_ref", "verification_ref")
+    @field_validator(
+        "inventory_ref", "decision_ref", "approved_by_ref", "actioned_by_ref",
+        "approved_method_ref", "verification_ref", "verified_by_ref",
+    )
     @classmethod
     def opaque_reference_only(cls, value):
         if value is not None and not OPAQUE_REF.fullmatch(value):
@@ -42,6 +50,18 @@ class CopyDisposition(StrictModel):
             raise ValueError("delete/minimize disposition requires an approved method reference")
         if self.decision in {"delete", "minimize", "not_present"} and not self.verification_ref:
             raise ValueError("disposition requires an independent verification reference")
+        if self.decision in {"delete", "minimize"}:
+            if not all((self.approved_by_ref, self.actioned_by_ref, self.verified_by_ref, self.verified_on)):
+                raise ValueError("delete/minimize disposition requires approver, operator, and dated verifier")
+            actors = {self.approved_by_ref, self.actioned_by_ref, self.verified_by_ref}
+            if len(actors) != 3:
+                raise ValueError("approver, operator, and verifier must be distinct")
+        elif self.decision == "legal_hold" and not self.approved_by_ref:
+            raise ValueError("legal hold disposition requires an approval reference")
+        elif self.decision == "not_present" and not all((self.verified_by_ref, self.verified_on)):
+            raise ValueError("not-present disposition requires a dated verifier")
+        if self.verification_ref and (not self.verified_by_ref or not self.verified_on):
+            raise ValueError("verification evidence requires verifier identity and date")
         if self.decision in {"retain", "legal_hold"} and not self.expiry_or_review_on:
             raise ValueError("retained or held copy requires an expiry or review date")
         return self
@@ -112,6 +132,16 @@ class ReviewManifest(StrictModel):
             raise ValueError("data class identifiers must be unique")
         if any(item.policy_effective_on > self.reviewed_on for item in self.classes):
             raise ValueError("policy cannot take effect after the review date")
+        for item in self.classes:
+            for copy in item.copies:
+                if copy.disposition_on < item.policy_effective_on:
+                    raise ValueError("copy disposition predates the applicable policy")
+                if copy.disposition_on > self.reviewed_on:
+                    raise ValueError("copy disposition postdates the review")
+                if copy.verified_on and copy.verified_on < copy.disposition_on:
+                    raise ValueError("copy verification predates its disposition")
+                if copy.verified_on and copy.verified_on > self.reviewed_on:
+                    raise ValueError("copy verification postdates the review")
         if self.evidence_kind == "synthetic" and self.review_decision == "accepted":
             raise ValueError("synthetic evidence cannot declare institutional review acceptance")
         return self
