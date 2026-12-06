@@ -456,6 +456,24 @@ def check_servicing_receipt_artifacts(
                     "servicing_event",
                 )
             )
+        for review_event in event.get("receipt_review_history") or []:
+            if review_event.get("action") != "amend":
+                continue
+            replacement = review_event.get("replacement_review") or {}
+            amended_digest = replacement.get("evidence_sha256")
+            if isinstance(amended_digest, str) and SOURCE_SHA256.fullmatch(amended_digest):
+                referenced.append(
+                    (
+                        None,
+                        review_event,
+                        {
+                            "evidence_reference": replacement.get("receipt_reference"),
+                            "artifact_sha256": amended_digest,
+                        },
+                        amended_digest,
+                        "servicing_receipt_amendment",
+                    )
+                )
     known_digests = {digest for _, _, _, digest, _ in referenced}
     require(
         set(supplied) <= known_digests,
@@ -1648,6 +1666,15 @@ def verify(
         if (event.get("receipt_review") or {}).get("status")
         == "REVIEWER_ATTESTATION_RECORDED"
     ]
+    amended_receipt_count = sum(
+        1
+        for event in r["servicing"]
+        for review_event in event.get("receipt_review_history") or []
+        if review_event.get("action") == "amend"
+        and isinstance(review_event.get("replacement_review"), dict)
+        and review_event["replacement_review"].get("status")
+        == "REVIEWER_ATTESTATION_RECORDED"
+    )
     servicing_receipt_artifact_checks = check_servicing_receipt_artifacts(
         r["statements"], servicing_receipt_artifacts, r["servicing"]
     )
@@ -1676,7 +1703,9 @@ def verify(
         )
     servicing_receipt_artifacts_matched = (
         len(servicing_receipt_artifact_checks)
-        == len(reported_unverified_receipt_claims) + len(reviewed_repayment_receipts)
+        == len(reported_unverified_receipt_claims)
+        + len(reviewed_repayment_receipts)
+        + amended_receipt_count
         and all(
             check["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
             for check in servicing_receipt_artifact_checks

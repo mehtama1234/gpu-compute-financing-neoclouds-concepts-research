@@ -178,6 +178,7 @@ def verify_distribution_plans(record: dict) -> dict:
     plans_by_id = {}
     plans_by_remittance = {}
     payments_by_plan = {}
+    plan_timestamps = {}
     for plan in plans:
         if not isinstance(plan, dict):
             raise ValueError("Malformed ABS distribution plan")
@@ -217,6 +218,7 @@ def verify_distribution_plans(record: dict) -> dict:
             raise ValueError("ABS distribution plan timestamp is invalid") from None
         if plan_timestamp.tzinfo is None:
             raise ValueError("ABS distribution plan timestamp must include a timezone")
+        plan_timestamps[plan_id] = plan_timestamp
         payments = plan.get("payments")
         if not isinstance(payments, list) or not payments:
             raise ValueError("ABS distribution plan has no payments")
@@ -299,6 +301,7 @@ def verify_distribution_plans(record: dict) -> dict:
         payment = payments_by_plan.get(key[0], {}).get(key[1])
         if plan is None or payment is None:
             raise ValueError("ABS receipt review does not link to a planned payment")
+        plan_timestamp = plan_timestamps[plan["id"]]
         if plan["id"] in superseded_ids:
             raise ValueError("A superseded ABS distribution plan has a receipt review")
         if (
@@ -334,7 +337,12 @@ def verify_distribution_plans(record: dict) -> dict:
             if timestamp.tzinfo is None:
                 raise ValueError("ABS distribution receipt review timestamps must include a timezone")
             if timestamp < plan_timestamp:
-                raise ValueError("ABS distribution receipt review predates its plan")
+                raise ValueError(
+                    "ABS distribution receipt review predates its plan: "
+                    f"payment={review.get('payment_reference')}; "
+                    f"field={field}; review={timestamp.isoformat()}; "
+                    f"plan={plan_timestamp.isoformat()}"
+                )
         settled_timestamp = datetime.fromisoformat(review["settled_at"].replace("Z", "+00:00"))
         verified_timestamp = datetime.fromisoformat(review["verified_at"].replace("Z", "+00:00"))
         if verified_timestamp < settled_timestamp:
@@ -1281,6 +1289,12 @@ def main(argv=None):
         help="Optionally include and verify facility exports for cross-component servicing, recovery, and RVI reference/cents checks; repeat as needed",
     )
     parser.add_argument(
+        "--servicing-receipt-trust-bundle",
+        type=Path,
+        help="Supply a separately pinned source-key bundle for amended servicing receipt statements in included facility files.",
+    )
+    parser.add_argument("--servicing-receipt-trust-bundle-sha256")
+    parser.add_argument(
         "--facility-receipt",
         action="append",
         default=[],
@@ -1310,6 +1324,18 @@ def main(argv=None):
         trust_bundle, trust_bundle_digest = load_pinned_bundle(
             args.trust_bundle, args.trust_bundle_sha256
         )
+    if bool(args.servicing_receipt_trust_bundle) != bool(args.servicing_receipt_trust_bundle_sha256):
+        parser.error("--servicing-receipt-trust-bundle and --servicing-receipt-trust-bundle-sha256 must be supplied together")
+    servicing_receipt_trust_bundle = None
+    servicing_receipt_trust_bundle_digest = None
+    if args.servicing_receipt_trust_bundle:
+        from packages.servicing.receipt_attestation import load_pinned_trust_bundle
+
+        servicing_receipt_trust_bundle = load_pinned_trust_bundle(
+            args.servicing_receipt_trust_bundle,
+            args.servicing_receipt_trust_bundle_sha256,
+        )
+        servicing_receipt_trust_bundle_digest = args.servicing_receipt_trust_bundle_sha256
     trusted_pubkeys = None
     if args.trusted_public_keys:
         legacy_key_export = strict_json_loads(
@@ -1400,9 +1426,13 @@ def main(argv=None):
             require_facility_recovery_receipt_artifacts=(
                 not args.allow_missing_facility_receipts
             ),
+            servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
+            servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_digest,
         )
         if trust_bundle_digest:
             result["trust_bundle_sha256"] = trust_bundle_digest
+        if servicing_receipt_trust_bundle_digest:
+            result["servicing_receipt_trust_bundle_sha256"] = servicing_receipt_trust_bundle_digest
         print(json.dumps(result, indent=2))
         return 0
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
