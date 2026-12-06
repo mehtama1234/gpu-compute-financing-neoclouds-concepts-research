@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.invalid/schemas/workspace-revocation-approvers/1",
+  "title": "Workspace revocation approver trust bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "keys"],
+  "properties": {
+    "format": { "const": "computecredit-workspace-revocation-approvers/1" },
+    "keys": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "contains": {
+        "type": "object",
+        "properties": { "status": { "const": "active" } },
+        "required": ["status"]
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key_id", "approver_reference", "public_key_hex", "status"],
+        "properties": {
+          "key_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "approver_reference": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "public_key_hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "status": { "enum": ["active", "retired", "revoked"] }
+        }
+      }
+    }
+  }
+}

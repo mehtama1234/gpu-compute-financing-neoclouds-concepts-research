@@ -194,6 +194,18 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
         (output / "identity-lifecycle-review.schema.json").read_text()
     )
     assert identity_lifecycle_schema == IdentityLifecycleReview.model_json_schema()
+    revocation_approvers_schema = json.loads(
+        (output / "workspace-revocation-approvers.schema.json").read_text()
+    )
+    revocation_approval_schema = json.loads(
+        (output / "workspace-revocation-approval.schema.json").read_text()
+    )
+    assert revocation_approvers_schema == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "workspace-revocation-approvers.schema.json").read_text()
+    )
+    assert revocation_approval_schema == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "workspace-revocation-approval.schema.json").read_text()
+    )
     drill_copy = output / "backup-restore-drill.md"
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
@@ -234,6 +246,8 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "retention-disposition-review.schema.json" in manifest["files"]
     assert "runtime-data-surface-deployment-review.schema.json" in manifest["files"]
     assert "identity-lifecycle-review.schema.json" in manifest["files"]
+    assert "workspace-revocation-approvers.schema.json" in manifest["files"]
+    assert "workspace-revocation-approval.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
         assert len(contents) == expected["bytes"]
