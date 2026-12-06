@@ -71,6 +71,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements": _SETTLEMENT,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements/{statement_id}/replay-review": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/facility-files": _OFFICER,
     "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign": _COSIGNER,
@@ -609,6 +610,8 @@ def _resource_grant_requirement(path, method):
             "servicing": "post_servicing",
             "disbursement-statements": "import_draw_disbursement_statement",
         }.get(parts[6])
+        if parts[6] == "disbursement-statements" and method == "POST":
+            action = "import_draw_disbursement_statement"
         if parts[5] and action and method == "POST":
             return "deal", parts[3], action
         if (
@@ -618,6 +621,17 @@ def _resource_grant_requirement(path, method):
             and method in {"GET", "HEAD"}
         ):
             return "deal", parts[3], "read_draws"
+    if (
+        len(parts) == 9
+        and parts[:3] == ["api", "v1", "deals"]
+        and parts[4] == "draws"
+        and parts[6] == "disbursement-statements"
+        and parts[8] == "replay-review"
+        and parts[5]
+        and parts[7]
+        and method == "POST"
+    ):
+        return "deal", parts[3], "review_draw_disbursement_replay"
     if (
         len(parts) == 5
         and parts[:3] == ["api", "v1", "deals"]

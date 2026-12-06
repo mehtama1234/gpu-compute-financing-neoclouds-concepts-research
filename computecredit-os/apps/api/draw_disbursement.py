@@ -2,7 +2,10 @@
 
 import csv
 from datetime import datetime
+import hashlib
 from io import StringIO
+
+from .draws import canonical
 
 
 DISBURSEMENT_HEADERS = (
@@ -165,4 +168,47 @@ def reconcile_draw_disbursements(csv_text: str, booked_events: list[dict]) -> di
             "DECLARED_PAYMENT_ALLOCATIONS_RECONCILED_TO_INTERNAL_BOOKINGS; "
             "BANK_SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED"
         ),
+    }
+
+
+BOOKING_SNAPSHOT_FIELDS = (
+    "review_id", "sequence", "reference", "rack", "action", "amount_cents",
+    "officer", "recorded_at",
+)
+
+
+def booking_events_snapshot(booked_events: list[dict]) -> list[dict]:
+    return [
+        {key: event.get(key) for key in BOOKING_SNAPSHOT_FIELDS}
+        for event in sorted(booked_events, key=lambda item: item.get("sequence", 0))
+    ]
+
+
+def disbursement_replay_commitment(
+    *, facility_id: str, review_id: str, statement_id: str,
+    statement: dict, booked_events: list[dict],
+) -> dict:
+    """Return stable hashes binding an offline check to its source records."""
+    reconciliation = reconcile_draw_disbursements(statement["csv_text"], booked_events)
+    reconciliation_sha256 = hashlib.sha256(canonical(reconciliation)).hexdigest()
+    authorization_manifest = statement.get("authorization_manifest")
+    replay_basis = {
+        "format": "computecredit-draw-disbursement-replay-basis/1",
+        "facility_id": facility_id,
+        "review_id": review_id,
+        "statement_id": statement_id,
+        "statement_reference": statement["statement_reference"],
+        "source_sha256": statement["source_sha256"],
+        "authorization_manifest_sha256": (
+            hashlib.sha256(canonical(authorization_manifest)).hexdigest()
+            if authorization_manifest is not None
+            else None
+        ),
+        "booked_events": booking_events_snapshot(booked_events),
+        "reconciliation_sha256": reconciliation_sha256,
+    }
+    return {
+        "replay_basis_sha256": hashlib.sha256(canonical(replay_basis)).hexdigest(),
+        "reconciliation_sha256": reconciliation_sha256,
+        "reconciliation": reconciliation,
     }

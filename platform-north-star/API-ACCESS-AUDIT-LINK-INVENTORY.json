@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 55,
+  "route_count": 56,
   "routes": [
     {
       "analysis_errors": [],
@@ -283,6 +283,35 @@
         }
       ],
       "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility.review_draw_disbursement_replay",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements/{statement_id}/replay-review",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_draw_disbursement_replay",
+          "resource_type": "deal"
+        },
+        {
+          "action": "review_draw_disbursement_replay",
+          "resource_type": "draw_authorization"
+        },
+        {
+          "action": "review_draw_disbursement_replay",
+          "resource_type": "draw_disbursement_replay_review"
+        },
+        {
+          "action": "review_draw_disbursement_replay",
+          "resource_type": "draw_disbursement_statement"
+        }
+      ],
+      "reachable_link_call_count": 4,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {

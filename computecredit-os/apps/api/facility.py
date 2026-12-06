@@ -16,6 +16,7 @@ from .db import (
     DrawReview,
     ServicingReceiptReview,
     DrawDisbursementStatement,
+    DrawDisbursementReplayReview,
     utc,
 )
 from .draws import canonical
@@ -24,7 +25,11 @@ from packages.draw_policy.review import POLICY
 from .schema import RequestModel
 from .db import ServicingEvent, OpeningRelease
 from .servicing import Posting, ledger, redraw_policy, movement
-from .draw_disbursement import reconcile_draw_disbursements
+from .draw_disbursement import (
+    reconcile_draw_disbursements,
+    disbursement_replay_commitment,
+    booking_events_snapshot,
+)
 from .security.audit import link_request_resource
 from .security.kms_escrow import custodian
 
@@ -79,6 +84,20 @@ class DrawDisbursementStatementRequest(RequestModel):
     source_authority: str = Field(min_length=1, max_length=200)
     csv_text: str = Field(min_length=1, max_length=10_000_000)
     authorization_manifest: dict | None = None
+
+
+class DrawDisbursementReplayReviewRequest(RequestModel):
+    replay_basis_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reconciliation_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    offline_report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    trust_bundle_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    source_authorization_status: Literal[
+        "SOURCE_AUTHORIZATION_NOT_SUPPLIED",
+        "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED",
+        "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
+    ]
+    decision: Literal["confirmed", "disputed"]
+    rationale: str = Field(min_length=1, max_length=2000)
 
 
 def identity(request):
@@ -394,9 +413,40 @@ async def list_draw_disbursement_statements(
             .order_by(DrawDisbursementStatement.statement_reference)
         )
     )
-    return {"review_id": state["review_id"], "statements": [
-        {"id": row.id, **row.data} for row in rows
-    ]}
+    replay_reviews = list(
+        await s.scalars(
+            select(DrawDisbursementReplayReview).where(
+                DrawDisbursementReplayReview.deal_id == deal_id,
+                DrawDisbursementReplayReview.review_id == review_id,
+            )
+        )
+    )
+    replay_reviews_by_statement = {row.statement_id: row for row in replay_reviews}
+    statement_rows = []
+    for row in rows:
+        booked_events = row.data.get("booked_events_snapshot", [])
+        commitment = disbursement_replay_commitment(
+            facility_id=deal_id,
+            review_id=review_id,
+            statement_id=row.id,
+            statement=row.data,
+            booked_events=booked_events,
+        )
+        review_row = replay_reviews_by_statement.get(row.id)
+        statement_rows.append({
+            "id": row.id,
+            **row.data,
+            "replay_commitment": {
+                "replay_basis_sha256": commitment["replay_basis_sha256"],
+                "reconciliation_sha256": commitment["reconciliation_sha256"],
+            },
+            "replay_review": (
+                {"id": review_row.id, "reviewer": review_row.reviewer, **review_row.data}
+                if review_row is not None
+                else None
+            ),
+        })
+    return {"review_id": state["review_id"], "statements": statement_rows}
 
 
 @router.post("/draws/{review_id}/disbursement-statements", status_code=201)
@@ -420,8 +470,9 @@ async def import_draw_disbursement_statement(
     statement_reference = body.statement_reference.strip()
     if not source_identity or not source_authority or not statement_reference:
         raise HTTPException(422, "Statement and source declarations cannot be blank")
+    booked_events_snapshot = booking_events_snapshot(booked_events)
     try:
-        reconciliation = reconcile_draw_disbursements(body.csv_text, booked_events)
+        reconciliation = reconcile_draw_disbursements(body.csv_text, booked_events_snapshot)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     csv_digest = sha256(body.csv_text.encode("utf-8")).hexdigest()
@@ -456,6 +507,7 @@ async def import_draw_disbursement_statement(
             else "SOURCE_AUTHORIZATION_NOT_SUPPLIED"
         ),
         "csv_text": body.csv_text,
+        "booked_events_snapshot": booked_events_snapshot,
         "reconciliation": reconciliation,
         "imported_by": actor,
         "imported_at": imported_at.isoformat(),
@@ -504,6 +556,134 @@ async def import_draw_disbursement_statement(
         resource_id=deal_id,
     )
     return {"id": row.id, **candidate}
+
+
+@router.post(
+    "/draws/{review_id}/disbursement-statements/{statement_id}/replay-review",
+    status_code=201,
+)
+async def review_draw_disbursement_replay(
+    deal_id: str,
+    review_id: str,
+    statement_id: str,
+    body: DrawDisbursementReplayReviewRequest,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    await lock_deal(s, deal_id)
+    statement_row = await s.scalar(
+        select(DrawDisbursementStatement)
+        .where(
+            DrawDisbursementStatement.id == statement_id,
+            DrawDisbursementStatement.deal_id == deal_id,
+            DrawDisbursementStatement.review_id == review_id,
+        )
+        .with_for_update()
+    )
+    if statement_row is None:
+        raise HTTPException(404, "Draw disbursement statement not found")
+    statement = statement_row.data
+    if actor == statement.get("imported_by"):
+        raise HTTPException(403, "The statement importer cannot attest its independent replay")
+    state = await servicing_state(s, deal_id, review_id)
+    booked_events = statement.get("booked_events_snapshot", [])
+    if actor in {event.get("officer") for event in booked_events}:
+        raise HTTPException(403, "A booking officer cannot attest the independent disbursement replay")
+    commitment = disbursement_replay_commitment(
+        facility_id=deal_id,
+        review_id=review_id,
+        statement_id=statement_id,
+        statement=statement,
+        booked_events=booked_events,
+    )
+    if (
+        body.replay_basis_sha256 != commitment["replay_basis_sha256"]
+        or body.reconciliation_sha256 != commitment["reconciliation_sha256"]
+    ):
+        raise HTTPException(409, "Offline replay commitment does not match the current draw records")
+    has_manifest = statement.get("authorization_manifest") is not None
+    if body.source_authorization_status == "SOURCE_AUTHORIZATION_NOT_SUPPLIED":
+        if has_manifest or body.trust_bundle_sha256 is not None:
+            raise HTTPException(422, "Source authorization status conflicts with the supplied evidence")
+    elif body.source_authorization_status == "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED":
+        if not has_manifest or body.trust_bundle_sha256 is not None:
+            raise HTTPException(422, "Unchecked source authorization status conflicts with the supplied evidence")
+    elif not has_manifest or body.trust_bundle_sha256 is None:
+        raise HTTPException(422, "Verified source authorization requires its manifest and trust-bundle pin")
+    rationale = body.rationale.strip()
+    if not rationale:
+        raise HTTPException(422, "A review rationale cannot be blank")
+    existing = await s.scalar(
+        select(DrawDisbursementReplayReview).where(
+            DrawDisbursementReplayReview.statement_id == statement_id
+        )
+    )
+    claim = {
+        "format": "computecredit-draw-disbursement-replay-review/1",
+        "decision": body.decision,
+        "rationale": rationale,
+        "verified_by": actor,
+        "reviewed_at": utc().isoformat(),
+        "statement_id": statement_id,
+        "statement_reference": statement["statement_reference"],
+        "review_id": review_id,
+        "facility_id": deal_id,
+        "source_sha256": statement["source_sha256"],
+        "replay_basis_sha256": commitment["replay_basis_sha256"],
+        "reconciliation_sha256": commitment["reconciliation_sha256"],
+        "offline_report_sha256": body.offline_report_sha256,
+        "trust_bundle_sha256": body.trust_bundle_sha256,
+        "source_authorization_status_claim": body.source_authorization_status,
+        "scope": (
+            "SECOND_OFFICER_ATTESTATION_OF_REPORTED_OFFLINE_REPLAY; "
+            "REPORT_BYTES_AND_EXTERNAL_TRUST_AUTHORITY_NOT_ESTABLISHED_BY_API"
+        ),
+    }
+    if existing is not None:
+        stable_keys = set(claim) - {"reviewed_at"}
+        if existing.reviewer == actor and all(
+            existing.data.get(key) == claim[key] for key in stable_keys
+        ):
+            return {"id": existing.id, "reviewer": existing.reviewer, **existing.data}
+        raise HTTPException(409, "A replay review is already fixed for this statement")
+    from .security.attestation import sign_reviewer_claim
+
+    signed_claim = await sign_reviewer_claim(
+        claim,
+        actor,
+        request,
+        route=(
+            "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements/"
+            "{statement_id}/replay-review"
+        ),
+    )
+    row = DrawDisbursementReplayReview(
+        deal_id=deal_id,
+        review_id=review_id,
+        statement_id=statement_id,
+        reviewer=actor,
+        data=signed_claim,
+    )
+    s.add(row)
+    await s.flush()
+    link_request_resource(
+        s, request, action="review_draw_disbursement_replay",
+        resource_type="draw_disbursement_replay_review", resource_id=row.id,
+    )
+    link_request_resource(
+        s, request, action="review_draw_disbursement_replay",
+        resource_type="draw_disbursement_statement", resource_id=statement_id,
+    )
+    link_request_resource(
+        s, request, action="review_draw_disbursement_replay",
+        resource_type="draw_authorization", resource_id=review_id,
+    )
+    link_request_resource(
+        s, request, action="review_draw_disbursement_replay",
+        resource_type="deal", resource_id=deal_id,
+    )
+    return {"id": row.id, "reviewer": actor, **signed_claim}
 
 
 @router.post("/draws/{review_id}/servicing")

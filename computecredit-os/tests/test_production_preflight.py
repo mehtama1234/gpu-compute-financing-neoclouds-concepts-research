@@ -366,7 +366,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert packet["api_access_audit_link_inventory_sha256"] == hashlib.sha256(
         audit_link_inventory_copy.read_bytes()
     ).hexdigest()
-    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 55
+    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 56
     isolation_copy = output / "tenant-resource-isolation-drill.md"
     source_isolation = (
         REPOSITORY_ROOT / "platform-north-star" / "TENANT-RESOURCE-ISOLATION-DRILL.md"

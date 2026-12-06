@@ -26,6 +26,7 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "draw_evidence",
     "draw_reviews",
     "draw_disbursement_statements",
+    "draw_disbursement_replay_reviews",
     "facility_openings",
     "draw_authorizations",
     "servicing_events",

@@ -439,6 +439,13 @@ type DisbursementStatement = {
   source_authority: string;
   source_sha256: string;
   authorization_manifest_status: string;
+  replay_commitment: { replay_basis_sha256: string; reconciliation_sha256: string };
+  replay_review: {
+    reviewer: string;
+    decision: string;
+    offline_report_sha256: string;
+    source_authorization_status_claim: string;
+  } | null;
   imported_at: string;
   imported_by: string;
   reconciliation: {
@@ -464,6 +471,12 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
   const [sourceIdentity, setSourceIdentity] = useState("");
   const [sourceAuthority, setSourceAuthority] = useState("");
   const [authorizationManifest, setAuthorizationManifest] = useState("");
+  const [importCredential, setImportCredential] = useState("");
+  const [reviewCredential, setReviewCredential] = useState("");
+  const [offlineReportSha, setOfflineReportSha] = useState("");
+  const [trustBundleSha, setTrustBundleSha] = useState("");
+  const [reviewSourceStatus, setReviewSourceStatus] = useState("");
+  const [reviewRationale, setReviewRationale] = useState("");
   const [csvText, setCsvText] = useState("line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -495,9 +508,32 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
         source_authority: sourceAuthority.trim(),
         csv_text: csvText,
         ...(parsedManifest ? { authorization_manifest: parsedManifest } : {}),
-      });
+      }, importCredential.trim());
       await refreshStatements();
       setNotice("Disbursement statement reconciled and saved as an immutable observation.");
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submitReplayReview(event: FormEvent, statement: DisbursementStatement) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api(`${statementRoute}/${statement.id}/replay-review`, {
+        replay_basis_sha256: statement.replay_commitment.replay_basis_sha256,
+        reconciliation_sha256: statement.replay_commitment.reconciliation_sha256,
+        offline_report_sha256: offlineReportSha.trim(),
+        trust_bundle_sha256: trustBundleSha.trim() || null,
+        source_authorization_status: reviewSourceStatus,
+        decision: "confirmed",
+        rationale: reviewRationale.trim(),
+      }, reviewCredential.trim());
+      await refreshStatements();
+      setNotice("Second officer replay attestation recorded. The API stores the report digest as a reviewer claim.");
     } catch (e) {
       setError(String(e));
     } finally {
@@ -515,6 +551,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
         <label>Source identity<input required maxLength={200} value={sourceIdentity} onChange={(event) => setSourceIdentity(event.target.value)} /></label>
         <label>Declared authority basis<input required maxLength={200} value={sourceAuthority} onChange={(event) => setSourceAuthority(event.target.value)} /></label>
       </div>
+      <label>Statement importer custodian credential or gateway assertion<input required type="password" value={importCredential} onChange={(event) => setImportCredential(event.target.value)} /></label>
       <label>Payment allocation CSV<textarea required rows={5} maxLength={10_000_000} value={csvText} onChange={(event) => setCsvText(event.target.value)} /></label>
       <label>Optional signed source authorization manifest JSON<textarea rows={4} value={authorizationManifest} onChange={(event) => setAuthorizationManifest(event.target.value)} placeholder="Paste the source-signed manifest defined by the published schema" /></label>
       <p className="muted">The API checks manifest structure and exact statement bindings. Only offline verification with a separately pinned source trust bundle checks the signature.</p>
@@ -525,6 +562,26 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
       <strong>{statement.statement_reference} · {statement.reconciliation.status}</strong>
       <p>{usd(statement.reconciliation.allocated_cents)} allocated / {usd(statement.reconciliation.booked_cents)} booked · imported {statement.imported_at} by {statement.imported_by} · {statement.source_identity} · {statement.source_authority} · source authorization {statement.authorization_manifest_status}</p>
       <code>CSV SHA-256 {statement.source_sha256}</code>
+      <p className="muted">Replay basis SHA-256 <code>{statement.replay_commitment.replay_basis_sha256}</code><br />Reconciliation SHA-256 <code>{statement.replay_commitment.reconciliation_sha256}</code></p>
+      {statement.replay_review ? (
+        <p role="status">Second officer {statement.replay_review.reviewer} recorded {statement.replay_review.decision} · report {statement.replay_review.offline_report_sha256} · source claim {statement.replay_review.source_authorization_status_claim}</p>
+      ) : (
+        <form onSubmit={(event) => void submitReplayReview(event, statement)}>
+          <h5>Second officer offline replay review</h5>
+          <p className="muted">Run the portable verifier on the downloaded facility package first. Enter the verifier report digest and the same external source trust-bundle pin used by that run. The API checks statement/replay hashes and records your signed review claim; it does not verify the external bundle authority.</p>
+          <label>Second officer custodian credential or gateway assertion<input required type="password" value={reviewCredential} onChange={(event) => setReviewCredential(event.target.value)} /></label>
+          <label>Offline verifier report SHA-256<input required pattern="[0-9a-f]{64}" value={offlineReportSha} onChange={(event) => setOfflineReportSha(event.target.value)} /></label>
+          <label>Source authorization status from verifier<select required value={reviewSourceStatus} onChange={(event) => setReviewSourceStatus(event.target.value)}>
+            <option value="">Select verifier result</option>
+            <option value="SOURCE_AUTHORIZATION_NOT_SUPPLIED">Source authorization not supplied</option>
+            <option value="SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED">Signature not checked</option>
+            <option value="AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED">Signature checked against pinned trust bundle</option>
+          </select></label>
+          <label>Offline source trust-bundle SHA-256<input pattern="[0-9a-f]{64}" value={trustBundleSha} onChange={(event) => setTrustBundleSha(event.target.value)} /></label>
+          <label>Second officer rationale<textarea required rows={2} value={reviewRationale} onChange={(event) => setReviewRationale(event.target.value)} /></label>
+          <button className="button secondary" disabled={busy}>Record independent replay review</button>
+        </form>
+      )}
       <ul>{statement.reconciliation.posting_reconciliations.map((posting) => <li key={posting.posting_reference}>{posting.rack} · {posting.posting_reference} · {usd(posting.allocated_cents)} / {usd(posting.booked_cents)} · {posting.status}</li>)}</ul>
       {statement.reconciliation.unplanned_payment_rows.map((row) => <p key={row.line_reference}>Unplanned line {row.line_reference} → {row.posting_reference} · {usd(row.allocated_cents)}</p>)}
     </article>)}

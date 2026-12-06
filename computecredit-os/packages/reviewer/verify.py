@@ -18,7 +18,11 @@ from apps.api.reconciliation import (
 from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 from packages.servicing.convert_feed import file_sha256, verify_source_rows
-from apps.api.draw_disbursement import reconcile_draw_disbursements
+from apps.api.draw_disbursement import (
+    reconcile_draw_disbursements,
+    disbursement_replay_commitment,
+    booking_events_snapshot,
+)
 from packages.oracle.recovery import has_permissioned_review_provenance
 from packages.reviewer.strict_json import loads as strict_json_loads
 from packages.servicing.authorization import verify_attestation
@@ -40,7 +44,7 @@ def verify_signed_receipt_review_attestation(
     )
     require(
         trust_bundle is not None,
-        "Signed recovery receipt review requires a signing trust bundle",
+        "Signed reviewer claim requires a signing trust bundle",
     )
     require(
         isinstance(workspace_id, str)
@@ -53,12 +57,12 @@ def verify_signed_receipt_review_attestation(
     require(
         review.get("reviewer_role")
         in WRITE_ROLE_POLICIES.get(route, frozenset()),
-        "Signed receipt reviewer role is not authorized for its route",
+        "Signed reviewer role is not authorized for its route",
     )
     attestation = review.get("review_attestation")
     require(
         isinstance(attestation, dict),
-        "Signed recovery receipt review is missing its attestation",
+        "Signed reviewer claim is missing its attestation",
     )
     statement = {
         key: value
@@ -68,7 +72,7 @@ def verify_signed_receipt_review_attestation(
     statement_digest = hashlib.sha256(canonical(statement)).hexdigest()
     require(
         review.get("statement_sha256") == statement_digest,
-        "Recovery receipt review statement digest differs",
+        "Reviewer claim statement digest differs",
     )
     from apps.api.security.attestation import verify_attestation
 
@@ -1128,6 +1132,9 @@ def verify(
         )
     replay_ledger(r, reviews)
     disbursement_statement_checks = []
+    disbursement_replay_review_checks = []
+    disbursement_statements_by_id = {}
+    disbursement_booked_by_review = {}
     seen_disbursement_statements = set()
     for statement in r.get("draw_disbursement_statements", []):
         statement_ref = statement.get("statement_reference")
@@ -1158,11 +1165,37 @@ def verify(
         require(draw is not None, "Draw disbursement statement does not link to a facility draw review")
         csv_digest = hashlib.sha256(statement["csv_text"].encode("utf-8")).hexdigest()
         require(statement.get("source_sha256") == csv_digest, "Draw disbursement statement CSV digest differs")
-        booked_events = [
+        all_booked_events = [
             event
             for event in r.get("servicing", [])
             if event.get("review_id") == review_id and event.get("action") == "book"
         ]
+        if "booked_events_snapshot" in statement:
+            try:
+                imported_at = datetime.fromisoformat(
+                    statement["imported_at"].replace("Z", "+00:00")
+                )
+                require(
+                    imported_at.tzinfo is not None and imported_at.utcoffset() is not None,
+                    "Draw disbursement statement import time has no timezone",
+                )
+                snapshot_events = []
+                for event in all_booked_events:
+                    recorded_at = datetime.fromisoformat(
+                        event["recorded_at"].replace("Z", "+00:00")
+                    )
+                    if recorded_at <= imported_at:
+                        snapshot_events.append(event)
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                raise ValueError("Draw disbursement booking snapshot timestamps are invalid") from exc
+            booked_events = booking_events_snapshot(snapshot_events)
+            require(
+                statement.get("booked_events_snapshot") == booked_events,
+                "Draw disbursement booked-event snapshot differs from servicing history",
+            )
+        else:
+            booked_events = all_booked_events
+        disbursement_booked_by_review[review_id] = booked_events
         try:
             reconciliation = reconcile_draw_disbursements(
                 statement["csv_text"], booked_events
@@ -1173,6 +1206,19 @@ def verify(
             statement.get("reconciliation") == reconciliation,
             "Draw disbursement statement reconciliation differs",
         )
+        statement_id = statement.get("id")
+        require(
+            isinstance(statement_id, str) and statement_id,
+            "Draw disbursement statement ID is invalid",
+        )
+        commitment = disbursement_replay_commitment(
+            facility_id=statement["deal_id"],
+            review_id=review_id,
+            statement_id=statement_id,
+            statement=statement,
+            booked_events=booked_events,
+        )
+        disbursement_statements_by_id[statement_id] = statement
         manifest = statement.get("authorization_manifest")
         authorization_verification = None
         authorization_status = "SOURCE_AUTHORIZATION_NOT_SUPPLIED"
@@ -1235,7 +1281,105 @@ def verify(
             ) + len(reconciliation["unplanned_payment_rows"]),
             "source_authorization_status": authorization_status,
             "source_authorization_verification": authorization_verification,
+            "replay_basis_sha256": commitment["replay_basis_sha256"],
+            "reconciliation_sha256": commitment["reconciliation_sha256"],
             "scope": reconciliation["scope"],
+        })
+    replay_review_statement_ids = set()
+    for review in r.get("draw_disbursement_replay_reviews", []):
+        statement_id = review.get("statement_id")
+        statement = disbursement_statements_by_id.get(statement_id)
+        require(statement is not None, "Disbursement replay review has no matching statement")
+        require(statement_id not in replay_review_statement_ids, "Duplicate disbursement replay review")
+        replay_review_statement_ids.add(statement_id)
+        data = review
+        reviewer = data.get("verified_by")
+        require(
+            review.get("deal_id") == statement.get("deal_id")
+            and review.get("review_id") == statement.get("review_id")
+            and review.get("reviewer") == reviewer
+            and reviewer != statement.get("imported_by")
+            and isinstance(reviewer, str)
+            and reviewer.strip(),
+            "Disbursement replay review identity or parent binding differs",
+        )
+        booked_events = disbursement_booked_by_review[statement["review_id"]]
+        require(
+            reviewer not in {event.get("officer") for event in booked_events},
+            "Disbursement replay reviewer also recorded a booked advance",
+        )
+        commitment = disbursement_replay_commitment(
+            facility_id=statement["deal_id"],
+            review_id=statement["review_id"],
+            statement_id=statement_id,
+            statement=statement,
+            booked_events=booked_events,
+        )
+        require(
+            data.get("format") == "computecredit-draw-disbursement-replay-review/1"
+            and data.get("replay_basis_sha256") == commitment["replay_basis_sha256"]
+            and data.get("reconciliation_sha256") == commitment["reconciliation_sha256"],
+            "Disbursement replay review does not bind the current offline replay",
+        )
+        require(
+            isinstance(data.get("offline_report_sha256"), str)
+            and SOURCE_SHA256.fullmatch(data["offline_report_sha256"])
+            and data.get("decision") in {"confirmed", "disputed"}
+            and isinstance(data.get("rationale"), str)
+            and data["rationale"].strip()
+            and data.get("scope")
+            == "SECOND_OFFICER_ATTESTATION_OF_REPORTED_OFFLINE_REPLAY; REPORT_BYTES_AND_EXTERNAL_TRUST_AUTHORITY_NOT_ESTABLISHED_BY_API",
+            "Disbursement replay review claims are invalid",
+        )
+        statement_check = next(
+            row for row in disbursement_statement_checks
+            if row["statement_reference"] == statement["statement_reference"]
+            and row["review_id"] == statement["review_id"]
+        )
+        claimed_auth_status = data.get("source_authorization_status_claim")
+        require(
+            claimed_auth_status == statement_check["source_authorization_status"],
+            "Disbursement replay review source authorization claim differs from offline verification",
+        )
+        if claimed_auth_status == "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED":
+            require(
+                isinstance(disbursement_authorization_trust_bundle_sha256, str)
+                and data.get("trust_bundle_sha256") == disbursement_authorization_trust_bundle_sha256,
+                "Disbursement replay review requires the same pinned source trust bundle",
+            )
+        else:
+            require(
+                data.get("trust_bundle_sha256") is None,
+                "Disbursement replay review trust-bundle pin conflicts with its source status",
+            )
+        signed_review_status = "UNSIGNED_REVIEWER_CLAIM"
+        if data.get("review_version") is not None:
+            attested_review = {
+                key: value
+                for key, value in data.items()
+                if key not in {"id", "deal_id", "review_id", "statement_id", "reviewer"}
+            }
+            signed_review_status = verify_signed_receipt_review_attestation(
+                attested_review,
+                r.get("workspace_id"),
+                trust_bundle,
+                "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements/{statement_id}/replay-review",
+            )
+        else:
+            require(
+                "review_attestation" not in data and "statement_sha256" not in data,
+                "Unsigned disbursement replay review includes partial signature metadata",
+            )
+        disbursement_replay_review_checks.append({
+            "statement_reference": statement["statement_reference"],
+            "reviewer": reviewer,
+            "decision": data["decision"],
+            "offline_report_sha256": data["offline_report_sha256"],
+            "replay_basis_sha256": commitment["replay_basis_sha256"],
+            "reconciliation_sha256": commitment["reconciliation_sha256"],
+            "source_authorization_status_claim": claimed_auth_status,
+            "review_attestation_status": signed_review_status,
+            "scope": data["scope"],
         })
     receipts = {e["reference"]: e for e in r["servicing"]}
     linked = set()
@@ -2047,6 +2191,7 @@ def verify(
         ],
         statement_source_snapshot_checks=source_snapshot_checks,
         draw_disbursement_statement_checks=disbursement_statement_checks,
+        draw_disbursement_replay_review_checks=disbursement_replay_review_checks,
         statement_evidence_statuses=sorted(
             {
                 line["disposition"].get(

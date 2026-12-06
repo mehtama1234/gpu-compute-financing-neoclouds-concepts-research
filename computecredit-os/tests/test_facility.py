@@ -431,7 +431,13 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
         "csv_text": csv_text,
         "authorization_manifest": manifest,
     }
-    monkeypatch.setenv("CUSTODIANS", json.dumps({"synthetic-settlement": "settlement-token"}))
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({
+            "synthetic-settlement": "settlement-token",
+            "synthetic-second-officer": "second-settlement-token",
+        }),
+    )
     headers = {"Authorization": "Bearer settlement-token"}
     imported = client.post(statement_url, headers=headers, json=body)
     assert imported.status_code == 201, imported.text
@@ -443,7 +449,8 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
         "DECLARED_SOURCE_AND_ALLOCATION_CLAIMS; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED"
     )
     assert client.post(statement_url, headers=headers, json=body).json() == result
-    assert client.get(statement_url).json()["statements"] == [result]
+    listed_statement = client.get(statement_url).json()["statements"][0]
+    assert {key: listed_statement[key] for key in result} == result
     assert client.post(
         statement_url,
         headers=headers,
@@ -464,11 +471,12 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
     assert package["record"]["draw_disbursement_statements"][0]["authorization_manifest"] == manifest
     unchecked = verify(package)["draw_disbursement_statement_checks"]
     assert unchecked[0]["source_authorization_status"] == "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
-    checks = verify(
+    offline_verification = verify(
         package,
         disbursement_authorization_trust_bundle=trust_bundle,
         disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
-    )["draw_disbursement_statement_checks"]
+    )
+    checks = offline_verification["draw_disbursement_statement_checks"]
     assert checks == [
         {
             "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
@@ -486,7 +494,69 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
                 "statement_sha256": hashlib.sha256(canonical_json(authorization_statement(manifest))).hexdigest(),
                 "status": "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
             },
+            "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+            "reconciliation_sha256": checks[0]["reconciliation_sha256"],
             "scope": result["reconciliation"]["scope"],
+        }
+    ]
+    listed = listed_statement
+    assert listed["replay_commitment"] == {
+        "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+        "reconciliation_sha256": checks[0]["reconciliation_sha256"],
+    }
+    replay_url = f"{statement_url}/{result['id']}/replay-review"
+    replay_body = {
+        "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+        "reconciliation_sha256": checks[0]["reconciliation_sha256"],
+        "offline_report_sha256": hashlib.sha256(canonical(offline_verification)).hexdigest(),
+        "trust_bundle_sha256": trust_bundle_sha256,
+        "source_authorization_status": checks[0]["source_authorization_status"],
+        "decision": "confirmed",
+        "rationale": "Synthetic second officer reproduced the statement reconciliation offline.",
+    }
+    assert client.post(replay_url, headers=headers, json=replay_body).status_code == 403
+    wrong_commitment = {**replay_body, "reconciliation_sha256": "0" * 64}
+    assert client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json=wrong_commitment,
+    ).status_code == 409
+    replayed = client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json=replay_body,
+    )
+    assert replayed.status_code == 201, replayed.text
+    assert replayed.json()["verified_by"] == "synthetic-second-officer"
+    assert client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json=replay_body,
+    ).json() == replayed.json()
+    assert client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json={**replay_body, "decision": "disputed"},
+    ).status_code == 409
+
+    reviewed_file_id = client.post(base + "/facility-files", json={}).json()["id"]
+    reviewed_package = client.get(base + "/facility-files/" + reviewed_file_id).json()
+    replayed_offline = verify(
+        reviewed_package,
+        disbursement_authorization_trust_bundle=trust_bundle,
+        disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
+    )
+    assert replayed_offline["draw_disbursement_replay_review_checks"] == [
+        {
+            "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+            "reviewer": "synthetic-second-officer",
+            "decision": "confirmed",
+            "offline_report_sha256": replay_body["offline_report_sha256"],
+            "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+            "reconciliation_sha256": checks[0]["reconciliation_sha256"],
+            "source_authorization_status_claim": checks[0]["source_authorization_status"],
+            "review_attestation_status": "UNSIGNED_REVIEWER_CLAIM",
+            "scope": replayed.json()["scope"],
         }
     ]
 
