@@ -156,6 +156,7 @@ export function RequestError({
     if (resourceType === "deal") return `/deals/${id}`;
     if (resourceType === "recovery_case") return `/recovery/${id}`;
     if (resourceType === "abs_pool") return `/portfolio/abs-pools/${id}`;
+    if (resourceType.startsWith("oracle_")) return "/oracle";
 
     // Child resource links are recorded beside their parent in the same
     // business transaction. Let operators follow the child ID to that
