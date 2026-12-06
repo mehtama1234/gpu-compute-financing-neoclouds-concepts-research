@@ -13,6 +13,8 @@ The generated production packet includes `identity-lifecycle-review.schema.json`
 
 The report remains a structural declaration. The validator cannot authenticate the identity provider, evidence references, measured behavior, or human roles. Synthetic evidence cannot declare acceptance, and an institutional acceptance declaration still requires external validation. Keep institution-specific records in the institution's approved evidence system and preserve the gate as **OPEN** until the institution accepts the tested deployed identity lifecycle.
 
+The repository now includes `computecredit-os/apps/api/security/oidc_identity.py` as a reusable offline ID-token verification component. It validates the signature against an operator-supplied JWKS plus exact issuer, client, login nonce, audience, time, and configured MFA-method policy. The deployment adapter still owns approved OIDC discovery, JWKS refresh and rotation, nonce lifecycle, issuer-specific claim interpretation, group-to-role/resource-grant mapping, session management, and human authentication. The verifier uses no network access and cannot establish that a JWKS or policy came from the institution; this component does not close the identity lifecycle gate.
+
 ## Workspace assertion revocation path
 
 Production workspace assertions now check a PostgreSQL revocation table on each
