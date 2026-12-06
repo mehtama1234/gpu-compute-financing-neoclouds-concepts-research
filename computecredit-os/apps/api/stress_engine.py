@@ -7,7 +7,16 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db import AbsPool, Asset, Deal, FacilityOpening, Print, Telemetry, db
+from .db import (
+    AbsPool,
+    AbsPoolMembership,
+    Asset,
+    Deal,
+    FacilityOpening,
+    Print,
+    Telemetry,
+    db,
+)
 from .schema import RequestModel
 
 router = APIRouter(prefix="/portfolio/stress-test")
@@ -442,17 +451,13 @@ async def run_stress_test(
         granted_pool_ids = granted_resource_ids(request, "abs_pool", "read")
         print_query = print_query.where(Print.sku.in_(granted_skus))
         pool_query = pool_query.where(AbsPool.id.in_(granted_pool_ids))
+        unauthorized_member = select(AbsPoolMembership.id).where(
+            AbsPoolMembership.pool_id == AbsPool.id,
+            AbsPoolMembership.deal_id.not_in(scoped_deal_ids),
+        )
+        pool_query = pool_query.where(~unauthorized_member.exists())
     print_rows = list(await s.scalars(print_query))
     pool_rows = list(await s.scalars(pool_query))
-    if granted_deal_ids is not None:
-        pool_rows = [
-            pool
-            for pool in pool_rows
-            if {
-                member.get("deal_id")
-                for member in (pool.data or {}).get("members", [])
-            }.issubset(scoped_deal_ids)
-        ]
 
     deals_payload: list[dict] = []
     for d in deal_rows:

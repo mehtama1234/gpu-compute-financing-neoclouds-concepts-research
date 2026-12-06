@@ -2821,6 +2821,7 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
     from sqlalchemy import select
     from apps.api import deals, securitization
     from apps.api.db import (
+        AbsPoolMembership,
         AccessAuditAttempt,
         AccessAuditEvent,
         AccessAuditResourceLink,
@@ -2852,8 +2853,10 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
     app.include_router(deals.router, prefix="/api/v1")
     app.include_router(securitization.router, prefix="/api/v1")
     from apps.api import abs_trustee
+    from apps.api import stress_engine
 
     app.include_router(abs_trustee.router, prefix="/api/v1")
+    app.include_router(stress_engine.router, prefix="/api/v1")
     client.portal.call(engine.dispose)
     with TestClient(app) as scoped_client:
         created = scoped_client.post(
@@ -2883,6 +2886,29 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
             "/api/v1/portfolio/abs-pools",
             headers={"X-Workspace-Assertion": pool_read_assertion},
         )
+        partial_pool_assertion = _workspace_assertion(
+            private_key,
+            _claims(
+                "analyst",
+                resource_grants=[
+                    {
+                        "resource_type": "deal",
+                        "resource_id": member_ids[0],
+                        "actions": ["read_exposure"],
+                    },
+                    {
+                        "resource_type": "abs_pool",
+                        "resource_id": pool_id,
+                        "actions": ["read"],
+                    },
+                ],
+            ),
+        )
+        partial_stress = scoped_client.post(
+            "/api/v1/portfolio/stress-test",
+            headers={"X-Workspace-Assertion": partial_pool_assertion},
+            json={"scenario_name": "Partial pool grant"},
+        )
         package = scoped_client.get(
             f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package",
             headers={"X-Workspace-Assertion": pool_read_assertion},
@@ -2894,6 +2920,13 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
 
         async def read_audit():
             async with Session() as session:
+                membership_deal_ids = list(
+                    await session.scalars(
+                        select(AbsPoolMembership.deal_id).where(
+                            AbsPoolMembership.pool_id == pool_id
+                        )
+                    )
+                )
                 request_ids = [
                     created.headers["x-request-id"],
                     allowed.headers["x-request-id"],
@@ -2925,9 +2958,10 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
                     {row.request_id: row for row in events},
                     {row.request_id: row for row in attempts},
                     links,
+                    membership_deal_ids,
                 )
 
-        events, attempts, links = scoped_client.portal.call(read_audit)
+        events, attempts, links, membership_deal_ids = scoped_client.portal.call(read_audit)
         scoped_client.portal.call(engine.dispose)
 
     assert created.status_code == 201, created.text
@@ -2935,6 +2969,12 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
     assert allowed.json()["id"] == pool_id
     assert collection.status_code == 200, collection.text
     assert [row["id"] for row in collection.json()] == [pool_id]
+    assert sorted(membership_deal_ids) == sorted(member_ids)
+    assert partial_stress.status_code == 200, partial_stress.text
+    assert [row["deal_id"] for row in partial_stress.json()["facilities"]] == [
+        member_ids[0]
+    ]
+    assert partial_stress.json()["abs_pools"] == []
     assert package.status_code == 200, package.text
     assert denied.status_code == 403
     create_id = created.headers["x-request-id"]

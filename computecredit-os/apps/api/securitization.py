@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db import AbsPool, Deal, FacilityOpening, db, utc
+from .db import AbsPool, AbsPoolMembership, Deal, FacilityOpening, db, utc
 from .draws import canonical
 from .facility import identity
 from .portfolio import build_exposure_graph, related_exposure_deal_ids
@@ -264,6 +264,8 @@ async def create_pool(
     row = AbsPool(id=key, reference=body.reference, data=payload)
     s.add(row)
     await s.flush()
+    for deal_id in sorted(body.deal_ids):
+        s.add(AbsPoolMembership(pool_id=row.id, deal_id=deal_id))
     link_request_resource(s, request, action="create_abs_pool", resource_type="abs_pool", resource_id=row.id)
     for deal_id in sorted(body.deal_ids):
         link_request_resource(s, request, action="create_abs_pool", resource_type="deal", resource_id=deal_id)

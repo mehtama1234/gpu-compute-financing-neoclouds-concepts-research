@@ -37,6 +37,7 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "collateral_remarks",
     "draw_gate_snapshots",
     "abs_pools",
+    "abs_pool_memberships",
     "abs_remittances",
     "recovery_sale_observations",
     "recovery_observation_reviews",

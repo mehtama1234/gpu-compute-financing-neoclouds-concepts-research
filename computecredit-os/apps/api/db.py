@@ -409,6 +409,19 @@ class AbsPool(Record):
     reference = Column(String(160), nullable=False, unique=True)
 
 
+class AbsPoolMembership(Base):
+    """Normalized, append-only membership index for immutable ABS pool records."""
+
+    __tablename__ = "abs_pool_memberships"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    pool_id = Column(ForeignKey("abs_pools.id"), nullable=False)
+    deal_id = Column(ForeignKey("deals.id"), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("pool_id", "deal_id", name="uq_abs_pool_membership"),
+        Index("ix_abs_pool_memberships_deal_id", "deal_id"),
+    )
+
+
 class AbsRemittance(Record):
     __tablename__ = "abs_remittances"
     pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)

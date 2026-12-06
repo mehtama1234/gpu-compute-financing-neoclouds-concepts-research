@@ -9,7 +9,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db import AbsPool, Case, Deal, Event, Telemetry, db, utc
+from .db import AbsPool, AbsPoolMembership, Case, Deal, Event, Telemetry, db, utc
 from .deals import find
 from .schema import RequestModel
 
@@ -95,15 +95,6 @@ def _evaluate_triggers(body: SimulateBreachRequest) -> list[dict]:
             }
         )
     return triggers
-
-
-def _pool_contains_deal(pool_data: dict, deal_id: str) -> bool:
-    if deal_id in pool_data.get("deal_ids", []):
-        return True
-    for member in pool_data.get("members", []):
-        if isinstance(member, dict) and member.get("deal_id") == deal_id:
-            return True
-    return False
 
 
 def _extract_tranche_principals(pool_data: dict) -> tuple[int, int, int]:
@@ -385,14 +376,28 @@ async def escalate_default(
             409, f"Breach is already closed with status {breach['status']}"
         )
 
-    pools = list(await s.scalars(select(AbsPool).order_by(AbsPool.reference)))
-    related_pools = [pool for pool in pools if _pool_contains_deal(pool.data, deal_id)]
+    related_pool_ids = sorted(
+        set(
+            await s.scalars(
+                select(AbsPoolMembership.pool_id).where(
+                    AbsPoolMembership.deal_id == deal_id
+                )
+            )
+        )
+    )
     from .security.access import require_resource_grant
 
-    for pool in related_pools:
+    for pool_id in related_pool_ids:
         require_resource_grant(
-            request, "abs_pool", pool.id, "read", hide_existence=True
+            request, "abs_pool", pool_id, "read", hide_existence=True
         )
+    related_pools = list(
+        await s.scalars(
+            select(AbsPool)
+            .where(AbsPool.id.in_(related_pool_ids))
+            .order_by(AbsPool.reference)
+        )
+    )
 
     case = Case(
         deal_id=deal_id,
