@@ -31,3 +31,18 @@ A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing 
 - **MML Validation Gate:** 8/8 packets pass `why_ladder.py validate` (`exit 0`), preserving `review_status: "draft_awaiting_meaning_review"` and `claims_allowed: false` pending human Meaning Review.
 - **Zero-GPU Labs:** 8/8 labs pass `python3 labs/run_all_labs.py` (`data/exports/lab-verification-results.json`).
 - **NotebookLM Kits:** 24 files (`8 x {notebooklm-source.md, clean-writeup.md, podcast-prompt.txt}`) + `INDEX.md` synced to Google Drive.
+
+## Website
+
+`site/index.html` is the conference's start page, built from the signal-desk-ui kit: one page for each theme, a sources page
+with every number, its source and where in it, and the kit's own CSS, one script and fonts in `site/sd-kit/`. It makes
+no network request.
+
+To rebuild it, with a signal-desk-ui checkout beside this one (run `npm ci` there once):
+
+```bash
+scripts/build_site_from_kit.sh ../signal-desk-ui
+```
+
+Open `site/index.html` in a browser; the folder also works from any static host. `site/site.json` records the kit
+commit and the export date.
