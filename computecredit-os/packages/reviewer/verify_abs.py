@@ -71,6 +71,7 @@ def verify_cash_allocation_witness(record: dict) -> dict:
         raise ValueError("ABS cash allocation witness digest differs")
     pool = record.get("pool") or {}
     scope = sorted(member["deal_id"] for member in pool.get("members", []))
+    scope_set = set(scope)
     if witness.get("scope_deal_ids") != scope:
         raise ValueError("ABS cash allocation witness scope differs from pool membership")
     entries = witness.get("entries")
@@ -100,6 +101,8 @@ def verify_cash_allocation_witness(record: dict) -> dict:
         if not isinstance(remit_id, str) or not remit_id:
             raise ValueError("ABS v2 remittance is missing its allocation identity")
         for source in remit.get("cash_sources") or []:
+            if source.get("deal_id") not in scope_set:
+                raise ValueError("ABS cash source is outside the committed pool scope")
             identity = {
                 "deal_id": source["deal_id"],
                 "source_type": source["source_type"],
