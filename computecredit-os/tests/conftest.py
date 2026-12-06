@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 tmp = tempfile.TemporaryDirectory()
+os.environ["COMPUTECREDIT_TESTING"] = "1"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or (
     "sqlite+aiosqlite:///" + (Path(tmp.name) / "test.db").as_posix()
 )

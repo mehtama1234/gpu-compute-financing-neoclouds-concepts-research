@@ -19,11 +19,17 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import DeclarativeBase
 
+engine_options = {"pool_pre_ping": True}
+if os.environ.get("COMPUTECREDIT_TESTING") == "1":
+    # TestClient creates a short-lived event loop per isolated client. Never
+    # retain async driver connections across those loops in the test harness.
+    engine_options["poolclass"] = NullPool
 engine = create_async_engine(
     os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db"),
-    pool_pre_ping=True,
+    **engine_options,
 )
 Session = async_sessionmaker(engine, expire_on_commit=False)
 
