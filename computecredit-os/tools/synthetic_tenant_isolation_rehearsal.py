@@ -23,13 +23,15 @@ import time
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 import httpx
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+import apps.api.db as db_module
 from apps.api.db import Base, Deal, WorkspaceAssertionRevocation
+from apps.api.deals import router as deals_router
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
 from apps.api.security.workspace import bind_database_to_workspace
@@ -446,22 +448,25 @@ async def _request_check_async(
     expected_status: int,
     session_factory,
 ) -> tuple[bool, bool, bool, str | None]:
-    dispatched = []
     database_reads = []
-    returned_facilities = []
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
+    app.include_router(deals_router, prefix="/api/v1")
 
-    @app.get("/api/v1/deals/{deal_id}")
-    async def read_deal(deal_id: str):
-        dispatched.append(deal_id)
-        database_reads.append(deal_id)
-        async with session_factory() as session:
-            facility = await session.get(Deal, deal_id)
-        if facility is None:
-            raise HTTPException(404, "Synthetic facility not found")
-        returned_facilities.append(facility.name)
-        return {"deal_id": facility.id, "name": facility.name}
+    database_engine = session_factory.kw["bind"]
+
+    def record_business_table_read(
+        _conn, _cursor, statement, _parameters, _context, _many
+    ):
+        normalized = " ".join(statement.lower().split())
+        if normalized.startswith("select ") and " from deals " in f" {normalized} ":
+            database_reads.append(statement)
+
+    event.listen(
+        database_engine.sync_engine,
+        "before_cursor_execute",
+        record_business_table_read,
+    )
 
     identity_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
     public_key = identity_key.public_key().public_bytes(
@@ -476,9 +481,12 @@ async def _request_check_async(
         "IDENTITY_ASSERTION_PUBLIC_KEYS": json.dumps({KEY_ID: public_key.hex()}),
     }
     original_session = access_module.Session
-    # Use the selected workspace database for both the revocation lookup and
-    # the durable access journal; these are disposable synthetic databases.
+    original_database_session = db_module.Session
+    # Use the selected workspace database for the production db dependency,
+    # revocation lookup, and durable access journal. These are disposable
+    # synthetic databases.
     access_module.Session = session_factory
+    db_module.Session = session_factory
     try:
         with _environment(values):
             async with httpx.AsyncClient(
@@ -490,10 +498,18 @@ async def _request_check_async(
                 )
     finally:
         access_module.Session = original_session
-    returned_facility = returned_facilities[0] if returned_facilities else None
+        db_module.Session = original_database_session
+        event.remove(
+            database_engine.sync_engine,
+            "before_cursor_execute",
+            record_business_table_read,
+        )
+    returned_facility = (
+        response.json().get("name") if response.status_code == 200 else None
+    )
     return (
         response.status_code == expected_status,
-        bool(dispatched),
+        bool(database_reads),
         bool(database_reads),
         returned_facility,
     )
@@ -561,14 +577,14 @@ def rehearse(postgres_url: str | None = None) -> dict:
 
     checks = {**database_checks, **request_checks}
     return {
-        "format": "computecredit-synthetic-tenant-isolation-rehearsal/3",
+        "format": "computecredit-synthetic-tenant-isolation-rehearsal/4",
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "status": "SYNTHETIC_REHEARSAL_PASSED" if all(checks.values()) else "SYNTHETIC_REHEARSAL_FAILED",
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_SYNTHETIC_FACILITY_READS_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_BINDING_FACILITY_READS_AND_ASSERTION_REVOCATION; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_HANDLER_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_DEAL_DETAIL_HANDLER; DENIALS_CHECKED_BEFORE_DEAL_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 

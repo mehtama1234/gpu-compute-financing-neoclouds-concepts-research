@@ -11,6 +11,7 @@ from apps.api.security.workspace import (
 )
 from tools.synthetic_tenant_isolation_rehearsal import (
     _validate_postgres_rehearsal_url,
+    rehearse,
 )
 
 
@@ -92,6 +93,24 @@ def test_postgres_isolation_rehearsal_requires_local_test_database(monkeypatch):
         _validate_postgres_rehearsal_url(
             "postgresql+asyncpg://tester:secret@localhost:5432/credit_test"
         )
+
+
+def test_synthetic_tenant_rehearsal_runs_real_deal_handler_and_denies_before_query():
+    report = rehearse()
+
+    assert report["format"] == "computecredit-synthetic-tenant-isolation-rehearsal/4"
+    assert report["status"] == "SYNTHETIC_REHEARSAL_PASSED"
+    assert report["institutional_acceptance"] is False
+    assert "REAL_DEAL_DETAIL_HANDLER" in report["scope"]
+    assert report["checks"][
+        "alpha_matching_assertion_and_exact_grant_reads_own_record"
+    ]
+    assert report["checks"]["beta_matching_assertion_and_exact_grant_reads_own_record"]
+    assert report["checks"]["alpha_rejects_beta_assertion_before_database_read"]
+    assert report["checks"]["beta_rejects_alpha_assertion_before_database_read"]
+    assert report["checks"][
+        "alpha_rejects_ungranted_same_workspace_resource_before_database_read"
+    ]
 
 
 class _Result:
