@@ -315,6 +315,37 @@ def test_attestation_cosignatures_are_immutable(client):
     client.portal.call(exercise)
 
 
+def test_workspace_assertion_revocations_are_immutable(client):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    async def exercise():
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            await conn.execute(
+                text(
+                    "INSERT INTO workspace_assertion_revocations "
+                    "(jti_sha256, workspace_id, expires_at, revoked_at, revoked_by, evidence_ref) "
+                    "VALUES (:jti, 'synthetic-workspace', CURRENT_TIMESTAMP, "
+                    "CURRENT_TIMESTAMP, 'synthetic-operator', 'synthetic:approval')"
+                ),
+                {"jti": "a" * 64},
+            )
+            for statement in [
+                "UPDATE workspace_assertion_revocations SET evidence_ref='changed' "
+                "WHERE jti_sha256=:jti",
+                "DELETE FROM workspace_assertion_revocations WHERE jti_sha256=:jti",
+            ]:
+                savepoint = await conn.begin_nested()
+                with pytest.raises(DBAPIError):
+                    await conn.execute(text(statement), {"jti": "a" * 64})
+                await savepoint.rollback()
+            await transaction.rollback()
+
+    client.portal.call(exercise)
+
+
 def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
     from datetime import datetime, timedelta, timezone
     from hashlib import sha256

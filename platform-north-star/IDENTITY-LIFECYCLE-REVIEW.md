@@ -33,7 +33,8 @@ approver reference, and key ID. The raw `jti` is never signed, stored, or
 printed. The database retains the signature, approver key ID, and bundle
 digest alongside the revocation for later review. The signed approver reference
 must differ from the operator reference; the implementation cannot establish
-whether either reference corresponds to a distinct human.
+whether either reference corresponds to a distinct human. Database triggers reject
+updates and deletes to revocation records, in addition to the separate writer's restricted grants.
 
 This repository flow does not connect to an identity provider, authenticate
 the human approver's identity or authority, validate the evidence reference,
