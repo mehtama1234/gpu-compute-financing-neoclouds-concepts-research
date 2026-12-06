@@ -168,6 +168,14 @@ function exportPacket(packet: Packet) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function independentReviewerHref(reviewId: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("mode", "independent");
+  url.searchParams.set("review_id", reviewId);
+  url.hash = "";
+  return url.toString();
+}
+
 const REQUIRED_ACTIONS = [
   "Governing order",
   "Shipment",
@@ -451,8 +459,11 @@ export function DrawReview({
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [retryPath, setRetryPath] = useState<string | null>(null);
+  const [handoffNotice, setHandoffNotice] = useState("");
+  const [handoffHref, setHandoffHref] = useState("");
   function show(p: Packet) {
     setPacket(p);
+    setHandoffHref(independentReviewerHref(p.id));
     setSelected((p.racks.find((x) => x.call === "HOLD") || p.racks[0]).rack);
   }
   useEffect(() => {
@@ -857,6 +868,35 @@ export function DrawReview({
                 Export evidence packet
               </button>
             </div>
+            <section className="panel">
+              <h3>Second-officer replay handoff</h3>
+              <p>
+                Give this review-specific link to another authorized officer
+                through an institution-approved channel. They must sign in as a
+                different officer; the frozen packet omits the original call.
+              </p>
+              <label>
+                Independent reviewer link
+                <input
+                  aria-label="Independent reviewer link"
+                  readOnly
+                  value={handoffHref}
+                />
+              </label>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => {
+                  setHandoffNotice("");
+                  void navigator.clipboard.writeText(handoffHref)
+                    .then(() => setHandoffNotice("Reviewer link copied."))
+                    .catch(() => setHandoffNotice("Copy failed. Select and copy the link above."));
+                }}
+              >
+                Copy reviewer link
+              </button>
+              {handoffNotice && <p role="status">{handoffNotice}</p>}
+            </section>
             <div className="metrics">
               <Metric
                 name="Requested"

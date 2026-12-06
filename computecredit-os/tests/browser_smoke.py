@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import hashlib
 from pathlib import Path
 from urllib.request import urlopen
+from urllib.parse import parse_qs, urlparse
 import json
 import httpx
 from playwright.sync_api import sync_playwright
@@ -71,6 +72,22 @@ with sync_playwright() as p:
     reviews = json.load(urlopen(api + "/api/v1/deals/" + aster["id"] + "/draws"))
     demo = next(r for r in reviews if r["prepared_by"] == "demo fixture")
     page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_label("Independent reviewer link").wait_for()
+    page.wait_for_function(
+        "reviewId => new URL(document.querySelector('[aria-label=\\\"Independent reviewer link\\\"]').value).searchParams.get('review_id') === reviewId",
+        demo["id"],
+    )
+    handoff_href = page.get_by_label("Independent reviewer link").input_value()
+    handoff_query = parse_qs(urlparse(handoff_href).query)
+    assert handoff_query == {"mode": ["independent"], "review_id": [demo["id"]]}
+    reviewer_context = browser.new_context()
+    replay_reviewer = reviewer_context.new_page()
+    response = replay_reviewer.goto(handoff_href, wait_until="domcontentloaded")
+    assert response and response.ok
+    replay_reviewer.get_by_role("heading", name="Independent draw replay").wait_for()
+    replay_reviewer.get_by_role("button", name="Submit independent replay").wait_for()
+    assert replay_reviewer.get_by_role("heading", name="Replay matches").count() == 0
+    reviewer_context.close()
     page.get_by_role("button", name="A-02", exact=True).click()
     held = page.get_by_role("row").filter(has=page.get_by_role("button", name="A-02"))
     assert "750,000" in held.inner_text() and "HOLD" in held.inner_text()
