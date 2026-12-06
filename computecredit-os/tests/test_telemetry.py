@@ -163,6 +163,33 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
     assert replay.status_code == 422
     assert replay.json()["detail"] == "Telemetry source signature is invalid"
 
+    # The same upstream event ID is valid in another facility's namespace when
+    # that facility signs its own claim. Reusing that ID within one facility is
+    # still rejected by the application check and composite database index.
+    other_facility_reading = dict(reading)
+    other_facility_claim = {
+        **{key: value for key, value in reading.items() if key != "source_attestation"},
+        "facility_reference": other_deal["id"],
+    }
+    other_facility_reading["source_attestation"] = {
+        "key_id": key_id,
+        "signature": source_key.sign(
+            canonical_observation_bytes(other_facility_claim)
+        ).hex(),
+    }
+    other_facility_url = f"/api/v1/radar/{other_deal['id']}/telemetry"
+    assert client.post(
+        other_facility_url,
+        headers=headers,
+        json=other_facility_reading,
+    ).status_code == 201
+    duplicate_other_facility = client.post(
+        other_facility_url,
+        headers=headers,
+        json=other_facility_reading,
+    )
+    assert duplicate_other_facility.status_code == 409
+
     facility_files = "/api/v1/deals/" + deal["id"] + "/facility-files"
     sealed_id = client.post(facility_files, json={}).json()["id"]
     packet = client.get(facility_files + "/" + sealed_id).json()

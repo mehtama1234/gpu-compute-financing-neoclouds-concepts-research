@@ -178,7 +178,8 @@ class Telemetry(Linked):
     source_observation_id = Column(String(160), nullable=True)
     __table_args__ = (
         Index(
-            "uq_cluster_telemetry_source_observation_id",
+            "uq_cluster_telemetry_deal_source_observation_id",
+            "deal_id",
             "source_observation_id",
             unique=True,
         ),

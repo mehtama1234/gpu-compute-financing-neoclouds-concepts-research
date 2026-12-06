@@ -114,7 +114,10 @@ async def record(
             }
     if source_observation_id and await s.scalar(
         select(Telemetry.id)
-        .where(Telemetry.source_observation_id == source_observation_id)
+        .where(
+            Telemetry.deal_id == key,
+            Telemetry.source_observation_id == source_observation_id,
+        )
         .limit(1)
     ):
         raise HTTPException(409, "Telemetry source observation was already recorded")
@@ -140,7 +143,10 @@ async def record(
         await s.rollback()
         if source_observation_id and await s.scalar(
             select(Telemetry.id)
-            .where(Telemetry.source_observation_id == source_observation_id)
+            .where(
+                Telemetry.deal_id == key,
+                Telemetry.source_observation_id == source_observation_id,
+            )
             .limit(1)
         ):
             raise HTTPException(409, "Telemetry source observation was already recorded")
