@@ -2510,6 +2510,8 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
         b"institution-member-officer"
     ).hexdigest()
     assert independent_review.json()["review_packet_sha256"]
+    assert independent_review.json()["workspace_id"] == "institution-001"
+    assert independent_review.json()["reviewer_role"] == "officer"
     assert facility_file.status_code == 201, facility_file.text
     assert sealed_file.status_code == 200, sealed_file.text
     from packages.reviewer.verify import verify_independent_replays
@@ -2526,10 +2528,26 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
         {"keys": [public_key_info(role) for role in ROLES]}
     )
     with pytest.raises(ValueError, match="requires a signing trust bundle"):
-        verify_independent_replays(sealed_draw)
+        verify_independent_replays(sealed_draw, workspace_id="institution-001")
     assert verify_independent_replays(
-        sealed_draw, trust_bundle=replay_trust_bundle
+        sealed_draw,
+        workspace_id="institution-001",
+        trust_bundle=replay_trust_bundle,
     ) == ["CRYPTOGRAPHICALLY_VALID; TRUST_BUNDLE_ACTIVE"]
+    with pytest.raises(ValueError, match="workspace binding differs"):
+        verify_independent_replays(
+            sealed_draw,
+            workspace_id="institution-002",
+            trust_bundle=replay_trust_bundle,
+        )
+    unauthorized_role = json.loads(json.dumps(sealed_draw))
+    unauthorized_role["independent_replays"][0]["data"]["reviewer_role"] = "analyst"
+    with pytest.raises(ValueError, match="role is not authorized"):
+        verify_independent_replays(
+            unauthorized_role,
+            workspace_id="institution-001",
+            trust_bundle=replay_trust_bundle,
+        )
     trust_bundle_bytes = json.dumps(
         replay_trust_bundle, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
@@ -2571,13 +2589,17 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
     ] += " tampered"
     with pytest.raises(ValueError, match="Attestation digest mismatch"):
         verify_independent_replays(
-            tampered_replay, trust_bundle=replay_trust_bundle
+            tampered_replay,
+            workspace_id="institution-001",
+            trust_bundle=replay_trust_bundle,
         )
     tampered_view = json.loads(json.dumps(sealed_draw))
     tampered_view["evidence"][0]["text"] += " tampered after review"
     with pytest.raises(ValueError, match="Independent replay viewed packet differs"):
         verify_independent_replays(
-            tampered_view, trust_bundle=replay_trust_bundle
+            tampered_view,
+            workspace_id="institution-001",
+            trust_bundle=replay_trust_bundle,
         )
     tampered_audit = json.loads(json.dumps(sealed_draw))
     tampered_audit["independent_replays"][0]["packet_access"]["outcome"][
@@ -2585,7 +2607,9 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
     ] = 403
     with pytest.raises(ValueError, match="packet-access audit attribution differs"):
         verify_independent_replays(
-            tampered_audit, trust_bundle=replay_trust_bundle
+            tampered_audit,
+            workspace_id="institution-001",
+            trust_bundle=replay_trust_bundle,
         )
     assert preview.status_code == 200, preview.text
     assert authorization.status_code == 200, authorization.text

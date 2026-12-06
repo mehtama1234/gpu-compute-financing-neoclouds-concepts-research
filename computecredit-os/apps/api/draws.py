@@ -640,6 +640,8 @@ async def record_independent_review(
         data.update(
             packet_viewed_at=packet_viewed_at.isoformat(),
             review_packet_sha256=review_packet_sha256,
+            workspace_id=request.state.workspace_id,
+            reviewer_role=request.state.role,
         )
         signer_subject_hash = hashlib.sha256(reviewer.encode("utf-8")).hexdigest()
         statement_digest = hashlib.sha256(canonical(data)).hexdigest()

@@ -516,6 +516,23 @@ def verify_independent_replays(
         evidence_by_rack.setdefault(evidence.get("rack"), set()).add(evidence["id"])
     for entry in draw.get("independent_replays", []):
         data = entry.get("data") or {}
+        if data.get("comparison_version") == 5:
+            require(
+                isinstance(workspace_id, str)
+                and workspace_id
+                and data.get("workspace_id") == workspace_id,
+                "Signed independent replay workspace binding differs",
+            )
+            from apps.api.security.access import WRITE_ROLE_POLICIES
+
+            replay_route = (
+                "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review"
+            )
+            require(
+                data.get("reviewer_role")
+                in WRITE_ROLE_POLICIES.get(replay_route, frozenset()),
+                "Signed independent replay role is not authorized for its route",
+            )
         reviewer = data.get("reviewer")
         require(
             entry.get("id") and reviewer and reviewer != draw.get("prepared_by")
