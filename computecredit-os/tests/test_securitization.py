@@ -3,7 +3,11 @@
 from copy import deepcopy
 import pytest
 
-from apps.api.securitization import _percentage_cents, verify_abs_pool
+from apps.api.securitization import (
+    _percentage_cents,
+    _single_deal_share_exceeds_cap,
+    verify_abs_pool,
+)
 from test_facility import facility
 
 
@@ -24,6 +28,52 @@ def test_pool_percentage_converts_cents_with_exact_half_up_rounding(
 def test_pool_percentage_rejects_invalid_money_or_rate(total_cents, percentage):
     with pytest.raises(ValueError):
         _percentage_cents(total_cents, percentage)
+
+
+@pytest.mark.parametrize(
+    ("contributions", "expected"),
+    [([60_000, 40_000], False), ([60_001, 39_999], True), ([60_000, 40_001], False)],
+)
+def test_concentration_cap_uses_exact_integer_contributions(contributions, expected):
+    members = [dict(contribution_cents=value) for value in contributions]
+    assert _single_deal_share_exceeds_cap(members) is expected
+
+
+def test_abs_pool_rejects_concentration_hidden_by_display_rounding(client):
+    facilities = [facility(client), facility(client)]
+    for base, commitment_cents in zip(facilities, (60_001, 39_999), strict=True):
+        client.post(
+            base + "/facility-opening",
+            json=dict(
+                as_of="2026-12-06",
+                redraw_policy="revolving",
+                commitment_cents=commitment_cents,
+                outstanding_cents=0,
+                external_reserved_cents=0,
+                encumbered_racks=[],
+                source="synthetic concentration boundary test",
+            ),
+        ).raise_for_status()
+
+    pool = client.post(
+        "/api/v1/portfolio/abs-pools",
+        json=dict(
+            reference="Synthetic-Concentration-60.001",
+            deal_ids=[base.rsplit("/", 1)[-1] for base in facilities],
+            super_senior_pct=25.0,
+            mezzanine_pct=55.0,
+            equity_pct=20.0,
+            rvi_floor_pct=25.0,
+            stress_loss_pct=80.0,
+        ),
+    )
+    assert pool.status_code == 201, pool.text
+    body = pool.json()
+    assert body["max_single_deal_share_pct"] == 60.0  # rounded display field
+    assert any("exceeds 60% cap" in flag for flag in body["rating_flags"])
+    replay = client.post(f"/api/v1/portfolio/abs-pools/{body['id']}/verify")
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["verified"] is True
 
 
 def test_abs_pool_rvi_protected_super_senior_waterfall_and_replay(client):

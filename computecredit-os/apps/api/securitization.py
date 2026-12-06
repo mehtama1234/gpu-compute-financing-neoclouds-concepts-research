@@ -33,6 +33,17 @@ def _percentage_cents(total_cents: int, percentage: float) -> int:
     return int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
+def _single_deal_share_exceeds_cap(members: list[dict], cap_pct: int = 60) -> bool:
+    """Compare facility concentration in integer cents, without rounded display percentages."""
+    contributions = [member.get("contribution_cents") for member in members]
+    if not contributions or any(type(value) is not int or value < 0 for value in contributions):
+        raise ValueError("Pool members must have non-negative integer cent contributions")
+    total_cents = sum(contributions)
+    if total_cents <= 0:
+        raise ValueError("Pool member contributions must total a positive amount")
+    return max(contributions) * 100 > total_cents * cap_pct
+
+
 class AbsPoolRequest(RequestModel):
     reference: str = Field(min_length=1, max_length=160)
     deal_ids: list[str] = Field(min_length=2, max_length=100)
@@ -60,6 +71,7 @@ def evaluate_abs_waterfall(
     stress_loss_pct: float,
     contagion_alert_count: int = 0,
     max_single_deal_share_pct: float = 0.0,
+    single_deal_share_exceeds_cap: bool = False,
 ) -> dict:
     """Pure deterministic integer-cent ABS waterfall (bottom-up loss absorption + RVI floor)."""
     if total_pool_cents <= 0:
@@ -89,7 +101,7 @@ def evaluate_abs_waterfall(
         rating_flags.append("Super-senior tranche takes principal loss under stress")
     if contagion_alert_count > 0:
         rating_flags.append(f"{contagion_alert_count} active portfolio contagion alert(s)")
-    if max_single_deal_share_pct > 60.0:
+    if single_deal_share_exceeds_cap:
         rating_flags.append(
             f"Single-facility concentration {max_single_deal_share_pct:.1f}% exceeds 60% cap"
         )
@@ -157,6 +169,7 @@ def verify_abs_pool(pool: dict) -> dict:
         stress_loss_pct=pool["stress_loss_pct"],
         contagion_alert_count=len(pool["contagion_alerts"]),
         max_single_deal_share_pct=pool["max_single_deal_share_pct"],
+        single_deal_share_exceeds_cap=_single_deal_share_exceeds_cap(pool["members"]),
     )
     core = dict(
         reference=pool["reference"],
@@ -244,6 +257,7 @@ async def create_pool(
         stress_loss_pct=body.stress_loss_pct,
         contagion_alert_count=len(contagion),
         max_single_deal_share_pct=max_share,
+        single_deal_share_exceeds_cap=_single_deal_share_exceeds_cap(members),
     )
     core = dict(
         reference=body.reference,
