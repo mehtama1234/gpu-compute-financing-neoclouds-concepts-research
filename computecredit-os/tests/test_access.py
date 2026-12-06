@@ -1406,6 +1406,9 @@ def test_production_post_requires_idempotency_key_before_dispatch(monkeypatch, c
 def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
     monkeypatch, client
 ):
+    from apps.api.db import Deal
+    from apps.api.security.audit import link_request_resource
+    from apps.api.security import audit_export
     from apps.api.security import access as access_module
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from sqlalchemy.pool import NullPool
@@ -1452,11 +1455,24 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
     monkeypatch.setattr(access_module, "Session", FailOutcomeSession)
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
+    app.include_router(audit_export.router, prefix="/api/v1")
 
     @app.post("/api/v1/deals")
-    def create_deal():
-        dispatched.append(True)
-        return {"deal_id": "created-once"}
+    async def create_deal(request: Request):
+        async with real_session.begin() as session:
+            deal = Deal(name="created-before-outcome-failure", data={})
+            session.add(deal)
+            await session.flush()
+            link_request_resource(
+                session,
+                request,
+                action="create_deal",
+                resource_type="deal",
+                resource_id=deal.id,
+            )
+            deal_id = deal.id
+        dispatched.append(deal_id)
+        return {"deal_id": deal_id}
 
     with TestClient(app) as test_client:
         headers = {
@@ -1465,6 +1481,14 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
         }
         first = test_client.post("/api/v1/deals", headers=headers)
         retry = test_client.post("/api/v1/deals", headers=headers)
+        status = test_client.get(
+            "/api/v1/security/idempotency-status", headers=headers
+        )
+        async def read_created_deal():
+            async with real_session() as session:
+                return await session.get(Deal, dispatched[0])
+
+        created_deal = test_client.portal.call(read_created_deal)
         test_client.portal.call(isolated_engine.dispose)
 
     assert first.status_code == 503
@@ -1475,6 +1499,16 @@ def test_production_api_idempotency_key_blocks_retry_after_indeterminate_write(
         "detail": "An earlier request used this idempotency key; inspect its outcome before submitting a new request",
         "original_request_id": first.headers["x-request-id"],
     }
+    assert status.status_code == 200
+    assert status.json()["request_id"] == first.headers["x-request-id"]
+    assert status.json()["outcome_state"] == "BUSINESS_LINK_COMMITTED"
+    assert status.json()["response_status"] is None
+    assert len(status.json()["resource_links"]) == 1
+    assert status.json()["resource_links"][0]["action"] == "create_deal"
+    assert status.json()["resource_links"][0]["resource_type"] == "deal"
+    assert status.json()["resource_links"][0]["resource_id"] == dispatched[0]
+    assert "same transaction" in status.json()["business_result"]
+    assert created_deal.name == "created-before-outcome-failure"
 
 
 def test_idempotency_reservations_are_scoped_to_authenticated_principal(monkeypatch, client):
