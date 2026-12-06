@@ -20,7 +20,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
 ):
     monkeypatch.setenv(
         "CUSTODIANS",
-        json.dumps({"collector": "test-sensor", "local officer": "poster-token"}),
+        json.dumps({"collector": "test-sensor", "local officer": "poster-token", "dispute officer": "dispute-token"}),
     )
     # 1. Two live facilities with active reserved draws
     base_1, _, url_1, _ = reserved_draw(client)
@@ -109,6 +109,23 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         assert retry.status_code == 201
         assert retry.json() == response.json()
 
+    collected_receipt_digest = hashlib.sha256(
+        b"synthetic receipt for repay-abs-2"
+    ).hexdigest()
+
+    # A distinct third officer disputes one reviewed source before the next collection.
+    dispute = client.post(
+        f"{base_1}/servicing/repay-abs-1/receipt-review-events",
+        headers={"Authorization": "Bearer dispute-token"},
+        json={
+            "action": "dispute",
+            "reason": "Synthetic rehearsal: receipt authority claim is stale pending re-verification.",
+            "disputed_fields": ["source_authority", "settlement"],
+        },
+    )
+    assert dispute.status_code == 201, dispute.text
+    assert dispute.json()["status"] == "RECEIPT_DISPUTED_NOT_COLLECTIBLE"
+
     # 4. Period 2: Record an oracle-pinned re-mark with an LTV breach and a modeled 1500-cent RVI claim.
     day = str(date.today() - timedelta(days=25))
     _seed_locked_oracle_print(client, "resale_ltv", "B300-ABS", day, 30.0)
@@ -144,14 +161,37 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert p2.status_code == 201, p2.text
     r2 = p2.json()
-    assert r2["collected_cash_cents"] == 4000
+    assert r2["collected_cash_cents"] == 2500
     assert {source["posting_reference"] for source in r2["cash_sources"]} == {
-        "repay-abs-1",
         "repay-abs-2",
     }
+    assert r2["cash_source_exceptions"][0]["posting_reference"] == "repay-abs-1"
+    assert r2["cash_source_exceptions"][0]["status"] == "RECEIPT_DISPUTED_NOT_COLLECTED"
+    assert r2["cash_source_exceptions"][0]["review_event_sha256"] == dispute.json()["event_sha256"]
     assert r2["rapid_amortization"] is True
     assert r2["waterfall"]["equity_distribution_paid_cents"] == 0
-    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 4000
+    assert r2["waterfall"]["super_senior_principal_paid_cents"] == 2500
+
+    # A later period preserves the still-open dispute and identifies re-use of
+    # the already allocated, otherwise eligible repayment as a duplicate.
+    p3 = client.post(
+        remit_base + "/collect",
+        json=dict(
+            period_ref="2027-02",
+            servicing_fee_bps=0,
+            super_senior_coupon_bps=0,
+            mezzanine_coupon_bps=0,
+            scheduled_senior_principal_cents=100,
+            scheduled_mezz_principal_cents=100,
+        ),
+    )
+    assert p3.status_code == 201, p3.text
+    r3 = p3.json()
+    assert r3["collected_cash_cents"] == 0
+    assert {item["status"] for item in r3["cash_source_exceptions"]} == {
+        "RECEIPT_DISPUTED_NOT_COLLECTED",
+        "DUPLICATE_RECEIPT_ALREADY_ALLOCATED",
+    }
 
     monkeypatch.setattr(
         abs_trustee,
@@ -166,12 +206,12 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
                 "payment_reference": "synthetic-senior-principal-payment",
                 "component": "super_senior_principal",
                 "beneficiary_reference": "SYNTHETIC-SENIOR-TRUSTEE",
-                "amount_cents": 4000,
+                "amount_cents": 2500,
             }
         ],
     }
     invalid_plan = deepcopy(plan_body)
-    invalid_plan["payments"][0]["amount_cents"] = 3999
+    invalid_plan["payments"][0]["amount_cents"] = 2499
     assert client.post(plan_url, json=invalid_plan).status_code == 422
     plan_response = client.post(plan_url, json=plan_body)
     assert plan_response.status_code == 201, plan_response.text
@@ -184,7 +224,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert revised.status_code == 201, revised.text
     assert revised.json()["revision"] == 2
     assert revised.json()["supersedes_plan_id"] == revision_one["id"]
-    payout_receipt = b"SYNTHETIC payout receipt for 4000 cents"
+    payout_receipt = b"SYNTHETIC payout receipt for 2500 cents"
     payout_digest = hashlib.sha256(payout_receipt).hexdigest()
     payout_path = tmp_path / "synthetic-payout-receipt.bin"
     payout_path.write_bytes(payout_receipt)
@@ -195,7 +235,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "source_authority": "SYNTHETIC-TEST-FIXTURE",
         "evidence_sha256": payout_digest,
         "settled_at": datetime.now(timezone.utc).isoformat(),
-        "amount_cents": 4000,
+        "amount_cents": 2500,
     }
     self_review = client.post(
         payout_review_url,
@@ -228,7 +268,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     # A synthetic trustee statement is reconciled against the current immutable plan.
     statement_csv = (
         "line_reference,payment_reference,beneficiary_reference,amount_cents,posted_at\n"
-        "line-001,synthetic-senior-principal-payment,SYNTHETIC-SENIOR-TRUSTEE-REV2,4000,2027-01-31T12:00:00Z\n"
+        "line-001,synthetic-senior-principal-payment,SYNTHETIC-SENIOR-TRUSTEE-REV2,2500,2027-01-31T12:00:00Z\n"
         "line-002,unplanned-payment,SYNTHETIC-UNKNOWN-BENEFICIARY,25,2027-01-31T12:01:00Z\n"
     )
     statement_path = tmp_path / "synthetic-trustee-statement.csv"
@@ -258,9 +298,9 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "RECEIPT_REVIEWED_AND_STATEMENT_MATCHED_UNVERIFIED"
     )
     assert joined_status["payments"][0]["remittance_id"] == r2["id"]
-    assert joined_status["payments"][0]["remittance_collected_cash_cents"] == 4000
-    assert len(joined_status["payments"][0]["remittance_cash_sources"]) == 2
-    assert {source["deal_id"] for source in joined_status["payments"][0]["remittance_cash_sources"]} == {deal_1, deal_2}
+    assert joined_status["payments"][0]["remittance_collected_cash_cents"] == 2500
+    assert len(joined_status["payments"][0]["remittance_cash_sources"]) == 1
+    assert {source["deal_id"] for source in joined_status["payments"][0]["remittance_cash_sources"]} == {deal_2}
     assert all(source["facility_link_status"] == (
         "FACILITY_PACKAGE_NOT_SUPPLIED"
     ) for source in joined_status["payments"][0]["remittance_cash_sources"])
@@ -294,32 +334,37 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         pkg,
         trusted_pubkeys=trusted,
         facility_packages=facility_packages,
-        cash_receipt_artifacts=receipt_artifacts,
+        cash_receipt_artifacts={collected_receipt_digest: receipt_artifacts[collected_receipt_digest]},
         distribution_receipt_artifacts={payout_digest: payout_path},
         distribution_statement_artifacts={statement_import.json()["source_sha256"]: statement_path},
         facility_receipt_artifacts=receipt_artifacts,
     )
     assert summary["verified"] is True
     assert summary["signer_trust_established"] is True
-    assert summary["periods_verified"] == 2
-    assert summary["receipts_reconciled"] == 2
-    assert summary["collected_cash_cents"] == 4000
+    assert summary["periods_verified"] == 3
+    assert summary["receipts_reconciled"] == 1
+    assert summary["collected_cash_cents"] == 2500
     assert summary["receipt_status_cents"] == {
-        "REVIEWER_ATTESTATION_RECORDED": 4000
+        "REVIEWER_ATTESTATION_RECORDED": 2500
     }
     assert summary["cash_allocation_witness"] == {
-        "entries_verified": 2,
-        "pool_sources_verified": 2,
+        "entries_verified": 1,
+        "pool_sources_verified": 1,
+    }
+    assert summary["cross_component_cash_links"]["exception_count"] == 3
+    assert {item["status"] for item in summary["cross_component_cash_links"]["exceptions"]} == {
+        "RECEIPT_DISPUTED_NOT_COLLECTED",
+        "DUPLICATE_RECEIPT_ALREADY_ALLOCATED",
     }
     assert summary["distribution_settlement"]["receipt_review_status"] == (
         "ALL_PLANNED_PAYMENTS_REVIEWED_UNVERIFIED"
     )
     assert summary["distribution_settlement"]["planned_cents_by_component"] == {
-        "super_senior_principal": 4000
+        "super_senior_principal": 2500
     }
     assert summary["distribution_settlement"]["superseded_plans"] == 1
     assert summary["distribution_settlement"]["current_plans"] == 1
-    assert summary["distribution_statement_reconciliation"]["matched_statement_cents"] == 4000
+    assert summary["distribution_statement_reconciliation"]["matched_statement_cents"] == 2500
     assert summary["distribution_statement_reconciliation"]["exception_cents"] == 25
     assert summary["distribution_evidence_summary"]["statement_exception_count"] == 1
     assert summary["distribution_evidence_summary"]["payments"][0]["evidence_status"] == (
@@ -333,7 +378,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         pkg,
         trusted_pubkeys=trusted,
         servicing_sources={},
-        cash_receipt_artifacts=receipt_artifacts,
+        cash_receipt_artifacts={collected_receipt_digest: receipt_artifacts[collected_receipt_digest]},
         distribution_receipt_artifacts={payout_digest: payout_path},
         distribution_statement_artifacts={statement_import.json()["source_sha256"]: statement_path},
     )
@@ -362,10 +407,10 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert legacy_summary["format"] == "computecredit-abs-trustee/1"
     assert legacy_summary["cash_allocation_witness"] is None
-    assert summary["cash_source_manifests_bound"] == 2
+    assert summary["cash_source_manifests_bound"] == 3
     assert summary["cross_component_cash_links"]["facility_packages_supplied"] == 2
     assert summary["cross_component_cash_links"]["status_counts"] == {
-        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1
     }
     linked_payment = summary["distribution_evidence_summary"]["payments"][0]
     assert linked_payment["remittance_id"] == r2["id"]
@@ -384,8 +429,10 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     cli_args = [str(package_path)]
     cli_args.extend(["--distribution-receipt", f"{payout_digest}={payout_path}"])
     cli_args.extend(["--distribution-statement", f"{statement_import.json()['source_sha256']}={statement_path}"])
-    for digest, path in receipt_artifacts.items():
-        cli_args.extend(["--cash-receipt", f"{digest}={path}"])
+    cli_args.extend([
+        "--cash-receipt",
+        f"{collected_receipt_digest}={receipt_artifacts[collected_receipt_digest]}",
+    ])
     for index, facility_package in enumerate(facility_packages):
         facility_path = tmp_path / f"facility-{index}.json"
         facility_path.write_text(json.dumps(facility_package), encoding="utf-8")
@@ -408,7 +455,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     )
     assert cli_summary["cross_component_cash_links"]["status_counts"] == {
-        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1
     }
     assert {
         item["receipt_artifact_bytes_status"]
