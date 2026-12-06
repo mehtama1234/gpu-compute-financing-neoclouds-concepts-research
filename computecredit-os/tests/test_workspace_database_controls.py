@@ -98,16 +98,19 @@ def test_postgres_isolation_rehearsal_requires_local_test_database(monkeypatch):
 def test_synthetic_tenant_rehearsal_runs_real_deal_handler_and_denies_before_query():
     report = rehearse()
 
-    assert report["format"] == "computecredit-synthetic-tenant-isolation-rehearsal/5"
+    assert report["format"] == "computecredit-synthetic-tenant-isolation-rehearsal/6"
     assert report["status"] == "SYNTHETIC_REHEARSAL_PASSED"
     assert report["institutional_acceptance"] is False
-    assert "REAL_DEAL_DETAIL_AND_GRANT_FILTERED_COLLECTION_HANDLERS" in report["scope"]
+    assert "REAL_DEAL_DETAIL_COLLECTION_AND_RELATED_RED_FLAGS_HANDLERS" in report["scope"]
     assert report["checks"][
         "alpha_matching_assertion_and_exact_grant_reads_own_record"
     ]
     assert report["checks"]["beta_matching_assertion_and_exact_grant_reads_own_record"]
     assert report["checks"]["alpha_collection_filters_to_exact_grant"]
     assert report["checks"]["beta_collection_filters_to_exact_grant"]
+    assert report["checks"]["alpha_red_flags_include_only_granted_facility"]
+    assert report["checks"]["beta_red_flags_include_only_granted_facility"]
+    assert report["checks"]["alpha_rejects_ungranted_red_flags_before_database_read"]
     assert report["checks"]["alpha_rejects_beta_assertion_before_database_read"]
     assert report["checks"]["beta_rejects_alpha_assertion_before_database_read"]
     assert report["checks"][

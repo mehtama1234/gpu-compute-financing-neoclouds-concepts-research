@@ -30,7 +30,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import apps.api.db as db_module
-from apps.api.db import Base, Deal, WorkspaceAssertionRevocation
+from apps.api.db import Base, Deal, Document, WorkspaceAssertionRevocation
 from apps.api.deals import router as deals_router
 from apps.api.security import access as access_module
 from apps.api.security.access import WorkspaceAccess
@@ -121,13 +121,17 @@ def _assertion(private_key: Ed25519PrivateKey, *, workspace_id: str, deal_id: st
         "aud": "computecredit-workspace",
         "sub": f"operator-{deal_id}",
         "workspace_id": workspace_id,
-        "role": "reader",
+        "role": "analyst",
         "amr": ["pwd", "mfa"],
         "iat": now,
         "exp": now + 240,
         "jti": secrets.token_urlsafe(24),
         "resource_grants": [
-            {"resource_type": "deal", "resource_id": deal_id, "actions": ["read_deal"]}
+            {
+                "resource_type": "deal",
+                "resource_id": deal_id,
+                "actions": ["read_deal", "read_red_flags"],
+            }
         ],
     }
     header_segment = _b64url(json.dumps(header, separators=(",", ":")).encode("utf-8"))
@@ -238,6 +242,24 @@ def _postgres_database_checks(
                         )
                     )
                     session.add(
+                        Document(
+                            id=f"synthetic-document-{label}",
+                            deal_id=DEALS[label],
+                            data={"marker": f"synthetic-red-flag-{label}"},
+                            digest=hashlib.sha256(label.encode()).hexdigest(),
+                            kind="synthetic-red-flag",
+                        )
+                    )
+                    session.add(
+                        Document(
+                            id=f"synthetic-document-peer-{label}",
+                            deal_id=PEER_DEALS[label],
+                            data={"marker": f"hidden-red-flag-{label}"},
+                            digest=hashlib.sha256(f"peer-{label}".encode()).hexdigest(),
+                            kind="synthetic-red-flag",
+                        )
+                    )
+                    session.add(
                         Deal(
                             id=PEER_DEALS[label],
                             name=f"Unconditionally hidden synthetic facility {label}",
@@ -284,6 +306,20 @@ def _postgres_database_checks(
                     and dispatched
                     and database_read
                     and visible_ids == DEALS[label]
+                )
+                accepted, dispatched, database_read, markers = await _request_check_async(
+                    configured_workspace=workspace_id,
+                    assertion=assertions[label],
+                    deal_id=DEALS[label],
+                    expected_status=200,
+                    red_flags=True,
+                    session_factory=factories[label],
+                )
+                checks[f"{label}_postgres_red_flags_include_only_granted_facility"] = (
+                    accepted
+                    and dispatched
+                    and database_read
+                    and markers == f"synthetic-red-flag-{label}"
                 )
 
             revoked_assertion = _assertion(
@@ -348,6 +384,17 @@ def _postgres_database_checks(
                 checks[
                     f"{owner}_postgres_rejects_ungranted_resource_before_database_read"
                 ] = accepted and not dispatched and not database_read
+                accepted, dispatched, database_read, _markers = await _request_check_async(
+                    configured_workspace=WORKSPACES[owner],
+                    assertion=assertions[owner],
+                    deal_id=PEER_DEALS[owner],
+                    expected_status=403,
+                    red_flags=True,
+                    session_factory=factories[owner],
+                )
+                checks[
+                    f"{owner}_postgres_rejects_ungranted_red_flags_before_database_read"
+                ] = accepted and not dispatched and not database_read
             return checks
         finally:
             for engine in tenant_engines:
@@ -392,6 +439,7 @@ def _request_check(
     deal_id: str,
     expected_status: int,
     collection: bool = False,
+    red_flags: bool = False,
     revoked: bool = False,
     session_factory=None,
 ) -> tuple[bool, bool, bool, str | None]:
@@ -422,6 +470,24 @@ def _request_check(
                     id=DEALS[workspace],
                     name=f"Synthetic facility {workspace}",
                     data={"synthetic_workspace": configured_workspace},
+                )
+            )
+            session.add(
+                Document(
+                    id=f"synthetic-document-{workspace}",
+                    deal_id=DEALS[workspace],
+                    data={"marker": f"synthetic-red-flag-{workspace}"},
+                    digest=hashlib.sha256(workspace.encode()).hexdigest(),
+                    kind="synthetic-red-flag",
+                )
+            )
+            session.add(
+                Document(
+                    id=f"synthetic-document-peer-{workspace}",
+                    deal_id=PEER_DEALS[workspace],
+                    data={"marker": f"hidden-red-flag-{workspace}"},
+                    digest=hashlib.sha256(f"peer-{workspace}".encode()).hexdigest(),
+                    kind="synthetic-red-flag",
                 )
             )
             session.add(
@@ -466,6 +532,7 @@ def _request_check(
                 deal_id=deal_id,
                 expected_status=expected_status,
                 collection=collection,
+                red_flags=red_flags,
                 session_factory=session_factory,
             )
         )
@@ -482,6 +549,7 @@ async def _request_check_async(
     expected_status: int,
     session_factory,
     collection: bool = False,
+    red_flags: bool = False,
 ) -> tuple[bool, bool, bool, str | None]:
     database_reads = []
     app = FastAPI()
@@ -494,7 +562,10 @@ async def _request_check_async(
         _conn, _cursor, statement, _parameters, _context, _many
     ):
         normalized = " ".join(statement.lower().split())
-        if normalized.startswith("select ") and " from deals " in f" {normalized} ":
+        if normalized.startswith("select ") and (
+            " from deals " in f" {normalized} "
+            or " from documents " in f" {normalized} "
+        ):
             database_reads.append(statement)
 
     event.listen(
@@ -527,8 +598,15 @@ async def _request_check_async(
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as client:
+                path = (
+                    "/api/v1/deals"
+                    if collection
+                    else f"/api/v1/deals/{deal_id}/red-flags"
+                    if red_flags
+                    else f"/api/v1/deals/{deal_id}"
+                )
                 response = await client.get(
-                    "/api/v1/deals" if collection else f"/api/v1/deals/{deal_id}",
+                    path,
                     headers={"X-Workspace-Assertion": assertion},
                 )
     finally:
@@ -544,6 +622,10 @@ async def _request_check_async(
     elif collection:
         returned_facility = ",".join(
             sorted(item["id"] for item in response.json())
+        )
+    elif red_flags:
+        returned_facility = ",".join(
+            sorted(item.get("marker", "") for item in response.json())
         )
     else:
         returned_facility = response.json().get("name")
@@ -590,6 +672,19 @@ def rehearse(postgres_url: str | None = None) -> dict:
             and database_read
             and visible_ids == DEALS[label]
         )
+        accepted, dispatched, database_read, markers = _request_check(
+            configured_workspace=workspace_id,
+            assertion=assertions[label],
+            deal_id=DEALS[label],
+            expected_status=200,
+            red_flags=True,
+        )
+        request_checks[f"{label}_red_flags_include_only_granted_facility"] = (
+            accepted
+            and dispatched
+            and database_read
+            and markers == f"synthetic-red-flag-{label}"
+        )
 
     for owner, other in (("alpha", "beta"), ("beta", "alpha")):
         accepted, dispatched, database_read, _facility = _request_check(
@@ -611,6 +706,16 @@ def rehearse(postgres_url: str | None = None) -> dict:
     request_checks["alpha_rejects_ungranted_same_workspace_resource_before_database_read"] = (
         accepted and not dispatched and not database_read
     )
+    accepted, dispatched, database_read, _markers = _request_check(
+        configured_workspace=WORKSPACES["alpha"],
+        assertion=assertions["alpha"],
+        deal_id=PEER_DEALS["alpha"],
+        expected_status=403,
+        red_flags=True,
+    )
+    request_checks["alpha_rejects_ungranted_red_flags_before_database_read"] = (
+        accepted and not dispatched and not database_read
+    )
 
     accepted, dispatched, database_read, _facility = _request_check(
         configured_workspace=WORKSPACES["alpha"],
@@ -630,14 +735,14 @@ def rehearse(postgres_url: str | None = None) -> dict:
 
     checks = {**database_checks, **request_checks}
     return {
-        "format": "computecredit-synthetic-tenant-isolation-rehearsal/5",
+        "format": "computecredit-synthetic-tenant-isolation-rehearsal/6",
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "status": "SYNTHETIC_REHEARSAL_PASSED" if all(checks.values()) else "SYNTHETIC_REHEARSAL_FAILED",
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_AND_GRANT_FILTERED_COLLECTION_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_BOTH_DEAL_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_AND_DENIALS_CHECKED_BEFORE_DEAL_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_AND_RELATED_RED_FLAGS_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_THREE_DEAL_READ_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 
