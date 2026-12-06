@@ -4,8 +4,32 @@ from copy import deepcopy
 import json
 import pytest
 
-from apps.api.abs_trustee import run_monthly_waterfall, verify_remittance_chain
+from apps.api.abs_trustee import (
+    _monthly_charge_cents,
+    run_monthly_waterfall,
+    verify_remittance_chain,
+)
 from test_facility import facility
+
+
+@pytest.mark.parametrize(
+    ("principal_cents", "rate_bps", "expected"),
+    [(58_800, 1, 0), (60_000, 1, 1), (61_200, 1, 1), (12_000_000, 100, 10_000)],
+)
+def test_monthly_charge_uses_exact_half_up_cent_rounding(
+    principal_cents, rate_bps, expected
+):
+    assert _monthly_charge_cents(principal_cents, rate_bps) == expected
+
+
+@pytest.mark.parametrize(
+    ("principal_cents", "rate_bps"), [(-1, 1), (100, -1), (True, 1), (100, 1.0)]
+)
+def test_monthly_charge_rejects_non_integer_or_negative_inputs(
+    principal_cents, rate_bps
+):
+    with pytest.raises(ValueError):
+        _monthly_charge_cents(principal_cents, rate_bps)
 
 
 def test_monthly_abs_trustee_normal_then_turbo_sweep_and_chain_replay(

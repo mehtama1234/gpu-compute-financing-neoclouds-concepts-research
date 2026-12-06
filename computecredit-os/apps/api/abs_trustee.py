@@ -42,6 +42,19 @@ CASH_SOURCE_RECEIPT_STATUSES = {
 }
 
 
+def _monthly_charge_cents(principal_cents: int, annual_rate_bps: int) -> int:
+    """Round a monthly basis-point charge to cents, with exact half-cent-up rounding."""
+    if type(principal_cents) is not int or principal_cents < 0:
+        raise ValueError("Principal must be a non-negative integer number of cents")
+    if type(annual_rate_bps) is not int or annual_rate_bps < 0:
+        raise ValueError("Annual rate must be a non-negative integer number of basis points")
+    # annual rate / 10,000 / 12. Adding half the denominator implements
+    # round-half-up without floating point or banker-rounding ambiguity.
+    numerator = principal_cents * annual_rate_bps
+    denominator = 120_000
+    return (numerator + denominator // 2) // denominator
+
+
 def _verified_receipt_fields(
     record: dict,
     status_field: str,
@@ -105,17 +118,17 @@ def run_monthly_waterfall(
     cash = collected_cash_cents
 
     # 1. Senior Trustee / Backup-Operator Servicing Fee (monthly = annual bps / 12)
-    fee_due = int(round(total_open * (servicing_fee_bps / 10_000.0) / 12.0))
+    fee_due = _monthly_charge_cents(total_open, servicing_fee_bps)
     fee_paid = min(cash, fee_due)
     cash -= fee_paid
 
     # 2. Super-Senior Interest
-    ss_int_due = int(round(ss_open * (super_senior_coupon_bps / 10_000.0) / 12.0))
+    ss_int_due = _monthly_charge_cents(ss_open, super_senior_coupon_bps)
     ss_int_paid = min(cash, ss_int_due)
     cash -= ss_int_paid
 
     # 3. Mezzanine Interest
-    mz_int_due = int(round(mz_open * (mezzanine_coupon_bps / 10_000.0) / 12.0))
+    mz_int_due = _monthly_charge_cents(mz_open, mezzanine_coupon_bps)
     mz_int_paid = min(cash, mz_int_due)
     cash -= mz_int_paid
 
