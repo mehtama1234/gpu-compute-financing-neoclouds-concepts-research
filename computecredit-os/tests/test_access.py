@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import re
@@ -2500,7 +2501,12 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
     assert replay_packet.status_code == 200, replay_packet.text
     assert replay_packet.json()["review_id"] == draw_id
     assert independent_review.status_code == 201, independent_review.text
-    assert independent_review.json()["comparison_version"] == 4
+    assert independent_review.json()["comparison_version"] == 5
+    replay_attestation = independent_review.json()["review_attestation"]
+    assert replay_attestation["signer_role"] == "credit_officer"
+    assert replay_attestation["signer_subject_hash"] == hashlib.sha256(
+        b"institution-member-officer"
+    ).hexdigest()
     assert independent_review.json()["review_packet_sha256"]
     assert facility_file.status_code == 201, facility_file.text
     assert sealed_file.status_code == 200, sealed_file.text
@@ -2512,6 +2518,21 @@ def test_signed_production_assertion_drives_draw_authorization_and_servicing(
         if item["id"] == draw_id
     )
     verify_independent_replays(sealed_draw)
+    from apps.api.security.attestation import ROLES, public_key_info
+    from packages.reviewer.signing_trust import create_bundle
+
+    replay_trust_bundle = create_bundle(
+        {"keys": [public_key_info(role) for role in ROLES]}
+    )
+    assert verify_independent_replays(
+        sealed_draw, trust_bundle=replay_trust_bundle
+    ) == ["CRYPTOGRAPHICALLY_VALID; TRUST_BUNDLE_ACTIVE"]
+    tampered_replay = json.loads(json.dumps(sealed_draw))
+    tampered_replay["independent_replays"][0]["data"]["racks"][0][
+        "rationale"
+    ] += " tampered"
+    with pytest.raises(ValueError, match="Attestation digest mismatch"):
+        verify_independent_replays(tampered_replay)
     tampered_view = json.loads(json.dumps(sealed_draw))
     tampered_view["evidence"][0]["text"] += " tampered after review"
     with pytest.raises(ValueError, match="Independent replay viewed packet differs"):

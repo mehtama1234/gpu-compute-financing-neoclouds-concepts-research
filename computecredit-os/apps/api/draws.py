@@ -24,6 +24,7 @@ from .deals import find
 from packages.draw_policy.review import DrawRequest, EvidenceInput, evaluate
 from .schema import RequestModel
 from .security.audit import link_request_resource
+from .security.attestation import sign_digest
 
 router = APIRouter(prefix="/deals/{deal_id}")
 SUMMARY = (
@@ -612,7 +613,7 @@ async def record_independent_review(
         completed_before_deadline = submitted_at <= deadline
     data = {
         "review_id": review_id,
-        "comparison_version": 4 if production_workspace else 3,
+        "comparison_version": 5 if production_workspace else 3,
         "reviewer": reviewer,
         "submitted_at": submitted_at.isoformat(),
         "session_id": replay_session.id if replay_session else None,
@@ -639,6 +640,13 @@ async def record_independent_review(
         data.update(
             packet_viewed_at=packet_viewed_at.isoformat(),
             review_packet_sha256=review_packet_sha256,
+        )
+        signer_subject_hash = hashlib.sha256(reviewer.encode("utf-8")).hexdigest()
+        statement_digest = hashlib.sha256(canonical(data)).hexdigest()
+        data["review_attestation"] = await sign_digest(
+            statement_digest,
+            "credit_officer",
+            signer_subject_hash,
         )
     record_id = stable_id(DrawReplayReview, deal_id, data)
     dialect = (

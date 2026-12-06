@@ -499,9 +499,12 @@ def replay_ledger(record, reviews):
     require(record["balances"] == totals(), "Facility balance differs")
 
 
-def verify_independent_replays(draw, workspace_id=None):
+def verify_independent_replays(
+    draw, workspace_id=None, trusted_pubkeys=None, trust_bundle=None
+):
     """Recompute each saved second-officer comparison from the frozen packet."""
     seen = set()
+    attestation_statuses = []
     rack_inputs = {line["rack"]: line for line in draw["racks"]}
     evidence_by_rack = {}
 
@@ -582,9 +585,47 @@ def verify_independent_replays(draw, workspace_id=None):
         require(
             isinstance(comparison_version, int)
             and not isinstance(comparison_version, bool)
-            and comparison_version in {1, 2, 3, 4},
+            and comparison_version in {1, 2, 3, 4, 5},
             "Independent replay comparison version is unsupported",
         )
+        review_attestation = data.get("review_attestation")
+        if comparison_version >= 5:
+            require(
+                isinstance(review_attestation, dict),
+                "Signed independent replay is missing its officer attestation",
+            )
+        if review_attestation is not None:
+            from apps.api.security.attestation import verify_attestation
+
+            statement = {
+                key: value for key, value in data.items() if key != "review_attestation"
+            }
+            statement_digest = hashlib.sha256(canonical(statement)).hexdigest()
+            verified = verify_attestation(
+                statement_digest,
+                review_attestation,
+                trusted_pubkeys=trusted_pubkeys,
+                trust_bundle=trust_bundle,
+            )
+            require(
+                verified.get("signer_role") == "credit_officer"
+                and verified.get("signer_subject_hash")
+                == hashlib.sha256(reviewer.encode("utf-8")).hexdigest(),
+                "Independent replay attestation is not bound to its reviewer",
+            )
+            trust_status = verified.get("trust_status")
+            attestation_statuses.append(
+                "CRYPTOGRAPHICALLY_VALID; "
+                + (
+                    f"TRUST_BUNDLE_{trust_status.upper()}"
+                    if trust_status
+                    else "KEY_MATCHED_CALLER_TRUST_SET"
+                    if trusted_pubkeys is not None
+                    else "KEY_TRUST_UNCHECKED"
+                )
+            )
+        else:
+            attestation_statuses.append("NOT_PRESENT_LEGACY_OR_NONPRODUCTION")
         differences = []
         for actual in submitted:
             rack = actual["rack"]
@@ -758,6 +799,7 @@ def verify_independent_replays(draw, workspace_id=None):
                 and data.get("elapsed_seconds") is None,
                 "Unexpected independent replay session data",
             )
+    return attestation_statuses
 
 
 def verify(
@@ -790,6 +832,7 @@ def verify(
     reviews = {d["id"]: d for d in r["draws"]}
     auths = {a["review_id"]: a for a in r["authorizations"]}
     plans = {p["parent_review_id"]: p for p in r.get("hold_plans", [])}
+    independent_replay_attestation_statuses = []
     for parent, plan in plans.items():
         original = auths.get(parent)
         require(
@@ -881,7 +924,14 @@ def verify(
             ),
             "Rack decision differs",
         )
-        verify_independent_replays(d, r.get("workspace_id"))
+        independent_replay_attestation_statuses.extend(
+            verify_independent_replays(
+                d,
+                r.get("workspace_id"),
+                trusted_pubkeys=trusted_pubkeys,
+                trust_bundle=trust_bundle,
+            )
+        )
     replay_ledger(r, reviews)
     receipts = {e["reference"]: e for e in r["servicing"]}
     linked = set()
@@ -1552,6 +1602,10 @@ def verify(
         source_authenticity_status="NOT_VERIFIED_BY_THIS_TOOL",
         draws=len(reviews),
         independent_replays=independent_replay_count,
+        independent_replay_attestation_statuses={
+            status: independent_replay_attestation_statuses.count(status)
+            for status in sorted(set(independent_replay_attestation_statuses))
+        },
         independent_replay_matches=sum(
             1
             for draw in reviews.values()
