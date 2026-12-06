@@ -8,6 +8,7 @@ import json
 import pytest
 
 from packages.reviewer.verify_abs import main as verify_abs_cli, verify_abs_package
+from apps.api.draws import canonical
 from test_credit_controls import _seed_locked_oracle_print
 from apps.api.db import Print, Session
 from test_facility import post_command, reserved_draw
@@ -151,8 +152,9 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert r2["waterfall"]["equity_distribution_paid_cents"] == 0
     assert r2["waterfall"]["super_senior_principal_paid_cents"] == 4000
 
-    # 5. Export sealed computecredit-abs-trustee/1 Investor Package & verify offline!
+    # 5. Export the signed v2 package with its cross-pool allocation witness.
     pkg = client.get(remit_base + "/investor-package").json()
+    assert pkg["record"]["format"] == "computecredit-abs-trustee/2"
     with pytest.raises(ValueError, match="Required cash receipt artifacts"):
         verify_abs_package(pkg)
     untrusted_summary = verify_abs_package(
@@ -187,6 +189,25 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert summary["receipt_status_cents"] == {
         "REVIEWER_ATTESTATION_RECORDED": 4000
     }
+    assert summary["cash_allocation_witness"] == {
+        "entries_verified": 2,
+        "pool_sources_verified": 2,
+    }
+    legacy_pkg = deepcopy(pkg)
+    legacy_pkg["record"]["format"] = "computecredit-abs-trustee/1"
+    legacy_pkg["record"].pop("cash_allocation_witness")
+    legacy_pkg["record"]["pool"].pop("id")
+    legacy_pkg.pop("attestation", None)
+    legacy_pkg.pop("attestations", None)
+    legacy_pkg.pop("quorum_status", None)
+    legacy_pkg["sha256"] = hashlib.sha256(
+        canonical(legacy_pkg["record"])
+    ).hexdigest()
+    legacy_summary = verify_abs_package(
+        legacy_pkg, require_cash_receipt_artifacts=False
+    )
+    assert legacy_summary["format"] == "computecredit-abs-trustee/1"
+    assert legacy_summary["cash_allocation_witness"] is None
     assert summary["cash_source_manifests_bound"] == 2
     assert summary["cross_component_cash_links"]["facility_packages_supplied"] == 2
     assert summary["cross_component_cash_links"]["status_counts"] == {
@@ -240,6 +261,22 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     tampered["record"]["remittances"][0]["collected_cash_cents"] += 1
     with pytest.raises(ValueError, match="digest"):
         verify_abs_package(tampered)
+
+    # Even a consistently re-sealed package cannot silently omit a source's global owner.
+    tampered_witness = deepcopy(pkg)
+    witness = tampered_witness["record"]["cash_allocation_witness"]
+    witness["entries"].pop()
+    witness["entry_count"] = len(witness["entries"])
+    witness_core = {key: value for key, value in witness.items() if key != "sha256"}
+    witness["sha256"] = hashlib.sha256(canonical(witness_core)).hexdigest()
+    tampered_witness["sha256"] = hashlib.sha256(
+        canonical(tampered_witness["record"])
+    ).hexdigest()
+    with pytest.raises(ValueError, match="missing or misallocated"):
+        verify_abs_package(
+            tampered_witness,
+            require_cash_receipt_artifacts=False,
+        )
 
 
 def test_rvi_receipt_review_flows_to_abs_with_facility_linkage(

@@ -55,6 +55,12 @@ Repo-side work continues without waiting for institutions: remove technical gaps
 
 The authorized lender replay and live shadow remain external proof gates. They require named institutional owners, approved records and written transfer/use scope before execution. Until those inputs arrive, keep the lender-facing workflow synthetic and continue repository work whose evidence can be established in-house.
 
+## Current implementation bend: make global allocation portable
+
+**December 6, 2026 — repo-side progress, synthetic verification only.** The collector now prevents a facility receipt from being assigned to two ABS remittances in the database. The investor package now carries that invariant across the service boundary as a signer-bound, pseudonymous witness. An offline reviewer can check that each included receipt belongs to the exact remittance in the package and can validate the witness digest and facility scope. Other pools' receipt references and identifiers remain hidden. Legacy package `/1` remains readable; exports now use `/2`.
+
+This is a long-horizon clearinghouse capability: a cash assertion should remain reviewable after leaving the application that recorded it. It makes the portable servicing-to-ABS trail more complete, but the witness is still a snapshot asserted by the exporter. A signature binds those bytes; it does not prove the database query was complete, authenticate the receipt source, establish settlement, or create institutional acceptance. Next repo-side work should continue from this boundary: provide an operator-verifiable export of the allocation query and reconciliation, then carry the same evidence boundary through servicing exceptions and final disposition. Keep the seven institutional gates open until their authorized evidence and acceptance are recorded.
+
 ## Evidence boundary
 
 This vision uses the repository's existing code, tests, and planning documents. It does not establish lender interest, a successful underwriting outcome, adoption, savings, permission to reuse data, an observed sale, or a clearinghouse moat. The [charter's evidence ledger](END-TO-END-COMPUTECREDIT-CHARTER.md) remains the operating record for implementation, CI, partner evidence, and limits.

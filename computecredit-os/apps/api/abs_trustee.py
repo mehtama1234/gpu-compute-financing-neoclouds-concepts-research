@@ -749,12 +749,15 @@ class CosignInvestorPackageRequest(RequestModel):
 
 
 def _build_investor_package_record(
-    pool_row: AbsPool, rows: list[AbsRemittance]
+    pool_row: AbsPool,
+    rows: list[AbsRemittance],
+    allocations: list[AbsCashSourceAllocation],
 ) -> dict:
     pool_data = {
         k: v for k, v in pool_row.data.items() if k != "package_cosignatures"
     }
-    remittances = [r.data for r in rows]
+    pool_data["id"] = pool_row.id
+    remittances = [{"id": r.id, **r.data} for r in rows]
     sealed_at = (
         remittances[-1]["recorded_at"]
         if remittances
@@ -765,12 +768,64 @@ def _build_investor_package_record(
         if remittances
         else pool_data.get("created_by", "")
     )
+    scope_deal_ids = sorted(
+        member["deal_id"] for member in pool_data.get("members", [])
+    )
+    entries = []
+    for allocation in allocations:
+        source = {
+            "deal_id": allocation.deal_id,
+            "source_type": allocation.source_type,
+            "reference": allocation.reference,
+        }
+        owner = {
+            "pool_id": allocation.pool_id,
+            "remittance_id": allocation.remittance_id,
+            "amount_cents": allocation.amount_cents,
+        }
+        entries.append(
+            {
+                "source_sha256": sha256(canonical(source)).hexdigest(),
+                "owner_sha256": sha256(canonical(owner)).hexdigest(),
+            }
+        )
+    entries.sort(key=lambda entry: (entry["source_sha256"], entry["owner_sha256"]))
+    witness_core = {
+        "format": "computecredit-abs-cash-allocation-witness/1",
+        "scope_deal_ids": scope_deal_ids,
+        "entry_count": len(entries),
+        "entries": entries,
+    }
+    witness = {
+        **witness_core,
+        "sha256": sha256(canonical(witness_core)).hexdigest(),
+    }
     return dict(
-        format="computecredit-abs-trustee/1",
+        format="computecredit-abs-trustee/2",
         sealed_at=sealed_at,
         sealed_by=sealed_by,
         pool=pool_data,
         remittances=remittances,
+        cash_allocation_witness=witness,
+    )
+
+
+async def _investor_package_allocations(s: AsyncSession, pool_row: AbsPool):
+    member_ids = sorted(
+        member["deal_id"] for member in (pool_row.data or {}).get("members", [])
+    )
+    if not member_ids:
+        return []
+    return list(
+        await s.scalars(
+            select(AbsCashSourceAllocation)
+            .where(AbsCashSourceAllocation.deal_id.in_(member_ids))
+            .order_by(
+                AbsCashSourceAllocation.deal_id,
+                AbsCashSourceAllocation.source_type,
+                AbsCashSourceAllocation.reference,
+            )
+        )
     )
 
 
@@ -778,7 +833,7 @@ def _build_investor_package_record(
 async def export_investor_package(
     pool_id: str, request: Request, s: AsyncSession = Depends(db)
 ):
-    """Seal a portable computecredit-abs-trustee/1 investor package for offline rating-agency replay."""
+    """Seal a portable computecredit-abs-trustee/2 package for offline replay."""
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
         raise HTTPException(404, "ABS pool not found")
@@ -789,7 +844,8 @@ async def export_investor_package(
             .order_by(AbsRemittance.period_index)
         )
     )
-    record = _build_investor_package_record(pool_row, rows)
+    allocations = await _investor_package_allocations(s, pool_row)
+    record = _build_investor_package_record(pool_row, rows, allocations)
     from .security.attestation import load_cosignatures, sign_digest
 
     digest = sha256(canonical(record)).hexdigest()
@@ -850,7 +906,8 @@ async def cosign_investor_package(
             .order_by(AbsRemittance.period_index)
         )
     )
-    record = _build_investor_package_record(pool_row, rows)
+    allocations = await _investor_package_allocations(s, pool_row)
+    record = _build_investor_package_record(pool_row, rows, allocations)
     digest = sha256(canonical(record)).hexdigest()
     if body.expected_sha256 != digest:
         raise HTTPException(

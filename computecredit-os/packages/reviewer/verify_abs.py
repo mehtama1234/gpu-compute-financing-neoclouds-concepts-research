@@ -1,4 +1,4 @@
-"""Offline verifier for sealed computecredit-abs-trustee/1 investor packages.
+"""Offline verifier for sealed computecredit-abs-trustee investor packages.
 
 Without an independent trust bundle, the CLI reports structural integrity but
 does not claim signer trust. Supply one with --trusted-public-keys to verify it.
@@ -53,6 +53,73 @@ def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dic
             }
         )
     return checks
+
+
+def verify_cash_allocation_witness(record: dict) -> dict:
+    """Check signer-bound pseudonymous allocation commitments against this pool's sources.
+
+    The witness is an exported database snapshot. Its signature binds the export, but
+    completeness of the database query still depends on the exporter's controls.
+    """
+    witness = record.get("cash_allocation_witness")
+    if not isinstance(witness, dict):
+        raise ValueError("ABS v2 package is missing its cash allocation witness")
+    core = {key: value for key, value in witness.items() if key != "sha256"}
+    if witness.get("format") != "computecredit-abs-cash-allocation-witness/1":
+        raise ValueError("Unknown ABS cash allocation witness format")
+    if witness.get("sha256") != hashlib.sha256(canonical(core)).hexdigest():
+        raise ValueError("ABS cash allocation witness digest differs")
+    pool = record.get("pool") or {}
+    scope = sorted(member["deal_id"] for member in pool.get("members", []))
+    if witness.get("scope_deal_ids") != scope:
+        raise ValueError("ABS cash allocation witness scope differs from pool membership")
+    entries = witness.get("entries")
+    if not isinstance(entries, list) or witness.get("entry_count") != len(entries):
+        raise ValueError("ABS cash allocation witness entry count differs")
+    by_source = {}
+    for entry in entries:
+        source_hash = entry.get("source_sha256") if isinstance(entry, dict) else None
+        owner_hash = entry.get("owner_sha256") if isinstance(entry, dict) else None
+        if not all(
+            isinstance(value, str)
+            and len(value) == 64
+            and all(char in "0123456789abcdef" for char in value)
+            for value in (source_hash, owner_hash)
+        ):
+            raise ValueError("Malformed ABS cash allocation witness entry")
+        if source_hash in by_source:
+            raise ValueError("Duplicate source in ABS cash allocation witness")
+        by_source[source_hash] = owner_hash
+    if entries != sorted(entries, key=lambda item: (item["source_sha256"], item["owner_sha256"])):
+        raise ValueError("ABS cash allocation witness entries are not canonically ordered")
+
+    pool_id = pool.get("id")
+    own_sources = 0
+    for remit in record.get("remittances", []):
+        remit_id = remit.get("id")
+        if not isinstance(remit_id, str) or not remit_id:
+            raise ValueError("ABS v2 remittance is missing its allocation identity")
+        for source in remit.get("cash_sources") or []:
+            identity = {
+                "deal_id": source["deal_id"],
+                "source_type": source["source_type"],
+                "reference": source["reference"],
+            }
+            source_hash = hashlib.sha256(canonical(identity)).hexdigest()
+            owner = {
+                "pool_id": pool_id,
+                "remittance_id": remit_id,
+                "amount_cents": source["amount_cents"],
+            }
+            owner_hash = hashlib.sha256(canonical(owner)).hexdigest()
+            if by_source.get(source_hash) != owner_hash:
+                raise ValueError(
+                    "ABS cash source is missing or misallocated in global witness "
+                    f"(source={source_hash}, expected_owner={owner_hash}, "
+                    f"witness_owner={by_source.get(source_hash)})"
+                )
+            own_sources += 1
+    return {"entries_verified": len(entries), "pool_sources_verified": own_sources}
 
 
 def cross_reconcile_cash_sources(
@@ -371,8 +438,17 @@ def verify_abs_package(
     record = pkg["record"]
     if pkg["sha256"] != hashlib.sha256(canonical(record)).hexdigest():
         raise ValueError("ABS investor package digest differs")
-    if record.get("format") != "computecredit-abs-trustee/1":
+    package_format = record.get("format")
+    if package_format not in {
+        "computecredit-abs-trustee/1",
+        "computecredit-abs-trustee/2",
+    }:
         raise ValueError("Unknown ABS investor package format")
+    allocation_witness = (
+        verify_cash_allocation_witness(record)
+        if package_format == "computecredit-abs-trustee/2"
+        else None
+    )
 
     pool_check = verify_abs_pool(record["pool"])
     seen_receipt_keys = set()
@@ -492,6 +568,7 @@ def verify_abs_package(
             "TRUST_BUNDLE_CHECKED" if trust_bundle is not None else None
         ),
         format=record["format"],
+        cash_allocation_witness=allocation_witness,
         pool=pool_check["reference"],
         periods_verified=chain_check["periods_verified"],
         receipts_reconciled=len(seen_receipt_keys),
