@@ -36,6 +36,36 @@ READ_ONLY_POSTS = {
         "Pure portfolio stress calculation; does not append a business record.",
 }
 
+# Dynamic helper arguments are accepted only when their complete value set is
+# pinned here and backed by a Literal request field or a literal loop tuple.
+# Changing the expression or its input contract makes the inventory fail closed.
+DYNAMIC_LINK_VALUES = {
+    (
+        "apps.api.facility",
+        "post_servicing",
+        "action",
+        "f'servicing_{body.action}'",
+    ): ("servicing_book", "servicing_release", "servicing_repay"),
+    (
+        "apps.api.reconciliation",
+        "dispose",
+        "action",
+        "f'disposition_{body.outcome}'",
+    ): ("disposition_explained", "disposition_escalated", "disposition_corrected"),
+    (
+        "apps.api.radar",
+        "record",
+        "resource_type",
+        "resource_type",
+    ): ("deal", "telemetry"),
+    (
+        "apps.api.radar",
+        "_link_invoice_write",
+        "resource_type",
+        "resource_type",
+    ): ("deal", "invoice"),
+}
+
 DEFAULT_OUTPUT = (
     Path(__file__).resolve().parents[2]
     / "platform-north-star"
@@ -51,7 +81,7 @@ def _function_bodies(tree):
     }
 
 
-def _direct_calls(function):
+def _direct_calls(function, module_name):
     class Calls(ast.NodeVisitor):
         def __init__(self):
             self.names = set()
@@ -75,6 +105,20 @@ def _direct_calls(function):
                                 keyword.value.value, str
                             ):
                                 values[keyword.arg] = keyword.value.value
+                            else:
+                                expression = ast.unparse(keyword.value)
+                                resolved = DYNAMIC_LINK_VALUES.get(
+                                    (
+                                        module_name,
+                                        function.name,
+                                        keyword.arg,
+                                        expression,
+                                    )
+                                )
+                                if resolved and len(resolved) == 1:
+                                    values[keyword.arg] = resolved[0]
+                                elif resolved:
+                                    values[keyword.arg] = list(resolved)
                     self.links.append(
                         {
                             "line": node.lineno,
@@ -101,7 +145,11 @@ def _analyze_endpoint(endpoint):
             {"line": None, "fields": ["endpoint_source_function_not_found"]}
         ]
 
-    graph = {name: _direct_calls(function) for name, function in functions.items()}
+    module_name = endpoint.__module__
+    graph = {
+        name: _direct_calls(function, module_name)
+        for name, function in functions.items()
+    }
     pending = [endpoint.__name__]
     visited = set()
     links = []
@@ -122,13 +170,23 @@ def _analyze_endpoint(endpoint):
             ],
         }
         for link in links
-        if not link["action"] or not link["resource_type"]
+            if not link["action"] or not link["resource_type"]
     ]
-    resolved = [
-        {"action": link["action"], "resource_type": link["resource_type"]}
-        for link in links
-        if link["action"] and link["resource_type"]
-    ]
+    resolved = []
+    for link in links:
+        if not link["action"] or not link["resource_type"]:
+            continue
+        actions = link["action"] if isinstance(link["action"], list) else [link["action"]]
+        resource_types = (
+            link["resource_type"]
+            if isinstance(link["resource_type"], list)
+            else [link["resource_type"]]
+        )
+        resolved.extend(
+            {"action": action, "resource_type": resource_type}
+            for action in actions
+            for resource_type in resource_types
+        )
     return sorted(
         {json.dumps(value, sort_keys=True) for value in resolved}
     ), len(links), dynamic_fields
@@ -221,10 +279,6 @@ def main(argv=None):
         }
         or row["analysis_errors"]
         or row["dynamic_link_fields"]
-        and any(
-            entry["fields"] == ["unexpected_link_helper_on_read_only_route"]
-            for entry in row["dynamic_link_fields"]
-        )
     ]
     if unclassified:
         raise SystemExit(

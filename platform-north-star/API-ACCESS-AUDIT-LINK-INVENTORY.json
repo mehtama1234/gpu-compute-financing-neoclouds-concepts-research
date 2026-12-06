@@ -376,25 +376,37 @@
     {
       "analysis_errors": [],
       "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
-      "dynamic_link_fields": [
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 372
-        },
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 379
-        }
-      ],
+      "dynamic_link_fields": [],
       "endpoint": "apps.api.facility.post_servicing",
       "method": "POST",
       "path": "/api/v1/deals/{deal_id}/draws/{review_id}/servicing",
       "rationale": "The route endpoint reaches the transactional resource-link helper.",
-      "reachable_link_actions": [],
+      "reachable_link_actions": [
+        {
+          "action": "servicing_book",
+          "resource_type": "deal"
+        },
+        {
+          "action": "servicing_book",
+          "resource_type": "servicing_posting"
+        },
+        {
+          "action": "servicing_release",
+          "resource_type": "deal"
+        },
+        {
+          "action": "servicing_release",
+          "resource_type": "servicing_posting"
+        },
+        {
+          "action": "servicing_repay",
+          "resource_type": "deal"
+        },
+        {
+          "action": "servicing_repay",
+          "resource_type": "servicing_posting"
+        }
+      ],
       "reachable_link_call_count": 2,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
@@ -506,49 +518,48 @@
     {
       "analysis_errors": [],
       "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
-      "dynamic_link_fields": [
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 650
-        },
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 657
-        },
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 664
-        },
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 794
-        },
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 801
-        },
-        {
-          "fields": [
-            "action"
-          ],
-          "line": 808
-        }
-      ],
+      "dynamic_link_fields": [],
       "endpoint": "apps.api.reconciliation.dispose",
       "method": "POST",
       "path": "/api/v1/deals/{deal_id}/statements/{statement_id}/disposition",
       "rationale": "The route endpoint reaches the transactional resource-link helper.",
       "reachable_link_actions": [
+        {
+          "action": "disposition_corrected",
+          "resource_type": "deal"
+        },
+        {
+          "action": "disposition_corrected",
+          "resource_type": "facility_statement"
+        },
+        {
+          "action": "disposition_corrected",
+          "resource_type": "statement_disposition"
+        },
+        {
+          "action": "disposition_escalated",
+          "resource_type": "deal"
+        },
+        {
+          "action": "disposition_escalated",
+          "resource_type": "facility_statement"
+        },
+        {
+          "action": "disposition_escalated",
+          "resource_type": "statement_disposition"
+        },
+        {
+          "action": "disposition_explained",
+          "resource_type": "deal"
+        },
+        {
+          "action": "disposition_explained",
+          "resource_type": "facility_statement"
+        },
+        {
+          "action": "disposition_explained",
+          "resource_type": "statement_disposition"
+        },
         {
           "action": "escalate_recovery",
           "resource_type": "recovery_case"
@@ -884,38 +895,42 @@
     {
       "analysis_errors": [],
       "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
-      "dynamic_link_fields": [
-        {
-          "fields": [
-            "resource_type"
-          ],
-          "line": 231
-        }
-      ],
+      "dynamic_link_fields": [],
       "endpoint": "apps.api.radar.record_invoice",
       "method": "POST",
       "path": "/api/v1/radar/{key}/invoices",
       "rationale": "The route endpoint reaches the transactional resource-link helper.",
-      "reachable_link_actions": [],
+      "reachable_link_actions": [
+        {
+          "action": "record_invoice",
+          "resource_type": "deal"
+        },
+        {
+          "action": "record_invoice",
+          "resource_type": "invoice"
+        }
+      ],
       "reachable_link_call_count": 1,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {
       "analysis_errors": [],
       "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
-      "dynamic_link_fields": [
-        {
-          "fields": [
-            "resource_type"
-          ],
-          "line": 157
-        }
-      ],
+      "dynamic_link_fields": [],
       "endpoint": "apps.api.radar.record",
       "method": "POST",
       "path": "/api/v1/radar/{key}/telemetry",
       "rationale": "The route endpoint reaches the transactional resource-link helper.",
-      "reachable_link_actions": [],
+      "reachable_link_actions": [
+        {
+          "action": "record_telemetry",
+          "resource_type": "deal"
+        },
+        {
+          "action": "record_telemetry",
+          "resource_type": "telemetry"
+        }
+      ],
       "reachable_link_call_count": 1,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
