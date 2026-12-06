@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from packages.reviewer.retention_disposition import ReviewManifest, evaluate, main
+from packages.reviewer.retention_disposition import DOMAIN_RUNTIME_SURFACES, ReviewManifest, evaluate, main
+from packages.reviewer.runtime_data_surfaces import RUNTIME_SURFACES
 
 
 FIXTURE = Path(__file__).parents[1] / "fixtures/synthetic-retention-disposition-review.json"
@@ -23,6 +24,28 @@ def test_synthetic_retention_disposition_is_reviewable_but_never_closes_gate():
     assert report["copy_count"] == 10
     assert report["data_domains"] == report["required_repository_domains_covered"]
     assert "NO_DELETION_EXECUTED" in report["acceptance_scope"]
+    assert report["runtime_surface_links"]["business_decision_records"] == [
+        "application_database", "uploaded_document_ingest"
+    ]
+
+
+def test_retention_domain_surface_allowlist_matches_runtime_inventory():
+    observed = {}
+    for surface in RUNTIME_SURFACES:
+        for domain in surface["domains"]:
+            observed.setdefault(domain, set()).add(surface["surface_id"])
+    assert observed == DOMAIN_RUNTIME_SURFACES
+
+
+def test_known_domain_rejects_missing_or_mismatched_runtime_surface():
+    manifest = _manifest()
+    manifest["classes"][0]["runtime_surface_ids"] = []
+    with pytest.raises(ValidationError, match="requires a runtime surface link"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+    manifest = _manifest()
+    manifest["classes"][0]["runtime_surface_ids"] = ["external_aws_kms"]
+    with pytest.raises(ValidationError, match="does not map"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
 
 
 def test_active_hold_blocks_delete_disposition_for_any_copy():

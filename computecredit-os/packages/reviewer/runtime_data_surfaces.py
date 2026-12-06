@@ -11,7 +11,7 @@ RUNTIME_SURFACES = (
         "markers": {
             "apps/api/db.py": ("create_async_engine(", "DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db"),
         },
-        "domains": ("business_decision_records", "access_audit", "recovery_vault", "custodian_assertion_use"),
+        "domains": ("business_decision_records", "access_audit", "recovery_vault", "custodian_assertion_use", "database_backups_wal"),
         "storage": "SQLAlchemy database; local development defaults to a file-backed SQLite DB, production preflight requires PostgreSQL",
         "lifecycle_note": "Database data, WAL, and provider backups are durable copies; production copy/backup policy is deployment-owned.",
     },
@@ -52,7 +52,7 @@ RUNTIME_SURFACES = (
         "markers": {
             "apps/api/security/access.py": ("SpooledTemporaryFile", "_logger.exception(", "response_buffer.close()"),
         },
-        "domains": ("access_audit",),
+        "domains": ("access_audit", "external_evidence_exports"),
         "storage": "API response bodies are buffered in memory and may spill to the host temporary filesystem; audit persistence failures are logged with a request ID",
         "lifecycle_note": "Temporary spill cleanup follows request completion; host temp storage and container-log retention are deployment-managed.",
     },

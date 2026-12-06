@@ -39,6 +39,10 @@
           "disposition_on": "2026-12-01",
           "expiry_or_review_on": "2027-06-01"
         }
+      ],
+      "runtime_surface_ids": [
+        "application_database",
+        "uploaded_document_ingest"
       ]
     },
     {
@@ -67,6 +71,9 @@
           "verified_by_ref": "synthetic:db-reviewer",
           "verified_on": "2026-12-02"
         }
+      ],
+      "runtime_surface_ids": [
+        "application_database"
       ]
     },
     {
@@ -91,6 +98,10 @@
           "approved_by_ref": "synthetic:legal-owner",
           "expiry_or_review_on": "2027-01-15"
         }
+      ],
+      "runtime_surface_ids": [
+        "application_database",
+        "external_aws_kms"
       ]
     },
     {
@@ -105,7 +116,20 @@
       "retention_trigger_ref": "synthetic:trigger-event-date",
       "legal_hold_decision": "none",
       "legal_hold_ref": "synthetic:hold-check-audit",
-      "copies": [{"copy_class":"primary-postgres","inventory_ref":"synthetic:inventory-audit","decision":"retain","decision_ref":"synthetic:audit-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+      "copies": [
+        {
+          "copy_class": "primary-postgres",
+          "inventory_ref": "synthetic:inventory-audit",
+          "decision": "retain",
+          "decision_ref": "synthetic:audit-retain",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-01"
+        }
+      ],
+      "runtime_surface_ids": [
+        "application_database",
+        "audited_response_spool_and_logging"
+      ]
     },
     {
       "class_id": "source-manifests-and-uploads",
@@ -119,7 +143,19 @@
       "retention_trigger_ref": "synthetic:trigger-source-superseded",
       "legal_hold_decision": "none",
       "legal_hold_ref": "synthetic:hold-check-sources",
-      "copies": [{"copy_class":"evidence-vault","inventory_ref":"synthetic:inventory-source-vault","decision":"retain","decision_ref":"synthetic:source-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+      "copies": [
+        {
+          "copy_class": "evidence-vault",
+          "inventory_ref": "synthetic:inventory-source-vault",
+          "decision": "retain",
+          "decision_ref": "synthetic:source-retain",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-01"
+        }
+      ],
+      "runtime_surface_ids": [
+        "uploaded_document_ingest"
+      ]
     },
     {
       "class_id": "screening-snapshot-and-telemetry",
@@ -133,7 +169,19 @@
       "retention_trigger_ref": "synthetic:trigger-snapshot-refresh",
       "legal_hold_decision": "none",
       "legal_hold_ref": "synthetic:hold-check-screening",
-      "copies": [{"copy_class":"isolated-volume","inventory_ref":"synthetic:inventory-screening","decision":"retain","decision_ref":"synthetic:screening-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+      "copies": [
+        {
+          "copy_class": "isolated-volume",
+          "inventory_ref": "synthetic:inventory-screening",
+          "decision": "retain",
+          "decision_ref": "synthetic:screening-retain",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-01"
+        }
+      ],
+      "runtime_surface_ids": [
+        "screening_snapshot_file_and_feed"
+      ]
     },
     {
       "class_id": "database-backups-and-wal",
@@ -147,7 +195,19 @@
       "retention_trigger_ref": "synthetic:trigger-backup-age",
       "legal_hold_decision": "none",
       "legal_hold_ref": "synthetic:hold-check-backups",
-      "copies": [{"copy_class":"backup-pitr","inventory_ref":"synthetic:inventory-backup","decision":"retain","decision_ref":"synthetic:backup-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+      "copies": [
+        {
+          "copy_class": "backup-pitr",
+          "inventory_ref": "synthetic:inventory-backup",
+          "decision": "retain",
+          "decision_ref": "synthetic:backup-retain",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-01"
+        }
+      ],
+      "runtime_surface_ids": [
+        "application_database"
+      ]
     },
     {
       "class_id": "signing-and-identity-material",
@@ -161,7 +221,19 @@
       "retention_trigger_ref": "synthetic:trigger-key-retirement",
       "legal_hold_decision": "none",
       "legal_hold_ref": "synthetic:hold-check-key-records",
-      "copies": [{"copy_class":"public-trust-bundle","inventory_ref":"synthetic:inventory-trust","decision":"retain","decision_ref":"synthetic:trust-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+      "copies": [
+        {
+          "copy_class": "public-trust-bundle",
+          "inventory_ref": "synthetic:inventory-trust",
+          "decision": "retain",
+          "decision_ref": "synthetic:trust-retain",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-01"
+        }
+      ],
+      "runtime_surface_ids": [
+        "external_aws_kms"
+      ]
     },
     {
       "class_id": "external-evidence-exports",
@@ -175,7 +247,19 @@
       "retention_trigger_ref": "synthetic:trigger-recipient-agreement",
       "legal_hold_decision": "none",
       "legal_hold_ref": "synthetic:hold-check-exports",
-      "copies": [{"copy_class":"recipient-system","inventory_ref":"synthetic:inventory-export","decision":"retain","decision_ref":"synthetic:export-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+      "copies": [
+        {
+          "copy_class": "recipient-system",
+          "inventory_ref": "synthetic:inventory-export",
+          "decision": "retain",
+          "decision_ref": "synthetic:export-retain",
+          "disposition_on": "2026-12-01",
+          "expiry_or_review_on": "2027-06-01"
+        }
+      ],
+      "runtime_surface_ids": [
+        "audited_response_spool_and_logging"
+      ]
     }
   ]
 }
