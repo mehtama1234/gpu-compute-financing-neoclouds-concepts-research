@@ -23,7 +23,7 @@ def test_synthetic_deployment_surface_review_is_complete_and_stays_open():
     assert report["status"] == "REVIEW_OPEN"
     assert report["evidence_kind"] == "synthetic"
     assert report["surface_count"] == 5
-    assert report["copy_count"] == 5
+    assert report["copy_count"] == 13
     assert len(report["domains_inventoried"]) == 9
     assert "PROVIDER_COPY_COMPLETENESS_NOT_AUTHENTICATED" in report["acceptance_scope"]
 
@@ -61,7 +61,7 @@ def test_absent_domain_requires_no_copy_and_scope_dates_within_review_period():
     domain["inventory_status"] = "out_of_scope"
     domain["scope_evidence_ref"] = "synthetic:scope-backups"
     domain["scope_determined_on"] = "2026-12-06"
-    surface["copies"][0]["domain_ids"].remove("database_backups_wal")
+    surface["copies"] = [item for item in surface["copies"] if "database_backups_wal" not in item["domain_ids"]]
     _validate(manifest)
     domain["scope_determined_on"] = "2026-11-30"
     with pytest.raises(ValidationError, match="within the review period"):
@@ -84,7 +84,7 @@ def test_copy_ids_are_unique_across_surfaces():
 
 def test_active_copy_hold_requires_evidence_reference():
     manifest = _manifest()
-    copy = manifest["surfaces"][0]["copies"][0]
+    copy = manifest["surfaces"][1]["copies"][0]
     copy["legal_hold_status"] = "active"
     with pytest.raises(ValidationError, match="requires an evidence reference"):
         _validate(manifest)

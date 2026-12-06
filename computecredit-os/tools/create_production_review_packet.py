@@ -95,6 +95,9 @@ their author, reviewer, source, or acceptance.
    scope and listing each declared managed copy. Use the local synthetic fixture
    with `make verify-runtime-deployment-review` to rehearse it. A valid report
    remains self-declared and cannot authenticate inventory completeness.
+   Run `make verify-runtime-retention-bundle` to cross-check that the runtime
+   copy references, domain statuses, active holds, and next review dates match
+   the retention/disposition manifest for the same deployment and review date.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
