@@ -81,10 +81,14 @@ Statement history includes a synthetic matched repayment line and disposition;
 the drill checks the statement and disposition appear only for the granted
 facility. An ungranted statement-history request must be denied before the
 statement tables are read.
-Recovery detail binds a synthetic case to its facility and disposition. The
-officer assertion must carry a separate `recovery_case/read` grant for that
-case ID; an ungranted peer case must be denied before case, disposition, or
-recovery-audit tables are read.
+Recovery detail binds a synthetic case to its facility and disposition, and
+returns collateral serials and custodian approvals. The officer assertion
+carries a separate `recovery_case/read` grant for that case ID. The rehearsal
+checks that only the authorized case's facility collateral and case approvals
+appear in the response and traces reads of `recovery_cases`,
+`recovery_dispositions`, `gpu_assets`, `escrow_approvals`, and `recovery_audit`.
+The drill requires all five tables to be read for the granted detail and
+requires peer requests to be denied before any protected table is read.
 In CI, the same rehearsal also runs
 with `--postgres-url "$TEST_DATABASE_URL"`: it creates two randomly named,
 disposable PostgreSQL databases, checks each binding and both cross-binding
@@ -93,9 +97,10 @@ facility, evidence, draw, statement, and recovery records, verifies
 grant-filtered collection and red-flag results plus draw-history outcome
 redaction and statement/disposition linkage, and
 confirms cross-workspace and ungranted-resource requests are denied before
-protected `deals`, `documents`, `draw_reviews`, `facility_statements`, or
-`statement_dispositions`, `recovery_cases`, `recovery_dispositions`, or
-`recovery_audit` table reads; it drops the databases afterwards. This
+protected `deals`, `documents`, `draw_reviews`, `facility_statements`,
+`statement_dispositions`, `recovery_cases`, `recovery_dispositions`,
+`gpu_assets`, `escrow_approvals`, or `recovery_audit` table reads; it drops the
+databases afterwards. This
 optional mode needs `CREATEDB` on
 the ephemeral test role; it must only target a dedicated test PostgreSQL server.
 The report uses an in-process memory audit sink and explicitly labels

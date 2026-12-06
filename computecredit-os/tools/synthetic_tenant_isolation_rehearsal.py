@@ -31,6 +31,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import apps.api.db as db_module
 from apps.api.db import (
+    Approval,
+    Asset,
     Base,
     Deal,
     Document,
@@ -278,6 +280,31 @@ def _seed_synthetic_recovery(session, label: str) -> None:
                 data={"action": "synthetic_recovery_opened", "marker": marker},
             )
         )
+        session.add(
+            Asset(
+                id=f"synthetic-asset-{label}-{'peer' if is_peer else 'own'}",
+                deal_id=deal_id,
+                serial=f"synthetic-serial-{label}-{'peer' if is_peer else 'own'}",
+                data={
+                    "marker": f"synthetic-asset-{label}-{'peer' if is_peer else 'own'}"
+                },
+            )
+        )
+        if not is_peer:
+            session.add_all(
+                [
+                    Approval(
+                        id=f"synthetic-approval-{label}-one",
+                        case_id=case_id,
+                        actor=f"synthetic-{label}-custodian-one",
+                    ),
+                    Approval(
+                        id=f"synthetic-approval-{label}-two",
+                        case_id=case_id,
+                        actor=f"synthetic-{label}-custodian-two",
+                    ),
+                ]
+            )
 
 
 @contextmanager
@@ -505,7 +532,7 @@ def _postgres_database_checks(
                     and dispatched
                     and database_read
                     and recovery_result
-                    == f"{RECOVERY_CASES[label]}|synthetic-case-{label}|synthetic-case-{label}"
+                    == f"{RECOVERY_CASES[label]}|synthetic-case-{label}|synthetic-case-{label}|synthetic-serial-{label}-own|synthetic-{label}-custodian-one,synthetic-{label}-custodian-two"
                 )
 
             revoked_assertion = _assertion(
@@ -804,6 +831,8 @@ async def _request_check_async(
             or " from facility_statements " in f" {normalized} "
             or " from statement_dispositions " in f" {normalized} "
             or " from recovery_cases " in f" {normalized} "
+            or " from gpu_assets " in f" {normalized} "
+            or " from escrow_approvals " in f" {normalized} "
             or " from recovery_dispositions " in f" {normalized} "
             or " from recovery_audit " in f" {normalized} "
         ):
@@ -892,15 +921,34 @@ async def _request_check_async(
         case = response.json()
         returned_facility = (
             f"{case['case_id']}|{case['synthetic_marker']}|"
-            f"{case['disposition']['synthetic_marker']}"
-            if case.get("disposition")
+            f"{case['disposition']['synthetic_marker']}|"
+            f"{case['serials'][0]['serial']}|{','.join(case['approvals'])}"
+            if case.get("disposition") and case.get("serials")
             else "recovery-disposition-missing"
         )
     else:
         returned_facility = response.json().get("name")
     return (
         response.status_code == expected_status,
-        bool(database_reads),
+        (
+            all(
+                f" from {table} "
+                in " "
+                + " ".join(
+                    " ".join(statement.lower().split()) for statement in database_reads
+                )
+                + " "
+                for table in (
+                    "recovery_cases",
+                    "recovery_dispositions",
+                    "gpu_assets",
+                    "escrow_approvals",
+                    "recovery_audit",
+                )
+            )
+            if recovery
+            else bool(database_reads)
+        ),
         bool(database_reads),
         returned_facility,
     )
@@ -992,7 +1040,7 @@ def rehearse(postgres_url: str | None = None) -> dict:
             and dispatched
             and database_read
             and recovery_result
-            == f"{RECOVERY_CASES[label]}|synthetic-case-{label}|synthetic-case-{label}"
+            == f"{RECOVERY_CASES[label]}|synthetic-case-{label}|synthetic-case-{label}|synthetic-serial-{label}-own|synthetic-{label}-custodian-one,synthetic-{label}-custodian-two"
         )
 
     for owner, other in (("alpha", "beta"), ("beta", "alpha")):
