@@ -229,6 +229,7 @@ def verify_source_attestation(
     return {
         "source_reference": statement["source_reference"],
         "key_id": key_id,
+        "key_status": matches[0]["status"],
         "trust_bundle_sha256": expected_bundle_sha256,
         "statement_sha256": sha256(message).hexdigest(),
     }

@@ -2,10 +2,11 @@ import json
 import hashlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from packages.telemetry.source_attestation import canonical_observation_bytes
-from packages.reviewer.verify import verify
+from packages.reviewer.verify import main as verify_main, verify
 from packages.reviewer.strict_json import loads as strict_json_loads
 
 
@@ -52,7 +53,7 @@ def test_stream_reflects_committed_reading(client, monkeypatch):
 
 
 def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
-    client, monkeypatch
+    client, monkeypatch, tmp_path, capsys
 ):
     monkeypatch.setenv("COMPUTECREDIT_TELEMETRY_MAX_AGE_SECONDS", "3600")
     monkeypatch.setenv("CUSTODIANS", json.dumps({"collector": "test-sensor"}))
@@ -167,8 +168,73 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
     packet = client.get(facility_files + "/" + sealed_id).json()
     trust_bundle = strict_json_loads(trust_path.read_text(encoding="utf-8"))
     trust_digest = hashlib.sha256(trust_path.read_bytes()).hexdigest()
-    assert verify(
+    original_result = verify(
         packet,
         telemetry_source_trust_bundle=trust_bundle,
         telemetry_source_trust_bundle_sha256=trust_digest,
-    )["draw_gates"] == 3
+    )
+    assert original_result["draw_gates"] == 3
+
+    rotated = json.loads(json.dumps(trust_bundle))
+    rotated["keys"][0]["status"] = "retired"
+    replacement_key = Ed25519PrivateKey.from_private_bytes(bytes([9]) * 32)
+    replacement_public = replacement_key.public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw
+    )
+    rotated["keys"].append(
+        {
+            "key_id": hashlib.sha256(replacement_public).hexdigest()[:16],
+            "source_reference": "SYNTHETIC-TEST-FEED",
+            "public_key_hex": replacement_public.hex(),
+            "status": "active",
+        }
+    )
+    rotated_bytes = (
+        json.dumps(rotated, sort_keys=True, separators=(",", ":")) + "\n"
+    ).encode()
+    rotated_digest = hashlib.sha256(rotated_bytes).hexdigest()
+    with pytest.raises(ValueError, match="Telemetry source attestation failed"):
+        verify(
+            packet,
+            telemetry_source_trust_bundle=rotated,
+            telemetry_source_trust_bundle_sha256=rotated_digest,
+        )
+    rotated_result = verify(
+        packet,
+        telemetry_source_trust_bundle=rotated,
+        telemetry_source_trust_bundle_sha256=rotated_digest,
+        allow_retired_telemetry_source_keys=True,
+    )
+    assert {item["status"] for item in rotated_result["telemetry_source_verifications"]} == {
+        "SOURCE_SIGNATURE_VERIFIED_RETIRED_KEY"
+    }
+    packet_path = tmp_path / "facility.json"
+    packet_path.write_text(json.dumps(packet), encoding="utf-8")
+    rotated_trust_path = tmp_path / "telemetry-trust-rotated.json"
+    rotated_trust_path.write_bytes(rotated_bytes)
+    assert verify_main(
+        [
+            str(packet_path),
+            "--telemetry-source-trust-bundle",
+            str(rotated_trust_path),
+            "--telemetry-source-trust-bundle-sha256",
+            rotated_digest,
+            "--allow-retired-telemetry-source-keys",
+        ]
+    ) == 0
+    assert "SOURCE_SIGNATURE_VERIFIED_RETIRED_KEY" in capsys.readouterr().out
+
+    revoked = json.loads(json.dumps(rotated))
+    revoked["keys"][0]["status"] = "revoked"
+    revoked_bytes = (
+        json.dumps(revoked, sort_keys=True, separators=(",", ":")) + "\n"
+    ).encode()
+    with pytest.raises(ValueError, match="Telemetry source attestation failed"):
+        verify(
+            packet,
+            telemetry_source_trust_bundle=revoked,
+            telemetry_source_trust_bundle_sha256=hashlib.sha256(
+                revoked_bytes
+            ).hexdigest(),
+            allow_retired_telemetry_source_keys=True,
+        )

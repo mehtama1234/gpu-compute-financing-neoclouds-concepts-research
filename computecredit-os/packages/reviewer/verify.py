@@ -903,6 +903,7 @@ def verify(
     require_recovery_receipt_artifacts=True,
     telemetry_source_trust_bundle=None,
     telemetry_source_trust_bundle_sha256=None,
+    allow_retired_telemetry_source_keys=False,
 ):
     r = file["record"]
     require(
@@ -1543,6 +1544,7 @@ def verify(
                 and has_permissioned_review_provenance(oracle_print),
                 "RVI receipt review is not linked to a permissioned, independently reviewed oracle print",
             )
+    telemetry_source_verifications = {}
     for gate in r.get("draw_gates", []):
         monitoring = gate.get("monitoring", {})
         observation = monitoring.get("telemetry_observation")
@@ -1574,20 +1576,44 @@ def verify(
                         attestation,
                         telemetry_source_trust_bundle,
                         expected_bundle_sha256=telemetry_source_trust_bundle_sha256,
-                        allow_retired=True,
+                        allow_retired=allow_retired_telemetry_source_keys,
                     )
                 except ValueError as exc:
                     raise ValueError(f"Telemetry source attestation failed: {exc}") from exc
-                expected_source_verification = {
-                    **checked_source,
-                    "status": "SOURCE_SIGNATURE_VERIFIED",
-                }
+                recorded_trust_digest = verification.get("trust_bundle_sha256") if isinstance(verification, dict) else None
+                stable_fields_match = isinstance(verification, dict) and all(
+                    verification.get(field) == checked_source[field]
+                    for field in ("source_reference", "key_id", "statement_sha256")
+                )
                 require(
-                    verification == expected_source_verification
+                    stable_fields_match
+                    and SOURCE_SHA256.fullmatch(recorded_trust_digest or "")
+                    and verification.get("status") == "SOURCE_SIGNATURE_VERIFIED"
+                    and verification.get("key_status", "active") == "active"
                     and monitoring.get("telemetry_source_status")
                     == "SOURCE_SIGNATURE_VERIFIED",
                     "Draw gate telemetry source verification differs",
                 )
+                verification_key = observation["claim"]["source_observation_id"]
+                telemetry_source_verifications[verification_key] = {
+                    "source_observation_id": verification_key,
+                    "source_reference": checked_source["source_reference"],
+                    "key_id": checked_source["key_id"],
+                    "current_key_status": checked_source["key_status"],
+                    "status": (
+                        "SOURCE_SIGNATURE_VERIFIED_RETIRED_KEY"
+                        if checked_source["key_status"] == "retired"
+                        else "SOURCE_SIGNATURE_VERIFIED"
+                    ),
+                    "ingestion_trust_bundle_sha256_claim": recorded_trust_digest,
+                    "verification_trust_bundle_sha256": telemetry_source_trust_bundle_sha256,
+                    "statement_sha256": checked_source["statement_sha256"],
+                    "scope": (
+                        "CURRENT_BUNDLE_ACCEPTS_RETIRED_KEY_BY_EXPLICIT_REVIEWER_POLICY; SIGNATURE_TIME_NOT_INDEPENDENTLY_PROVEN"
+                        if checked_source["key_status"] == "retired"
+                        else "CURRENT_PINNED_BUNDLE_KEY_STATUS_CHECKED"
+                    ),
+                }
             else:
                 require(
                     isinstance(verification, dict)
@@ -1862,6 +1888,7 @@ def verify(
         ],
         recovery_proceeds_receipt_reviews=recovery_receipt_reviews,
         draw_gates=len(r.get("draw_gates", [])),
+        telemetry_source_verifications=list(telemetry_source_verifications.values()),
         attestation=attestation_info,
         attestations=verified_attestations,
         quorum_status=file.get("quorum_status"),
@@ -1918,6 +1945,11 @@ def main(argv=None):
         help="Supply the pinned public-key bundle used to verify signed telemetry observations.",
     )
     parser.add_argument("--telemetry-source-trust-bundle-sha256")
+    parser.add_argument(
+        "--allow-retired-telemetry-source-keys",
+        action="store_true",
+        help="Inspection policy: permit signatures from retired keys in the currently pinned telemetry trust bundle; revoked keys remain rejected.",
+    )
     parser.add_argument(
         "--servicing-source",
         action="append",
@@ -2045,6 +2077,7 @@ def main(argv=None):
         recovery_receipt_artifacts=recovery_receipt_artifacts,
         telemetry_source_trust_bundle=telemetry_source_trust,
         telemetry_source_trust_bundle_sha256=telemetry_source_trust_digest,
+        allow_retired_telemetry_source_keys=args.allow_retired_telemetry_source_keys,
     )
     if trust_bundle_digest:
         result["trust_bundle_sha256"] = trust_bundle_digest
