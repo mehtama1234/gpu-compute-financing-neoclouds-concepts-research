@@ -75,7 +75,7 @@ with sync_playwright() as p:
     page.get_by_label("Independent reviewer link").wait_for()
     page.wait_for_function(
         "reviewId => new URL(document.querySelector('[aria-label=\\\"Independent reviewer link\\\"]').value).searchParams.get('review_id') === reviewId",
-        demo["id"],
+        arg=demo["id"],
     )
     handoff_href = page.get_by_label("Independent reviewer link").input_value()
     handoff_query = parse_qs(urlparse(handoff_href).query)
