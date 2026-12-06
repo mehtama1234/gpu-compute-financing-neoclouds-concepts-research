@@ -1,0 +1,142 @@
+"""Validate retention/disposition review manifests without executing deletion."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import date
+import json
+from pathlib import Path
+import re
+import sys
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+FORMAT = "computecredit-retention-disposition-review/1"
+OPAQUE_REF = re.compile(r"^(?:ref|synthetic):[A-Za-z0-9._:/-]{1,180}$")
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class CopyDisposition(StrictModel):
+    copy_class: str = Field(min_length=1, max_length=80)
+    inventory_ref: str
+    decision: Literal["retain", "delete", "minimize", "legal_hold", "not_present"]
+    decision_ref: str
+    approved_method_ref: str | None = None
+    verification_ref: str | None = None
+    expiry_or_review_on: date | None = None
+
+    @field_validator("inventory_ref", "decision_ref", "approved_method_ref", "verification_ref")
+    @classmethod
+    def opaque_reference_only(cls, value):
+        if value is not None and not OPAQUE_REF.fullmatch(value):
+            raise ValueError("references must be opaque ref: or synthetic: identifiers")
+        return value
+
+    @model_validator(mode="after")
+    def require_procedure_evidence(self):
+        if self.decision in {"delete", "minimize"} and not self.approved_method_ref:
+            raise ValueError("delete/minimize disposition requires an approved method reference")
+        if self.decision in {"delete", "minimize", "not_present"} and not self.verification_ref:
+            raise ValueError("disposition requires an independent verification reference")
+        if self.decision in {"retain", "legal_hold"} and not self.expiry_or_review_on:
+            raise ValueError("retained or held copy requires an expiry or review date")
+        return self
+
+
+class DataClass(StrictModel):
+    class_id: str = Field(min_length=1, max_length=80)
+    record_scope_ref: str
+    policy_ref: str
+    policy_effective_on: date
+    owner_ref: str
+    retention_trigger_ref: str
+    legal_hold_decision: Literal["none", "active", "pending"]
+    legal_hold_ref: str
+    copies: list[CopyDisposition] = Field(min_length=1)
+
+    @field_validator("record_scope_ref", "policy_ref", "owner_ref", "retention_trigger_ref", "legal_hold_ref")
+    @classmethod
+    def opaque_reference_only(cls, value):
+        if not OPAQUE_REF.fullmatch(value):
+            raise ValueError("references must be opaque ref: or synthetic: identifiers")
+        return value
+
+    @model_validator(mode="after")
+    def ensure_hold_covers_each_copy(self):
+        if self.legal_hold_decision in {"active", "pending"} and any(
+            copy.decision not in {"legal_hold", "not_present"} for copy in self.copies
+        ):
+            raise ValueError("active or pending legal hold must cover every extant copy")
+        if self.legal_hold_decision == "none" and any(
+            copy.decision == "legal_hold" for copy in self.copies
+        ):
+            raise ValueError("copy cannot be held when class-level hold decision is none")
+        return self
+
+
+class ReviewManifest(StrictModel):
+    format: Literal["computecredit-retention-disposition-review/1"]
+    evidence_kind: Literal["synthetic", "institutional"]
+    institution_ref: str
+    deployment_ref: str
+    prepared_on: date
+    prepared_by_ref: str
+    reviewed_on: date
+    independent_reviewer_ref: str
+    review_decision: Literal["open", "accepted", "rejected"]
+    review_record_ref: str
+    classes: list[DataClass] = Field(min_length=1)
+
+    @field_validator("institution_ref", "deployment_ref", "prepared_by_ref", "independent_reviewer_ref", "review_record_ref")
+    @classmethod
+    def opaque_reference_only(cls, value):
+        if not OPAQUE_REF.fullmatch(value):
+            raise ValueError("references must be opaque ref: or synthetic: identifiers")
+        return value
+
+    @model_validator(mode="after")
+    def check_review_chronology(self):
+        if self.independent_reviewer_ref == self.prepared_by_ref:
+            raise ValueError("preparer and independent reviewer must differ")
+        if self.reviewed_on < self.prepared_on:
+            raise ValueError("review cannot predate preparation")
+        return self
+
+
+def evaluate(raw: str) -> dict:
+    value = ReviewManifest.model_validate_json(raw)
+    return {
+        "format": FORMAT,
+        "status": "REVIEW_ACCEPTED" if value.review_decision == "accepted" else (
+            "REVIEW_REJECTED" if value.review_decision == "rejected" else "READY_FOR_INDEPENDENT_REVIEW"
+        ),
+        "evidence_kind": value.evidence_kind,
+        "institution_ref": value.institution_ref,
+        "deployment_ref": value.deployment_ref,
+        "class_count": len(value.classes),
+        "copy_count": sum(len(item.copies) for item in value.classes),
+        "acceptance_scope": "DECLARED_REVIEW_ONLY; REFERENCES_NOT_AUTHENTICATED; NO_DELETION_EXECUTED",
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        report = evaluate(args.manifest.read_text(encoding="utf-8"))
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0 if report["status"] in {"READY_FOR_INDEPENDENT_REVIEW", "REVIEW_ACCEPTED"} else 1
+    except (OSError, UnicodeDecodeError, ValueError, ValidationError):
+        # Validation exceptions may contain rejected field values. Never echo
+        # manifest content into terminal or CI logs.
+        print(json.dumps({"format": FORMAT, "status": "INVALID", "error": "manifest could not be validated; inspect it in the authorized local environment", "acceptance_scope": "NO_DELETION_EXECUTED"}, indent=2, sort_keys=True))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

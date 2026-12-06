@@ -1,0 +1,79 @@
+{
+  "format": "computecredit-retention-disposition-review/1",
+  "evidence_kind": "synthetic",
+  "institution_ref": "synthetic:sample-institution",
+  "deployment_ref": "synthetic:isolated-review-deployment",
+  "prepared_on": "2026-12-01",
+  "prepared_by_ref": "synthetic:operator-a",
+  "reviewed_on": "2026-12-02",
+  "independent_reviewer_ref": "synthetic:reviewer-b",
+  "review_decision": "open",
+  "review_record_ref": "synthetic:review-record",
+  "classes": [
+    {
+      "class_id": "decision-records",
+      "record_scope_ref": "synthetic:scope-decisions",
+      "policy_ref": "synthetic:policy-financial-records",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-credit",
+      "retention_trigger_ref": "synthetic:trigger-facility-close",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-1",
+      "copies": [
+        {
+          "copy_class": "primary-postgres",
+          "inventory_ref": "synthetic:inventory-primary",
+          "decision": "retain",
+          "decision_ref": "synthetic:decision-retain",
+          "expiry_or_review_on": "2027-12-01"
+        },
+        {
+          "copy_class": "backup-pitr",
+          "inventory_ref": "synthetic:inventory-pitr",
+          "decision": "retain",
+          "decision_ref": "synthetic:decision-backup",
+          "expiry_or_review_on": "2027-06-01"
+        }
+      ]
+    },
+    {
+      "class_id": "expired-custodian-assertion",
+      "record_scope_ref": "synthetic:scope-expired-token-use",
+      "policy_ref": "synthetic:policy-identity-metadata",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-identity",
+      "retention_trigger_ref": "synthetic:trigger-token-expiry",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-2",
+      "copies": [
+        {
+          "copy_class": "primary-postgres",
+          "inventory_ref": "synthetic:inventory-assertion-row",
+          "decision": "delete",
+          "decision_ref": "synthetic:decision-expired-row",
+          "approved_method_ref": "synthetic:approved-expiry-function",
+          "verification_ref": "synthetic:verification-row-absent"
+        }
+      ]
+    },
+    {
+      "class_id": "legal-hold-case",
+      "record_scope_ref": "synthetic:scope-held-copy",
+      "policy_ref": "synthetic:policy-litigation-hold",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-legal",
+      "retention_trigger_ref": "synthetic:trigger-hold-release",
+      "legal_hold_decision": "active",
+      "legal_hold_ref": "synthetic:active-hold-authorization",
+      "copies": [
+        {
+          "copy_class": "institution-evidence-vault",
+          "inventory_ref": "synthetic:inventory-held-copy",
+          "decision": "legal_hold",
+          "decision_ref": "synthetic:hold-preserved",
+          "expiry_or_review_on": "2027-01-15"
+        }
+      ]
+    }
+  ]
+}

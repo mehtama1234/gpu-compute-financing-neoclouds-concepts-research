@@ -1,0 +1,71 @@
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from packages.reviewer.retention_disposition import ReviewManifest, evaluate, main
+
+
+FIXTURE = Path(__file__).parents[1] / "fixtures/synthetic-retention-disposition-review.json"
+
+
+def _manifest():
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+def test_synthetic_retention_disposition_is_reviewable_but_never_closes_gate():
+    report = evaluate(json.dumps(_manifest()))
+    assert report["status"] == "READY_FOR_INDEPENDENT_REVIEW"
+    assert report["evidence_kind"] == "synthetic"
+    assert report["class_count"] == 3
+    assert report["copy_count"] == 4
+    assert "NO_DELETION_EXECUTED" in report["acceptance_scope"]
+
+
+def test_active_hold_blocks_delete_disposition_for_any_copy():
+    manifest = _manifest()
+    manifest["classes"][2]["copies"][0]["decision"] = "delete"
+    manifest["classes"][2]["copies"][0]["approved_method_ref"] = "synthetic:method"
+    manifest["classes"][2]["copies"][0]["verification_ref"] = "synthetic:verify"
+    with pytest.raises(ValidationError, match="hold must cover every extant copy"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_delete_requires_approved_method_and_independent_verification():
+    manifest = _manifest()
+    manifest["classes"][1]["copies"][0].pop("verification_ref")
+    with pytest.raises(ValidationError, match="independent verification"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_review_must_be_independent_and_cannot_predate_preparation():
+    manifest = _manifest()
+    manifest["independent_reviewer_ref"] = manifest["prepared_by_ref"]
+    with pytest.raises(ValidationError, match="must differ"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_references_reject_embedded_sensitive_payloads():
+    manifest = _manifest()
+    manifest["classes"][0]["copies"][0]["inventory_ref"] = "customer@example.test"
+    with pytest.raises(ValidationError, match="opaque ref"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_unknown_fields_fail_closed():
+    manifest = _manifest()
+    manifest["customer_name"] = "Synthetic Customer"
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_cli_never_echoes_rejected_sensitive_manifest_values(tmp_path, capsys):
+    manifest = _manifest()
+    manifest["classes"][0]["copies"][0]["inventory_ref"] = "customer-secret-value"
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert main([str(path)]) == 1
+    output = capsys.readouterr().out
+    assert "customer-secret-value" not in output
+    assert "INVALID" in output
