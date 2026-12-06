@@ -154,6 +154,7 @@ def _assertion(
                 "read_red_flags",
                 "read_draws",
                 "read_statements",
+                "dispose_statement",
             ],
         }
     ]
@@ -215,7 +216,7 @@ def _seed_synthetic_statement(session, label: str) -> None:
             id=statement_id,
             deal_id=DEALS[label],
             reference=f"synthetic-recon-{label}",
-            exception_count=0,
+            exception_count=1,
             data={
                 "reference": f"synthetic-recon-{label}",
                 "imported_at": datetime.now(timezone.utc).isoformat(),
@@ -226,7 +227,17 @@ def _seed_synthetic_statement(session, label: str) -> None:
                         "action": "repay",
                         "amount_cents": 15000,
                         "status": "matched",
-                    }
+                    },
+                    {
+                        "reference": f"synthetic-exception-{label}",
+                        "rack": "synthetic-rack",
+                        "action": "repay",
+                        "amount_cents": 1000,
+                        "affected_cents": 1000,
+                        "status": "unmatched",
+                        "ledger": None,
+                        "statement": None,
+                    },
                 ],
             },
         )
@@ -520,6 +531,20 @@ def _postgres_database_checks(
                     and database_read
                     and reconciliation == f"synthetic-recon-{label}|explained"
                 )
+                accepted, dispatched, database_read, disposition = await _request_check_async(
+                    configured_workspace=workspace_id,
+                    assertion=assertions[label],
+                    deal_id=DEALS[label],
+                    expected_status=200,
+                    statement_disposition=True,
+                    session_factory=factories[label],
+                )
+                checks[f"{label}_postgres_statement_exception_disposition_round_trips"] = (
+                    accepted
+                    and dispatched
+                    and database_read
+                    and disposition == f"synthetic-exception-{label}|explained|round-trip"
+                )
                 accepted, dispatched, database_read, recovery_result = await _request_check_async(
                     configured_workspace=workspace_id,
                     assertion=assertions[label],
@@ -631,6 +656,17 @@ def _postgres_database_checks(
                 checks[
                     f"{owner}_postgres_rejects_ungranted_statement_history_before_database_read"
                 ] = accepted and not dispatched and not database_read
+                accepted, dispatched, database_read, _disposition = await _request_check_async(
+                    configured_workspace=WORKSPACES[owner],
+                    assertion=assertions[owner],
+                    deal_id=PEER_DEALS[owner],
+                    expected_status=403,
+                    statement_disposition=True,
+                    session_factory=factories[owner],
+                )
+                checks[
+                    f"{owner}_postgres_rejects_ungranted_statement_disposition_before_database_read"
+                ] = accepted and not dispatched and not database_read
                 accepted, dispatched, database_read, _recovery_result = await _request_check_async(
                     configured_workspace=WORKSPACES[owner],
                     assertion=assertions[owner],
@@ -689,6 +725,7 @@ def _request_check(
     red_flags: bool = False,
     draws: bool = False,
     statements: bool = False,
+    statement_disposition: bool = False,
     recovery: bool = False,
     revoked: bool = False,
     session_factory=None,
@@ -789,6 +826,7 @@ def _request_check(
                 red_flags=red_flags,
                 draws=draws,
                 statements=statements,
+                statement_disposition=statement_disposition,
                 recovery=recovery,
                 session_factory=session_factory,
             )
@@ -809,6 +847,7 @@ async def _request_check_async(
     red_flags: bool = False,
     draws: bool = False,
     statements: bool = False,
+    statement_disposition: bool = False,
     recovery: bool = False,
 ) -> tuple[bool, bool, bool, str | None]:
     database_reads = []
@@ -869,6 +908,11 @@ async def _request_check_async(
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as client:
+                workspace = next(
+                    label
+                    for label, workspace_id in WORKSPACES.items()
+                    if workspace_id == configured_workspace
+                )
                 path = (
                     "/api/v1/deals"
                     if collection
@@ -876,16 +920,57 @@ async def _request_check_async(
                     if red_flags
                     else f"/api/v1/deals/{deal_id}/draws"
                     if draws
+                    else f"/api/v1/deals/{deal_id}/statements/synthetic-statement-{workspace}/disposition"
+                    if statement_disposition
                     else f"/api/v1/deals/{deal_id}/statements"
                     if statements
                     else f"/api/v1/recovery/{deal_id}"
                     if recovery
                     else f"/api/v1/deals/{deal_id}"
                 )
-                response = await client.get(
-                    path,
-                    headers={"X-Workspace-Assertion": assertion},
-                )
+                headers = {"X-Workspace-Assertion": assertion}
+                if statement_disposition:
+                    response = await client.post(
+                        path,
+                        json={
+                            "line_reference": f"synthetic-exception-{workspace}",
+                            "outcome": "explained",
+                            "evidence": "synthetic-disposition-evidence",
+                            "rationale": "synthetic-disposition-rationale",
+                        },
+                        headers={
+                            **headers,
+                            "Idempotency-Key": f"synthetic-statement-disposition-{workspace}",
+                        },
+                    )
+                    round_trip = False
+                    if response.status_code == expected_status == 200:
+                        saved = response.json()
+                        statements_response = await client.get(
+                            f"/api/v1/deals/{deal_id}/statements", headers=headers
+                        )
+                        lines = next(
+                            (
+                                item["lines"]
+                                for item in statements_response.json()
+                                if item["id"] == f"synthetic-statement-{workspace}"
+                            ),
+                            [],
+                        )
+                        saved_line = next(
+                            (
+                                line
+                                for line in lines
+                                if line["reference"] == saved["line_reference"]
+                            ),
+                            {},
+                        )
+                        round_trip = (
+                            saved_line.get("disposition", {}).get("outcome")
+                            == "explained"
+                        )
+                else:
+                    response = await client.get(path, headers=headers)
     finally:
         access_module.Session = original_session
         db_module.Session = original_database_session
@@ -896,6 +981,13 @@ async def _request_check_async(
         )
     if response.status_code != 200:
         returned_facility = None
+    elif statement_disposition:
+        value = response.json()
+        returned_facility = (
+            f"{value['line_reference']}|{value['outcome']}|round-trip"
+            if round_trip
+            else "statement-disposition-not-reconciled"
+        )
     elif collection:
         returned_facility = ",".join(
             sorted(item["id"] for item in response.json())
@@ -930,7 +1022,8 @@ async def _request_check_async(
     else:
         returned_facility = response.json().get("name")
     return (
-        response.status_code == expected_status,
+        response.status_code == expected_status
+        and (not statement_disposition or expected_status != 200 or round_trip),
         (
             all(
                 f" from {table} "
@@ -1029,6 +1122,19 @@ def rehearse(postgres_url: str | None = None) -> dict:
             and database_read
             and reconciliation == f"synthetic-recon-{label}|explained"
         )
+        accepted, dispatched, database_read, disposition = _request_check(
+            configured_workspace=workspace_id,
+            assertion=assertions[label],
+            deal_id=DEALS[label],
+            expected_status=200,
+            statement_disposition=True,
+        )
+        request_checks[f"{label}_statement_exception_disposition_round_trips"] = (
+            accepted
+            and dispatched
+            and database_read
+            and disposition == f"synthetic-exception-{label}|explained|round-trip"
+        )
         accepted, dispatched, database_read, recovery_result = _request_check(
             configured_workspace=workspace_id,
             assertion=assertions[label],
@@ -1094,6 +1200,16 @@ def rehearse(postgres_url: str | None = None) -> dict:
     request_checks["alpha_rejects_ungranted_statement_history_before_database_read"] = (
         accepted and not dispatched and not database_read
     )
+    accepted, dispatched, database_read, _disposition = _request_check(
+        configured_workspace=WORKSPACES["alpha"],
+        assertion=assertions["alpha"],
+        deal_id=PEER_DEALS["alpha"],
+        expected_status=403,
+        statement_disposition=True,
+    )
+    request_checks["alpha_rejects_ungranted_statement_disposition_before_database_read"] = (
+        accepted and not dispatched and not database_read
+    )
     accepted, dispatched, database_read, _recovery_result = _request_check(
         configured_workspace=WORKSPACES["alpha"],
         assertion=assertions["alpha"],
@@ -1130,7 +1246,7 @@ def rehearse(postgres_url: str | None = None) -> dict:
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_STATEMENT_RECONCILIATION_AND_RECOVERY_CASE_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_SIX_REAL_READ_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_RECOVERY_CASE_BINDS_PARENT_FACILITY_AND_DISPOSITION_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_STATEMENT_RECONCILIATION_AND_RECOVERY_CASE_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_SIX_REAL_READ_HANDLERS_AND_STATEMENT_DISPOSITION_WRITE_READBACK; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_RECOVERY_CASE_BINDS_PARENT_FACILITY_AND_DISPOSITION_AND_EXCEPTION_DISPOSITION_READBACK_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 

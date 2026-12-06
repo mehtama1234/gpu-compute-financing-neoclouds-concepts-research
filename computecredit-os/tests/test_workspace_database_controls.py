@@ -119,6 +119,11 @@ def test_synthetic_tenant_rehearsal_runs_real_deal_handler_and_denies_before_que
     assert report["checks"][
         "alpha_rejects_ungranted_statement_history_before_database_read"
     ]
+    assert report["checks"]["alpha_statement_exception_disposition_round_trips"]
+    assert report["checks"]["beta_statement_exception_disposition_round_trips"]
+    assert report["checks"][
+        "alpha_rejects_ungranted_statement_disposition_before_database_read"
+    ]
     assert report["checks"]["alpha_recovery_case_and_disposition_scoped"]
     assert report["checks"]["beta_recovery_case_and_disposition_scoped"]
     assert report["checks"][
