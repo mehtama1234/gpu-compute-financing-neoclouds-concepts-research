@@ -147,11 +147,31 @@ export function RequestError({
     }
   }
 
-  function resourceHref(resourceType: string, resourceId: string) {
+  function resourceHref(
+    resourceType: string,
+    resourceId: string,
+    links: IdempotencyStatus["resource_links"],
+  ) {
     const id = encodeURIComponent(resourceId);
     if (resourceType === "deal") return `/deals/${id}`;
     if (resourceType === "recovery_case") return `/recovery/${id}`;
     if (resourceType === "abs_pool") return `/portfolio/abs-pools/${id}`;
+
+    // Child resource links are recorded beside their parent in the same
+    // business transaction. Let operators follow the child ID to that
+    // authorized workbench when the child has no dedicated detail route.
+    const parentType = resourceType.startsWith("recovery_")
+      ? "recovery_case"
+      : resourceType.startsWith("abs_")
+        ? "abs_pool"
+        : "deal";
+    const parent = links.find((link) => link.resource_type === parentType);
+    if (parent) {
+      const parentId = encodeURIComponent(parent.resource_id);
+      if (parentType === "recovery_case") return `/recovery/${parentId}`;
+      if (parentType === "abs_pool") return `/portfolio/abs-pools/${parentId}`;
+      return `/deals/${parentId}`;
+    }
     return null;
   }
 
@@ -185,9 +205,10 @@ export function RequestError({
                 <ul>
                   {status.resource_links.map((link) => (
                     <li key={`${link.resource_type}:${link.resource_id}:${link.action}`}>
-                      {resourceHref(link.resource_type, link.resource_id) ? (
-                        <a href={resourceHref(link.resource_type, link.resource_id)!}>
+                      {resourceHref(link.resource_type, link.resource_id, status.resource_links) ? (
+                        <a href={resourceHref(link.resource_type, link.resource_id, status.resource_links)!}>
                           {link.resource_type} {link.resource_id}
+                          {link.resource_type !== "deal" && link.resource_type !== "recovery_case" && link.resource_type !== "abs_pool" ? " · inspect related record" : ""}
                         </a>
                       ) : (
                         <>{link.resource_type} {link.resource_id}</>
