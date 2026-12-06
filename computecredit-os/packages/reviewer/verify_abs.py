@@ -528,6 +528,10 @@ def cross_reconcile_cash_sources(
                 "amount_cents": exception.get("amount_cents"),
                 "status": exception.get("status"),
                 "review_event_sha256": exception.get("review_event_sha256"),
+                "prior_remittance_id": exception.get("prior_remittance_id"),
+                "prior_period_index": exception.get("prior_period_index"),
+                "prior_receipt_reference": exception.get("prior_receipt_reference"),
+                "prior_amount_cents": exception.get("prior_amount_cents"),
                 "reason": exception.get("reason"),
             })
         for source in remittance.get("cash_sources") or []:

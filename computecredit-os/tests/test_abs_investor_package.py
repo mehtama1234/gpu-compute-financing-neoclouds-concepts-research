@@ -295,9 +295,51 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     assert {item["status"] for item in r4["cash_source_exceptions"]} == {
         "DUPLICATE_RECEIPT_ALREADY_ALLOCATED"
     }
+    r4_sha256 = r4["remittance_sha256"]
+
+    # A dispute arrives after the facility-2 receipt was collected in period 2.
+    # The next remittance must identify the existing allocation rather than
+    # mislabeling the receipt as never collected or rewriting its old remittance.
+    late_dispute = client.post(
+        f"{base_2}/servicing/repay-abs-2/receipt-review-events",
+        headers={"Authorization": "Bearer dispute-token"},
+        json={
+            "action": "dispute",
+            "reason": "Synthetic rehearsal: source receipt challenged after prior ABS allocation.",
+            "disputed_fields": ["source_authority", "settlement"],
+        },
+    )
+    assert late_dispute.status_code == 201, late_dispute.text
+    p5 = client.post(
+        remit_base + "/collect",
+        json=dict(
+            period_ref="2027-04",
+            servicing_fee_bps=0,
+            super_senior_coupon_bps=0,
+            mezzanine_coupon_bps=0,
+            scheduled_senior_principal_cents=100,
+            scheduled_mezz_principal_cents=100,
+        ),
+    )
+    assert p5.status_code == 201, p5.text
+    r5 = p5.json()
+    assert r5["collected_cash_cents"] == 0
+    retroactive_exception = next(
+        item
+        for item in r5["cash_source_exceptions"]
+        if item["status"] == "RECEIPT_DISPUTED_AFTER_ALLOCATION"
+    )
+    assert retroactive_exception["deal_id"] == deal_2
+    assert retroactive_exception["posting_reference"] == "repay-abs-2"
+    assert retroactive_exception["prior_remittance_id"] == r2["id"]
+    assert retroactive_exception["prior_period_index"] == 2
+    assert retroactive_exception["prior_receipt_reference"] == "receipt-repay-abs-2"
+    assert retroactive_exception["prior_amount_cents"] == 2500
+    assert retroactive_exception["review_event_sha256"] == late_dispute.json()["event_sha256"]
     final_remittances = client.get(remit_base).json()
     assert next(item for item in final_remittances if item["period_index"] == 2)["remittance_sha256"] == r2_sha256
     assert next(item for item in final_remittances if item["period_index"] == 3)["remittance_sha256"] == r3_sha256
+    assert next(item for item in final_remittances if item["period_index"] == 4)["remittance_sha256"] == r4_sha256
 
     monkeypatch.setattr(
         abs_trustee,
@@ -544,7 +586,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert summary["verified"] is True
     assert summary["signer_trust_established"] is True
-    assert summary["periods_verified"] == 4
+    assert summary["periods_verified"] == 5
     assert summary["receipts_reconciled"] == 2
     assert summary["collected_cash_cents"] == 4000
     assert summary["receipt_status_cents"] == {
@@ -554,11 +596,19 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "entries_verified": 2,
         "pool_sources_verified": 2,
     }
-    assert summary["cross_component_cash_links"]["exception_count"] == 4
+    assert summary["cross_component_cash_links"]["exception_count"] == 6
     assert {item["status"] for item in summary["cross_component_cash_links"]["exceptions"]} == {
         "RECEIPT_DISPUTED_NOT_COLLECTED",
+        "RECEIPT_DISPUTED_AFTER_ALLOCATION",
         "DUPLICATE_RECEIPT_ALREADY_ALLOCATED",
     }
+    packaged_retroactive_exception = next(
+        item
+        for item in summary["cross_component_cash_links"]["exceptions"]
+        if item["status"] == "RECEIPT_DISPUTED_AFTER_ALLOCATION"
+    )
+    assert packaged_retroactive_exception["prior_remittance_id"] == r2["id"]
+    assert packaged_retroactive_exception["prior_amount_cents"] == 2500
     assert summary["distribution_settlement"]["receipt_review_status"] == (
         "ALL_PLANNED_PAYMENTS_REVIEWED_UNVERIFIED"
     )
@@ -612,18 +662,19 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     )
     assert legacy_summary["format"] == "computecredit-abs-trustee/1"
     assert legacy_summary["cash_allocation_witness"] is None
-    assert summary["cash_source_manifests_bound"] == 4
+    assert summary["cash_source_manifests_bound"] == 5
     assert summary["cross_component_cash_links"]["facility_packages_supplied"] == 2
     assert summary["cross_component_cash_links"]["status_counts"] == {
-        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1,
+        "RECEIPT_STATUS_MISMATCH": 1,
     }
     linked_payment = summary["distribution_evidence_summary"]["payments"][0]
     assert linked_payment["remittance_id"] == r2["id"]
     assert linked_payment["remittance_cash_sources"]
-    assert all(
-        source["facility_link_status"] == "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED"
+    assert {
+        source["facility_link_status"]
         for source in linked_payment["remittance_cash_sources"]
-    )
+    } == {"RECEIPT_STATUS_MISMATCH"}
     assert all(
         package["servicing_receipt_review_signature_statuses"]
         == ["LEGACY_UNSIGNED_REVIEW"]
@@ -669,7 +720,8 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     )
     assert cli_summary["cross_component_cash_links"]["status_counts"] == {
-        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2
+        "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 1,
+        "RECEIPT_STATUS_MISMATCH": 1,
     }
     assert {
         item["receipt_artifact_bytes_status"]

@@ -204,6 +204,7 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
     legacy_unbound_source_manifests = 0
     exception_count = 0
     exception_status_counts = {}
+    prior_collected_postings = {}
 
     for idx, r in enumerate(remittances, start=1):
         if r["period_index"] != idx:
@@ -281,13 +282,15 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
                 if source.get("source_type") == "servicing_repay"
             }
             for exception in exceptions:
+                status = exception.get("status") if isinstance(exception, dict) else None
                 if (
                     not isinstance(exception, dict)
                     or not isinstance(exception.get("deal_id"), str)
                     or exception.get("source_type") != "servicing_repay"
                     or not isinstance(exception.get("posting_reference"), str)
-                    or exception.get("status") not in {
+                    or status not in {
                         "RECEIPT_DISPUTED_NOT_COLLECTED",
+                        "RECEIPT_DISPUTED_AFTER_ALLOCATION",
                         "DUPLICATE_RECEIPT_ALREADY_ALLOCATED",
                     }
                     or not isinstance(exception.get("reason"), str)
@@ -300,10 +303,42 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
                 key = (exception["deal_id"], exception["posting_reference"])
                 if key in exception_keys or key in collected_postings:
                     raise ValueError(f"Cash source exception is duplicated or also collected at period {idx}")
+                if status == "RECEIPT_DISPUTED_AFTER_ALLOCATION":
+                    prior = prior_collected_postings.get(key)
+                    if (
+                        prior is None
+                        or exception.get("prior_remittance_id") != prior["remittance_id"]
+                        or exception.get("prior_period_index") != prior["period_index"]
+                        or exception.get("prior_receipt_reference") != prior["receipt_reference"]
+                        or exception.get("prior_amount_cents") != prior["amount_cents"]
+                    ):
+                        raise ValueError(
+                            f"Retroactive receipt dispute is not linked to its prior ABS allocation at period {idx}"
+                        )
+                elif any(
+                    field in exception
+                    for field in (
+                        "prior_remittance_id",
+                        "prior_period_index",
+                        "prior_receipt_reference",
+                        "prior_amount_cents",
+                    )
+                ):
+                    raise ValueError(f"Unexpected prior allocation link on cash exception at period {idx}")
                 exception_keys.add(key)
                 status = exception["status"]
                 exception_status_counts[status] = exception_status_counts.get(status, 0) + 1
                 exception_count += 1
+            for source in sources:
+                if source.get("source_type") == "servicing_repay":
+                    prior_collected_postings[
+                        (source.get("deal_id"), source.get("posting_reference"))
+                    ] = {
+                        "remittance_id": r.get("id"),
+                        "period_index": r.get("period_index"),
+                        "receipt_reference": source.get("reference"),
+                        "amount_cents": source.get("amount_cents"),
+                    }
             bound_source_manifests += 1
         elif binding_version is not None:
             raise ValueError(f"Unknown cash source binding version at period {idx}")
@@ -530,17 +565,41 @@ async def collect_and_post_remittance(
                 elif review_event.data.get("action") == "dispute":
                     receipt_disputed = True
             if receipt_disputed and latest_review_event is not None:
-                cash_source_exceptions.append({
+                prior_allocation = next(
+                    (
+                        (prior_remittance, source)
+                        for prior_remittance in prior_rows
+                        for source in prior_remittance.data.get("cash_sources", [])
+                        if source.get("source_type") == "servicing_repay"
+                        and source.get("deal_id") == deal_id
+                        and source.get("posting_reference") == ev.reference
+                    ),
+                    None,
+                )
+                exception = {
                     "deal_id": deal_id,
                     "source_type": "servicing_repay",
                     "posting_reference": ev.reference,
                     "receipt_reference": (effective_review or {}).get("receipt_reference"),
                     "amount_cents": ev.data.get("amount_cents"),
-                    "status": "RECEIPT_DISPUTED_NOT_COLLECTED",
+                    "status": (
+                        "RECEIPT_DISPUTED_AFTER_ALLOCATION"
+                        if prior_allocation is not None
+                        else "RECEIPT_DISPUTED_NOT_COLLECTED"
+                    ),
                     "review_event_sha256": latest_review_event.event_sha256,
                     "reason": latest_review_event.data.get("reason"),
                     "recorded_at": latest_review_event.data.get("verified_at"),
-                })
+                }
+                if prior_allocation is not None:
+                    prior_remittance, prior_source = prior_allocation
+                    exception.update({
+                        "prior_remittance_id": prior_remittance.id,
+                        "prior_period_index": prior_remittance.period_index,
+                        "prior_receipt_reference": prior_source.get("reference"),
+                        "prior_amount_cents": prior_source.get("amount_cents"),
+                    })
+                cash_source_exceptions.append(exception)
                 continue
             if effective_review is not None and effective_review.get("amount_cents") != ev.data.get("amount_cents"):
                 raise HTTPException(422, "Reviewed receipt amount differs from the servicing posting")
