@@ -325,6 +325,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     for schema_name in (
         "disbursement-authorization.schema.json",
         "disbursement-authorization-trust.schema.json",
+            "lender-funding-instruction.schema.json",
     ):
         assert json.loads((output / schema_name).read_text()) == json.loads(
             (REPOSITORY_ROOT / "computecredit-os" / "contracts" / schema_name).read_text()
@@ -366,7 +367,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert packet["api_access_audit_link_inventory_sha256"] == hashlib.sha256(
         audit_link_inventory_copy.read_bytes()
     ).hexdigest()
-    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 56
+    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 57
     isolation_copy = output / "tenant-resource-isolation-drill.md"
     source_isolation = (
         REPOSITORY_ROOT / "platform-north-star" / "TENANT-RESOURCE-ISOLATION-DRILL.md"

@@ -72,6 +72,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements/{statement_id}/replay-review": _SETTLEMENT,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/funding-instructions": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/facility-files": _OFFICER,
     "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign": _COSIGNER,
@@ -609,6 +610,7 @@ def _resource_grant_requirement(path, method):
             "authorization": "authorize_draw",
             "servicing": "post_servicing",
             "disbursement-statements": "import_draw_disbursement_statement",
+            "funding-instructions": "import_draw_funding_instruction",
         }.get(parts[6])
         if parts[6] == "disbursement-statements" and method == "POST":
             action = "import_draw_disbursement_statement"
@@ -617,7 +619,7 @@ def _resource_grant_requirement(path, method):
         if (
             parts[5]
             and parts[6]
-            in {"hold-plan", "hold-outcome", "authorization", "servicing", "disbursement-statements"}
+            in {"hold-plan", "hold-outcome", "authorization", "servicing", "disbursement-statements", "funding-instructions"}
             and method in {"GET", "HEAD"}
         ):
             return "deal", parts[3], "read_draws"

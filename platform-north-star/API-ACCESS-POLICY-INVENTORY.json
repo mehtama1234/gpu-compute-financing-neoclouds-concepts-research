@@ -438,6 +438,19 @@
     "scope_kind": "PATH_RESOURCE_GRANT"
   },
   {
+    "action": "import_draw_funding_instruction",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/funding-instructions",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
     "action": "read_draws",
     "classification": "EXACT_PATH_RESOURCE_GRANT",
     "method": "GET",

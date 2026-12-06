@@ -466,6 +466,7 @@ type DisbursementStatement = {
 
 function DrawDisbursementReconciliation({ route }: { route: string }) {
   const statementRoute = route.replace(/\/servicing$/, "/disbursement-statements");
+  const instructionRoute = route.replace(/\/servicing$/, "/funding-instructions");
   const [statements, setStatements] = useState<DisbursementStatement[]>([]);
   const [reference, setReference] = useState("");
   const [sourceIdentity, setSourceIdentity] = useState("");
@@ -478,6 +479,8 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
   const [reviewSourceStatus, setReviewSourceStatus] = useState("");
   const [reviewRationale, setReviewRationale] = useState("");
   const [csvText, setCsvText] = useState("line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n");
+  const [fundingInstruction, setFundingInstruction] = useState("");
+  const [instructionCredential, setInstructionCredential] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -517,6 +520,24 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
       setBusy(false);
     }
   }
+  async function submitFundingInstruction(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const parsed: unknown = JSON.parse(fundingInstruction);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Funding instruction must be a JSON object.");
+      }
+      await api(instructionRoute, { instruction: parsed }, instructionCredential.trim());
+      setNotice("Signed funding instruction saved. Its source signature remains unchecked until offline verification with the pinned source trust bundle.");
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submitReplayReview(event: FormEvent, statement: DisbursementStatement) {
     event.preventDefault();
     setBusy(true);
@@ -545,6 +566,13 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
     <p className="muted">Allocate each declared bank payment to exact booked rack postings. A payment may fund several postings and a posting may have multiple payments. The source labels and CSV digest do not authenticate bank authority or prove settlement.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    <form onSubmit={(event) => void submitFundingInstruction(event)}>
+      <h5>Record lender funding instruction</h5>
+      <p className="muted">Paste the source-signed JSON defined by <code>lender-funding-instruction.schema.json</code>. The API checks the draw authorization and rack amounts, then stores it immutably. It does not authenticate the lender signature or prove that payment was sent.</p>
+      <label>Funding instruction custodian credential or gateway assertion<input required type="password" value={instructionCredential} onChange={(event) => setInstructionCredential(event.target.value)} /></label>
+      <label>Signed lender funding instruction JSON<textarea required rows={5} value={fundingInstruction} onChange={(event) => setFundingInstruction(event.target.value)} /></label>
+      <button className="button secondary" disabled={busy}>Record funding instruction</button>
+    </form>
     <form onSubmit={(event) => void submit(event)}>
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         <label>Statement reference<input required maxLength={160} value={reference} onChange={(event) => setReference(event.target.value)} /></label>

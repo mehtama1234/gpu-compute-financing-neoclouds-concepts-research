@@ -159,6 +159,16 @@ class DrawDisbursementReplayReview(Record):
     )
 
 
+class DrawFundingInstruction(Record):
+    __tablename__ = "draw_funding_instructions"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)
+    review_id = Column(ForeignKey("draw_authorizations.id"), nullable=False, index=True)
+    instruction_reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("deal_id", "review_id", "instruction_reference", name="uq_draw_funding_instruction_ref"),
+    )
+
+
 class ServicingReceiptReview(Record):
     __tablename__ = "servicing_receipt_reviews"
     deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)

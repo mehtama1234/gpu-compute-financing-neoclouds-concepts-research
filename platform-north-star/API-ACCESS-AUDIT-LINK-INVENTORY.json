@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 56,
+  "route_count": 57,
   "routes": [
     {
       "analysis_errors": [],
@@ -312,6 +312,31 @@
         }
       ],
       "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.facility.import_draw_funding_instruction",
+      "method": "POST",
+      "path": "/api/v1/deals/{deal_id}/draws/{review_id}/funding-instructions",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "import_draw_funding_instruction",
+          "resource_type": "deal"
+        },
+        {
+          "action": "import_draw_funding_instruction",
+          "resource_type": "draw_authorization"
+        },
+        {
+          "action": "import_draw_funding_instruction",
+          "resource_type": "draw_funding_instruction"
+        }
+      ],
+      "reachable_link_call_count": 3,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {

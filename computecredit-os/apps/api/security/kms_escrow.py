@@ -73,6 +73,7 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "read_risk_transfer_quote",
             "include_in_abs_pool",
             "review_draw_disbursement_replay",
+            "import_draw_funding_instruction",
         }
     ),
     "facility_file": frozenset({"read", "cosign"}),

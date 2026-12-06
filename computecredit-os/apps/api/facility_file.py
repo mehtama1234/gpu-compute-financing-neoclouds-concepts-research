@@ -31,6 +31,7 @@ from .db import (
     ServicingReceiptReview,
     DrawDisbursementStatement,
     DrawDisbursementReplayReview,
+    DrawFundingInstruction,
     Event,
     db,
     utc,
@@ -400,6 +401,11 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
                 **row.data,
             }
             for row in await records(DrawDisbursementReplayReview)
+        ],
+        draw_funding_instructions=[
+            {"id": row.id, "deal_id": row.deal_id, "review_id": row.review_id,
+             "instruction_reference": row.instruction_reference, **row.data}
+            for row in await records(DrawFundingInstruction)
         ],
         balances=balances,
         statements=await statements(s, deal_id),

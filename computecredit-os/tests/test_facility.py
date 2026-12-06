@@ -424,6 +424,30 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
     trust_bundle_sha256 = hashlib.sha256(
         json.dumps(trust_bundle, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
+    authorized_decision = client.get(f"{base}/draws/{review_id}/authorization").json()
+    from packages.servicing.funding_instruction import instruction_statement
+    funding_instruction = {
+        "format": "computecredit-lender-funding-instruction/1",
+        "evidence_classification": "PARTNER_AUTHORIZED",
+        "facility_reference": deal_id,
+        "review_reference": review_id,
+        "source_system": "SYNTHETIC-BORROWER-BANK",
+        "instruction_reference": "SYNTHETIC-FUNDING-INSTRUCTION-001",
+        "issued_at": "2026-12-01T12:00:00Z",
+        "currency": "USD",
+        "amount_cents": authorized_decision["approved_cents"],
+        "authorization_sha256": hashlib.sha256(canonical(authorized_decision)).hexdigest(),
+        "allocations": [
+            {"rack": row["rack"], "amount_cents": row["approved_cents"]}
+            for row in authorized_decision["racks"] if row["approved_cents"] > 0
+        ],
+        "attestation": {
+            "key_id": key_id, "signer_reference": "synthetic-bank-exporter", "signature": "0" * 128,
+        },
+    }
+    funding_instruction["attestation"]["signature"] = private_key.sign(
+        canonical_json(instruction_statement(funding_instruction))
+    ).hex()
     body = {
         "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
         "source_identity": "SYNTHETIC-BORROWER-BANK",
@@ -439,6 +463,19 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
         }),
     )
     headers = {"Authorization": "Bearer settlement-token"}
+    instruction_url = f"{base}/draws/{review_id}/funding-instructions"
+    imported_instruction = client.post(
+        instruction_url, headers=headers, json={"instruction": funding_instruction}
+    )
+    assert imported_instruction.status_code == 201, imported_instruction.text
+    assert client.post(
+        instruction_url, headers=headers, json={"instruction": funding_instruction}
+    ).json() == imported_instruction.json()
+    changed_instruction = deepcopy(funding_instruction)
+    changed_instruction["amount_cents"] += 1
+    assert client.post(
+        instruction_url, headers=headers, json={"instruction": changed_instruction}
+    ).status_code == 422
     imported = client.post(statement_url, headers=headers, json=body)
     assert imported.status_code == 201, imported.text
     result = imported.json()
@@ -467,6 +504,7 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
 
     file_id = client.post(base + "/facility-files", json={}).json()["id"]
     package = client.get(base + "/facility-files/" + file_id).json()
+    assert package["record"]["draw_funding_instructions"][0]["instruction"] == funding_instruction
     assert package["record"]["draw_disbursement_statements"][0]["review_id"] == review_id
     assert package["record"]["draw_disbursement_statements"][0]["authorization_manifest"] == manifest
     unchecked = verify(package)["draw_disbursement_statement_checks"]
@@ -476,6 +514,16 @@ def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client,
         disbursement_authorization_trust_bundle=trust_bundle,
         disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
     )
+    assert offline_verification["draw_funding_instruction_checks"][0]["source_authorization_status"].startswith(
+        "FUNDING_INSTRUCTION_SIGNATURE_VERIFIED"
+    )
+    tampered_instruction_package = deepcopy(package)
+    tampered_instruction_package["record"]["draw_funding_instructions"][0]["instruction"]["allocations"][0]["amount_cents"] += 1
+    tampered_instruction_package["sha256"] = hashlib.sha256(
+        canonical(tampered_instruction_package["record"])
+    ).hexdigest()
+    with pytest.raises(ValueError, match="funding instruction"):
+        verify(tampered_instruction_package)
     checks = offline_verification["draw_disbursement_statement_checks"]
     assert checks == [
         {

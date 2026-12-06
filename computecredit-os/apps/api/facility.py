@@ -17,6 +17,7 @@ from .db import (
     ServicingReceiptReview,
     DrawDisbursementStatement,
     DrawDisbursementReplayReview,
+    DrawFundingInstruction,
     utc,
 )
 from .draws import canonical
@@ -30,6 +31,7 @@ from .draw_disbursement import (
     disbursement_replay_commitment,
     booking_events_snapshot,
 )
+from packages.servicing.funding_instruction import instruction_statement
 from .security.audit import link_request_resource
 from .security.kms_escrow import custodian
 
@@ -98,6 +100,11 @@ class DrawDisbursementReplayReviewRequest(RequestModel):
     ]
     decision: Literal["confirmed", "disputed"]
     rationale: str = Field(min_length=1, max_length=2000)
+
+
+class DrawFundingInstructionRequest(RequestModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    instruction: dict
 
 
 def identity(request):
@@ -348,6 +355,76 @@ async def authorize(
     link_request_resource(s, request, action="authorize_draw", resource_type="draw_authorization", resource_id=review_id)
     link_request_resource(s, request, action="authorize_draw", resource_type="deal", resource_id=deal_id)
     return p
+
+
+@router.post("/draws/{review_id}/funding-instructions", status_code=201)
+async def import_draw_funding_instruction(
+    deal_id: str,
+    review_id: str,
+    body: DrawFundingInstructionRequest,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    await lock_deal(s, deal_id)
+    authorization_row = await s.get(DrawAuthorization, review_id)
+    if authorization_row is None or authorization_row.deal_id != deal_id:
+        raise HTTPException(404, "Recorded draw authorization not found")
+    authorization = authorization_row.data
+    if authorization.get("status") != "recorded" or authorization.get("approved_cents", 0) <= 0:
+        raise HTTPException(409, "Funding instruction requires a positive recorded draw approval")
+    try:
+        statement = instruction_statement(body.instruction)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    approved_racks = {
+        row["rack"]: row["approved_cents"]
+        for row in authorization.get("racks", [])
+        if row.get("approved_cents", 0) > 0
+    }
+    instruction_racks = {row["rack"]: row["amount_cents"] for row in statement["allocations"]}
+    if (
+        statement["facility_reference"] != deal_id
+        or statement["review_reference"] != review_id
+        or instruction_racks != approved_racks
+        or statement["amount_cents"] != authorization["approved_cents"]
+    ):
+        raise HTTPException(422, "Funding instruction differs from the authorized facility, draw, or rack amounts")
+    reference = statement["instruction_reference"]
+    if len(reference) > 160:
+        raise HTTPException(422, "Instruction reference exceeds 160 characters")
+    candidate = {
+        "instruction": body.instruction,
+        "instruction_reference": reference,
+        "instruction_sha256": sha256(canonical(statement)).hexdigest(),
+        "authorization_sha256": sha256(canonical(authorization)).hexdigest(),
+        "imported_by": actor,
+        "status": "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED",
+        "scope": "DECLARED_LENDER_FUNDING_INSTRUCTION; SOURCE_IDENTITY_AND_PAYMENT_NOT_ESTABLISHED",
+    }
+    existing = await s.scalar(
+        select(DrawFundingInstruction).where(
+            DrawFundingInstruction.deal_id == deal_id,
+            DrawFundingInstruction.review_id == review_id,
+            DrawFundingInstruction.instruction_reference == reference,
+        )
+    )
+    if existing is not None:
+        if existing.data == candidate:
+            return {"id": existing.id, **existing.data}
+        raise HTTPException(409, "A different immutable funding instruction already uses this reference")
+    row = DrawFundingInstruction(
+        deal_id=deal_id,
+        review_id=review_id,
+        instruction_reference=reference,
+        data=candidate,
+    )
+    s.add(row)
+    await s.flush()
+    link_request_resource(s, request, action="import_draw_funding_instruction", resource_type="draw_funding_instruction", resource_id=row.id)
+    link_request_resource(s, request, action="import_draw_funding_instruction", resource_type="draw_authorization", resource_id=review_id)
+    link_request_resource(s, request, action="import_draw_funding_instruction", resource_type="deal", resource_id=deal_id)
+    return {"id": row.id, **candidate}
 
 
 async def servicing_state(s, deal_id, review_id):

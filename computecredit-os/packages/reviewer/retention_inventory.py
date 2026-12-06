@@ -32,6 +32,7 @@ ORM_TABLE_DOMAIN = {
     "draw_reviews": "business_decision_records",
     "draw_disbursement_statements": "business_decision_records",
     "draw_disbursement_replay_reviews": "business_decision_records",
+    "draw_funding_instructions": "business_decision_records",
     "escrow_approvals": "recovery_vault",
     "escrow_vault": "recovery_vault",
     "facility_files": "source_manifests_uploads",

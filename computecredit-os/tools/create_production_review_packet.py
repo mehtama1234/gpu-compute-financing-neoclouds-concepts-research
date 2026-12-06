@@ -130,6 +130,9 @@ their author, reviewer, source, or acceptance.
    verification checks the signature only when both the bundle and its
    independently delivered digest are supplied. This proves a signature under
    that trust input, not legal authority, payment, or settlement.
+   `lender-funding-instruction.schema.json` defines the source-signed
+   instruction bound to the recorded draw authorization and exact rack cents.
+   Its signature is checked only with the independently pinned source bundle.
    `oracle-permission-trust.schema.json` defines grantor-scoped public keys for
    verifying oracle permission claims. The signature proves key control over
    the declared scope only; legal authority and instrument meaning still need
@@ -314,6 +317,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     disbursement_authorization_trust_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "disbursement-authorization-trust.schema.json"
     ).read_bytes()
+    lender_funding_instruction_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lender-funding-instruction.schema.json"
+    ).read_bytes()
     oracle_recovery_witness_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-recovery-witness.schema.json"
     ).read_bytes()
@@ -360,6 +366,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "servicing-authorization-trust.schema.json": servicing_authorization_trust_schema_raw,
         "disbursement-authorization.schema.json": disbursement_authorization_schema_raw,
         "disbursement-authorization-trust.schema.json": disbursement_authorization_trust_schema_raw,
+        "lender-funding-instruction.schema.json": lender_funding_instruction_schema_raw,
         "oracle-recovery-witness.schema.json": oracle_recovery_witness_schema_raw,
         "oracle-permission-trust.schema.json": oracle_permission_trust_schema_raw,
         "oracle-data-rights-claim.schema.json": oracle_data_rights_claim_schema_raw,

@@ -1131,6 +1131,53 @@ def verify(
             )
         )
     replay_ledger(r, reviews)
+    funding_instruction_checks = []
+    seen_instruction_refs = set()
+    for record in r.get("draw_funding_instructions", []):
+        instruction = record.get("instruction")
+        instruction_id = record.get("id")
+        review_id = record.get("review_id")
+        authorization = auths.get(review_id)
+        require(authorization is not None, "Funding instruction has no recorded draw authorization")
+        require(record.get("deal_id") == r["facility"]["id"], "Funding instruction facility differs")
+        require((record.get("deal_id"), review_id, record.get("instruction_reference")) not in seen_instruction_refs, "Duplicate funding instruction reference")
+        seen_instruction_refs.add((record.get("deal_id"), review_id, record.get("instruction_reference")))
+        from packages.servicing.funding_instruction import instruction_statement, verify_funding_instruction
+        try:
+            statement = instruction_statement(instruction)
+        except ValueError as exc:
+            raise ValueError("Lender funding instruction is invalid") from exc
+        authorization_sha256 = hashlib.sha256(canonical(authorization)).hexdigest()
+        instruction_sha256 = hashlib.sha256(canonical(statement)).hexdigest()
+        require(record.get("authorization_sha256") == authorization_sha256, "Funding instruction authorization digest differs")
+        require(instruction.get("authorization_sha256") == authorization_sha256, "Funding instruction does not bind the recorded decision")
+        require(record.get("instruction_reference") == instruction.get("instruction_reference"), "Funding instruction reference differs")
+        require(record.get("instruction_sha256") == instruction_sha256, "Funding instruction digest differs")
+        expected_racks = {row["rack"]: row["approved_cents"] for row in authorization.get("racks", []) if row.get("approved_cents", 0) > 0}
+        declared_racks = {row["rack"]: row["amount_cents"] for row in statement["allocations"]}
+        require(expected_racks == declared_racks and statement["amount_cents"] == authorization.get("approved_cents"), "Funding instruction allocations differ from the draw authorization")
+        status = "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED"
+        if disbursement_authorization_trust_bundle is not None:
+            try:
+                check = verify_funding_instruction(
+                    instruction, disbursement_authorization_trust_bundle,
+                    expected_bundle_sha256=disbursement_authorization_trust_bundle_sha256,
+                    facility_id=r["facility"]["id"], review_id=review_id,
+                    authorization=authorization,
+                )
+            except ValueError as exc:
+                raise ValueError("Lender funding instruction source signature is invalid") from exc
+            status = check["status"]
+        funding_instruction_checks.append({
+            "id": instruction_id,
+            "review_id": review_id,
+            "instruction_reference": record["instruction_reference"],
+            "instruction_sha256": instruction_sha256,
+            "authorization_sha256": authorization_sha256,
+            "amount_cents": statement["amount_cents"],
+            "allocation_count": len(statement["allocations"]),
+            "source_authorization_status": status,
+        })
     disbursement_statement_checks = []
     disbursement_replay_review_checks = []
     disbursement_statements_by_id = {}
@@ -2191,6 +2238,7 @@ def verify(
         ],
         statement_source_snapshot_checks=source_snapshot_checks,
         draw_disbursement_statement_checks=disbursement_statement_checks,
+        draw_funding_instruction_checks=funding_instruction_checks,
         draw_disbursement_replay_review_checks=disbursement_replay_review_checks,
         statement_evidence_statuses=sorted(
             {
