@@ -451,7 +451,7 @@ with sync_playwright() as p:
     page.goto(web + "/portfolio/abs-pools/" + pool_id)
     page.get_by_role("heading", name="BROWSER-RECOVERY-RECEIPT-ABS").wait_for()
     page.get_by_role("heading", name="Servicing remittance ledger").wait_for()
-    page.get_by_text("REVIEWER_ATTESTATION_RECORDED", exact=False).wait_for()
+    page.get_by_text("REVIEWER_ATTESTATION_RECORDED", exact=False).first.wait_for()
     with page.expect_response(
         lambda response: response.url.endswith("/remittances/verify")
         and response.request.method == "POST"
