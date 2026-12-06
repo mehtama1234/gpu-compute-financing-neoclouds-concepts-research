@@ -154,6 +154,7 @@ def _assertion(
                 "read_red_flags",
                 "read_draws",
                 "read_statements",
+                "import_statement",
                 "dispose_statement",
             ],
         }
@@ -930,20 +931,87 @@ async def _request_check_async(
                 )
                 headers = {"X-Workspace-Assertion": assertion}
                 if statement_disposition:
-                    response = await client.post(
-                        path,
+                    round_trip = False
+                    statement_day = datetime.now(timezone.utc).date().isoformat()
+                    line_reference = f"synthetic-exception-{workspace}"
+                    statement_reference = f"synthetic-import-{workspace}"
+                    csv_text = (
+                        "reference,rack,action,amount_cents\n"
+                        f"{line_reference},synthetic-rack,repay,1000\n"
+                    )
+                    snapshot_at = datetime.now(timezone.utc).isoformat()
+                    source_row = f"synthetic-servicing-row-{workspace}".encode()
+                    source_row_sha256 = hashlib.sha256(source_row).hexdigest()
+                    csv_sha256 = hashlib.sha256(csv_text.encode()).hexdigest()
+                    manifest = {
+                        "format": "computecredit-servicing-conversion/1",
+                        "evidence_classification": "SYNTHETIC_SCENARIO",
+                        "scenario_label": "SYNTHETIC_TENANT_ISOLATION_REHEARSAL",
+                        "authorization_reference": None,
+                        "authorization_sha256": None,
+                        "facility_reference": deal_id,
+                        "source_system": "synthetic-test-fixture",
+                        "source_snapshot_sha256": hashlib.sha256(
+                            f"synthetic-servicing-snapshot-{workspace}".encode()
+                        ).hexdigest(),
+                        "snapshot_at": snapshot_at,
+                        "statement_reference": statement_reference,
+                        "period_start": statement_day,
+                        "period_end": statement_day,
+                        "included_source_statuses": ["synthetic"],
+                        "included_records": [
+                            {
+                                "source_record_reference": f"synthetic-row-{workspace}",
+                                "source_record_sha256": source_row_sha256,
+                                "transaction_reference": line_reference,
+                                "rack_reference": "synthetic-rack",
+                                "action": "repay",
+                                "amount_cents": 1000,
+                                "currency": "USD",
+                                "effective_at": snapshot_at,
+                                "received_at": snapshot_at,
+                                "source_status": "synthetic",
+                                "receipt_status": "NOT_PROVIDED",
+                                "receipt_evidence": None,
+                            }
+                        ],
+                        "excluded_records": [],
+                        "statement_csv_sha256": csv_sha256,
+                        "limitations": [
+                            "Synthetic repository rehearsal; no partner feed or cash settlement"
+                        ],
+                    }
+                    import_response = await client.post(
+                        f"/api/v1/deals/{deal_id}/statements",
                         json={
-                            "line_reference": f"synthetic-exception-{workspace}",
-                            "outcome": "explained",
-                            "evidence": "synthetic-disposition-evidence",
-                            "rationale": "synthetic-disposition-rationale",
+                            "reference": statement_reference,
+                            "period_start": statement_day,
+                            "period_end": statement_day,
+                            "csv_text": csv_text,
+                            "conversion_manifest": manifest,
                         },
                         headers={
                             **headers,
-                            "Idempotency-Key": f"synthetic-statement-disposition-{workspace}",
+                            "Idempotency-Key": f"synthetic-servicing-import-{workspace}",
                         },
                     )
-                    round_trip = False
+                    if import_response.status_code == 201:
+                        statement_id = import_response.json()["id"]
+                        response = await client.post(
+                            f"/api/v1/deals/{deal_id}/statements/{statement_id}/disposition",
+                            json={
+                                "line_reference": line_reference,
+                                "outcome": "explained",
+                                "evidence": "synthetic-disposition-evidence",
+                                "rationale": "synthetic-disposition-rationale",
+                            },
+                            headers={
+                                **headers,
+                                "Idempotency-Key": f"synthetic-statement-disposition-{workspace}",
+                            },
+                        )
+                    else:
+                        response = import_response
                     if response.status_code == expected_status == 200:
                         saved = response.json()
                         statements_response = await client.get(
@@ -953,7 +1021,7 @@ async def _request_check_async(
                             (
                                 item["lines"]
                                 for item in statements_response.json()
-                                if item["id"] == f"synthetic-statement-{workspace}"
+                                if item["id"] == statement_id
                             ),
                             [],
                         )
@@ -965,9 +1033,25 @@ async def _request_check_async(
                             ),
                             {},
                         )
+                        imported_statement = next(
+                            (
+                                item
+                                for item in statements_response.json()
+                                if item["id"] == statement_id
+                            ),
+                            {},
+                        )
                         round_trip = (
                             saved_line.get("disposition", {}).get("outcome")
                             == "explained"
+                            and saved_line.get("disposition", {}).get("evidence_status")
+                            == "OFFICER_REPORTED_UNVERIFIED"
+                            and imported_statement.get("source_status")
+                            == "CONVERSION_MANIFEST_BOUND_UNVERIFIED"
+                            and imported_statement.get("conversion_manifest", {}).get(
+                                "evidence_classification"
+                            )
+                            == "SYNTHETIC_SCENARIO"
                         )
                 else:
                     response = await client.get(path, headers=headers)
@@ -1246,7 +1330,7 @@ def rehearse(postgres_url: str | None = None) -> dict:
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_STATEMENT_RECONCILIATION_AND_RECOVERY_CASE_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_SIX_REAL_READ_HANDLERS_AND_STATEMENT_DISPOSITION_WRITE_READBACK; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_RECOVERY_CASE_BINDS_PARENT_FACILITY_AND_DISPOSITION_AND_EXCEPTION_DISPOSITION_READBACK_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_COLLECTION_RELATED_RED_FLAGS_DRAW_HISTORY_STATEMENT_RECONCILIATION_AND_RECOVERY_CASE_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_ALL_SIX_REAL_READ_HANDLERS_AND_SYNTHETIC_STATEMENT_IMPORT_DISPOSITION_WRITE_READBACK; COLLECTION_EXCLUDES_UNGRANTED_PEER_DRAW_OUTCOMES_REDACTED_FOR_NON_PREPARER_RECONCILIATION_BINDS_SYNTHETIC_DISPOSITION_RECOVERY_CASE_BINDS_PARENT_FACILITY_AND_DISPOSITION_AND_EXCEPTION_IMPORT_DISPOSITION_READBACK_AND_RESOURCE_DENIALS_CHECKED_BEFORE_PROTECTED_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 

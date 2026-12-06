@@ -81,11 +81,13 @@ Statement history includes a synthetic matched repayment line and disposition;
 the drill checks the statement and disposition appear only for the granted
 facility. An ungranted statement-history request must be denied before the
 statement tables are read.
-For servicing writes, the assertion also grants `dispose_statement` on the
-facility. The rehearsal posts an officer explanation against one unmatched
-synthetic statement line, reloads the statement, and verifies the appended
-disposition appears on that exact line. An ungranted peer-facility disposition
-must be rejected before statement or deal rows are read or written.
+For servicing writes, the assertion grants `import_statement` and
+`dispose_statement` on the facility. The rehearsal imports a synthetic CSV
+with a digest-bound conversion manifest labeled `SYNTHETIC_SCENARIO`, records
+an officer explanation against its unmatched line, reloads the statement, and
+verifies both the appended disposition and synthetic source label remain
+attached to that line. An ungranted peer-facility import/disposition must be
+rejected before statement or deal rows are read or written.
 Recovery detail binds a synthetic case to its facility and disposition, and
 returns collateral serials and custodian approvals. The officer assertion
 carries a separate `recovery_case/read` grant for that case ID. The rehearsal
@@ -97,9 +99,10 @@ requires peer requests to be denied before any protected table is read.
 In CI, the same rehearsal also runs
 with `--postgres-url "$TEST_DATABASE_URL"`: it creates two randomly named,
 disposable PostgreSQL databases, checks each binding and both cross-binding
-denials, checks all six production read handlers and the statement-disposition
-write/read-back path against each workspace's synthetic facility, evidence,
-draw, statement, and recovery records, verifies grant-filtered collection and
+denials, checks all six production read handlers and the synthetic statement
+import/disposition write/read-back chain against each workspace's synthetic
+facility, evidence, draw, statement, and recovery records, verifies
+grant-filtered collection and
 red-flag results plus draw-history outcome redaction and statement/disposition
 linkage, and
 confirms cross-workspace and ungranted-resource requests are denied before
@@ -111,7 +114,8 @@ optional mode needs `CREATEDB` on
 the ephemeral test role; it must only target a dedicated test PostgreSQL server.
 The report uses an in-process memory audit sink and explicitly labels
 institutional acceptance false. This synthetic drill exercises six
-production read routes and one servicing write/read-back path; it does not cover the other business handlers or
+production read routes and one servicing import/disposition write/read-back
+chain; it does not cover the other business handlers or
 their query paths. It does not test a real identity gateway, production credentials,
 network or deployment routing, audit delivery, backup scope, or institution
 acceptance.
