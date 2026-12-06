@@ -245,6 +245,9 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert json.loads((output / "servicing-authorization-trust.schema.json").read_text()) == json.loads(
         (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-authorization-trust.schema.json").read_text()
     )
+    assert json.loads((output / "oracle-recovery-witness.schema.json").read_text()) == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-recovery-witness.schema.json").read_text()
+    )
     drill_copy = output / "backup-restore-drill.md"
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
@@ -289,6 +292,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "workspace-revocation-approval.schema.json" in manifest["files"]
     assert "servicing-feed.schema.json" in manifest["files"]
     assert "servicing-authorization-trust.schema.json" in manifest["files"]
+    assert "oracle-recovery-witness.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
         assert len(contents) == expected["bytes"]

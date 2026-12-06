@@ -25,6 +25,7 @@ _logger = logging.getLogger(__name__)
 
 _ANALYST = frozenset({"analyst", "admin"})
 _OFFICER = frozenset({"officer", "credit_officer", "admin"})
+_CREDIT_OFFICER = frozenset({"credit_officer"})
 _COSIGNER = frozenset({"credit_officer", "collateral_agent", "trustee"})
 _SETTLEMENT = frozenset({"settlement", "admin"})
 _WORKSPACE_READ = frozenset({"reader", "analyst", "officer", "settlement", "admin"})
@@ -81,7 +82,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/recovery/{deal_id}/vault": _OFFICER,
     "/api/v1/recovery/{key}/release/{vault_id}": _OFFICER,
     "/api/v1/recovery/{key}/advance-step": _OFFICER,
-    "/api/v1/oracle/recovery-observations/{observation_id}/review": _OFFICER,
+    "/api/v1/oracle/recovery-observations/{observation_id}/review": _CREDIT_OFFICER,
     "/api/v1/oracle/recovery-observations": _ANALYST,
     "/api/v1/oracle/recovery-ticks": _SETTLEMENT,
     "/api/v1/oracle/ticks": _SETTLEMENT,

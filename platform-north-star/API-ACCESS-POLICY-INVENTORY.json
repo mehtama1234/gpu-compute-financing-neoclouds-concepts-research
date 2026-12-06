@@ -1142,9 +1142,7 @@
     "resource_id_template": "{observation_id}",
     "resource_type": "recovery_observation",
     "roles": [
-      "admin",
-      "credit_officer",
-      "officer"
+      "credit_officer"
     ],
     "scope_kind": "PATH_RESOURCE_GRANT"
   },

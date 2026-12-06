@@ -9,7 +9,11 @@ from uuid import NAMESPACE_URL, uuid5
 
 from apps.api.draws import canonical
 from apps.api.security.attestation import verify_attestation
-from packages.oracle.recovery import observation_packet_sha256, reconciliation_sha256
+from packages.oracle.recovery import (
+    observation_packet_sha256,
+    reconciliation_sha256,
+    recovery_review_statement_sha256,
+)
 from packages.servicing.convert_feed import file_sha256
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -491,8 +495,16 @@ def verify_recovery_witness(
         trusted_pubkeys=trusted_pubkeys,
         trust_bundle=trust_bundle,
     )
-    if not isinstance(witness, dict) or witness.get("format") != "computecredit-recovery-witness/1":
+    if not isinstance(witness, dict) or witness.get("format") not in {
+        "computecredit-recovery-witness/1",
+        "computecredit-recovery-witness/2",
+    }:
         raise ValueError("Unsupported recovery witness format")
+    signed_reviews = witness["format"] == "computecredit-recovery-witness/2"
+    if signed_reviews and trust_bundle is None:
+        raise ValueError(
+            "A pinned signing trust bundle is required for signed recovery reviews"
+        )
     record = bundle["record"]
     if witness.get("family") != "resale_ltv" or witness.get("sku") != record.get("sku"):
         raise ValueError("Recovery witness does not match the signed index")
@@ -803,7 +815,50 @@ def verify_recovery_witness(
             or data.get("observation_sha256") != packet_sha256
         ):
             raise ValueError("Recovery witness review does not match its observation")
-        by_observation[observation_id].append((review["id"], reviewer, packet_sha256, data.get("evidence_reference")))
+        statement_fields = {
+            "review_id": review.get("id"),
+            "observation_id": observation_id,
+            "reviewer": reviewer,
+            "decision": decision,
+            "evidence_reference": data.get("evidence_reference"),
+            "observation_sha256": packet_sha256,
+        }
+        review_digest = recovery_review_statement_sha256(**statement_fields)
+        attestation = data.get("attestation")
+        signer_subject_hash = (
+            attestation.get("signer_subject_hash")
+            if isinstance(attestation, dict)
+            else None
+        )
+        if signed_reviews:
+            if (
+                data.get("statement_sha256") != review_digest
+                or not isinstance(attestation, dict)
+                or attestation.get("signer_role") != "credit_officer"
+                or signer_subject_hash != sha256(reviewer.encode("utf-8")).hexdigest()
+            ):
+                raise ValueError("Recovery witness review signature binding is invalid")
+            try:
+                verify_attestation(
+                    review_digest,
+                    attestation,
+                    trusted_pubkeys=trusted_pubkeys,
+                    trust_bundle=trust_bundle,
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError("Recovery witness review signature is invalid") from exc
+        elif attestation is not None:
+            # A v1 packet must not smuggle unsigned-format review data past the v2 path.
+            raise ValueError("Legacy recovery witness contains signed review claims")
+        by_observation[observation_id].append(
+            (
+                review["id"],
+                reviewer,
+                packet_sha256,
+                data.get("evidence_reference"),
+                signer_subject_hash,
+            )
+        )
         review_refs.append(
             {
                 "observation_id": observation_id,
@@ -812,10 +867,22 @@ def verify_recovery_witness(
                 "decision": decision,
                 "observation_sha256": packet_sha256,
                 "evidence_reference": data.get("evidence_reference"),
+                **(
+                    {
+                        "statement_sha256": review_digest,
+                        "attestation": attestation,
+                    }
+                    if signed_reviews
+                    else {}
+                ),
             }
         )
     for observation_id, observation_reviews in by_observation.items():
-        if len(observation_reviews) != 2 or len({item[1] for item in observation_reviews}) != 2:
+        if (
+            len(observation_reviews) != 2
+            or len({item[1] for item in observation_reviews}) != 2
+            or (signed_reviews and len({item[4] for item in observation_reviews}) != 2)
+        ):
             raise ValueError(f"Recovery witness observation {observation_id} lacks independent reviews")
     review_refs.sort(key=lambda item: (item["observation_id"], item["reviewer"]))
     if review_refs != tick.get("source_reviews"):
@@ -834,6 +901,11 @@ def verify_recovery_witness(
             "REVIEWER_DISTINCT_FROM_SUBMITTER"
             if not missing_submitter_identity
             else "UNVERIFIED_LEGACY_SUBMITTER_IDENTITY"
+        ),
+        "review_signature_status": (
+            "TWO_DISTINCT_SUBJECT_BOUND_SIGNATURES_VERIFIED_PER_OBSERVATION"
+            if signed_reviews
+            else "UNSIGNED_LEGACY_REVIEW_CLAIMS"
         ),
         "day": witness["day"],
         "recomputed_value": float(value),

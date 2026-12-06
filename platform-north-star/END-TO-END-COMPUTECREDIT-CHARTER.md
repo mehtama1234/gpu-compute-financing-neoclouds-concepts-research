@@ -513,6 +513,10 @@ The oracle gate also rejects multiple arm's-length sale records that reuse one `
 
 Each print's offline-verification record must also be dated after an independent review of its source sale. That prevents a later review from being used to justify an earlier published print. The register checks the declared chronology but not whether the reviewer inspected authentic sale evidence or whether the institution actually relied on that print.
 
+### Sign oracle source reviews for offline verification — December 6, 2026
+
+New real recovery-sale reviews now carry an Ed25519 signature over a canonical statement binding the review ID, observation ID and digest, reviewer reference, decision, and evidence reference. Production review submission requires the `credit_officer` workspace role and uses the configured KMS officer key with a reviewer subject hash. New private witness `/2` and its linked signed print contain the same attestations; offline verification requires a digest-pinned signing trust bundle and validates each signature and distinct subject hash. The regression exercises signed accepted reviews, signature and field tampering, missing trust bundle refusal, and legacy `/1` compatibility. This proves that the configured platform signing key signed claims bound to those subject references. It does not establish gateway identity correctness, legal review authority, reviewer independence, the sale's truth or arm's-length status, or institutional use.
+
 ### Bind internal reproducibility artifacts to one replay package — December 5, 2026
 
 The internal reproducibility gate now requires its Stage 0 report, independent draw replay, tamper-rejection results, and independent review to identify the same replay package. This prevents acceptance from being assembled from checks against unrelated dossiers. The package reference is structural metadata; it does not authenticate the evidence or establish an independent review.

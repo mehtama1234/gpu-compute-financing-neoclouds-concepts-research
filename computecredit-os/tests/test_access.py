@@ -213,6 +213,19 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
         role: _workspace_assertion(private_key, _claims(role))
         for role in ("reader", "analyst", "settlement", "officer", "admin")
     }
+    credit_officer_assertion = _workspace_assertion(
+        private_key,
+        _claims(
+            "credit_officer",
+            resource_grants=[
+                {
+                    "resource_type": "recovery_observation",
+                    "resource_id": "obs-1",
+                    "actions": ["review"],
+                }
+            ],
+        ),
+    )
     app = FastAPI()
     app.add_middleware(WorkspaceAccess)
 
@@ -496,6 +509,10 @@ def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
         assert client.post(
             "/api/v1/oracle/recovery-observations/obs-1/review",
             headers={"X-Workspace-Assertion": assertions["officer"]},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/oracle/recovery-observations/obs-1/review",
+            headers={"X-Workspace-Assertion": credit_officer_assertion},
         ).status_code == 200
         specialist = _workspace_assertion(
             private_key, _claims("collateral_agent")
@@ -1659,6 +1676,9 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
     assert "officer" not in roles_for_write(
         "/api/v1/deals/deal-1/facility-files/file-1/cosign"
     )
+    assert roles_for_write(
+        "/api/v1/oracle/recovery-observations/observation-1/review"
+    ) == frozenset({"credit_officer"})
     assert roles_for_read(
         "/api/v1/portfolio/abs-pools/pool-1/remittances/investor-package"
     ) == frozenset({"settlement", "admin"})

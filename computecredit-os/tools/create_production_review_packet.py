@@ -114,6 +114,10 @@ their author, reviewer, source, or acceptance.
    claims, authorization artifact digest, source snapshot, and exact statement
    bytes. A valid signature proves key control only; configure the trust-bundle
    path and independent SHA-256 pin before accepting a partner import.
+   `oracle-recovery-witness.schema.json` defines the new signed `/2` recovery
+   witness. The offline verifier requires a digest-pinned signing trust bundle
+   to validate subject-bound reviewer signatures. Legacy unsigned `/1` witnesses
+   remain replayable with their status marked as legacy claims.
    Run `make verify-runtime-retention-bundle` to cross-check that the runtime
    copy references, domain statuses, active holds, and next review dates match
    the retention/disposition manifest for the same deployment and review date.
@@ -260,6 +264,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     servicing_authorization_trust_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "servicing-authorization-trust.schema.json"
     ).read_bytes()
+    oracle_recovery_witness_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-recovery-witness.schema.json"
+    ).read_bytes()
     revocation_approvers_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "workspace-revocation-approvers.schema.json"
     ).read_bytes()
@@ -294,6 +301,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "identity-lifecycle-review.schema.json": identity_lifecycle_schema_raw,
         "servicing-feed.schema.json": servicing_feed_schema_raw,
         "servicing-authorization-trust.schema.json": servicing_authorization_trust_schema_raw,
+        "oracle-recovery-witness.schema.json": oracle_recovery_witness_schema_raw,
         "workspace-revocation-approvers.schema.json": revocation_approvers_schema_raw,
         "workspace-revocation-approval.schema.json": revocation_approval_schema_raw,
         "runtime-data-surface-review.md": runtime_review_worksheet_raw,

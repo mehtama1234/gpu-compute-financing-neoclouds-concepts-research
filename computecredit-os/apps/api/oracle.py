@@ -4,6 +4,7 @@ from decimal import Decimal
 from hashlib import sha256
 import os
 from typing import Literal
+from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 from .schema import RequestModel
 from pydantic import Field, PositiveFloat, StrictBool, model_validator
@@ -30,6 +31,7 @@ from packages.oracle.recovery import (
     observation_packet_sha256,
     reconciliation_packet,
     reconciliation_sha256,
+    recovery_review_statement_sha256,
 )
 
 Family = Literal["rental_dscr", "resale_ltv"]
@@ -238,7 +240,36 @@ async def review_recovery_observation(
         raise HTTPException(409, "Observation review is closed after a rejection")
     if len(reviews) >= 2:
         raise HTTPException(409, "Observation already has two independent reviews")
+    from .security.attestation import (
+        production_cosigner_subject_hash,
+        sign_digest,
+    )
+
+    review_id = str(uuid4())
+    observation_hash = observation_packet_sha256(observation)
+    review_fields = {
+        "review_id": review_id,
+        "observation_id": observation_id,
+        "reviewer": reviewer,
+        "decision": body.decision,
+        "evidence_reference": body.evidence_reference,
+        "observation_sha256": observation_hash,
+    }
+    statement_digest = recovery_review_statement_sha256(**review_fields)
+    subject_hash = production_cosigner_subject_hash(
+        request, "credit_officer", [], original_actor=recorded_by
+    )
+    if subject_hash is None:
+        subject_hash = sha256(reviewer.encode("utf-8")).hexdigest()
+    if subject_hash != sha256(reviewer.encode("utf-8")).hexdigest():
+        raise HTTPException(403, "Review signer does not match the authenticated reviewer")
+    review_attestation = await sign_digest(
+        statement_digest,
+        role="credit_officer",
+        signer_subject_hash=subject_hash,
+    )
     row = RecoveryObservationReview(
+        id=review_id,
         observation_id=observation_id,
         reviewer=reviewer,
         decision=body.decision,
@@ -246,7 +277,9 @@ async def review_recovery_observation(
             "evidence_reference": body.evidence_reference,
             "reviewer": reviewer,
             "decision": body.decision,
-            "observation_sha256": observation_packet_sha256(observation),
+            "observation_sha256": observation_hash,
+            "statement_sha256": statement_digest,
+            "attestation": review_attestation,
         },
     )
     s.add(row)
@@ -282,6 +315,8 @@ async def review_recovery_observation(
         "reviews": len(reviews),
         "observation_sha256": row.data["observation_sha256"],
         "review_id": row.id,
+        "review_statement_sha256": statement_digest,
+        "review_attestation": review_attestation,
     }
 
 
@@ -524,6 +559,16 @@ async def settle_recovery_observations(
                 or any(review.decision != "accept" for review in observation_reviews)
             ):
                 raise HTTPException(409, "Each real observation requires two distinct accepted reviews")
+            if any(
+                not isinstance(review.data, dict)
+                or not isinstance(review.data.get("statement_sha256"), str)
+                or not isinstance(review.data.get("attestation"), dict)
+                for review in observation_reviews
+            ):
+                raise HTTPException(
+                    409,
+                    "Each real observation requires signed review attestations",
+                )
     dispositions = {
         row.id: row
         for row in await s.scalars(
@@ -625,6 +670,8 @@ async def settle_recovery_observations(
                     "decision": review.decision,
                     "observation_sha256": review.data["observation_sha256"],
                     "evidence_reference": review.data["evidence_reference"],
+                    "statement_sha256": review.data["statement_sha256"],
+                    "attestation": review.data["attestation"],
                 }
                 for review in reviews
             ],
@@ -895,6 +942,17 @@ async def recovery_index_witness(
             )
         )
     )
+    signed_review_flags = [
+        isinstance(review.data, dict)
+        and isinstance(review.data.get("statement_sha256"), str)
+        and isinstance(review.data.get("attestation"), dict)
+        for review in reviews
+    ]
+    if any(signed_review_flags) and not all(signed_review_flags):
+        raise HTTPException(
+            409,
+            "Recovery witness cannot mix signed and legacy review records",
+        )
     tick = {"day": row.day, **row.data}
     reconciliation = reconciliation_packet(
         observations,
@@ -906,7 +964,11 @@ async def recovery_index_witness(
     if reconciliation_sha256(reconciliation) != row.data.get("source_reconciliation_sha256"):
         raise HTTPException(409, "Recovery reconciliation no longer matches the locked print")
     witness = {
-        "format": "computecredit-recovery-witness/1",
+        "format": (
+            "computecredit-recovery-witness/2"
+            if signed_review_flags and all(signed_review_flags)
+            else "computecredit-recovery-witness/1"
+        ),
         "family": "resale_ltv",
         "sku": sku,
         "day": row.day,

@@ -602,6 +602,11 @@ def test_recovery_sale_observations_build_resale_print(
         item["public_key_hex"]
         for item in client.get("/api/v1/attestations/public-keys").json()["keys"]
     }
+    from packages.reviewer.signing_trust import create_bundle
+
+    review_trust_bundle = create_bundle(
+        client.get("/api/v1/attestations/public-keys").json()
+    )
     bundle = client.get(
         "/api/v1/oracle/indices/resale_ltv/H100/signed-bundle"
     ).json()
@@ -632,10 +637,19 @@ def test_recovery_sale_observations_build_resale_print(
         )
         assert witness_response.status_code == 200, witness_response.text
         witness = witness_response.json()
+        with pytest.raises(ValueError, match="pinned signing trust bundle is required"):
+            verify_recovery_witness(
+                bundle,
+                witness,
+                trusted_pubkeys=trusted,
+                permission_artifacts={permission_digest: permission_path},
+                sale_artifacts=sale_evidence_artifacts,
+            )
         verified_witness = verify_recovery_witness(
             bundle,
             witness,
             trusted_pubkeys=trusted,
+            trust_bundle=review_trust_bundle,
             require_source_artifacts=False,
         )
         assert verified_witness["recovery_witness_verified"] is True
@@ -655,16 +669,21 @@ def test_recovery_sale_observations_build_resale_print(
                 bundle,
                 witness,
                 trusted_pubkeys=trusted,
+                trust_bundle=review_trust_bundle,
             )
         verified_with_artifacts = verify_recovery_witness(
             bundle,
             witness,
             trusted_pubkeys=trusted,
+            trust_bundle=review_trust_bundle,
             permission_artifacts={permission_digest: permission_path},
             sale_artifacts=sale_evidence_artifacts,
         )
         assert verified_with_artifacts["source_artifact_bytes_status"] == (
             "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+        )
+        assert verified_with_artifacts["review_signature_status"] == (
+            "TWO_DISTINCT_SUBJECT_BOUND_SIGNATURES_VERIFIED_PER_OBSERVATION"
         )
         assert all(
             item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
@@ -678,26 +697,29 @@ def test_recovery_sale_observations_build_resale_print(
 
         bundle_path = tmp_path / "signed-bundle.json"
         witness_path = tmp_path / "private-witness.json"
-        trusted_keys_path = tmp_path / "trusted-keys.json"
+        trust_bundle_path = tmp_path / "review-trust-bundle.json"
         bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
         witness_path.write_text(json.dumps(witness), encoding="utf-8")
-        trusted_keys_path.write_text(
-            json.dumps(client.get("/api/v1/attestations/public-keys").json()),
-            encoding="utf-8",
-        )
+        trust_bundle_bytes = (json.dumps(review_trust_bundle, sort_keys=True, indent=2) + "\n").encode()
+        trust_bundle_path.write_bytes(trust_bundle_bytes)
+        trust_bundle_digest = sha256(trust_bundle_bytes).hexdigest()
         incomplete_cli_args = [
             str(bundle_path),
             str(witness_path),
-            "--trusted-keys",
-            str(trusted_keys_path),
+            "--trust-bundle",
+            str(trust_bundle_path),
+            "--trust-bundle-sha256",
+            trust_bundle_digest,
         ]
         assert verify_witness_cli(incomplete_cli_args) == 1
         assert "Required permission and sale source artifacts" in capsys.readouterr().err
         cli_args = [
             str(bundle_path),
             str(witness_path),
-            "--trusted-keys",
-            str(trusted_keys_path),
+            "--trust-bundle",
+            str(trust_bundle_path),
+            "--trust-bundle-sha256",
+            trust_bundle_digest,
             "--permission-record",
             f"{permission_digest}={permission_path}",
         ]
@@ -712,7 +734,33 @@ def test_recovery_sale_observations_build_resale_print(
         forged_witness = deepcopy(witness)
         forged_witness["reconciliation"]["observations"][0]["quantity"] += 1
         with pytest.raises(ValueError, match="reconciliation digest mismatch"):
-            verify_recovery_witness(bundle, forged_witness, trusted_pubkeys=trusted)
+            verify_recovery_witness(
+                bundle, forged_witness, trusted_pubkeys=trusted,
+                trust_bundle=review_trust_bundle,
+            )
+
+        forged_review = deepcopy(witness)
+        forged_review["reviews"][0]["data"]["evidence_reference"] = "tampered-review"
+        with pytest.raises(ValueError, match="review signature binding is invalid"):
+            verify_recovery_witness(
+                bundle,
+                forged_review,
+                trusted_pubkeys=trusted,
+                trust_bundle=review_trust_bundle,
+                permission_artifacts={permission_digest: permission_path},
+                sale_artifacts=sale_evidence_artifacts,
+            )
+        forged_signature = deepcopy(witness)
+        forged_signature["reviews"][0]["data"]["attestation"]["signature_hex"] = "00" * 64
+        with pytest.raises(ValueError, match="review signature is invalid"):
+            verify_recovery_witness(
+                bundle,
+                forged_signature,
+                trusted_pubkeys=trusted,
+                trust_bundle=review_trust_bundle,
+                permission_artifacts={permission_digest: permission_path},
+                sale_artifacts=sale_evidence_artifacts,
+            )
 
         forged = {
             **bundle,

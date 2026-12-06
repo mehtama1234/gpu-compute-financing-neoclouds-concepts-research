@@ -36,6 +36,30 @@ def observation_packet_sha256(observation):
     return sha256(canonical(observation_packet(observation))).hexdigest()
 
 
+def recovery_review_statement(
+    review_id,
+    observation_id,
+    reviewer,
+    decision,
+    evidence_reference,
+    observation_sha256,
+):
+    """Canonical fields covered by a reviewer signature in an offline witness."""
+    return {
+        "format": "computecredit-recovery-observation-review/1",
+        "review_id": review_id,
+        "observation_id": observation_id,
+        "reviewer": reviewer,
+        "decision": decision,
+        "evidence_reference": evidence_reference,
+        "observation_sha256": observation_sha256,
+    }
+
+
+def recovery_review_statement_sha256(**fields):
+    return sha256(canonical(recovery_review_statement(**fields))).hexdigest()
+
+
 def reconciliation_packet(observations, dispositions):
     return {
         "format": "computecredit-recovery-reconciliation/1",
