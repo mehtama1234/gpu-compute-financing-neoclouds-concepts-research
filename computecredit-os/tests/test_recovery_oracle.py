@@ -6,6 +6,8 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 from pydantic import ValidationError
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from apps.api.draws import canonical
 from apps.api.oracle import (
     RecoveryDataRights,
@@ -55,6 +57,8 @@ def test_permissioned_oracle_provenance_rejects_nonpositive_share():
         "permission_status": "REVIEWED_PERMISSION_CLAIM",
         "credit_decision_use_status": "DECLARED_FOR_ALL_SOURCES",
         "anonymize_use_status": "DECLARED_FOR_ALL_SOURCES",
+        "permission_attestation_status": "VERIFIED_FOR_ALL_SOURCES",
+        "permission_trust_bundle_sha256": "d" * 64,
         "manifest": "b" * 64,
         "value": 50_000,
         "volume": 100,
@@ -446,6 +450,32 @@ def test_recovery_sale_observations_build_resale_print(
     from apps.api.db import Asset, Case, Deal, RecoveryDisposition, Session
 
     settlement_day = date(2025, 1, 3) if synthetic else date(2025, 1, 4)
+    permission_private = Ed25519PrivateKey.from_private_bytes(b"\x27" * 32)
+    permission_public = permission_private.public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw
+    )
+    permission_key_id = sha256(permission_public).hexdigest()[:16]
+    permission_trust_bundle = {
+        "format": "computecredit-oracle-permission-trust/1",
+        "keys": [{
+            "key_id": permission_key_id,
+            "grantor_reference": "fictional-grantor",
+            "public_key_hex": permission_public.hex(),
+            "status": "active",
+        }],
+    }
+    permission_trust_path = tmp_path / "oracle-permission-trust.json"
+    permission_trust_raw = json.dumps(
+        permission_trust_bundle, sort_keys=True, separators=(",", ":")
+    ).encode()
+    permission_trust_path.write_bytes(permission_trust_raw)
+    monkeypatch.setenv(
+        "ORACLE_PERMISSION_TRUST_BUNDLE_PATH", str(permission_trust_path)
+    )
+    monkeypatch.setenv(
+        "ORACLE_PERMISSION_TRUST_BUNDLE_SHA256",
+        sha256(permission_trust_raw).hexdigest(),
+    )
     permission_record = b"synthetic sale permission artifact; not institutional evidence\n"
     permission_digest = sha256(permission_record).hexdigest()
     permission_path = tmp_path / "permission-record.txt"
@@ -542,6 +572,26 @@ def test_recovery_sale_observations_build_resale_print(
                     "effective_on": "2024-01-01",
                     "expires_on": "2030-12-31",
                 }
+                from packages.oracle.permission import canonical_permission_bytes
+
+                permission_claim = observation_input["permission_evidence"]
+                permission_claim["attestation"] = {
+                    "key_id": permission_key_id,
+                    "signer_reference": "fictional-grantor",
+                    "signature": permission_private.sign(
+                        canonical_permission_bytes(permission_claim)
+                    ).hex(),
+                }
+                tampered_permission = deepcopy(observation_input)
+                tampered_permission["permission_evidence"]["permission_reference"] = (
+                    "permission:tampered"
+                )
+                rejected = client.post(
+                    "/api/v1/oracle/recovery-observations",
+                    json=tampered_permission,
+                )
+                assert rejected.status_code == 422
+                assert "permission signature is invalid" in rejected.text
                 unpermissioned = dict(observation_input)
                 unpermissioned.pop("permission_evidence")
                 rejected = client.post(
@@ -618,6 +668,40 @@ def test_recovery_sale_observations_build_resale_print(
                     )
                     assert duplicate.status_code == 409
 
+    if not synthetic:
+        replacement_private = Ed25519PrivateKey.from_private_bytes(b"\x28" * 32)
+        replacement_public = replacement_private.public_key().public_bytes(
+            Encoding.Raw, PublicFormat.Raw
+        )
+        replacement_bundle = {
+            "format": "computecredit-oracle-permission-trust/1",
+            "keys": [
+                {
+                    **permission_trust_bundle["keys"][0],
+                    "status": "retired",
+                },
+                {
+                    "key_id": sha256(replacement_public).hexdigest()[:16],
+                    "grantor_reference": "fictional-grantor",
+                    "public_key_hex": replacement_public.hex(),
+                    "status": "active",
+                },
+            ],
+        }
+        permission_trust_bundle = replacement_bundle
+        permission_trust_raw = json.dumps(
+            replacement_bundle, sort_keys=True, separators=(",", ":")
+        ).encode()
+        rotated_permission_trust_path = tmp_path / "rotated-oracle-permission-trust.json"
+        rotated_permission_trust_path.write_bytes(permission_trust_raw)
+        monkeypatch.setenv(
+            "ORACLE_PERMISSION_TRUST_BUNDLE_PATH",
+            str(rotated_permission_trust_path),
+        )
+        monkeypatch.setenv(
+            "ORACLE_PERMISSION_TRUST_BUNDLE_SHA256",
+            sha256(permission_trust_raw).hexdigest(),
+        )
     settled = client.post(
         "/api/v1/oracle/recovery-ticks",
         json={"sku": "H100", "day": str(settlement_day), "observation_ids": observation_ids["H100"]},
@@ -627,6 +711,10 @@ def test_recovery_sale_observations_build_resale_print(
     assert settled.json()["volume"] == 100
     assert settled.json()["max_share_pct"] == 10
     assert settled.json()["synthetic"] is synthetic
+    if not synthetic:
+        assert settled.json()["permission_trust_bundle_sha256"] == sha256(
+            permission_trust_raw
+        ).hexdigest()
 
     mixed = client.post(
         "/api/v1/oracle/recovery-ticks",
@@ -706,12 +794,23 @@ def test_recovery_sale_observations_build_resale_print(
             trusted_pubkeys=trusted,
             trust_bundle=review_trust_bundle,
             require_source_artifacts=False,
+            permission_trust_bundle=permission_trust_bundle,
+            permission_trust_bundle_sha256=sha256(permission_trust_raw).hexdigest(),
         )
         assert verified_witness["recovery_witness_verified"] is True
         assert verified_witness["credit_decision_use_status"] == (
             "DECLARED_FOR_ALL_SOURCES"
         )
         assert verified_witness["anonymize_use_status"] == "DECLARED_FOR_ALL_SOURCES"
+        assert verified_witness["permission_attestation_status"] == "VERIFIED_FOR_ALL_SOURCES"
+        with pytest.raises(ValueError, match="pinned oracle permission trust bundle is required"):
+            verify_recovery_witness(
+                bundle,
+                witness,
+                trusted_pubkeys=trusted,
+                trust_bundle=review_trust_bundle,
+                require_source_artifacts=False,
+            )
         assert verified_witness["recomputed_value"] == settled.json()["value"]
         assert verified_witness["proceeds_cost_status"] == "GROSS_COSTS_RECONCILED"
         assert verified_witness["source_artifact_bytes_status"] == "NOT_SUPPLIED_OR_INCOMPLETE"
@@ -729,6 +828,8 @@ def test_recovery_sale_observations_build_resale_print(
                 witness,
                 trusted_pubkeys=trusted,
                 trust_bundle=review_trust_bundle,
+                permission_trust_bundle=permission_trust_bundle,
+                permission_trust_bundle_sha256=sha256(permission_trust_raw).hexdigest(),
             )
         verified_with_artifacts = verify_recovery_witness(
             bundle,
@@ -737,6 +838,8 @@ def test_recovery_sale_observations_build_resale_print(
             trust_bundle=review_trust_bundle,
             permission_artifacts={permission_digest: permission_path},
             sale_artifacts=sale_evidence_artifacts,
+            permission_trust_bundle=permission_trust_bundle,
+            permission_trust_bundle_sha256=sha256(permission_trust_raw).hexdigest(),
         )
         assert verified_with_artifacts["source_artifact_bytes_status"] == (
             "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
@@ -757,11 +860,13 @@ def test_recovery_sale_observations_build_resale_print(
         bundle_path = tmp_path / "signed-bundle.json"
         witness_path = tmp_path / "private-witness.json"
         trust_bundle_path = tmp_path / "review-trust-bundle.json"
+        permission_trust_bundle_path = tmp_path / "permission-trust-bundle.json"
         bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
         witness_path.write_text(json.dumps(witness), encoding="utf-8")
         trust_bundle_bytes = (json.dumps(review_trust_bundle, sort_keys=True, indent=2) + "\n").encode()
         trust_bundle_path.write_bytes(trust_bundle_bytes)
         trust_bundle_digest = sha256(trust_bundle_bytes).hexdigest()
+        permission_trust_bundle_path.write_bytes(permission_trust_raw)
         incomplete_cli_args = [
             str(bundle_path),
             str(witness_path),
@@ -769,6 +874,10 @@ def test_recovery_sale_observations_build_resale_print(
             str(trust_bundle_path),
             "--trust-bundle-sha256",
             trust_bundle_digest,
+            "--permission-trust-bundle",
+            str(permission_trust_bundle_path),
+            "--permission-trust-bundle-sha256",
+            sha256(permission_trust_raw).hexdigest(),
         ]
         assert verify_witness_cli(incomplete_cli_args) == 1
         assert "Required permission and sale source artifacts" in capsys.readouterr().err
@@ -779,6 +888,10 @@ def test_recovery_sale_observations_build_resale_print(
             str(trust_bundle_path),
             "--trust-bundle-sha256",
             trust_bundle_digest,
+            "--permission-trust-bundle",
+            str(permission_trust_bundle_path),
+            "--permission-trust-bundle-sha256",
+            sha256(permission_trust_raw).hexdigest(),
             "--permission-record",
             f"{permission_digest}={permission_path}",
         ]
@@ -796,6 +909,8 @@ def test_recovery_sale_observations_build_resale_print(
             verify_recovery_witness(
                 bundle, forged_witness, trusted_pubkeys=trusted,
                 trust_bundle=review_trust_bundle,
+                permission_trust_bundle=permission_trust_bundle,
+                permission_trust_bundle_sha256=sha256(permission_trust_raw).hexdigest(),
             )
 
         forged_review = deepcopy(witness)
@@ -808,6 +923,8 @@ def test_recovery_sale_observations_build_resale_print(
                 trust_bundle=review_trust_bundle,
                 permission_artifacts={permission_digest: permission_path},
                 sale_artifacts=sale_evidence_artifacts,
+                permission_trust_bundle=permission_trust_bundle,
+                permission_trust_bundle_sha256=sha256(permission_trust_raw).hexdigest(),
             )
         forged_signature = deepcopy(witness)
         forged_signature["reviews"][0]["data"]["attestation"]["signature_hex"] = "00" * 64
@@ -819,6 +936,8 @@ def test_recovery_sale_observations_build_resale_print(
                 trust_bundle=review_trust_bundle,
                 permission_artifacts={permission_digest: permission_path},
                 sale_artifacts=sale_evidence_artifacts,
+                permission_trust_bundle=permission_trust_bundle,
+                permission_trust_bundle_sha256=sha256(permission_trust_raw).hexdigest(),
             )
 
         forged = {

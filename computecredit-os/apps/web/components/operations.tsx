@@ -677,6 +677,10 @@ type Tick = {
     | "NOT_APPLICABLE_SYNTHETIC"
     | "DECLARED_FOR_ALL_SOURCES"
     | "NOT_ESTABLISHED_LEGACY_PERMISSION";
+  permission_attestation_status?:
+    | "NOT_APPLICABLE_SYNTHETIC"
+    | "VERIFIED_FOR_ALL_SOURCES"
+    | "NOT_ESTABLISHED_LEGACY_PERMISSION";
 };
 function oracleDataStatus(ticks: Tick[]) {
   if (!ticks.length) return "NO PRINTS";
@@ -691,10 +695,11 @@ function oracleDataStatus(ticks: Tick[]) {
         (tick) =>
           tick.permission_status === "REVIEWED_PERMISSION_CLAIM" &&
           tick.credit_decision_use_status === "DECLARED_FOR_ALL_SOURCES" &&
-          tick.anonymize_use_status === "DECLARED_FOR_ALL_SOURCES",
+          tick.anonymize_use_status === "DECLARED_FOR_ALL_SOURCES" &&
+          tick.permission_attestation_status === "VERIFIED_FOR_ALL_SOURCES",
       )
     )
-      return "OBSERVED RECOVERY · PERMISSION RIGHTS CLAIM REVIEWED";
+      return "OBSERVED RECOVERY · PERMISSION RIGHTS SIGNATURE VERIFIED";
     if (ticks.every((tick) => tick.permission_status === "REVIEWED_PERMISSION_CLAIM"))
       return "OBSERVED RECOVERY · CREDIT DECISION RIGHT NOT ESTABLISHED";
     return "OBSERVED RECOVERY · PERMISSION UNVERIFIED";

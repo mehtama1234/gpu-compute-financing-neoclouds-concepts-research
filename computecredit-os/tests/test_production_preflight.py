@@ -87,6 +87,38 @@ def test_preflight_checks_servicing_authorization_trust_bundle_and_pin(tmp_path)
     assert "servicing authorization trust bundle or pin is invalid" in changed["configuration_failures"]
 
 
+def test_preflight_checks_oracle_permission_trust_bundle_and_pin(tmp_path):
+    env = _valid_environment()
+    env["ORACLE_PERMISSION_TRUST_BUNDLE_PATH"] = str(tmp_path / "missing.json")
+    partial = evaluate(env)
+    assert partial["status"] == "CONFIGURATION_BLOCKED"
+    assert any("configured together" in item for item in partial["configuration_failures"])
+
+    public = Ed25519PrivateKey.from_private_bytes(bytes([12]) * 32).public_key()
+    public_hex = public.public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+    key_id = hashlib.sha256(bytes.fromhex(public_hex)).hexdigest()[:16]
+    bundle = {
+        "format": "computecredit-oracle-permission-trust/1",
+        "keys": [{
+            "key_id": key_id,
+            "grantor_reference": "synthetic:grantor",
+            "public_key_hex": public_hex,
+            "status": "active",
+        }],
+    }
+    raw = (json.dumps(bundle, sort_keys=True, separators=(",", ":"))).encode()
+    path = tmp_path / "oracle-permission-trust.json"
+    path.write_bytes(raw)
+    env["ORACLE_PERMISSION_TRUST_BUNDLE_PATH"] = str(path)
+    env["ORACLE_PERMISSION_TRUST_BUNDLE_SHA256"] = hashlib.sha256(raw).hexdigest()
+    assert evaluate(env)["status"] == "CONFIGURATION_READY_FOR_CONTROL_REVIEW"
+
+    env["ORACLE_PERMISSION_TRUST_BUNDLE_SHA256"] = "0" * 64
+    changed = evaluate(env)
+    assert changed["status"] == "CONFIGURATION_BLOCKED"
+    assert "oracle permission trust bundle or pin is invalid" in changed["configuration_failures"]
+
+
 def test_preflight_fails_unsafe_or_incomplete_configuration_without_echoing_secrets():
     env = _valid_environment()
     env["APPLICATION_DATABASE_URL"] = env["MIGRATION_DATABASE_URL"]
@@ -248,6 +280,14 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert json.loads((output / "oracle-recovery-witness.schema.json").read_text()) == json.loads(
         (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-recovery-witness.schema.json").read_text()
     )
+    from apps.api.oracle import RecoveryDataRights
+
+    assert json.loads((output / "oracle-data-rights-claim.schema.json").read_text()) == (
+        RecoveryDataRights.model_json_schema()
+    )
+    assert json.loads((output / "oracle-permission-trust.schema.json").read_text()) == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-permission-trust.schema.json").read_text()
+    )
     drill_copy = output / "backup-restore-drill.md"
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
@@ -293,6 +333,8 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "servicing-feed.schema.json" in manifest["files"]
     assert "servicing-authorization-trust.schema.json" in manifest["files"]
     assert "oracle-recovery-witness.schema.json" in manifest["files"]
+    assert "oracle-data-rights-claim.schema.json" in manifest["files"]
+    assert "oracle-permission-trust.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
         assert len(contents) == expected["bytes"]

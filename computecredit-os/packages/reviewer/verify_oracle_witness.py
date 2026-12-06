@@ -29,6 +29,8 @@ def main(argv=None):
     )
     parser.add_argument("--trust-bundle", type=Path)
     parser.add_argument("--trust-bundle-sha256")
+    parser.add_argument("--permission-trust-bundle", type=Path)
+    parser.add_argument("--permission-trust-bundle-sha256")
     parser.add_argument(
         "--facility-package",
         action="append",
@@ -89,6 +91,10 @@ def main(argv=None):
             parser.error("Supply a pinned --trust-bundle or legacy --trusted-keys file")
         if args.facility_package and not args.trust_bundle:
             parser.error("--facility-package requires a pinned --trust-bundle and --trust-bundle-sha256")
+        if bool(args.permission_trust_bundle) != bool(args.permission_trust_bundle_sha256):
+            parser.error(
+                "--permission-trust-bundle and --permission-trust-bundle-sha256 must be supplied together"
+            )
         bundle = strict_json_loads(args.bundle.read_text(encoding="utf-8"))
         witness = strict_json_loads(args.witness.read_text(encoding="utf-8"))
         trusted = None
@@ -102,6 +108,17 @@ def main(argv=None):
 
             trust_bundle, trust_bundle_digest = load_pinned_bundle(
                 args.trust_bundle, args.trust_bundle_sha256
+            )
+        permission_trust_bundle = None
+        permission_trust_bundle_digest = None
+        if args.permission_trust_bundle:
+            from packages.oracle.permission import load_pinned_trust_bundle
+
+            permission_trust_bundle, permission_trust_bundle_digest = (
+                load_pinned_trust_bundle(
+                    args.permission_trust_bundle,
+                    args.permission_trust_bundle_sha256,
+                )
             )
         permission_artifacts = {}
         for value in args.permission_record:
@@ -151,7 +168,13 @@ def main(argv=None):
             permission_artifacts=permission_artifacts,
             sale_artifacts=sale_artifacts,
             require_source_artifacts=not args.allow_missing_source_artifacts,
+            permission_trust_bundle=permission_trust_bundle,
+            permission_trust_bundle_sha256=permission_trust_bundle_digest,
         )
+        if permission_trust_bundle_digest:
+            result["permission_trust_bundle_sha256"] = (
+                permission_trust_bundle_digest
+            )
         if args.facility_package:
             facility_packages = [
                 strict_json_loads(path.read_text(encoding="utf-8"))

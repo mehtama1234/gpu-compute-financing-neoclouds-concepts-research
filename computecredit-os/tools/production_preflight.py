@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy.engine import make_url
 from packages.servicing.authorization import load_pinned_trust_bundle
+from packages.oracle.permission import load_pinned_trust_bundle as load_oracle_permission_trust_bundle
 
 ROLES = ("CREDIT_OFFICER", "COLLATERAL_AGENT", "TRUSTEE")
 MANUAL_GATES = (
@@ -124,6 +125,24 @@ def evaluate(env: dict[str, str]) -> dict:
             load_pinned_trust_bundle(Path(servicing_trust_path), servicing_trust_pin)
         except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
             failures.append("servicing authorization trust bundle or pin is invalid")
+
+    oracle_permission_trust_path = env.get(
+        "ORACLE_PERMISSION_TRUST_BUNDLE_PATH", ""
+    ).strip()
+    oracle_permission_trust_pin = env.get(
+        "ORACLE_PERMISSION_TRUST_BUNDLE_SHA256", ""
+    ).strip()
+    if bool(oracle_permission_trust_path) != bool(oracle_permission_trust_pin):
+        failures.append(
+            "oracle permission trust bundle path and SHA-256 must be configured together"
+        )
+    elif oracle_permission_trust_path:
+        try:
+            load_oracle_permission_trust_bundle(
+                Path(oracle_permission_trust_path), oracle_permission_trust_pin
+            )
+        except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
+            failures.append("oracle permission trust bundle or pin is invalid")
 
     static_credentials = env.get("CUSTODIANS", "").strip()
     try:

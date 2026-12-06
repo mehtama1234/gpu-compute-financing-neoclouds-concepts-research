@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 from apps.api.main import app
+from apps.api.oracle import RecoveryDataRights
 from tools.export_access_policy_inventory import (
     DEFAULT_OUTPUT,
     build_resource_scope_inventory,
@@ -114,6 +115,13 @@ their author, reviewer, source, or acceptance.
    claims, authorization artifact digest, source snapshot, and exact statement
    bytes. A valid signature proves key control only; configure the trust-bundle
    path and independent SHA-256 pin before accepting a partner import.
+   `oracle-permission-trust.schema.json` defines grantor-scoped public keys for
+   verifying oracle permission claims. The signature proves key control over
+   the declared scope only; legal authority and instrument meaning still need
+   human review.
+   `oracle-data-rights-claim.schema.json` defines the structured scope and
+   signature carried with each observed sale. The offline witness verifier
+   rechecks those signatures using a separately delivered pinned trust bundle.
    `oracle-recovery-witness.schema.json` defines the new signed `/2` recovery
    witness. The offline verifier requires a digest-pinned signing trust bundle
    to validate subject-bound reviewer signatures. Legacy unsigned `/1` witnesses
@@ -267,6 +275,12 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     oracle_recovery_witness_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-recovery-witness.schema.json"
     ).read_bytes()
+    oracle_permission_trust_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-permission-trust.schema.json"
+    ).read_bytes()
+    oracle_data_rights_claim_schema_raw = (
+        json.dumps(RecoveryDataRights.model_json_schema(), indent=2, sort_keys=True) + "\n"
+    ).encode()
     revocation_approvers_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "workspace-revocation-approvers.schema.json"
     ).read_bytes()
@@ -302,6 +316,8 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "servicing-feed.schema.json": servicing_feed_schema_raw,
         "servicing-authorization-trust.schema.json": servicing_authorization_trust_schema_raw,
         "oracle-recovery-witness.schema.json": oracle_recovery_witness_schema_raw,
+        "oracle-permission-trust.schema.json": oracle_permission_trust_schema_raw,
+        "oracle-data-rights-claim.schema.json": oracle_data_rights_claim_schema_raw,
         "workspace-revocation-approvers.schema.json": revocation_approvers_schema_raw,
         "workspace-revocation-approval.schema.json": revocation_approval_schema_raw,
         "runtime-data-surface-review.md": runtime_review_worksheet_raw,

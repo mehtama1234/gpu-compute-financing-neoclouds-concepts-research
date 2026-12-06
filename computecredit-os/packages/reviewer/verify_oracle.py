@@ -473,6 +473,15 @@ def verify_oracle_bundle(
         anonymize_use_status = "DECLARED_FOR_ALL_SOURCES"
     else:
         anonymize_use_status = "NOT_ESTABLISHED_LEGACY_PERMISSION"
+    if not observed_recovery_ticks:
+        permission_attestation_status = "NOT_APPLICABLE"
+    elif all(
+        tick.get("permission_attestation_status") == "VERIFIED_FOR_ALL_SOURCES"
+        for tick in observed_recovery_ticks
+    ):
+        permission_attestation_status = "VERIFIED_FOR_ALL_SOURCES"
+    else:
+        permission_attestation_status = "NOT_ESTABLISHED_LEGACY_PERMISSION"
     if not ticks:
         data_status = "NO_TICKS"
     elif any(status is None for status in statuses):
@@ -495,6 +504,7 @@ def verify_oracle_bundle(
         "permission_status": permission_status,
         "credit_decision_use_status": credit_decision_use_status,
         "anonymize_use_status": anonymize_use_status,
+        "permission_attestation_status": permission_attestation_status,
         "sha256": expected,
         "attestation": att_result,
     }
@@ -508,6 +518,8 @@ def verify_recovery_witness(
     permission_artifacts: dict[str, object] | None = None,
     sale_artifacts: dict[str, object] | None = None,
     require_source_artifacts: bool = True,
+    permission_trust_bundle: dict | None = None,
+    permission_trust_bundle_sha256: str | None = None,
 ) -> dict:
     """Recompute a private recovery print witness against its signed public bundle."""
     verified_bundle = verify_oracle_bundle(
@@ -525,6 +537,8 @@ def verify_recovery_witness(
         raise ValueError(
             "A pinned signing trust bundle is required for signed recovery reviews"
         )
+    if bool(permission_trust_bundle) != bool(permission_trust_bundle_sha256):
+        raise ValueError("Oracle permission trust bundle and SHA-256 must be supplied together")
     record = bundle["record"]
     if witness.get("family") != "resale_ltv" or witness.get("sku") != record.get("sku"):
         raise ValueError("Recovery witness does not match the signed index")
@@ -655,6 +669,7 @@ def verify_recovery_witness(
     all_costs_reconciled = True
     credit_decision_use_declared = permission_status == "REVIEWED_PERMISSION_CLAIM"
     anonymize_use_declared = permission_status == "REVIEWED_PERMISSION_CLAIM"
+    permission_attestations_verified = permission_status == "REVIEWED_PERMISSION_CLAIM"
     for observation in selected:
         data = observation.get("data", {})
         evidence_input = data.get("input", {})
@@ -705,6 +720,32 @@ def verify_recovery_witness(
                 credit_decision_use_declared = False
             if "anonymize" not in permission["allowed_uses"]:
                 anonymize_use_declared = False
+            attestation = permission.get("attestation")
+            if attestation is None:
+                permission_attestations_verified = False
+            elif permission_trust_bundle is None:
+                permission_attestations_verified = False
+            else:
+                from packages.oracle.permission import verify_permission_attestation
+
+                try:
+                    verified_permission = verify_permission_attestation(
+                        permission,
+                        permission_trust_bundle,
+                        expected_bundle_sha256=permission_trust_bundle_sha256,
+                    )
+                except ValueError as exc:
+                    raise ValueError("Recovery witness oracle permission signature is invalid") from exc
+                saved_verification = data.get("permission_attestation_verification")
+                if not isinstance(saved_verification, dict) or any(
+                    saved_verification.get(field) != verified_permission[field]
+                    for field in ("key_id", "statement_sha256")
+                ):
+                    raise ValueError("Recovery witness permission verification record differs")
+                if not isinstance(saved_verification.get("trust_bundle_sha256"), str) or not _SHA256.fullmatch(
+                    saved_verification["trust_bundle_sha256"]
+                ):
+                    raise ValueError("Recovery witness permission verification record differs")
             effective_on = date.fromisoformat(permission["effective_on"])
             expires_on = date.fromisoformat(permission["expires_on"])
             if not permission_covers_recovery_window(
@@ -921,6 +962,17 @@ def verify_recovery_witness(
     anonymize_use_declared = anonymize_use_declared and (
         verified_bundle.get("anonymize_use_status") == "DECLARED_FOR_ALL_SOURCES"
     )
+    tick_attestation_status = verified_bundle.get("permission_attestation_status")
+    if tick_attestation_status == "VERIFIED_FOR_ALL_SOURCES":
+        if permission_trust_bundle is None:
+            raise ValueError("A pinned oracle permission trust bundle is required")
+        if permission_trust_bundle_sha256 != tick.get("permission_trust_bundle_sha256"):
+            raise ValueError("Oracle permission trust bundle does not match the signed print")
+    permission_attestations_verified = permission_attestations_verified and (
+        permission_trust_bundle is not None
+        and tick_attestation_status == "VERIFIED_FOR_ALL_SOURCES"
+        and permission_trust_bundle_sha256 == tick.get("permission_trust_bundle_sha256")
+    )
     result = {
         **verified_bundle,
         "recovery_witness_verified": True,
@@ -933,6 +985,11 @@ def verify_recovery_witness(
         "anonymize_use_status": (
             "DECLARED_FOR_ALL_SOURCES"
             if anonymize_use_declared
+            else "NOT_ESTABLISHED_LEGACY_PERMISSION"
+        ),
+        "permission_attestation_status": (
+            "VERIFIED_FOR_ALL_SOURCES"
+            if permission_attestations_verified
             else "NOT_ESTABLISHED_LEGACY_PERMISSION"
         ),
         "proceeds_cost_status": (

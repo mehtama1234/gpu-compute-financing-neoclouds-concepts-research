@@ -95,6 +95,7 @@ def has_permissioned_review_provenance(tick):
         or tick.get("permission_status") != "REVIEWED_PERMISSION_CLAIM"
         or tick.get("credit_decision_use_status") != "DECLARED_FOR_ALL_SOURCES"
         or tick.get("anonymize_use_status") != "DECLARED_FOR_ALL_SOURCES"
+        or tick.get("permission_attestation_status") != "VERIFIED_FOR_ALL_SOURCES"
         or not isinstance(tick.get("manifest"), str)
         or not _SHA256.fullmatch(tick["manifest"])
         or not isinstance(value, (int, float))

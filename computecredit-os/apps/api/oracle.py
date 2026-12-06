@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 import os
+from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -23,6 +24,10 @@ from .db import (
 from .deals import find
 from .radar import snapshot
 from .db import Document, Policy
+from packages.oracle.permission import (
+    load_pinned_trust_bundle as load_oracle_permission_trust_bundle,
+    verify_permission_attestation,
+)
 from .security.kms_escrow import custodian
 from .security.audit import link_request_resource
 from packages.oracle.recovery import (
@@ -57,6 +62,12 @@ class Window(RequestModel):
     synthetic: StrictBool
 
 
+class OraclePermissionAttestation(RequestModel):
+    key_id: str = Field(pattern=r"^[0-9a-f]{16}$")
+    signer_reference: str = Field(min_length=1, max_length=128)
+    signature: str = Field(pattern=r"^[0-9a-f]{128}$")
+
+
 class RecoveryDataRights(RequestModel):
     grantor: str = Field(min_length=1, max_length=128)
     permission_reference: str = Field(min_length=1, max_length=500)
@@ -67,6 +78,7 @@ class RecoveryDataRights(RequestModel):
     )
     effective_on: date
     expires_on: date
+    attestation: OraclePermissionAttestation | None = None
 
     @model_validator(mode="after")
     def validate_permission_period(self):
@@ -80,6 +92,31 @@ class RecoveryDataRights(RequestModel):
                 "Observed sale permission must include retention, anonymization, index, and credit-decision use"
             )
         return self
+
+
+def verify_configured_permission_attestation(permission):
+    path = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_PATH", "").strip()
+    digest = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_SHA256", "").strip()
+    if not path or not digest:
+        raise HTTPException(
+            503, "Oracle permission signature verification is unavailable"
+        )
+    try:
+        trust_bundle, actual_digest = load_oracle_permission_trust_bundle(
+            Path(path), digest
+        )
+    except (OSError, ValueError):
+        raise HTTPException(
+            503, "Oracle permission signature verification is unavailable"
+        )
+    try:
+        return verify_permission_attestation(
+            permission,
+            trust_bundle,
+            expected_bundle_sha256=actual_digest,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, "Oracle permission signature is invalid") from exc
 
 
 def permission_covers_sale_and_publication(
@@ -375,6 +412,7 @@ async def record_recovery_observation(
     if not body.buyer_independent or not body.share_permission:
         raise HTTPException(422, "Independent buyer evidence and sharing permission are required")
     permission = body.permission_evidence
+    permission_attestation_verification = None
     if not body.synthetic:
         if permission is None or not {"retain", "anonymize", "index", "credit_decision"}.issubset(
             permission.allowed_uses
@@ -383,6 +421,9 @@ async def record_recovery_observation(
                 422,
                 "Observed sales require permission claims for retention, anonymization, index, and credit-decision use",
             )
+        permission_attestation_verification = verify_configured_permission_attestation(
+            permission
+        )
         today = datetime.now(timezone.utc).date()
         if not permission_covers_sale_and_publication(
             permission, body.sale_day, today
@@ -481,6 +522,7 @@ async def record_recovery_observation(
                 if permission is not None
                 else "UNVERIFIED_LEGACY_PERMISSION"
             ),
+            "permission_attestation_verification": permission_attestation_verification,
             "evidence_reference": body.evidence_reference,
             "validation_status": "SYNTHETIC_SCENARIO" if body.synthetic else "PENDING_INDEPENDENT_REVIEW",
             "recorded_by": getattr(request.state, "actor", None),
@@ -605,6 +647,7 @@ async def settle_recovery_observations(
             raise HTTPException(422, "Every source disposition must fully reconcile before settlement")
     trades = []
     seen_participants = set()
+    permission_attestation_verifications = []
     for observation in observations:
         if observation.sku != body.sku or not body.day - timedelta(days=2) <= observation.sale_day <= body.day:
             raise HTTPException(422, "Observation SKU or sale date is outside this settlement window")
@@ -623,6 +666,20 @@ async def settle_recovery_observations(
                     422,
                     "Permission does not cover retention, anonymization, index, and credit-decision use",
                 )
+            if not observation.synthetic:
+                verification = verify_configured_permission_attestation(permission)
+                saved_verification = observation.data.get(
+                    "permission_attestation_verification"
+                )
+                if not isinstance(saved_verification, dict) or any(
+                    saved_verification.get(field) != verification[field]
+                    for field in ("key_id", "statement_sha256")
+                ):
+                    raise HTTPException(
+                        409,
+                        "Stored oracle permission verification does not match the signed claim",
+                    )
+                permission_attestation_verifications.append(verification)
             effective_on = date.fromisoformat(permission["effective_on"])
             expires_on = date.fromisoformat(permission["expires_on"])
             if (
@@ -694,6 +751,21 @@ async def settle_recovery_observations(
         )
         else "NOT_ESTABLISHED_LEGACY_PERMISSION"
     )
+    result["permission_attestation_status"] = (
+        "NOT_APPLICABLE_SYNTHETIC"
+        if observations[0].synthetic
+        else "VERIFIED_FOR_ALL_SOURCES"
+        if len(permission_attestation_verifications) == len(observations)
+        else "NOT_ESTABLISHED_LEGACY_PERMISSION"
+    )
+    if permission_attestation_verifications:
+        trust_digests = {
+            item["trust_bundle_sha256"]
+            for item in permission_attestation_verifications
+        }
+        if len(trust_digests) != 1:
+            raise HTTPException(503, "Oracle permission trust bundle changed during settlement")
+        result["permission_trust_bundle_sha256"] = next(iter(trust_digests))
     result["source_reviews"] = (
         []
         if observations[0].synthetic
