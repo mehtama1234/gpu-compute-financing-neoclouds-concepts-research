@@ -1,6 +1,6 @@
 # ComputeCredit OS repository review and persistent plan
 
-**Reviewed:** December 5, 2026
+**Reviewed:** December 6, 2026
 **Repository:** `gpu-compute-financing-neoclouds-concepts-research`  
 **Working branch:** `feat/institutional-workflow-verification`  
 **Evidence boundary:** Repository code, tests, fixtures, architecture documents, and recorded CI only. No partner data or institutional outcome was available for this review.
@@ -27,7 +27,15 @@ The codebase is a broad, unusually connected prototype rather than a narrow demo
 
 The dominant product gap is therefore **external proof and workflow fit**, not another broad module. The dominant technical gap is making the record operationally safe and useful at the seams where lender source evidence, servicing cash, access decisions, and disposition authority enter. Resist expanding into syndication, generalized telemetry, or price-index breadth until a pilot owner confirms those flows matter.
 
-## Current status update — December 5, 2026
+## Current status update — December 6, 2026
+
+The active branch now has a structured retention/disposition review contract and a repository persistence-domain drift check. Retention manifests must cover all nine known data domains, may declare additional deployment-specific domains, and require evidence for absent/out-of-scope declarations. Deletion and minimization require dated, distinct approver/operator/verifier references with verification after the action and before review. Synthetic manifests cannot declare acceptance; institutional declarations remain explicitly unverified. The production review packet includes the generated JSON Schema pinned by its packet file-integrity manifest.
+
+`make verify-retention-inventory` maps all **41 ORM tables** and the one raw-migration-created `attestation_cosignatures` table to lifecycle domains, failing on missing, stale, or invalid repository mappings. Full local verification passes with **424 passed and 21 PostgreSQL-only tests skipped**. Hosted CI [47588606855](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47588606855) passed for `1e7cbae`, including PostgreSQL and isolation rehearsals and Chromium smoke. CI [47588976411](https://github.com/mehtama1234/gpu-compute-financing-neoclouds-concepts-research/actions/runs/47588976411) is running for `743b59b`.
+
+These checks establish repository behavior and mapping coverage only. They do not enumerate all external provider storage, deployment logs, backup copies, or recipient systems, and they do not supply an institution's retention policy, deletion authority, or review acceptance. All seven north-star gates remain open. The next repository-side inventory step should account for non-table runtime persistence surfaces such as the configured screening snapshot and external KMS dependencies, while production owners supply the actual deployment inventory.
+
+## Historical status — December 5, 2026
 
 The working branch adds Stage 0 v4, a deterministically rebuilt synthetic lifecycle dossier that follows a 40,000,000-cent repayment claim through a separately held receipt artifact and an ABS remittance. Its report matches facility/posting identifiers, cents, digest, and status, while keeping this collection separate from the 44,000,000-cent total facility ledger postings. Receipt bytes remain outside the archive and altered bytes are rejected. Full local verification passes with **387 passed and 20 PostgreSQL-only tests skipped**; the synthetic restore exercise now copies and replays the dossier, trust pin, and receipt artifact together. This is still synthetic, unverified engineering evidence.
 
