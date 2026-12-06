@@ -389,6 +389,45 @@
     "action": "read_draws",
     "classification": "EXACT_PATH_RESOURCE_GRANT",
     "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "import_draw_disbursement_statement",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
     "path": "/api/v1/deals/{deal_id}/draws/{review_id}/hold-outcome",
     "resource_id_template": "{deal_id}",
     "resource_type": "deal",

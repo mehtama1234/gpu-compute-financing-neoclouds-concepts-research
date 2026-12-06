@@ -29,6 +29,7 @@ from .db import (
     Print,
     RviReceiptReview,
     ServicingReceiptReview,
+    DrawDisbursementStatement,
     Event,
     db,
     utc,
@@ -384,6 +385,10 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
         hold_plans=[p.data for p in await records(HoldPlan)],
         opening_releases=[r.data for r in await records(OpeningRelease)],
         servicing=postings,
+        draw_disbursement_statements=[
+            {"id": row.id, "deal_id": row.deal_id, "review_id": row.review_id, **row.data}
+            for row in await records(DrawDisbursementStatement)
+        ],
         balances=balances,
         statements=await statements(s, deal_id),
         monitoring=await snapshot(deal_id, s),

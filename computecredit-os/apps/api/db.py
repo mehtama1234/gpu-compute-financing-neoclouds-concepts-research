@@ -131,6 +131,21 @@ class ServicingEvent(Record):
     )
 
 
+class DrawDisbursementStatement(Record):
+    __tablename__ = "draw_disbursement_statements"
+    deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)
+    review_id = Column(ForeignKey("draw_authorizations.id"), nullable=False, index=True)
+    statement_reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "deal_id",
+            "review_id",
+            "statement_reference",
+            name="uq_draw_disbursement_statement_reference",
+        ),
+    )
+
+
 class ServicingReceiptReview(Record):
     __tablename__ = "servicing_receipt_reviews"
     deal_id = Column(ForeignKey("deals.id"), nullable=False, index=True)

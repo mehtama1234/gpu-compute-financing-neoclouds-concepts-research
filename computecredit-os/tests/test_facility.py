@@ -346,6 +346,111 @@ def test_workspace_assertion_revocations_are_immutable(client):
     client.portal.call(exercise)
 
 
+def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client, monkeypatch):
+    from copy import deepcopy
+    import hashlib
+    from apps.api.draws import canonical
+    from packages.reviewer.verify import verify
+    import json
+
+    base, authorization, servicing_url, saved = reserved_draw(client)
+    review_id = authorization.split("/draws/")[1].split("/")[0]
+    book = client.post(
+        servicing_url,
+        json=post_command(client, servicing_url, "book", 1000, "synthetic-book-01"),
+    )
+    assert book.status_code == 200
+    statement_url = f"{base}/draws/{review_id}/disbursement-statements"
+    csv_text = (
+        "line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+        "line-001,wire-001,1000,synthetic-book-01,R,1000,2026-12-01T12:00:00Z\n"
+    )
+    body = {
+        "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+        "source_identity": "SYNTHETIC-BORROWER-BANK",
+        "source_authority": "SYNTHETIC-TEST-FIXTURE",
+        "csv_text": csv_text,
+    }
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"synthetic-settlement": "settlement-token"}))
+    headers = {"Authorization": "Bearer settlement-token"}
+    imported = client.post(statement_url, headers=headers, json=body)
+    assert imported.status_code == 201, imported.text
+    result = imported.json()
+    assert result["source_sha256"] == hashlib.sha256(csv_text.encode()).hexdigest()
+    assert result["reconciliation"]["status"] == "ALL_BOOKINGS_RECONCILED_UNVERIFIED"
+    assert result["reconciliation"]["booked_cents"] == 1000
+    assert result["scope"] == (
+        "DECLARED_SOURCE_AND_ALLOCATION_CLAIMS; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED"
+    )
+    assert client.post(statement_url, headers=headers, json=body).json() == result
+    assert client.get(statement_url).json()["statements"] == [result]
+    assert client.post(
+        statement_url,
+        headers=headers,
+        json={**body, "csv_text": csv_text.replace("synthetic-book-01,R,1000", "synthetic-book-01,R,999")},
+    ).status_code == 409
+
+    file_id = client.post(base + "/facility-files", json={}).json()["id"]
+    package = client.get(base + "/facility-files/" + file_id).json()
+    assert package["record"]["draw_disbursement_statements"][0]["review_id"] == review_id
+    verified = verify(package)
+    assert verified["draw_disbursement_statement_checks"] == [
+        {
+            "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+            "review_id": review_id,
+            "source_sha256": result["source_sha256"],
+            "status": "ALL_BOOKINGS_RECONCILED_UNVERIFIED",
+            "booked_cents": 1000,
+            "allocated_cents": 1000,
+            "exception_count": 0,
+            "scope": result["reconciliation"]["scope"],
+        }
+    ]
+
+    tampered = deepcopy(package)
+    tampered["record"]["draw_disbursement_statements"][0]["reconciliation"]["status"] = "EXCEPTIONS_REMAIN"
+    tampered["sha256"] = hashlib.sha256(canonical(tampered["record"])).hexdigest()
+    with pytest.raises(ValueError, match="reconciliation differs"):
+        verify(tampered)
+
+
+def test_draw_disbursement_statements_are_database_immutable(client, monkeypatch):
+    import json
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    base, authorization, servicing_url, _ = reserved_draw(client)
+    review_id = authorization.split("/draws/")[1].split("/")[0]
+    client.post(
+        servicing_url,
+        json=post_command(client, servicing_url, "book", 1000, "synthetic-book-immutable"),
+    ).raise_for_status()
+    statement_url = f"{base}/draws/{review_id}/disbursement-statements"
+    csv_text = (
+        "line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+        "line-001,wire-001,1000,synthetic-book-immutable,R,1000,2026-12-01T12:00:00Z\n"
+    )
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"synthetic-settlement": "settlement-token"}))
+    client.post(statement_url, headers={"Authorization": "Bearer settlement-token"}, json={
+        "statement_reference": "SYNTHETIC-IMMUTABLE-STATEMENT",
+        "source_identity": "SYNTHETIC-BANK",
+        "source_authority": "SYNTHETIC-FIXTURE",
+        "csv_text": csv_text,
+    }).raise_for_status()
+
+    async def attempt(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE draw_disbursement_statements SET statement_reference=statement_reference",
+        "DELETE FROM draw_disbursement_statements",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt, statement)
+
+
 def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
     from datetime import datetime, timedelta, timezone
     from hashlib import sha256

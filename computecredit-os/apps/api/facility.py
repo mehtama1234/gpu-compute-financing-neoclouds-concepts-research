@@ -5,7 +5,7 @@ from hashlib import sha256
 import os
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
@@ -15,6 +15,7 @@ from .db import (
     DrawAuthorization,
     DrawReview,
     ServicingReceiptReview,
+    DrawDisbursementStatement,
     utc,
 )
 from .draws import canonical
@@ -23,6 +24,7 @@ from packages.draw_policy.review import POLICY
 from .schema import RequestModel
 from .db import ServicingEvent, OpeningRelease
 from .servicing import Posting, ledger, redraw_policy, movement
+from .draw_disbursement import reconcile_draw_disbursements
 from .security.audit import link_request_resource
 from .security.kms_escrow import custodian
 
@@ -67,6 +69,15 @@ class ServicingReceiptReviewRequest(RequestModel):
     amount_cents: Annotated[
         int, Field(strict=True, gt=0, le=9_000_000_000_000_000)
     ]
+
+
+class DrawDisbursementStatementRequest(RequestModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_strip_whitespace=False)
+
+    statement_reference: str = Field(min_length=1, max_length=160)
+    source_identity: str = Field(min_length=1, max_length=200)
+    source_authority: str = Field(min_length=1, max_length=200)
+    csv_text: str = Field(min_length=1, max_length=10_000_000)
 
 
 def identity(request):
@@ -365,6 +376,110 @@ async def servicing_state(s, deal_id, review_id):
 @router.get("/draws/{review_id}/servicing")
 async def servicing(deal_id: str, review_id: str, s: AsyncSession = Depends(db)):
     return await servicing_state(s, deal_id, review_id)
+
+
+@router.get("/draws/{review_id}/disbursement-statements")
+async def list_draw_disbursement_statements(
+    deal_id: str, review_id: str, s: AsyncSession = Depends(db)
+):
+    state = await servicing_state(s, deal_id, review_id)
+    rows = list(
+        await s.scalars(
+            select(DrawDisbursementStatement)
+            .where(
+                DrawDisbursementStatement.deal_id == deal_id,
+                DrawDisbursementStatement.review_id == review_id,
+            )
+            .order_by(DrawDisbursementStatement.statement_reference)
+        )
+    )
+    return {"review_id": state["review_id"], "statements": [
+        {"id": row.id, **row.data} for row in rows
+    ]}
+
+
+@router.post("/draws/{review_id}/disbursement-statements", status_code=201)
+async def import_draw_disbursement_statement(
+    deal_id: str,
+    review_id: str,
+    body: DrawDisbursementStatementRequest,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    await lock_deal(s, deal_id)
+    state = await servicing_state(s, deal_id, review_id)
+    booked_events = [
+        event for event in state["history"] if event.get("action") == "book"
+    ]
+    if not booked_events:
+        raise HTTPException(409, "This draw has no booked advance to reconcile")
+    source_identity = body.source_identity.strip()
+    source_authority = body.source_authority.strip()
+    statement_reference = body.statement_reference.strip()
+    if not source_identity or not source_authority or not statement_reference:
+        raise HTTPException(422, "Statement and source declarations cannot be blank")
+    try:
+        reconciliation = reconcile_draw_disbursements(body.csv_text, booked_events)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    csv_digest = sha256(body.csv_text.encode("utf-8")).hexdigest()
+    imported_at = utc()
+    candidate = {
+        "format": "computecredit-draw-disbursement-statement/1",
+        "statement_reference": statement_reference,
+        "source_identity": source_identity,
+        "source_authority": source_authority,
+        "source_sha256": csv_digest,
+        "csv_text": body.csv_text,
+        "reconciliation": reconciliation,
+        "imported_by": actor,
+        "imported_at": imported_at.isoformat(),
+        "scope": "DECLARED_SOURCE_AND_ALLOCATION_CLAIMS; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED",
+    }
+    existing = await s.scalar(
+        select(DrawDisbursementStatement).where(
+            DrawDisbursementStatement.deal_id == deal_id,
+            DrawDisbursementStatement.review_id == review_id,
+            DrawDisbursementStatement.statement_reference == statement_reference,
+        )
+    )
+    if existing is not None:
+        comparable = {key: value for key, value in existing.data.items() if key not in {"imported_at", "imported_by"}}
+        requested = {key: value for key, value in candidate.items() if key not in {"imported_at", "imported_by"}}
+        if comparable == requested:
+            return {"id": existing.id, **existing.data}
+        raise HTTPException(409, "A different immutable statement already uses this reference")
+    row = DrawDisbursementStatement(
+        deal_id=deal_id,
+        review_id=review_id,
+        statement_reference=statement_reference,
+        data=candidate,
+    )
+    s.add(row)
+    await s.flush()
+    link_request_resource(
+        s,
+        request,
+        action="import_draw_disbursement_statement",
+        resource_type="draw_disbursement_statement",
+        resource_id=row.id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="import_draw_disbursement_statement",
+        resource_type="draw_authorization",
+        resource_id=review_id,
+    )
+    link_request_resource(
+        s,
+        request,
+        action="import_draw_disbursement_statement",
+        resource_type="deal",
+        resource_id=deal_id,
+    )
+    return {"id": row.id, **candidate}
 
 
 @router.post("/draws/{review_id}/servicing")

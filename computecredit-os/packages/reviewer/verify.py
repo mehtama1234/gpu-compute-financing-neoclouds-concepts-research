@@ -18,6 +18,7 @@ from apps.api.reconciliation import (
 from packages.draw_policy.review import DrawRequest, evaluate, POLICY
 from packages.draw_policy.encumbrance import encumbrance_sources, facility_attribution
 from packages.servicing.convert_feed import file_sha256, verify_source_rows
+from apps.api.draw_disbursement import reconcile_draw_disbursements
 from packages.oracle.recovery import has_permissioned_review_provenance
 from packages.reviewer.strict_json import loads as strict_json_loads
 from packages.servicing.authorization import verify_attestation
@@ -1119,6 +1120,65 @@ def verify(
             )
         )
     replay_ledger(r, reviews)
+    disbursement_statement_checks = []
+    seen_disbursement_statements = set()
+    for statement in r.get("draw_disbursement_statements", []):
+        statement_ref = statement.get("statement_reference")
+        review_id = statement.get("review_id")
+        if (
+            not isinstance(statement_ref, str)
+            or not statement_ref.strip()
+            or not isinstance(review_id, str)
+            or not isinstance(statement.get("deal_id"), str)
+            or statement["deal_id"] != (r.get("facility") or {}).get("id")
+            or not statement.get("source_identity")
+            or not statement.get("source_authority")
+            or not isinstance(statement.get("csv_text"), str)
+            or not isinstance(statement.get("imported_by"), str)
+            or not statement.get("imported_by")
+            or not isinstance(statement.get("imported_at"), str)
+            or statement.get("scope")
+            != "DECLARED_SOURCE_AND_ALLOCATION_CLAIMS; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED"
+        ):
+            raise ValueError("Draw disbursement statement metadata is invalid")
+        statement_identity = (review_id, statement_ref)
+        require(
+            statement_identity not in seen_disbursement_statements,
+            "Duplicate draw disbursement statement reference",
+        )
+        seen_disbursement_statements.add(statement_identity)
+        draw = reviews.get(review_id)
+        require(draw is not None, "Draw disbursement statement does not link to a facility draw review")
+        csv_digest = hashlib.sha256(statement["csv_text"].encode("utf-8")).hexdigest()
+        require(statement.get("source_sha256") == csv_digest, "Draw disbursement statement CSV digest differs")
+        booked_events = [
+            event
+            for event in r.get("servicing", [])
+            if event.get("review_id") == review_id and event.get("action") == "book"
+        ]
+        try:
+            reconciliation = reconcile_draw_disbursements(
+                statement["csv_text"], booked_events
+            )
+        except ValueError as exc:
+            raise ValueError("Draw disbursement statement cannot be reconciled") from exc
+        require(
+            statement.get("reconciliation") == reconciliation,
+            "Draw disbursement statement reconciliation differs",
+        )
+        disbursement_statement_checks.append({
+            "statement_reference": statement_ref,
+            "review_id": review_id,
+            "source_sha256": csv_digest,
+            "status": reconciliation["status"],
+            "booked_cents": reconciliation["booked_cents"],
+            "allocated_cents": reconciliation["allocated_cents"],
+            "exception_count": sum(
+                row.get("status") != "BOOKING_AMOUNT_MATCHED_UNVERIFIED"
+                for row in reconciliation["posting_reconciliations"]
+            ) + len(reconciliation["unplanned_payment_rows"]),
+            "scope": reconciliation["scope"],
+        })
     receipts = {e["reference"]: e for e in r["servicing"]}
     linked = set()
     source_snapshot_checks = []
@@ -1928,6 +1988,7 @@ def verify(
             statement_provenance_binding(statement) for statement in r["statements"]
         ],
         statement_source_snapshot_checks=source_snapshot_checks,
+        draw_disbursement_statement_checks=disbursement_statement_checks,
         statement_evidence_statuses=sorted(
             {
                 line["disposition"].get(

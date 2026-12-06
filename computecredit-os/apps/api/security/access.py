@@ -70,6 +70,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/facility-opening": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/facility-files": _OFFICER,
     "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign": _COSIGNER,
@@ -123,6 +124,7 @@ READ_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/draws/{review_id}/hold-outcome": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/authorization": _OFFICER,
     "/api/v1/deals/{deal_id}/draws/{review_id}/servicing": _OFFICER,
+    "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements": _SETTLEMENT,
     "/api/v1/deals/{deal_id}/facility-files": _FACILITY_FILE_READ,
     "/api/v1/deals/{deal_id}/facility-files/{file_id}": _FACILITY_FILE_READ,
     "/api/v1/portfolio/exposure-graph": _OFFICER,
@@ -605,13 +607,14 @@ def _resource_grant_requirement(path, method):
             "redecision": "redecide_draw",
             "authorization": "authorize_draw",
             "servicing": "post_servicing",
+            "disbursement-statements": "import_draw_disbursement_statement",
         }.get(parts[6])
         if parts[5] and action and method == "POST":
             return "deal", parts[3], action
         if (
             parts[5]
             and parts[6]
-            in {"hold-plan", "hold-outcome", "authorization", "servicing"}
+            in {"hold-plan", "hold-outcome", "authorization", "servicing", "disbursement-statements"}
             and method in {"GET", "HEAD"}
         ):
             return "deal", parts[3], "read_draws"

@@ -411,6 +411,7 @@ export default function RackServicing({
           )}
         </>
       )}
+      <DrawDisbursementReconciliation route={route} />
       <button
         disabled={busy}
         onClick={async () => {
@@ -429,4 +430,90 @@ export default function RackServicing({
       </button>
     </section>
   );
+}
+
+type DisbursementStatement = {
+  id: string;
+  statement_reference: string;
+  source_identity: string;
+  source_authority: string;
+  source_sha256: string;
+  imported_at: string;
+  imported_by: string;
+  reconciliation: {
+    status: string;
+    booked_cents: number;
+    allocated_cents: number;
+    exception_count?: number;
+    posting_reconciliations: {
+      posting_reference: string;
+      rack: string;
+      booked_cents: number;
+      allocated_cents: number;
+      status: string;
+    }[];
+    unplanned_payment_rows: { line_reference: string; posting_reference: string; allocated_cents: number }[];
+  };
+};
+
+function DrawDisbursementReconciliation({ route }: { route: string }) {
+  const statementRoute = route.replace(/\/servicing$/, "/disbursement-statements");
+  const [statements, setStatements] = useState<DisbursementStatement[]>([]);
+  const [reference, setReference] = useState("");
+  const [sourceIdentity, setSourceIdentity] = useState("");
+  const [sourceAuthority, setSourceAuthority] = useState("");
+  const [csvText, setCsvText] = useState("line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  async function refreshStatements() {
+    const value = await api(statementRoute);
+    setStatements(value.statements);
+  }
+  useEffect(() => {
+    void refreshStatements().catch((e) => setError(String(e)));
+  }, [statementRoute]);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api(statementRoute, {
+        statement_reference: reference.trim(),
+        source_identity: sourceIdentity.trim(),
+        source_authority: sourceAuthority.trim(),
+        csv_text: csvText,
+      });
+      await refreshStatements();
+      setNotice("Disbursement statement reconciled and saved as an immutable observation.");
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section aria-label="Draw disbursement reconciliation" style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 16, paddingTop: 12 }}>
+    <h4>Reconcile lender disbursements</h4>
+    <p className="muted">Allocate each declared bank payment to exact booked rack postings. A payment may fund several postings and a posting may have multiple payments. The source labels and CSV digest do not authenticate bank authority or prove settlement.</p>
+    {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    <form onSubmit={(event) => void submit(event)}>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <label>Statement reference<input required maxLength={160} value={reference} onChange={(event) => setReference(event.target.value)} /></label>
+        <label>Source identity<input required maxLength={200} value={sourceIdentity} onChange={(event) => setSourceIdentity(event.target.value)} /></label>
+        <label>Declared authority basis<input required maxLength={200} value={sourceAuthority} onChange={(event) => setSourceAuthority(event.target.value)} /></label>
+      </div>
+      <label>Payment allocation CSV<textarea required rows={5} maxLength={10_000_000} value={csvText} onChange={(event) => setCsvText(event.target.value)} /></label>
+      <p className="muted">Required columns: <code>line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at</code>. Keep the original statement bytes with the institution's evidence record.</p>
+      <button className="button secondary" disabled={busy}>Reconcile disbursement statement</button>
+    </form>
+    {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 12, paddingTop: 8 }}>
+      <strong>{statement.statement_reference} · {statement.reconciliation.status}</strong>
+      <p>{usd(statement.reconciliation.allocated_cents)} allocated / {usd(statement.reconciliation.booked_cents)} booked · imported {statement.imported_at} by {statement.imported_by} · {statement.source_identity} · {statement.source_authority}</p>
+      <code>CSV SHA-256 {statement.source_sha256}</code>
+      <ul>{statement.reconciliation.posting_reconciliations.map((posting) => <li key={posting.posting_reference}>{posting.rack} · {posting.posting_reference} · {usd(posting.allocated_cents)} / {usd(posting.booked_cents)} · {posting.status}</li>)}</ul>
+      {statement.reconciliation.unplanned_payment_rows.map((row) => <p key={row.line_reference}>Unplanned line {row.line_reference} → {row.posting_reference} · {usd(row.allocated_cents)}</p>)}
+    </article>)}
+  </section>;
 }
