@@ -33,6 +33,7 @@ EVIDENCE_STATUS = "SYNTHETIC_DEMONSTRATION"
 MAX_COMPONENT_BYTES = 32 * 1024 * 1024
 MAX_SOURCE_BYTES = 32 * 1024 * 1024
 MAX_DOSSIER_BYTES = 64 * 1024 * 1024
+MAX_DOSSIER_ARCHIVE_BYTES = MAX_DOSSIER_BYTES + 1024 * 1024
 MAX_COMPONENTS = 50
 MAX_SERVICING_SOURCES = 50
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -856,6 +857,8 @@ def verify_dossier(
     cash_receipt_artifacts: dict[str, Path] | None = None,
     facility_recovery_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
+    if path.stat().st_size > MAX_DOSSIER_ARCHIVE_BYTES:
+        raise ValueError("Dossier archive exceeds the 65 MiB compressed size limit")
     with zipfile.ZipFile(path) as archive:
         infos = archive.infolist()
         names = [info.filename for info in infos]

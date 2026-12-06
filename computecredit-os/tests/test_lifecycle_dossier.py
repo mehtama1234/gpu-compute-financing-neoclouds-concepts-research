@@ -94,6 +94,15 @@ def test_lifecycle_facility_component_receives_only_referenced_recovery_bytes(
     assert captured["recovery_receipt_artifacts"] == {digest: receipt}
 
 
+def test_lifecycle_dossier_rejects_oversized_archive_before_parsing(tmp_path):
+    oversized = tmp_path / "oversized-dossier.zip"
+    with oversized.open("wb") as stream:
+        stream.truncate(lifecycle_dossier.MAX_DOSSIER_ARCHIVE_BYTES + 1)
+
+    with pytest.raises(ValueError, match="65 MiB compressed size limit"):
+        verify_dossier(oversized)
+
+
 def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
     tmp_path,
 ):
