@@ -12,6 +12,9 @@
   "classes": [
     {
       "class_id": "decision-records",
+      "domain_id": "business_decision_records",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-decisions",
       "record_scope_ref": "synthetic:scope-decisions",
       "policy_ref": "synthetic:policy-financial-records",
       "policy_effective_on": "2026-11-01",
@@ -40,6 +43,9 @@
     },
     {
       "class_id": "expired-custodian-assertion",
+      "domain_id": "custodian_assertion_use",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-identity",
       "record_scope_ref": "synthetic:scope-expired-token-use",
       "policy_ref": "synthetic:policy-identity-metadata",
       "policy_effective_on": "2026-11-01",
@@ -64,7 +70,10 @@
       ]
     },
     {
-      "class_id": "legal-hold-case",
+      "class_id": "held-vault-copy",
+      "domain_id": "recovery_vault",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-vault",
       "record_scope_ref": "synthetic:scope-held-copy",
       "policy_ref": "synthetic:policy-litigation-hold",
       "policy_effective_on": "2026-11-01",
@@ -83,6 +92,90 @@
           "expiry_or_review_on": "2027-01-15"
         }
       ]
+    },
+    {
+      "class_id": "access-audit-records",
+      "domain_id": "access_audit",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-audit",
+      "record_scope_ref": "synthetic:scope-audit",
+      "policy_ref": "synthetic:policy-audit",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-security",
+      "retention_trigger_ref": "synthetic:trigger-event-date",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-audit",
+      "copies": [{"copy_class":"primary-postgres","inventory_ref":"synthetic:inventory-audit","decision":"retain","decision_ref":"synthetic:audit-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+    },
+    {
+      "class_id": "source-manifests-and-uploads",
+      "domain_id": "source_manifests_uploads",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-sources",
+      "record_scope_ref": "synthetic:scope-sources",
+      "policy_ref": "synthetic:policy-source-evidence",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-evidence",
+      "retention_trigger_ref": "synthetic:trigger-source-superseded",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-sources",
+      "copies": [{"copy_class":"evidence-vault","inventory_ref":"synthetic:inventory-source-vault","decision":"retain","decision_ref":"synthetic:source-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+    },
+    {
+      "class_id": "screening-snapshot-and-telemetry",
+      "domain_id": "screening_telemetry",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-screening",
+      "record_scope_ref": "synthetic:scope-screening",
+      "policy_ref": "synthetic:policy-screening",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-platform",
+      "retention_trigger_ref": "synthetic:trigger-snapshot-refresh",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-screening",
+      "copies": [{"copy_class":"isolated-volume","inventory_ref":"synthetic:inventory-screening","decision":"retain","decision_ref":"synthetic:screening-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+    },
+    {
+      "class_id": "database-backups-and-wal",
+      "domain_id": "database_backups_wal",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-backups",
+      "record_scope_ref": "synthetic:scope-backups",
+      "policy_ref": "synthetic:policy-backup",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-database",
+      "retention_trigger_ref": "synthetic:trigger-backup-age",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-backups",
+      "copies": [{"copy_class":"backup-pitr","inventory_ref":"synthetic:inventory-backup","decision":"retain","decision_ref":"synthetic:backup-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+    },
+    {
+      "class_id": "signing-and-identity-material",
+      "domain_id": "signing_identity_material",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-signing-identity",
+      "record_scope_ref": "synthetic:scope-signing-identity",
+      "policy_ref": "synthetic:policy-key-evidence",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-key-management",
+      "retention_trigger_ref": "synthetic:trigger-key-retirement",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-key-records",
+      "copies": [{"copy_class":"public-trust-bundle","inventory_ref":"synthetic:inventory-trust","decision":"retain","decision_ref":"synthetic:trust-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
+    },
+    {
+      "class_id": "external-evidence-exports",
+      "domain_id": "external_evidence_exports",
+      "inventory_status": "present",
+      "coverage_ref": "synthetic:coverage-exports",
+      "record_scope_ref": "synthetic:scope-exports",
+      "policy_ref": "synthetic:policy-export",
+      "policy_effective_on": "2026-11-01",
+      "owner_ref": "synthetic:owner-evidence-operations",
+      "retention_trigger_ref": "synthetic:trigger-recipient-agreement",
+      "legal_hold_decision": "none",
+      "legal_hold_ref": "synthetic:hold-check-exports",
+      "copies": [{"copy_class":"recipient-system","inventory_ref":"synthetic:inventory-export","decision":"retain","decision_ref":"synthetic:export-retain","disposition_on":"2026-12-01","expiry_or_review_on":"2027-06-01"}]
     }
   ]
 }

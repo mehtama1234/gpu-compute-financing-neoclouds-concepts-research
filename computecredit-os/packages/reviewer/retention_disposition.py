@@ -14,6 +14,17 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 FORMAT = "computecredit-retention-disposition-review/1"
 OPAQUE_REF = re.compile(r"^(?:ref|synthetic):[A-Za-z0-9._:/-]{1,180}$")
+REQUIRED_DATA_DOMAINS = frozenset({
+    "business_decision_records",
+    "access_audit",
+    "recovery_vault",
+    "custodian_assertion_use",
+    "source_manifests_uploads",
+    "screening_telemetry",
+    "database_backups_wal",
+    "signing_identity_material",
+    "external_evidence_exports",
+})
 
 
 class StrictModel(BaseModel):
@@ -69,6 +80,10 @@ class CopyDisposition(StrictModel):
 
 class DataClass(StrictModel):
     class_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9._-]*$")
+    domain_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9._-]*$")
+    inventory_status: Literal["present", "not_present", "out_of_scope"]
+    coverage_ref: str
+    scope_basis_ref: str | None = None
     record_scope_ref: str
     policy_ref: str
     policy_effective_on: date
@@ -76,9 +91,12 @@ class DataClass(StrictModel):
     retention_trigger_ref: str
     legal_hold_decision: Literal["none", "active", "pending"]
     legal_hold_ref: str
-    copies: list[CopyDisposition] = Field(min_length=1)
+    copies: list[CopyDisposition] = Field(default_factory=list)
 
-    @field_validator("record_scope_ref", "policy_ref", "owner_ref", "retention_trigger_ref", "legal_hold_ref")
+    @field_validator(
+        "coverage_ref", "scope_basis_ref", "record_scope_ref", "policy_ref",
+        "owner_ref", "retention_trigger_ref", "legal_hold_ref",
+    )
     @classmethod
     def opaque_reference_only(cls, value):
         if not OPAQUE_REF.fullmatch(value):
@@ -87,6 +105,12 @@ class DataClass(StrictModel):
 
     @model_validator(mode="after")
     def ensure_hold_covers_each_copy(self):
+        if self.inventory_status == "present" and not self.copies:
+            raise ValueError("present data domain must inventory at least one copy")
+        if self.inventory_status != "present" and self.copies:
+            raise ValueError("not-present or out-of-scope domain cannot list copies")
+        if self.inventory_status != "present" and not self.scope_basis_ref:
+            raise ValueError("not-present or out-of-scope domain requires supporting evidence")
         copy_ids = [copy.copy_class for copy in self.copies]
         if len(set(copy_ids)) != len(copy_ids):
             raise ValueError("copy classes must be unique within a data class")
@@ -130,6 +154,12 @@ class ReviewManifest(StrictModel):
         class_ids = [item.class_id for item in self.classes]
         if len(set(class_ids)) != len(class_ids):
             raise ValueError("data class identifiers must be unique")
+        domain_ids = [item.domain_id for item in self.classes]
+        if len(set(domain_ids)) != len(domain_ids):
+            raise ValueError("data domain identifiers must be unique")
+        missing_domains = REQUIRED_DATA_DOMAINS - set(domain_ids)
+        if missing_domains:
+            raise ValueError("required repository data domains are missing: " + ", ".join(sorted(missing_domains)))
         if any(item.policy_effective_on > self.reviewed_on for item in self.classes):
             raise ValueError("policy cannot take effect after the review date")
         for item in self.classes:
@@ -161,6 +191,8 @@ def evaluate(raw: str) -> dict:
         "institution_ref": value.institution_ref,
         "deployment_ref": value.deployment_ref,
         "class_count": len(value.classes),
+        "data_domains": sorted(item.domain_id for item in value.classes),
+        "required_repository_domains_covered": sorted(REQUIRED_DATA_DOMAINS),
         "copy_count": sum(len(item.copies) for item in value.classes),
         "acceptance_scope": "DECLARED_REVIEW_ONLY; REFERENCES_NOT_AUTHENTICATED; NO_DELETION_EXECUTED",
     }

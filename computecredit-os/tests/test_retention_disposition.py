@@ -19,8 +19,9 @@ def test_synthetic_retention_disposition_is_reviewable_but_never_closes_gate():
     assert report["status"] == "REVIEW_OPEN"
     assert report["declared_review_decision"] == "open"
     assert report["evidence_kind"] == "synthetic"
-    assert report["class_count"] == 3
-    assert report["copy_count"] == 4
+    assert report["class_count"] == 9
+    assert report["copy_count"] == 10
+    assert report["data_domains"] == report["required_repository_domains_covered"]
     assert "NO_DELETION_EXECUTED" in report["acceptance_scope"]
 
 
@@ -91,6 +92,26 @@ def test_policy_effective_date_must_cover_the_review_date():
     manifest["classes"][0]["policy_effective_on"] = "2027-01-01"
     with pytest.raises(ValidationError, match="after the review date"):
         ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_every_known_repository_data_domain_must_be_accounted_for():
+    manifest = _manifest()
+    manifest["classes"] = [
+        item for item in manifest["classes"] if item["domain_id"] != "access_audit"
+    ]
+    with pytest.raises(ValidationError, match="required repository data domains are missing: access_audit"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+
+
+def test_absent_or_out_of_scope_domain_requires_inventory_basis():
+    manifest = _manifest()
+    item = manifest["classes"][0]
+    item["inventory_status"] = "out_of_scope"
+    item["copies"] = []
+    with pytest.raises(ValidationError, match="requires supporting evidence"):
+        ReviewManifest.model_validate_json(json.dumps(manifest))
+    item["scope_basis_ref"] = "synthetic:scope-exclusion-review"
+    ReviewManifest.model_validate_json(json.dumps(manifest))
 
 
 def test_references_reject_embedded_sensitive_payloads():

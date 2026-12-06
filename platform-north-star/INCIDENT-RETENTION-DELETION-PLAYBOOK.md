@@ -75,6 +75,8 @@ For review preparation, `computecredit-os/packages/reviewer/retention_dispositio
 
 The production review packet also bundles the validator's generated `retention-disposition-review.schema.json` and pins its bytes in the packet manifest. This is the supported intake shape for review preparation. The validator's `REVIEW_OPEN` and `DECLARED_*_REQUIRES_EXTERNAL_VALIDATION` statuses distinguish an open review from an unverified declaration; even an institutional declaration is not accepted by this tool as authenticated proof.
 
+The manifest must account for each repository-known domain: business/decision records, access audit, recovery vault, custodian assertion use, source manifests/uploads, screening snapshots/telemetry, database backups/WAL, signing/identity material, and external evidence exports. A domain reported not present or out of scope must have a supporting inventory reference and no listed copies. Additional deployment-specific domains may be added. This catches omissions against the repository's known surface; it cannot establish that an institution's external systems inventory is complete.
+
 ## Retention and deletion procedure
 
 For each record class, use an institution-approved policy that specifies the start event, duration, legal basis/owner, legal hold handling, backup expiry, and approved deletion method. A requested deletion is not sufficient authority by itself. The authorized data owner and privacy/legal owner confirm identity, scope, related copies, contractual or regulatory preservation duties, and any hold before action.
