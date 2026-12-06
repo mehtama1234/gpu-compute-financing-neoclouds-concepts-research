@@ -87,7 +87,6 @@ def test_access_audit_export_marks_reserved_requests_without_exporting_digest():
     }
     assert response.headers["cache-control"] == "no-store"
 
-
 def test_access_audit_export_marks_only_its_pending_self_outcome():
     now = datetime.now(timezone.utc)
     attempt = SimpleNamespace(
@@ -165,6 +164,26 @@ def test_idempotency_status_is_caller_scoped_and_returns_reconciliation_links():
     assert result["resource_links"][0]["resource_id"] == "deal-7"
     assert "key_digest" not in result and key not in str(result)
     assert response.headers["cache-control"] == "no-store"
+
+    class MissingOutcomeSession(Session):
+        async def scalar(self, _statement):
+            return None
+
+    committed = asyncio.run(
+        idempotency_status(request, Response(), MissingOutcomeSession())
+    )
+    assert committed["outcome_state"] == "BUSINESS_LINK_COMMITTED"
+    assert committed["response_status"] is None
+    assert "same transaction" in committed["business_result"]
+
+    class NoLinkSession(MissingOutcomeSession):
+        async def scalars(self, _statement):
+            return []
+
+    indeterminate = asyncio.run(
+        idempotency_status(request, Response(), NoLinkSession())
+    )
+    assert indeterminate["outcome_state"] == "INDETERMINATE"
 
     request.state.actor = "officer-b"
     try:

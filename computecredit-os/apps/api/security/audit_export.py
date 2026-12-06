@@ -272,6 +272,8 @@ async def idempotency_status(
         "outcome_state": (
             "RECORDED"
             if event is not None and event.response_status is not None
+            else "BUSINESS_LINK_COMMITTED"
+            if links
             else "INDETERMINATE"
         ),
         "response_status": event.response_status if event else None,
@@ -286,5 +288,9 @@ async def idempotency_status(
             }
             for link in links
         ],
-        "business_result": "Inspect the linked resource; access outcome does not prove business success or settlement.",
+        "business_result": (
+            "A business-resource link committed in the same transaction as its record. Inspect the linked resource to confirm the intended result; this does not prove cash settlement."
+            if links and (event is None or event.response_status is None)
+            else "Inspect the linked resource; access outcome does not prove business success or settlement."
+        ),
     }

@@ -53,7 +53,7 @@ export type IdempotencyStatus = {
   method: string;
   resource: string;
   attempted_at: string;
-  outcome_state: "RECORDED" | "INDETERMINATE";
+  outcome_state: "RECORDED" | "BUSINESS_LINK_COMMITTED" | "INDETERMINATE";
   response_status: number | null;
   outcome_decision: string | null;
   completed_at: string | null;
