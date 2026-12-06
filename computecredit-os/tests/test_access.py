@@ -1357,6 +1357,8 @@ def test_production_api_does_not_acknowledge_success_without_durable_outcome(
 
 
 def test_production_post_requires_idempotency_key_before_dispatch(monkeypatch, client):
+    from apps.api.db import engine
+
     private_key = _configure_identity(monkeypatch)
     assertion = _workspace_assertion(
         private_key,
@@ -1380,6 +1382,7 @@ def test_production_post_requires_idempotency_key_before_dispatch(monkeypatch, c
         dispatched.append(True)
         return {"created": True}
 
+    client.portal.call(engine.dispose)
     with FastAPITestClient(app) as test_client:
         missing = test_client.post(
             "/api/v1/deals",
@@ -1391,6 +1394,7 @@ def test_production_post_requires_idempotency_key_before_dispatch(monkeypatch, c
         }
         first = test_client.post("/api/v1/deals", headers=headers)
         retry = test_client.post("/api/v1/deals", headers=headers)
+        test_client.portal.call(engine.dispose)
 
     assert missing.status_code == 400
     assert "requires an Idempotency-Key" in missing.json()["detail"]
