@@ -3472,6 +3472,52 @@ def test_abs_pool_builds_graph_only_for_granted_facilities(monkeypatch):
     assert result["contagion_alerts"][0]["exposed_deals"] == ["deal-3"]
 
 
+def test_abs_collection_requires_member_grants_before_remittance_or_cash_reads(monkeypatch):
+    from apps.api import abs_trustee
+    from apps.api.db import AbsPool
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    query_attempts = []
+
+    class FakeSession:
+        async def get(self, model, key):
+            assert model is AbsPool and key == "pool-1"
+            return SimpleNamespace(
+                data={"members": [{"deal_id": "deal-1"}, {"deal_id": "deal-2"}]}
+            )
+
+        async def scalars(self, statement):
+            query_attempts.append(statement)
+            raise AssertionError("collection queried evidence before member authorization")
+
+    async def scoped_member(_session, deal_id):
+        return {deal_id}
+
+    monkeypatch.setattr(abs_trustee, "related_exposure_deal_ids", scoped_member)
+
+    request = SimpleNamespace(
+        state=SimpleNamespace(
+            resource_grants=frozenset(
+                {
+                    ("abs_pool", "pool-1", "collect"),
+                    ("deal", "deal-1", "read_exposure"),
+                }
+            )
+        )
+    )
+    body = abs_trustee.CollectRemittanceRequest(period_ref="synthetic-period")
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(
+            abs_trustee.collect_and_post_remittance(
+                "pool-1", body, request, FakeSession()
+            )
+        )
+
+    assert denied.value.status_code == 404
+    assert denied.value.detail == "Resource not found"
+    assert query_attempts == []
+
+
 def test_facility_file_seal_checks_peer_grant_before_loading_file_evidence(monkeypatch):
     from apps.api import facility_file, portfolio
 

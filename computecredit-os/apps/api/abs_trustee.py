@@ -307,8 +307,17 @@ def verify_remittance_chain(pool: dict, remittances: list[dict]) -> dict:
 
 
 async def _collect_pool_triggers(
-    s: AsyncSession, member_deal_ids: list[str], request: Request
+    s: AsyncSession,
+    member_deal_ids: list[str],
+    authorized_scope: set[str] | Request,
 ) -> list[str]:
+    graph_deal_ids = (
+        authorized_scope
+        if isinstance(authorized_scope, set)
+        else await _authorize_pool_collection_scope(
+            s, member_deal_ids, authorized_scope
+        )
+    )
     reasons = []
     deal_set = set(member_deal_ids)
     # 1. Check latest Collateral Re-Mark LTV covenant breaches across pooled facilities
@@ -335,25 +344,31 @@ async def _collect_pool_triggers(
                 reasons.append(
                     f"Facility {deal_id}: Telemetry draw gate HOLD ({latest_gate['reference']})."
                 )
-    # 2. Check cross-facility contagion alerts touching the pool
-    graph_deal_ids = set(member_deal_ids)
-    for deal_id in sorted(deal_set):
-        graph_deal_ids.update(await related_exposure_deal_ids(s, deal_id))
-    from .security.access import require_resource_grant
-
-    for deal_id in sorted(graph_deal_ids):
-        require_resource_grant(
-            request,
-            "deal",
-            deal_id,
-            "read_exposure",
-            hide_existence=True,
-        )
+    # 2. Check cross-facility contagion alerts touching the pre-authorized pool scope.
     graph = await build_exposure_graph(s, deal_ids=graph_deal_ids)
     for alert in graph["contagion_alerts"]:
         if deal_set & (set(alert["source_deals"]) | set(alert["exposed_deals"])):
             reasons.append(f"Portfolio contagion ({alert['vector']}): {alert['entity']}.")
     return reasons
+
+
+async def _authorize_pool_collection_scope(
+    s: AsyncSession, member_deal_ids: list[str], request: Request
+) -> set[str]:
+    """Authorize every pool member and exposure peer before reading cash evidence."""
+    from .security.access import require_resource_grant
+
+    graph_deal_ids = set(member_deal_ids)
+    for deal_id in sorted(set(member_deal_ids)):
+        require_resource_grant(
+            request, "deal", deal_id, "read_exposure", hide_existence=True
+        )
+        graph_deal_ids.update(await related_exposure_deal_ids(s, deal_id))
+    for deal_id in sorted(graph_deal_ids):
+        require_resource_grant(
+            request, "deal", deal_id, "read_exposure", hide_existence=True
+        )
+    return graph_deal_ids
 
 
 @router.get("")
@@ -404,6 +419,9 @@ async def collect_and_post_remittance(
     if not pool_row:
         raise HTTPException(404, "ABS pool not found")
 
+    member_ids = [m["deal_id"] for m in pool_row.data["members"]]
+    graph_deal_ids = await _authorize_pool_collection_scope(s, member_ids, request)
+
     prior_rows = list(
         await s.scalars(
             select(AbsRemittance)
@@ -421,7 +439,6 @@ async def collect_and_post_remittance(
                 (src["deal_id"], src["source_type"], src["reference"])
             )
 
-    member_ids = [m["deal_id"] for m in pool_row.data["members"]]
     cash_sources = []
     for deal_id in sorted(member_ids):
         # 1. Servicing principal repayments
@@ -626,7 +643,7 @@ async def collect_and_post_remittance(
         prev_sha256 = pool_row.data["pool_sha256"]
         period_index = 1
 
-    triggers = await _collect_pool_triggers(s, member_ids, request)
+    triggers = await _collect_pool_triggers(s, member_ids, graph_deal_ids)
     wf = run_monthly_waterfall(
         opening_balances=opening_balances,
         collected_cash_cents=collected_cash_cents,

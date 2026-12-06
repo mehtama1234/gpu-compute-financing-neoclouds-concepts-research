@@ -197,6 +197,9 @@ ROOT_RESOURCE_SCOPE_REQUIREMENTS = {
         {"resource_type": "deal", "action": "include_in_abs_pool", "resource_id_source": "each body.deal_ids member"},
         {"resource_type": "deal", "action": "read_exposure", "resource_id_source": "each member and shared exposure peer"},
     ],
+    ("POST", "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect"): [
+        {"resource_type": "deal", "action": "read_exposure", "resource_id_source": "each pool member and shared exposure peer before cash-source reads"},
+    ],
     ("POST", "/api/v1/portfolio/stress-test"): [
         {"resource_type": "deal", "action": "read_exposure", "resource_id_source": "granted deal ids; result inputs are filtered to these ids"},
         {"resource_type": "oracle_index", "action": "read", "resource_id_source": "rental_dscr/{sku} used by result"},
