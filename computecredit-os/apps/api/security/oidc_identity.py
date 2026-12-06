@@ -45,6 +45,7 @@ class OidcIdentity:
     subject: str
     authentication_methods: tuple[str, ...]
     authentication_context: str | None
+    groups: tuple[str, ...]
 
 
 def _decode_segment(value: str) -> bytes:
@@ -156,6 +157,7 @@ def verify_oidc_id_token(
     issuer: str,
     client_id: str,
     nonce: str,
+    groups_claim: str = "groups",
     required_mfa_methods: frozenset[str] = frozenset({"mfa"}),
     now: int | None = None,
     clock_skew_seconds: int = 60,
@@ -178,6 +180,9 @@ def verify_oidc_id_token(
         or not isinstance(nonce, str)
         or not nonce
         or len(nonce) > 512
+        or not isinstance(groups_claim, str)
+        or not groups_claim
+        or len(groups_claim) > 256
         or not isinstance(required_mfa_methods, frozenset)
         or not required_mfa_methods
         or any(not isinstance(item, str) or not item for item in required_mfa_methods)
@@ -234,6 +239,7 @@ def verify_oidc_id_token(
     audience = claims.get("aud")
     audiences = [audience] if isinstance(audience, str) else audience
     auth_methods = claims.get("amr")
+    groups = claims.get(groups_claim)
     subject = claims.get("sub")
     if (
         claims.get("iss") != issuer
@@ -260,6 +266,17 @@ def verify_oidc_id_token(
         or not isinstance(auth_methods, list)
         or any(not isinstance(item, str) or not item for item in auth_methods)
         or not required_mfa_methods.intersection(auth_methods)
+        or not isinstance(groups, list)
+        or not groups
+        or len(groups) > 1000
+        or any(
+            not isinstance(group, str)
+            or not group
+            or group != group.strip()
+            or len(group) > 256
+            for group in groups
+        )
+        or len(set(groups)) != len(groups)
     ):
         raise OidcTokenError("OIDC ID-token claims do not meet policy")
     auth_context = claims.get("acr")
@@ -270,4 +287,5 @@ def verify_oidc_id_token(
         subject=subject,
         authentication_methods=tuple(sorted(set(auth_methods))),
         authentication_context=auth_context,
+        groups=tuple(sorted(groups)),
     )

@@ -1,5 +1,7 @@
 import asyncio
+import base64
 import json
+import time
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -13,6 +15,7 @@ from apps.api.security.identity_gateway import (
     issue_workspace_assertion,
 )
 from apps.api.security.kms_escrow import verified_workspace_identity_context
+from apps.api.security.oidc_gateway import OidcWorkspaceGateway
 
 
 class KmsDouble:
@@ -122,3 +125,76 @@ def test_reference_gateway_rejects_unverified_or_overbroad_context(
                 lifetime_seconds=lifetime,
             )
         )
+
+
+def test_oidc_to_kms_assertion_to_api_identity_end_to_end(monkeypatch):
+    idp_private_key = Ed25519PrivateKey.generate()
+    idp_public_key = idp_private_key.public_key().public_bytes(
+        serialization.Encoding.Raw,
+        serialization.PublicFormat.Raw,
+    )
+    jwk = {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": base64.urlsafe_b64encode(idp_public_key).rstrip(b"=").decode("ascii"),
+        "kid": "institution-idp-key",
+        "use": "sig",
+        "alg": "EdDSA",
+    }
+    now = int(time.time())
+    claims = {
+        "iss": "https://idp.example.test",
+        "sub": "opaque-subject-123",
+        "aud": "computecredit-client",
+        "nonce": "nonce-from-login-start",
+        "groups": ["computecredit-credit-officer"],
+        "amr": ["pwd", "mfa"],
+        "iat": now,
+        "exp": now + 300,
+    }
+
+    def encode(value):
+        return base64.urlsafe_b64encode(
+            json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+        ).rstrip(b"=").decode("ascii")
+
+    header = encode({"alg": "EdDSA", "kid": jwk["kid"], "typ": "JWT"})
+    payload = encode(claims)
+    signing_input = f"{header}.{payload}".encode("ascii")
+    signature = base64.urlsafe_b64encode(idp_private_key.sign(signing_input)).rstrip(b"=").decode("ascii")
+    idp_token = f"{header}.{payload}.{signature}"
+
+    kms = KmsDouble()
+    signer = KmsEd25519JwtSigner(kms.key_id, kms)
+    gateway = OidcWorkspaceGateway(
+        issuer="https://idp.example.test",
+        client_id="computecredit-client",
+        workspace_id="institution-001",
+        jwks={"keys": [jwk]},
+        group_role_map={"computecredit-credit-officer": "credit_officer"},
+        group_resource_grants={
+            "computecredit-credit-officer": (
+                {
+                    "resource_type": "deal",
+                    "resource_id": "facility-123",
+                    "actions": ["read_deal"],
+                },
+            )
+        },
+        signer=signer,
+    )
+
+    monkeypatch.setenv("COMPUTECREDIT_MODE", "production")
+    monkeypatch.setenv("IDENTITY_ASSERTION_ISSUER", "https://idp.example.test")
+    monkeypatch.setenv("COMPUTECREDIT_WORKSPACE_ID", "institution-001")
+    monkeypatch.setenv(
+        "IDENTITY_ASSERTION_PUBLIC_KEYS",
+        json.dumps({signer.key_id: signer.public_key_hex}),
+    )
+    assertion = asyncio.run(
+        gateway.issue(idp_token, nonce="nonce-from-login-start", now=now)
+    )
+    subject, role, grants, _ = verified_workspace_identity_context(assertion)
+    assert subject == "opaque-subject-123"
+    assert role == "credit_officer"
+    assert grants == frozenset({("deal", "facility-123", "read_deal")})

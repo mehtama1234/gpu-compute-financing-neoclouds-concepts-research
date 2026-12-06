@@ -46,6 +46,7 @@ def _token(private, algorithm, claims=None, *, header=None):
         "sub": "stable-person-123",
         "aud": "computecredit-client",
         "nonce": "login-nonce-1",
+        "groups": ["staff"],
         "iat": 1000,
         "exp": 1600,
         "amr": ["pwd", "mfa"],
