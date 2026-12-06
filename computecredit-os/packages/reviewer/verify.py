@@ -30,6 +30,56 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def verify_recovery_receipt_review_attestation(review, workspace_id, trust_bundle):
+    require(
+        review.get("review_version") == 2,
+        "Recovery receipt review version is unsupported",
+    )
+    require(
+        trust_bundle is not None,
+        "Signed recovery receipt review requires a signing trust bundle",
+    )
+    require(
+        isinstance(workspace_id, str)
+        and workspace_id
+        and review.get("workspace_id") == workspace_id,
+        "Recovery receipt review workspace binding differs",
+    )
+    from apps.api.security.access import WRITE_ROLE_POLICIES
+
+    receipt_route = "/api/v1/recovery/{key}/verify-proceeds-receipt"
+    require(
+        review.get("reviewer_role")
+        in WRITE_ROLE_POLICIES.get(receipt_route, frozenset()),
+        "Recovery receipt reviewer role is not authorized for its route",
+    )
+    attestation = review.get("review_attestation")
+    require(
+        isinstance(attestation, dict),
+        "Signed recovery receipt review is missing its attestation",
+    )
+    statement = {
+        key: value
+        for key, value in review.items()
+        if key not in {"statement_sha256", "review_attestation"}
+    }
+    statement_digest = hashlib.sha256(canonical(statement)).hexdigest()
+    require(
+        review.get("statement_sha256") == statement_digest,
+        "Recovery receipt review statement digest differs",
+    )
+    from apps.api.security.attestation import verify_attestation
+
+    verified = verify_attestation(statement_digest, attestation, trust_bundle=trust_bundle)
+    require(
+        verified.get("signer_role") == "credit_officer"
+        and verified.get("signer_subject_hash")
+        == hashlib.sha256(review["verified_by"].encode("utf-8")).hexdigest(),
+        "Recovery receipt review signer differs from its reviewer",
+    )
+    return f"CRYPTOGRAPHICALLY_VALID; TRUSTED_KEY_{verified['trust_status'].upper()}"
+
+
 def statement_provenance_binding(statement):
     manifest = statement.get("conversion_manifest") or {}
     binding = {
@@ -1325,6 +1375,11 @@ def verify(
             and settled_at <= verified_at <= event_at,
             "Recovery receipt review differs from its disposition or authority fields",
         )
+        receipt_signature_status = "LEGACY_UNSIGNED_REVIEW"
+        if review.get("review_version") is not None:
+            receipt_signature_status = verify_recovery_receipt_review_attestation(
+                review, r.get("workspace_id"), trust_bundle
+            )
         access_request_id = review.get("access_request_id")
         access_audit_status = (
             "LEGACY_OR_UNATTRIBUTED"
@@ -1405,8 +1460,13 @@ def verify(
             "recorded_by": review["recorded_by"],
             "verified_by": review["verified_by"],
             "verified_at": review["verified_at"],
+            "signature_status": receipt_signature_status,
             "access_audit_status": access_audit_status,
-            "scope": "REVIEWER_ATTESTED; APPLICATION_AUDIT_TRACE_NOT_REVIEWER_SIGNATURE; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL",
+            "scope": (
+                "SIGNED_REVIEW_CLAIM; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL"
+                if review.get("review_version") == 2
+                else "REVIEWER_ATTESTED; APPLICATION_AUDIT_TRACE_NOT_REVIEWER_SIGNATURE; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL"
+            ),
         })
     require(
         linked == {e["reference"] for e in r["servicing"] if e.get("correction")},

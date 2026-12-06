@@ -78,6 +78,37 @@ class ProceedsReceiptReview(RequestModel):
     amount_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
 
 
+async def sign_proceeds_receipt_review(review_data, reviewer, request):
+    if os.getenv("COMPUTECREDIT_MODE") != "production":
+        return review_data
+    from .security.attestation import sign_digest
+    from .security.access import WRITE_ROLE_POLICIES
+
+    reviewer_role = getattr(request.state, "role", None)
+    workspace_id = getattr(request.state, "workspace_id", None)
+    route = "/api/v1/recovery/{key}/verify-proceeds-receipt"
+    if (
+        not isinstance(workspace_id, str)
+        or not workspace_id
+        or reviewer_role not in WRITE_ROLE_POLICIES.get(route, frozenset())
+    ):
+        raise HTTPException(403, "Receipt reviewer workspace context is invalid")
+    signed_data = {
+        **review_data,
+        "review_version": 2,
+        "workspace_id": workspace_id,
+        "reviewer_role": reviewer_role,
+    }
+    statement_digest = sha256(canonical(signed_data)).hexdigest()
+    signed_data["statement_sha256"] = statement_digest
+    signed_data["review_attestation"] = await sign_digest(
+        statement_digest,
+        role="credit_officer",
+        signer_subject_hash=sha256(reviewer.encode("utf-8")).hexdigest(),
+    )
+    return signed_data
+
+
 @router.post("/{key}/trigger", status_code=201)
 async def trigger(
     key: str,
@@ -213,17 +244,30 @@ async def verify_proceeds_receipt(
         "disposition_source_sha256": disposition.data["source_sha256"],
         "access_request_id": getattr(request.state, "request_id", None),
     }
+    review_data = await sign_proceeds_receipt_review(review_data, reviewer, request)
     if existing:
         prior = existing.data.get("receipt_review") or {}
         comparable = {
             key: value
             for key, value in review_data.items()
-            if key not in {"verified_at", "access_request_id"}
+            if key
+            not in {
+                "verified_at",
+                "access_request_id",
+                "statement_sha256",
+                "review_attestation",
+            }
         }
         prior_comparable = {
             key: value
             for key, value in prior.items()
-            if key not in {"verified_at", "access_request_id"}
+            if key
+            not in {
+                "verified_at",
+                "access_request_id",
+                "statement_sha256",
+                "review_attestation",
+            }
         }
         if prior_comparable == comparable:
             link_request_resource(
