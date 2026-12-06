@@ -147,6 +147,13 @@ export function RequestError({
     }
   }
 
+  function resourceHref(resourceType: string, resourceId: string) {
+    const id = encodeURIComponent(resourceId);
+    if (resourceType === "deal") return `/deals/${id}`;
+    if (resourceType === "recovery_case") return `/recovery/${id}`;
+    return null;
+  }
+
   if (!error) return null;
   return (
     <div className="error" role="alert">
@@ -177,7 +184,14 @@ export function RequestError({
                 <ul>
                   {status.resource_links.map((link) => (
                     <li key={`${link.resource_type}:${link.resource_id}:${link.action}`}>
-                      {link.resource_type} {link.resource_id} · {link.action}
+                      {resourceHref(link.resource_type, link.resource_id) ? (
+                        <a href={resourceHref(link.resource_type, link.resource_id)!}>
+                          {link.resource_type} {link.resource_id}
+                        </a>
+                      ) : (
+                        <>{link.resource_type} {link.resource_id}</>
+                      )}{" "}
+                      · {link.action}
                     </li>
                   ))}
                 </ul>
