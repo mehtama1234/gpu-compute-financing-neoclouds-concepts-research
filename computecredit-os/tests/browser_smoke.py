@@ -305,8 +305,20 @@ with sync_playwright() as p:
         download_button.click()
     exported = Path(export.value.path())
     artifact = json.loads(exported.read_text(encoding="utf-8"))
+    receipt_artifact_path = exported.parent / "browser-servicing-receipt.txt"
+    receipt_artifact_path.write_bytes(
+        b"browser synthetic servicing receipt; not settlement evidence\n"
+    )
+    receipt_digest = hashlib.sha256(receipt_artifact_path.read_bytes()).hexdigest()
     report = subprocess.run(
-        [sys.executable, "-m", "packages.reviewer.verify", str(exported)],
+        [
+            sys.executable,
+            "-m",
+            "packages.reviewer.verify",
+            str(exported),
+            "--receipt-record",
+            f"{receipt_digest}={receipt_artifact_path}",
+        ],
         stdout=subprocess.PIPE,
         text=True,
         timeout=60,
