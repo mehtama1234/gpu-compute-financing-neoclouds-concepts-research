@@ -74,6 +74,8 @@ Before a controlled deployment review, run `python tools/production_preflight.py
 
 For retention/deletion review preparation, see the [incident and retention playbook](../platform-north-star/INCIDENT-RETENTION-DELETION-PLAYBOOK.md) and run `make verify-retention-disposition`. The checker validates a synthetic reference-only manifest and never executes deletion; production policies and evidence must stay in the institution's approved evidence system.
 
+For deployment-copy intake, the generated production review packet includes `runtime-data-surface-deployment-review.schema.json`. Run `make verify-runtime-deployment-review` to rehearse the synthetic manifest. It checks that every known source surface and mapped domain has a present/not-present/out-of-scope disposition, that present domains link to declared copies, and that missing/out-of-scope declarations have dated references. It does not authenticate inventory completeness or acceptance; institution-specific records belong in the approved restricted evidence system.
+
 `make verify-retention-inventory` checks that application ORM tables and raw migration-created tables map to one of the lifecycle domains. Add a reviewed mapping whenever a persistent table is introduced; this repository check does not enumerate provider-managed or external data copies.
 
 `make verify-runtime-surfaces` checks and reports the currently known API runtime call sites for database configuration, upload parsing, the local screening snapshot and feed, AWS KMS, and access-response temporary spooling/logging. The generated production review packet includes this source-derived report with a digest. It is not a provider or deployment inventory.

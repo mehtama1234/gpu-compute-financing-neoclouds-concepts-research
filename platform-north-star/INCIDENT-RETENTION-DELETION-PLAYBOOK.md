@@ -85,6 +85,8 @@ The reference manifest now links every repository-known lifecycle domain to one 
 
 Use the blank [Runtime Data Surface Deployment Review](RUNTIME-DATA-SURFACE-REVIEW.md) with the source-derived inventory to record actual resources and every primary, temporary, backup, log, KMS, export, and recipient copy in the institution's restricted evidence system. It identifies the operator questions but supplies no deployment values and remains a review-preparation aid.
 
+The production packet also includes `runtime-data-surface-deployment-review.schema.json`. Its validator and synthetic fixture run with `make verify-runtime-deployment-review`. It requires an explicit present/not-present/out-of-scope decision for every domain on every known runtime surface, links every present domain to its declared copies, and requires dated scope evidence for absent or excluded domains. This machine check can catch omissions and inconsistent declarations inside a submitted manifest; it cannot prove the inventory itself is complete or authenticate an institution's references.
+
 ## Retention and deletion procedure
 
 For each record class, use an institution-approved policy that specifies the start event, duration, legal basis/owner, legal hold handling, backup expiry, and approved deletion method. A requested deletion is not sufficient authority by itself. The authorized data owner and privacy/legal owner confirm identity, scope, related copies, contractual or regulatory preservation duties, and any hold before action.

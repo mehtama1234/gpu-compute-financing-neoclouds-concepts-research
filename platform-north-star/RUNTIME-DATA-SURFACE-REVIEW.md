@@ -10,6 +10,8 @@ The production-control gate `retention_deletion_review` remains **OPEN** until n
 
 Use `runtime-data-surface-inventory.json` in the generated control packet to identify the current source locations and known data domains. For every row, record whether it is deployed, not deployed, or out of scope, with a dated supporting reference. If deployed, list each primary, temporary, backup, replica, log, KMS, export, and recipient copy separately.
 
+The packet now includes `runtime-data-surface-deployment-review.schema.json`, a strict JSON intake shape for these determinations. It requires every source surface and every lifecycle domain mapped to it to be explicitly inventoried. Mark each domain present, not present, or out of scope; present domains must link to at least one copy, while absent/out-of-scope domains need dated supporting evidence and cannot link to a copy. The surface's deployed/not-deployed/out-of-scope status must agree with its domain findings. Each copy carries opaque references for its inventory, owner, access boundary, purpose, retention policy and trigger, lifecycle procedure, hold status, and next review date. Use the synthetic example at `computecredit-os/fixtures/synthetic-runtime-data-surface-deployment-review.json` and run `make verify-runtime-deployment-review` from `computecredit-os` to rehearse validation. Keep institution-specific files in the approved restricted evidence system, not in this repository.
+
 | Source surface | Repository-observed behavior | Deployment owner must identify |
 | --- | --- | --- |
 | Application database | PostgreSQL is required by production preflight. Local development defaults to file-backed SQLite. Business, decision, access, and vault tables are mapped by the repository inventory. | Actual database/service and region references; workspace boundary; runtime and migration identities; primary, replica, WAL/PITR, snapshots, backup schedules and expiry; restore destinations; log and audit sinks. |
@@ -45,4 +47,4 @@ Create one row per actual copy in the institution-controlled evidence system. Do
 4. Exercise the approved hold/deletion/expiry procedure in a safe authorized environment, with distinct approver, operator, and verifier; retain evidence and bounded exceptions in the restricted system.
 5. Record the named institution control owner's written decision and independent review after all prerequisite actions and evidence. Until then, keep the gate open.
 
-This worksheet prepares the handoff only. It does not define the institution's policy, execute deletion, prove copy completeness, authenticate evidence, or represent acceptance.
+The validator reports a declared inventory and review decision only. It does not prove copy completeness, authenticate the references, inspect the actual deployment, execute deletion, or represent institutional acceptance. Synthetic work cannot declare acceptance; institutional declarations still require external validation.

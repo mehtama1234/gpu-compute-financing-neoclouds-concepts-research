@@ -18,6 +18,7 @@ from tools.export_access_policy_inventory import (
 from tools.production_preflight import MANUAL_GATES, evaluate, read_env_file
 from packages.reviewer.retention_disposition import ReviewManifest
 from packages.reviewer.runtime_data_surfaces import evaluate as evaluate_runtime_data_surfaces
+from packages.reviewer.runtime_deployment_review import ReviewManifest as RuntimeDeploymentReview
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -89,6 +90,11 @@ their author, reviewer, source, or acceptance.
    actual provider resources, temporary storage, backups, logs, KMS, and
    recipient copies. Complete it only in the institution's approved restricted
    evidence system; the copy included in this generated packet remains blank.
+   `runtime-data-surface-deployment-review.schema.json` defines a strict intake
+   manifest for declaring every known source surface deployed, absent, or out of
+   scope and listing each declared managed copy. Use the local synthetic fixture
+   with `make verify-runtime-deployment-review` to rehearse it. A valid report
+   remains self-declared and cannot authenticate inventory completeness.
 2. Have the institution's named control owners review the corresponding gates
    in `review-checklist.json` using their approved evidence channel.
 3. Keep confidential evidence and signed acceptance records outside this
@@ -220,6 +226,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     retention_schema_raw = (
         json.dumps(ReviewManifest.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
+    runtime_deployment_schema_raw = (
+        json.dumps(RuntimeDeploymentReview.model_json_schema(), indent=2, sort_keys=True) + "\n"
+    ).encode()
     runtime_review_worksheet_raw = (
         REPOSITORY_ROOT
         / "platform-north-star"
@@ -244,6 +253,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "backup-restore-drill.md": backup_restore_raw,
         "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
         "retention-disposition-review.schema.json": retention_schema_raw,
+        "runtime-data-surface-deployment-review.schema.json": runtime_deployment_schema_raw,
         "runtime-data-surface-review.md": runtime_review_worksheet_raw,
         "access-audit-export-review.md": access_audit_review_raw,
         "tenant-resource-isolation-drill.md": tenant_isolation_raw,
