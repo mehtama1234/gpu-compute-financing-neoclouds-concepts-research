@@ -32,6 +32,8 @@ def _source_setup(source="SYNTHETIC-FEED"):
     raw = (json.dumps(bundle, sort_keys=True, separators=(",", ":")) + "\n").encode()
     digest = hashlib.sha256(raw).hexdigest()
     observation = {
+        "facility_reference": "FACILITY-SYNTHETIC-01",
+        "source_observation_id": "obs-synthetic-0001",
         "source_reference": source,
         "observed_at": datetime(2026, 12, 6, tzinfo=timezone.utc).isoformat(),
         "utilization": 82.0,
@@ -73,6 +75,17 @@ def test_source_signature_binds_full_reading_to_trusted_source(tmp_path):
             bundle,
             expected_bundle_sha256=digest,
         )
+    for field, replacement in (
+        ("facility_reference", "FACILITY-SYNTHETIC-02"),
+        ("source_observation_id", "obs-synthetic-0002"),
+    ):
+        with pytest.raises(ValueError, match="signature is invalid"):
+            verify_source_attestation(
+                {**observation, field: replacement},
+                attestation,
+                bundle,
+                expected_bundle_sha256=digest,
+            )
     with pytest.raises(ValueError, match="pin mismatch"):
         load_pinned_trust_bundle(path, "0" * 64)
 

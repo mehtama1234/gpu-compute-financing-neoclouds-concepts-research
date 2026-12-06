@@ -1554,6 +1554,12 @@ def verify(
             )
             attestation = observation["attestation"]
             verification = observation["verification"]
+            facility_reference = observation["claim"].get("facility_reference")
+            if facility_reference is not None:
+                require(
+                    facility_reference == gate.get("deal_id"),
+                    "Draw gate telemetry is bound to a different facility",
+                )
             if attestation is not None:
                 require(
                     telemetry_source_trust_bundle is not None

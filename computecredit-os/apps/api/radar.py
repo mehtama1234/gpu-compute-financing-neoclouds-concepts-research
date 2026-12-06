@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy import select, extract, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from .db import (
     Deal,
@@ -41,6 +42,7 @@ class Reading(RequestModel):
     deferral: bool
     observed_at: datetime | None = None
     source_reference: str | None = Field(default=None, max_length=200)
+    source_observation_id: str | None = Field(default=None, max_length=160)
     source_attestation: dict[str, str] | None = None
 
 
@@ -72,11 +74,14 @@ async def record(
     payload = body.model_dump(mode="json")
     observed_at = payload.pop("observed_at")
     source_reference = payload.pop("source_reference")
+    source_observation_id = payload.pop("source_observation_id")
     source_attestation = payload.pop("source_attestation")
     source_claim = {
         **payload,
         "observed_at": observed_at,
         "source_reference": source_reference,
+        "facility_reference": key,
+        "source_observation_id": source_observation_id,
     }
     source_verification = {"status": "UNVERIFIED_DECLARATION"}
     production = os.getenv("COMPUTECREDIT_MODE") == "production"
@@ -85,7 +90,11 @@ async def record(
     )
     if source_attestation is None and production:
         raise HTTPException(422, "Production telemetry requires a source signature")
+    if production and not source_observation_id:
+        raise HTTPException(422, "Production telemetry requires a source observation ID")
     if source_attestation is not None:
+        if not source_observation_id:
+            raise HTTPException(422, "Signed telemetry requires a source observation ID")
         if trust_bundle is None:
             source_verification = {"status": "UNVERIFIED_NO_TRUST_BUNDLE"}
         else:
@@ -103,21 +112,39 @@ async def record(
                 **verified,
                 "status": "SOURCE_SIGNATURE_VERIFIED",
             }
+    if source_observation_id and await s.scalar(
+        select(Telemetry.id)
+        .where(Telemetry.source_observation_id == source_observation_id)
+        .limit(1)
+    ):
+        raise HTTPException(409, "Telemetry source observation was already recorded")
     row = Telemetry(
         deal_id=key,
         utilization=body.utilization,
         ts=received_at,
+        source_observation_id=source_observation_id,
         data={
             **{k: v for k, v in payload.items() if k != "utilization"},
             "actor": actor,
             "observed_at": observed_at,
             "source_reference": source_reference,
+            "source_observation_id": source_observation_id,
             "source_attestation": source_attestation,
             "source_verification": source_verification,
         },
     )
     s.add(row)
-    await s.flush()
+    try:
+        await s.flush()
+    except IntegrityError:
+        await s.rollback()
+        if source_observation_id and await s.scalar(
+            select(Telemetry.id)
+            .where(Telemetry.source_observation_id == source_observation_id)
+            .limit(1)
+        ):
+            raise HTTPException(409, "Telemetry source observation was already recorded")
+        raise
     from .security.audit import link_request_resource
 
     for resource_type, resource_id in (("deal", key), ("telemetry", row.id)):
@@ -288,6 +315,8 @@ async def snapshot(key, s):
                 "deferral": a.get("deferral"),
                 "observed_at": a.get("observed_at"),
                 "source_reference": a.get("source_reference"),
+                "source_observation_id": a.get("source_observation_id"),
+                "facility_reference": key,
             },
             "attestation": a.get("source_attestation"),
             "verification": source_verification,
@@ -353,6 +382,7 @@ async def snapshot(key, s):
         telemetry_freshness=telemetry_freshness,
         telemetry_observation=telemetry_observation,
         telemetry_source_reference=a.get("source_reference"),
+        telemetry_source_observation_id=a.get("source_observation_id"),
         telemetry_source_status=(source_verification["status"] if t else "NOT_REPORTED"),
         breakeven=69.79,
         signals=[

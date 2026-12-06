@@ -21,6 +21,7 @@ type Signals = {
     max_age_seconds: number | null;
   };
   telemetry_source_reference: string | null;
+  telemetry_source_observation_id: string | null;
   telemetry_source_status: string;
   signals: { name: string; status: string }[];
 };
@@ -145,6 +146,9 @@ export function Radar({ d }: { d: Deal }) {
               Telemetry freshness: {live.telemetry_freshness.status} · source claim {live.telemetry_source_status}
               {live.telemetry_source_reference
                 ? ` · ${live.telemetry_source_reference}`
+                : ""}
+              {live.telemetry_source_observation_id
+                ? ` · source event ${live.telemetry_source_observation_id}`
                 : ""}
               {live.telemetry_freshness.observed_at
                 ? ` · observed ${live.telemetry_freshness.observed_at}`

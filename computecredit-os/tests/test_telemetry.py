@@ -93,12 +93,16 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
         "deferral": False,
         "observed_at": observed_at.isoformat(),
         "source_reference": "SYNTHETIC-TEST-FEED",
+        "source_observation_id": "obs-synthetic-fresh-01",
     }
     source_key = Ed25519PrivateKey.from_private_bytes(bytes([8]) * 32)
     key_id = hashlib.sha256(
         source_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     ).hexdigest()[:16]
-    observation_claim = {key: value for key, value in reading.items() if key != "source_attestation"}
+    observation_claim = {
+        **{key: value for key, value in reading.items() if key != "source_attestation"},
+        "facility_reference": deal["id"],
+    }
     reading["source_attestation"] = {
         "key_id": key_id,
         "signature": source_key.sign(canonical_observation_bytes(observation_claim)).hex(),
@@ -107,15 +111,24 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
         client.post(base + "/telemetry", headers=headers, json=reading).status_code
         == 201
     )
+    assert (
+        client.post(base + "/telemetry", headers=headers, json=reading).status_code
+        == 409
+    )
     fresh = client.post(
         base + "/evaluate-draw-gate", json={"reference": "fresh-reading"}
     ).json()
     assert fresh["monitoring"]["telemetry_freshness"]["status"] == "FRESH"
     assert fresh["monitoring"]["telemetry_source_status"] == "SOURCE_SIGNATURE_VERIFIED"
+    assert fresh["monitoring"]["telemetry_observation"]["claim"]["source_observation_id"] == reading["source_observation_id"]
     assert fresh["gate_call"] == "PASS"
 
     reading["observed_at"] = (observed_at - timedelta(hours=2)).isoformat()
-    observation_claim = {key: value for key, value in reading.items() if key != "source_attestation"}
+    reading["source_observation_id"] = "obs-synthetic-stale-01"
+    observation_claim = {
+        **{key: value for key, value in reading.items() if key != "source_attestation"},
+        "facility_reference": deal["id"],
+    }
     reading["source_attestation"] = {
         "key_id": key_id,
         "signature": source_key.sign(canonical_observation_bytes(observation_claim)).hex(),
@@ -130,6 +143,24 @@ def test_draw_gate_holds_missing_and_stale_telemetry_but_replays_freshness(
     assert stale["monitoring"]["telemetry_freshness"]["status"] == "STALE"
     assert stale["gate_call"] == "HOLD"
     assert any("freshness status is STALE" in reason for reason in stale["reasons"])
+
+    other_deal = client.post(
+        "/api/v1/deals",
+        json={
+            "name": "Telemetry replay boundary rehearsal",
+            "principal": 1000000,
+            "annual_revenue": 450000,
+            "tenor_months": 36,
+            "rate": 0.06,
+        },
+    ).json()
+    replay = client.post(
+        f"/api/v1/radar/{other_deal['id']}/telemetry",
+        headers=headers,
+        json=reading,
+    )
+    assert replay.status_code == 422
+    assert replay.json()["detail"] == "Telemetry source signature is invalid"
 
     facility_files = "/api/v1/deals/" + deal["id"] + "/facility-files"
     sealed_id = client.post(facility_files, json={}).json()["id"]

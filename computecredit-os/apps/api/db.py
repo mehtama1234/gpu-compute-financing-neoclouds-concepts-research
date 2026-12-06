@@ -175,6 +175,14 @@ class Telemetry(Linked):
     __tablename__ = "cluster_telemetry"
     ts = Column(DateTime(timezone=True), nullable=False, index=True, default=utc)
     utilization = Column(Float, nullable=False)
+    source_observation_id = Column(String(160), nullable=True)
+    __table_args__ = (
+        Index(
+            "uq_cluster_telemetry_source_observation_id",
+            "source_observation_id",
+            unique=True,
+        ),
+    )
 
 
 class Invoice(Linked):

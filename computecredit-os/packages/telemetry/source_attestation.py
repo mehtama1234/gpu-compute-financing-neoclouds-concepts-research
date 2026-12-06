@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from packages.reviewer.strict_json import loads as strict_json_loads
 
 TRUST_FORMAT = "computecredit-telemetry-source-trust/1"
-STATEMENT_FORMAT = "computecredit-telemetry-observation/1"
+STATEMENT_FORMAT = "computecredit-telemetry-observation/2"
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _KEY_ID = re.compile(r"^[0-9a-f]{16}$")
 _SIGNATURE = re.compile(r"^[0-9a-f]{128}$")
@@ -47,7 +47,12 @@ def observation_statement(observation: object) -> dict:
         observation = observation.model_dump(mode="json", exclude_unset=True)
     if not isinstance(observation, dict):
         raise ValueError("telemetry observation must be an object")
-    required = _READING_FIELDS | {"source_reference", "observed_at"}
+    required = _READING_FIELDS | {
+        "source_reference",
+        "observed_at",
+        "facility_reference",
+        "source_observation_id",
+    }
     if set(observation) != required:
         raise ValueError("telemetry observation fields are incomplete or unknown")
     source = observation["source_reference"]
@@ -59,6 +64,24 @@ def observation_statement(observation: object) -> dict:
         or any(ord(char) < 32 or ord(char) == 127 for char in source)
     ):
         raise ValueError("telemetry source reference is invalid")
+    facility = observation["facility_reference"]
+    if (
+        not isinstance(facility, str)
+        or not facility.strip()
+        or len(facility) > 200
+        or facility != facility.strip()
+        or any(ord(char) < 32 or ord(char) == 127 for char in facility)
+    ):
+        raise ValueError("telemetry facility reference is invalid")
+    observation_id = observation["source_observation_id"]
+    if (
+        not isinstance(observation_id, str)
+        or not observation_id.strip()
+        or len(observation_id) > 160
+        or observation_id != observation_id.strip()
+        or any(ord(char) < 32 or ord(char) == 127 for char in observation_id)
+    ):
+        raise ValueError("telemetry source observation ID is invalid")
     timestamp = observation["observed_at"]
     try:
         parsed = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
@@ -92,6 +115,8 @@ def observation_statement(observation: object) -> dict:
     return {
         "format": STATEMENT_FORMAT,
         "source_reference": source,
+        "facility_reference": facility,
+        "source_observation_id": observation_id,
         "observed_at": normalized_at,
         "reading": normalized_reading,
     }
