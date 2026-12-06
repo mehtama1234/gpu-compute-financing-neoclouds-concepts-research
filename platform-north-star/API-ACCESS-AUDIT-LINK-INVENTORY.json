@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 53,
+  "route_count": 54,
   "routes": [
     {
       "analysis_errors": [],
@@ -874,6 +874,31 @@
         }
       ],
       "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.record_distribution_statement",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_abs_distribution_statement",
+          "resource_type": "abs_distribution_plan"
+        },
+        {
+          "action": "record_abs_distribution_statement",
+          "resource_type": "abs_distribution_statement"
+        },
+        {
+          "action": "record_abs_distribution_statement",
+          "resource_type": "abs_pool"
+        }
+      ],
+      "reachable_link_call_count": 3,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {

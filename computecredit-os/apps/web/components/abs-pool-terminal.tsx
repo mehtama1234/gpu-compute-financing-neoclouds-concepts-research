@@ -39,6 +39,14 @@ type DistributionPlan = {
   payment_statuses: { payment_reference: string; status: string }[];
   receipt_reviews: { payment_reference: string; receipt_reference: string; source_identity: string; source_authority: string; evidence_sha256: string; settled_at: string; verified_by: string }[];
 };
+type DistributionStatement = {
+  id: string; statement_reference: string; source_identity: string; source_authority: string;
+  source_sha256: string; recorded_by: string; recorded_at: string;
+  reconciliation: {
+    status_counts: Record<string, number>; matched_statement_cents: number; exception_cents: number; scope: string;
+    lines: { line_reference: string; payment_reference: string; beneficiary_reference: string; amount_cents: number; status: string; expected_payment?: Payment | null }[];
+  };
+};
 const DISTRIBUTIONS: { component: DistributionComponent; label: string; waterfall: string }[] = [
   { component: "servicing_fee", label: "Servicing fee", waterfall: "servicing_fee_paid_cents" },
   { component: "super_senior_interest", label: "Super-senior interest", waterfall: "super_senior_interest_paid_cents" },
@@ -57,6 +65,7 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
   const [verification, setVerification] = useState<Verification | null>(null);
   const [chainVerification, setChainVerification] = useState<Verification | null>(null);
   const [plans, setPlans] = useState<Record<number, DistributionPlan | null>>({});
+  const [statements, setStatements] = useState<Record<number, DistributionStatement[]>>({});
   const { run, error, retryPath, allowNewAttempt } = useError();
   const refresh = useCallback(async () => {
     const [p, r] = await Promise.all([
@@ -73,6 +82,8 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
       }
     }));
     setPlans(Object.fromEntries(planResults));
+    const statementResults = await Promise.all(r.map(async (item: Remittance) => [item.period_index, await api(`/portfolio/abs-pools/${encodeURIComponent(id)}/remittances/${item.period_index}/distribution-statements`)] as const));
+    setStatements(Object.fromEntries(statementResults));
   }, [id]);
 
   useEffect(() => { void run(refresh); }, [refresh]);
@@ -119,7 +130,7 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
           <p className="muted">Remittance SHA-256: <code>{r.remittance_sha256}</code></p>
           {r.trigger_reasons?.map((reason, i) => <p key={i}>Trigger: {reason}</p>)}
           <h4>Source evidence</h4>{r.cash_sources.length ? <ul>{r.cash_sources.map((s, i) => <li key={`${s.deal_id}:${s.reference}:${i}`}><a href={`/deals/${encodeURIComponent(s.deal_id)}`}>{s.deal_id}</a> · {s.source_type} · {s.reference ?? s.posting_reference ?? s.disposition_reference} · {usd(s.amount_cents)} · {s.receipt_status ?? "status unavailable"}{s.receipt_settled_at ? ` · settled ${s.receipt_settled_at}` : ""}{s.evidence_sha256 ? <> · evidence <code>{s.evidence_sha256}</code></> : ""}</li>)}</ul> : <p className="muted">No eligible cash source receipts in this period.</p>}
-          <DistributionSettlement poolId={id} remittance={r} plan={plans[r.period_index] ?? null} onSaved={refresh} run={run} />
+          <DistributionSettlement poolId={id} remittance={r} plan={plans[r.period_index] ?? null} statements={statements[r.period_index] ?? []} onSaved={refresh} run={run} />
         </section>)}
       </div>
       <p className="muted">Synthetic rehearsals and internal model results are not external evidence, settlement confirmation, or acceptance.</p>
@@ -127,8 +138,9 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
   </main>;
 }
 
-function DistributionSettlement({ poolId, remittance, plan, onSaved, run }: {
+function DistributionSettlement({ poolId, remittance, plan, statements, onSaved, run }: {
   poolId: string; remittance: Remittance; plan: DistributionPlan | null;
+  statements: DistributionStatement[];
   onSaved: () => Promise<void>; run: (action: () => Promise<unknown>) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(!plan);
@@ -136,6 +148,10 @@ function DistributionSettlement({ poolId, remittance, plan, onSaved, run }: {
   const [draftPayments, setDraftPayments] = useState<PaymentDraft[] | null>(null);
   const [review, setReview] = useState<Record<string, { receipt_reference: string; source_identity: string; source_authority: string; evidence_sha256: string; settled_at: string }>>({});
   const [notice, setNotice] = useState("");
+  const [statementReference, setStatementReference] = useState("");
+  const [sourceIdentity, setSourceIdentity] = useState("");
+  const [sourceAuthority, setSourceAuthority] = useState("");
+  const [statementCsv, setStatementCsv] = useState("line_reference,payment_reference,beneficiary_reference,amount_cents,posted_at\n");
   const base = `/portfolio/abs-pools/${encodeURIComponent(poolId)}/remittances/${remittance.period_index}/distribution-plan`;
   const components = DISTRIBUTIONS.map((item) => ({ ...item, amount: remittance.waterfall?.[item.waterfall] ?? 0 })).filter((item) => item.amount > 0);
   useEffect(() => { setEditing(!plan); }, [plan?.id]);
@@ -201,6 +217,29 @@ function DistributionSettlement({ poolId, remittance, plan, onSaved, run }: {
       {!editing && plan.receipt_reviews.length === 0 && <Button variant="secondary" onClick={() => { setPlanReference(`${plan.plan_reference}-rev${plan.revision + 1}`); setDraftPayments(plan.payments.map((payment) => ({ key: payment.payment_reference, ...payment, amount: centsInput(payment.amount_cents) }))); setEditing(true); }}>Prepare revised plan</Button>}
     </>}
     {notice && <p role="status">{notice}</p>}
+    {plan && <section style={{ borderTop: "1px solid var(--border, #ddd)", paddingTop: 12 }}>
+      <h4>Reconcile trustee or bank statement</h4>
+      <p className="muted">Import the exact CSV header below. The system records a digest and matches payment references, beneficiaries, and cents; this does not establish settlement or source authority.</p>
+      <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
+        await api(`/portfolio/abs-pools/${encodeURIComponent(poolId)}/remittances/${remittance.period_index}/distribution-statements`, { statement_reference: statementReference.trim(), source_identity: sourceIdentity.trim(), source_authority: sourceAuthority.trim(), csv_text: statementCsv });
+        setNotice("Statement reconciliation recorded. Exceptions remain visible for investigation."); await onSaved();
+      }); }}>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <label>Statement reference <input required value={statementReference} onChange={(event) => setStatementReference(event.target.value)} /></label>
+          <label>Source identity <input required value={sourceIdentity} onChange={(event) => setSourceIdentity(event.target.value)} /></label>
+          <label>Authority basis <input required value={sourceAuthority} onChange={(event) => setSourceAuthority(event.target.value)} /></label>
+        </div>
+        <p><label>Statement CSV (amounts in integer cents) <textarea required rows={5} style={{ width: "100%", fontFamily: "monospace" }} value={statementCsv} onChange={(event) => setStatementCsv(event.target.value)} /></label></p>
+        <Button type="submit">Record statement and reconcile</Button>
+      </form>
+      {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 12, paddingTop: 8 }}>
+        <strong>{statement.statement_reference}</strong> · {statement.recorded_at} · Recorded by {statement.recorded_by}
+        <p>Matched {usd(statement.reconciliation.matched_statement_cents)} · Exceptions {usd(statement.reconciliation.exception_cents)} · {Object.entries(statement.reconciliation.status_counts).map(([status, count]) => `${status}: ${count}`).join(" · ")}</p>
+        {statement.reconciliation.lines.some((line) => line.status !== "MATCHED_UNVERIFIED") && <ul aria-label="Statement exceptions">{statement.reconciliation.lines.filter((line) => line.status !== "MATCHED_UNVERIFIED").map((line) => <li key={line.line_reference}><Pill value={line.status} /> {line.line_reference} · payment {line.payment_reference} · beneficiary {line.beneficiary_reference} · statement {usd(line.amount_cents)}{line.expected_payment ? ` · planned ${usd(line.expected_payment.amount_cents)}` : ""}</li>)}</ul>}
+        <p className="muted">Source {statement.source_identity} · Authority declared: {statement.source_authority} · CSV SHA-256 <code>{statement.source_sha256}</code></p>
+        <p className="muted">{statement.reconciliation.scope}</p>
+      </article>)}
+    </section>}
     {editing && <form onSubmit={(event) => void createPlan(event)}>
       <p><label>Plan reference <input required value={planReference} onChange={(event) => setPlanReference(event.target.value)} placeholder={`period-${remittance.period_index}-distribution`} /></label></p>
       {components.length === 0 ? <p className="muted">This waterfall period has no payable obligations.</p> : components.map((item) => {

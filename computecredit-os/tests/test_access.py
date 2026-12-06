@@ -3147,6 +3147,8 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
         ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/collect", ("abs_pool", "p-1", "collect")),
         ("GET", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-plan", ("abs_pool", "p-1", "read")),
         ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-plan", ("abs_pool", "p-1", "record_distribution")),
+        ("GET", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-statements", ("abs_pool", "p-1", "read")),
+        ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-statements", ("abs_pool", "p-1", "record_distribution_statement")),
         ("POST", "/api/v1/portfolio/abs-pools/p-1/remittances/1/distribution-plan/payment-1/verify-receipt", ("abs_pool", "p-1", "verify_distribution_receipt")),
         ("GET", "/api/v1/deals/d-1/covenants/breaches", ("deal", "d-1", "read_breaches")),
         ("POST", "/api/v1/deals/d-1/covenants/simulate-breach", ("deal", "d-1", "simulate_breach")),

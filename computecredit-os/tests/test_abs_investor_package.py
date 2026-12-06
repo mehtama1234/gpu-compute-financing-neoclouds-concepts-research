@@ -225,15 +225,40 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     blocked_revision["supersedes_plan_id"] = revised.json()["id"]
     assert client.post(plan_url, json=blocked_revision).status_code == 409
 
-    # 5. Export the signed v3 package with allocation and distribution evidence.
+    # A synthetic trustee statement is reconciled against the current immutable plan.
+    statement_csv = (
+        "line_reference,payment_reference,beneficiary_reference,amount_cents,posted_at\n"
+        "line-001,synthetic-senior-principal-payment,SYNTHETIC-SENIOR-TRUSTEE-REV2,4000,2027-01-31T12:00:00Z\n"
+        "line-002,unplanned-payment,SYNTHETIC-UNKNOWN-BENEFICIARY,25,2027-01-31T12:01:00Z\n"
+    )
+    statement_path = tmp_path / "synthetic-trustee-statement.csv"
+    statement_path.write_text(statement_csv, encoding="utf-8")
+    statement_import = client.post(
+        remit_base + "/2/distribution-statements",
+        json={
+            "statement_reference": "SYNTHETIC-TRUSTEE-STATEMENT-001",
+            "source_identity": "SYNTHETIC-TRUSTEE-FEED",
+            "source_authority": "SYNTHETIC-TEST-FIXTURE",
+            "csv_text": statement_csv,
+        },
+    )
+    assert statement_import.status_code == 201, statement_import.text
+    assert hashlib.sha256(statement_path.read_bytes()).hexdigest() == statement_import.json()["source_sha256"]
+    assert statement_import.json()["reconciliation"]["status_counts"] == {
+        "MATCHED_UNVERIFIED": 1,
+        "UNPLANNED_STATEMENT_PAYMENT": 1,
+    }
+
+    # 5. Export the signed v4 package with allocation, payout, and statement evidence.
     pkg = client.get(remit_base + "/investor-package").json()
-    assert pkg["record"]["format"] == "computecredit-abs-trustee/3"
+    assert pkg["record"]["format"] == "computecredit-abs-trustee/4"
     with pytest.raises(ValueError, match="Required cash receipt artifacts"):
         verify_abs_package(pkg)
     untrusted_summary = verify_abs_package(
         pkg,
         require_cash_receipt_artifacts=False,
         require_distribution_receipt_artifacts=False,
+        require_distribution_statement_artifacts=False,
     )
     assert untrusted_summary["integrity_verified"] is True
     assert untrusted_summary["signature_verified"] is True
@@ -255,6 +280,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
         facility_packages=facility_packages,
         cash_receipt_artifacts=receipt_artifacts,
         distribution_receipt_artifacts={payout_digest: payout_path},
+        distribution_statement_artifacts={statement_import.json()["source_sha256"]: statement_path},
         facility_receipt_artifacts=receipt_artifacts,
     )
     assert summary["verified"] is True
@@ -277,6 +303,9 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     }
     assert summary["distribution_settlement"]["superseded_plans"] == 1
     assert summary["distribution_settlement"]["current_plans"] == 1
+    assert summary["distribution_statement_reconciliation"]["matched_statement_cents"] == 4000
+    assert summary["distribution_statement_reconciliation"]["exception_cents"] == 25
+    assert summary["distribution_statement_artifact_bytes_status"] == "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
     assert summary["distribution_receipt_artifact_bytes_status"] == (
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     )
@@ -285,6 +314,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     legacy_pkg["record"].pop("cash_allocation_witness")
     legacy_pkg["record"].pop("distribution_plans")
     legacy_pkg["record"].pop("distribution_receipt_reviews")
+    legacy_pkg["record"].pop("distribution_statements")
     legacy_pkg["record"]["pool"].pop("id")
     legacy_pkg.pop("attestation", None)
     legacy_pkg.pop("attestations", None)
@@ -311,6 +341,7 @@ def test_ledger_collected_abs_remittance_and_sealed_investor_package(
     package_path.write_text(json.dumps(pkg), encoding="utf-8")
     cli_args = [str(package_path)]
     cli_args.extend(["--distribution-receipt", f"{payout_digest}={payout_path}"])
+    cli_args.extend(["--distribution-statement", f"{statement_import.json()['source_sha256']}={statement_path}"])
     for digest, path in receipt_artifacts.items():
         cli_args.extend(["--cash-receipt", f"{digest}={path}"])
     for index, facility_package in enumerate(facility_packages):

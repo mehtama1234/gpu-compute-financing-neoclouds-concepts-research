@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from .db import (
     AbsCashSourceAllocation,
     AbsDistributionPlan,
     AbsDistributionReceiptReview,
+    AbsDistributionStatement,
     AbsRemittance,
     CollateralRemark,
     DrawGateSnapshot,
@@ -30,6 +31,10 @@ from .facility import identity
 from .portfolio import build_exposure_graph, related_exposure_deal_ids
 from .schema import RequestModel
 from .security.audit import link_request_resource
+from packages.reviewer.abs_distribution_statement import (
+    parse_distribution_statement,
+    reconcile_distribution_statement,
+)
 
 router = APIRouter(prefix="/portfolio/abs-pools/{pool_id}/remittances")
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_000_000_000_000_000)]
@@ -792,6 +797,16 @@ class VerifyDistributionReceiptRequest(RequestModel):
     amount_cents: PositiveCents
 
 
+class CreateDistributionStatementRequest(RequestModel):
+    statement_reference: str = Field(min_length=1, max_length=160)
+    source_identity: str = Field(min_length=1, max_length=160)
+    source_authority: str = Field(min_length=1, max_length=500)
+    csv_text: Annotated[
+        str,
+        StringConstraints(strip_whitespace=False, min_length=1, max_length=2 * 1024 * 1024),
+    ]
+
+
 def _distribution_plan_payload(row: AbsDistributionPlan, reviews: list[AbsDistributionReceiptReview]):
     plan = row.data
     reviews_by_payment = {review.payment_reference: review for review in reviews}
@@ -872,6 +887,141 @@ async def get_distribution_plan(
     return _distribution_plan_payload(plan, reviews)
 
 
+@router.get("/{period_index}/distribution-statements")
+async def list_distribution_statements(
+    pool_id: str, period_index: int, s: AsyncSession = Depends(db)
+):
+    rows = list(
+        await s.scalars(
+            select(AbsDistributionStatement)
+            .where(
+                AbsDistributionStatement.pool_id == pool_id,
+                AbsDistributionStatement.remittance_id.in_(
+                    select(AbsRemittance.id).where(
+                        AbsRemittance.pool_id == pool_id,
+                        AbsRemittance.period_index == period_index,
+                    )
+                ),
+            )
+        )
+    )
+    return sorted(
+        [_distribution_statement_payload(row) for row in rows],
+        key=lambda item: item["recorded_at"],
+        reverse=True,
+    )
+
+
+def _distribution_statement_payload(row: AbsDistributionStatement):
+    return {
+        "id": row.id,
+        "row_binding": {
+            "pool_id": row.pool_id,
+            "remittance_id": row.remittance_id,
+            "plan_id": row.plan_id,
+            "statement_reference": row.statement_reference,
+        },
+        **row.data,
+    }
+
+
+@router.post("/{period_index}/distribution-statements", status_code=201)
+async def record_distribution_statement(
+    pool_id: str,
+    period_index: int,
+    body: CreateDistributionStatementRequest,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    remittance = await s.scalar(
+        select(AbsRemittance).where(
+            AbsRemittance.pool_id == pool_id,
+            AbsRemittance.period_index == period_index,
+        ).with_for_update()
+    )
+    if remittance is None:
+        raise HTTPException(404, "ABS remittance not found")
+    plan = await s.scalar(
+        select(AbsDistributionPlan)
+        .where(AbsDistributionPlan.remittance_id == remittance.id)
+        .order_by(AbsDistributionPlan.revision.desc())
+        .limit(1)
+    )
+    if plan is None:
+        raise HTTPException(409, "Record a distribution plan before importing its statement")
+    try:
+        lines = parse_distribution_statement(body.csv_text)
+        reconciliation = reconcile_distribution_statement(plan.data, lines)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    source_sha256 = sha256(body.csv_text.encode("utf-8")).hexdigest()
+    existing = await s.scalar(
+        select(AbsDistributionStatement).where(
+            AbsDistributionStatement.remittance_id == remittance.id,
+            AbsDistributionStatement.statement_reference == body.statement_reference,
+        )
+    )
+    actor = identity(request)
+    if existing is not None:
+        if (
+            existing.data.get("source_sha256") == source_sha256
+            and existing.data.get("plan_sha256") == plan.data.get("plan_sha256")
+            and existing.data.get("source_identity") == body.source_identity
+            and existing.data.get("source_authority") == body.source_authority
+        ):
+            return _distribution_statement_payload(existing)
+        raise HTTPException(409, "Use a distinct statement reference for changed statement bytes or scope")
+    statement_id = str(
+        uuid5(
+            NAMESPACE_URL,
+            f"abs_distribution_statement/{remittance.id}/{body.statement_reference}",
+        )
+    )
+    core = {
+        "format": "computecredit-abs-distribution-statement/1",
+        "pool_id": pool_id,
+        "remittance_id": remittance.id,
+        "period_index": period_index,
+        "period_ref": remittance.period_ref,
+        "plan_id": plan.id,
+        "plan_sha256": plan.data["plan_sha256"],
+        "statement_reference": body.statement_reference,
+        "source_identity": body.source_identity,
+        "source_authority": body.source_authority,
+        "source_sha256": source_sha256,
+        "reconciliation": reconciliation,
+        "recorded_by": actor,
+        "recorded_at": utc().isoformat(),
+    }
+    data = {**core, "statement_record_sha256": sha256(canonical(core)).hexdigest()}
+    row = AbsDistributionStatement(
+        id=statement_id,
+        pool_id=pool_id,
+        remittance_id=remittance.id,
+        plan_id=plan.id,
+        statement_reference=body.statement_reference,
+        data=data,
+    )
+    s.add(row)
+    link_request_resource(
+        s, request, action="record_abs_distribution_statement",
+        resource_type="abs_distribution_statement", resource_id=statement_id,
+    )
+    link_request_resource(
+        s, request, action="record_abs_distribution_statement",
+        resource_type="abs_pool", resource_id=pool_id,
+    )
+    link_request_resource(
+        s, request, action="record_abs_distribution_statement",
+        resource_type="abs_distribution_plan", resource_id=plan.id,
+    )
+    try:
+        await s.flush()
+    except IntegrityError:
+        raise HTTPException(409, "This distribution statement reference was concurrently recorded") from None
+    return _distribution_statement_payload(row)
+
+
 @router.post("/{period_index}/distribution-plan", status_code=201)
 async def create_distribution_plan(
     pool_id: str,
@@ -887,7 +1037,7 @@ async def create_distribution_plan(
         select(AbsRemittance).where(
             AbsRemittance.pool_id == pool_id,
             AbsRemittance.period_index == period_index,
-        )
+        ).with_for_update()
     )
     if remittance is None:
         raise HTTPException(404, "ABS remittance not found")
@@ -947,6 +1097,13 @@ async def create_distribution_plan(
         )
         if prior_reviews is not None:
             raise HTTPException(409, "A distribution plan cannot be revised after receipt review begins")
+        prior_statement = await s.scalar(
+            select(AbsDistributionStatement.id)
+            .where(AbsDistributionStatement.remittance_id == remittance.id)
+            .limit(1)
+        )
+        if prior_statement is not None:
+            raise HTTPException(409, "A distribution plan cannot be revised after statement reconciliation begins")
         revision = latest.revision + 1
 
     plan_id = str(
@@ -1095,6 +1252,7 @@ def _build_investor_package_record(
     allocations: list[AbsCashSourceAllocation],
     distribution_plans: list[AbsDistributionPlan],
     distribution_reviews: list[AbsDistributionReceiptReview],
+    distribution_statements: list[AbsDistributionStatement],
 ) -> dict:
     pool_data = {
         k: v for k, v in pool_row.data.items() if k != "package_cosignatures"
@@ -1130,6 +1288,9 @@ def _build_investor_package_record(
         }
         for review in distribution_reviews
     ]
+    distribution_statement_records = [
+        _distribution_statement_payload(statement) for statement in distribution_statements
+    ]
     seal_events = [
         (item.get("recorded_at", ""), item.get("recorded_by", ""))
         for item in [*remittances, *distribution_plan_records]
@@ -1137,6 +1298,10 @@ def _build_investor_package_record(
     seal_events.extend(
         (item.get("verified_at", ""), item.get("verified_by", ""))
         for item in distribution_review_records
+    )
+    seal_events.extend(
+        (item.get("recorded_at", ""), item.get("recorded_by", ""))
+        for item in distribution_statement_records
     )
     seal_at, sealed_by = max(seal_events, default=("", pool_data.get("created_by", "")))
     sealed_at = seal_at or pool_data.get("created_at", "")
@@ -1173,7 +1338,7 @@ def _build_investor_package_record(
         "sha256": sha256(canonical(witness_core)).hexdigest(),
     }
     return dict(
-        format="computecredit-abs-trustee/3",
+        format="computecredit-abs-trustee/4",
         sealed_at=sealed_at,
         sealed_by=sealed_by,
         pool=pool_data,
@@ -1181,6 +1346,7 @@ def _build_investor_package_record(
         cash_allocation_witness=witness,
         distribution_plans=distribution_plan_records,
         distribution_receipt_reviews=distribution_review_records,
+        distribution_statements=distribution_statement_records,
     )
 
 
@@ -1213,7 +1379,7 @@ async def _investor_distribution_rows(s: AsyncSession, pool_id: str):
         )
     )
     if not plans:
-        return [], []
+        return [], [], []
     reviews = list(
         await s.scalars(
             select(AbsDistributionReceiptReview)
@@ -1224,14 +1390,21 @@ async def _investor_distribution_rows(s: AsyncSession, pool_id: str):
             )
         )
     )
-    return plans, reviews
+    statements = list(
+        await s.scalars(
+            select(AbsDistributionStatement)
+            .where(AbsDistributionStatement.pool_id == pool_id)
+            .order_by(AbsDistributionStatement.remittance_id, AbsDistributionStatement.statement_reference)
+        )
+    )
+    return plans, reviews, statements
 
 
 @router.get("/investor-package")
 async def export_investor_package(
     pool_id: str, request: Request, s: AsyncSession = Depends(db)
 ):
-    """Seal a portable computecredit-abs-trustee/3 package for offline replay."""
+    """Seal a portable computecredit-abs-trustee/4 package for offline replay."""
     pool_row = await s.get(AbsPool, pool_id)
     if not pool_row:
         raise HTTPException(404, "ABS pool not found")
@@ -1243,9 +1416,10 @@ async def export_investor_package(
         )
     )
     allocations = await _investor_package_allocations(s, pool_row)
-    distribution_plans, distribution_reviews = await _investor_distribution_rows(s, pool_id)
+    distribution_plans, distribution_reviews, distribution_statements = await _investor_distribution_rows(s, pool_id)
     record = _build_investor_package_record(
-        pool_row, rows, allocations, distribution_plans, distribution_reviews
+        pool_row, rows, allocations, distribution_plans, distribution_reviews,
+        distribution_statements,
     )
     from .security.attestation import load_cosignatures, sign_digest
 
@@ -1308,9 +1482,10 @@ async def cosign_investor_package(
         )
     )
     allocations = await _investor_package_allocations(s, pool_row)
-    distribution_plans, distribution_reviews = await _investor_distribution_rows(s, pool_id)
+    distribution_plans, distribution_reviews, distribution_statements = await _investor_distribution_rows(s, pool_id)
     record = _build_investor_package_record(
-        pool_row, rows, allocations, distribution_plans, distribution_reviews
+        pool_row, rows, allocations, distribution_plans, distribution_reviews,
+        distribution_statements,
     )
     digest = sha256(canonical(record)).hexdigest()
     if body.expected_sha256 != digest:

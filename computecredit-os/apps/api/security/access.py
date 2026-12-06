@@ -45,6 +45,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify": _OFFICER,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan/{payment_reference}/verify-receipt": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign": _COSIGNER,
     "/api/v1/deals": _ANALYST,
@@ -105,6 +106,7 @@ READ_ROLE_POLICIES = {
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _ABS_READ,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan": _ABS_READ,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements": _ABS_READ,
     "/api/v1/attestations/public-keys": _WORKSPACE_READ,
     "/api/v1/deals": _WORKSPACE_READ,
     "/api/v1/deals/{key}": _WORKSPACE_READ,
@@ -691,6 +693,16 @@ def _resource_grant_requirement(path, method):
             return "abs_pool", parts[4], "read"
         if method == "POST":
             return "abs_pool", parts[4], "record_distribution"
+    if (
+        len(parts) == 8
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and parts[7] == "distribution-statements"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "abs_pool", parts[4], "read"
+        if method == "POST":
+            return "abs_pool", parts[4], "record_distribution_statement"
     if (
         len(parts) == 10
         and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]

@@ -15,6 +15,12 @@ MIGRATION = (
     / "versions"
     / "0037_abs_distribution_settlement.py"
 )
+STATEMENT_MIGRATION = (
+    Path(__file__).parents[1]
+    / "migrations"
+    / "versions"
+    / "0038_abs_distribution_statements.py"
+)
 
 
 def test_test_actor_override_never_applies_in_production(monkeypatch):
@@ -31,6 +37,14 @@ def test_test_actor_override_never_applies_in_production(monkeypatch):
 
 def _migration_module():
     spec = importlib.util.spec_from_file_location("abs_distribution_settlement", MIGRATION)
+    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(module)
+    return module
+
+
+def _statement_migration_module():
+    spec = importlib.util.spec_from_file_location("abs_distribution_statements", STATEMENT_MIGRATION)
     module = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
     spec.loader.exec_module(module)
@@ -57,12 +71,16 @@ def test_distribution_tables_enforce_unique_plans_receipts_and_immutability():
         )
         with Operations.context(MigrationContext.configure(connection)):
             _migration_module().upgrade()
+            _statement_migration_module().upgrade()
 
         plans = sa.Table(
             "abs_distribution_plans", sa.MetaData(), autoload_with=connection
         )
         reviews = sa.Table(
             "abs_distribution_receipt_reviews", sa.MetaData(), autoload_with=connection
+        )
+        statements = sa.Table(
+            "abs_distribution_statements", sa.MetaData(), autoload_with=connection
         )
         connection.execute(
             plans.insert(),
@@ -75,6 +93,21 @@ def test_distribution_tables_enforce_unique_plans_receipts_and_immutability():
                 "supersedes_plan_id": None,
             },
         )
+        statement = {
+            "id": "statement-1",
+            "data": {"statement_reference": "synthetic-statement"},
+            "pool_id": "pool-1",
+            "remittance_id": "remit-1",
+            "plan_id": "plan-1",
+            "statement_reference": "synthetic-statement",
+        }
+        connection.execute(statements.insert(), statement)
+        with pytest.raises(sa.exc.IntegrityError):
+            connection.execute(statements.insert(), {**statement, "id": "statement-2"})
+        with pytest.raises(sa.exc.IntegrityError):
+            connection.execute(statements.update().where(statements.c.id == "statement-1").values(data={"tampered": True}))
+        with pytest.raises(sa.exc.IntegrityError):
+            connection.execute(statements.delete().where(statements.c.id == "statement-1"))
         with pytest.raises(sa.exc.IntegrityError):
             connection.execute(
                 plans.insert(),

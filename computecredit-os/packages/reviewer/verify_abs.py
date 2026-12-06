@@ -20,6 +20,10 @@ from apps.api.draws import canonical
 from apps.api.securitization import verify_abs_pool
 from packages.servicing.convert_feed import file_sha256
 from packages.reviewer.strict_json import loads as strict_json_loads
+from packages.reviewer.abs_distribution_statement import (
+    parse_distribution_statement,
+    reconcile_distribution_statement,
+)
 
 
 def check_cash_receipt_artifacts(pkg: dict, supplied_artifacts=None) -> list[dict]:
@@ -368,6 +372,119 @@ def verify_distribution_plans(record: dict) -> dict:
     }
 
 
+def verify_distribution_statements(record: dict) -> dict:
+    statements = record.get("distribution_statements", [])
+    plans = {item.get("id"): item for item in record.get("distribution_plans", [])}
+    remittances = {item.get("id"): item for item in record.get("remittances", [])}
+    if not isinstance(statements, list):
+        raise ValueError("ABS distribution statements must be a list")
+    ids = set()
+    references = set()
+    matched_cents = exception_cents = 0
+    exception_count = 0
+    for statement in statements:
+        if not isinstance(statement, dict):
+            raise ValueError("Malformed ABS distribution statement")
+        statement_id = statement.get("id")
+        plan = plans.get(statement.get("plan_id"))
+        remittance = remittances.get(statement.get("remittance_id"))
+        binding = statement.get("row_binding") or {}
+        if not isinstance(statement_id, str) or not statement_id or statement_id in ids or plan is None or remittance is None:
+            raise ValueError("ABS distribution statement does not link to a package plan")
+        ids.add(statement_id)
+        reference_key = (statement.get("remittance_id"), statement.get("statement_reference"))
+        if reference_key in references:
+            raise ValueError("Duplicate ABS distribution statement reference")
+        references.add(reference_key)
+        if statement.get("plan_id") != plan.get("id") or statement.get("plan_sha256") != plan.get("plan_sha256"):
+            raise ValueError("ABS distribution statement plan digest binding differs")
+        if (
+            statement.get("remittance_id") != (plan.get("row_binding") or {}).get("remittance_id")
+            or statement.get("period_index") != remittance.get("period_index")
+            or statement.get("period_ref") != remittance.get("period_ref")
+        ):
+            raise ValueError("ABS distribution statement remittance binding differs")
+        if statement.get("row_binding") != {
+            "pool_id": statement.get("pool_id"),
+            "remittance_id": statement.get("remittance_id"),
+            "plan_id": statement.get("plan_id"),
+            "statement_reference": statement.get("statement_reference"),
+        }:
+            raise ValueError("ABS distribution statement database binding differs")
+        if statement.get("pool_id") != (record.get("pool") or {}).get("id"):
+            raise ValueError("ABS distribution statement pool differs")
+        core = {
+            key: value for key, value in statement.items()
+            if key not in {"id", "row_binding", "statement_record_sha256"}
+        }
+        if statement.get("statement_record_sha256") != hashlib.sha256(canonical(core)).hexdigest():
+            raise ValueError("ABS distribution statement record digest differs")
+        for field in ("statement_reference", "source_identity", "source_authority", "recorded_by", "recorded_at"):
+            if not isinstance(statement.get(field), str) or not statement[field]:
+                raise ValueError("ABS distribution statement is missing source metadata")
+        if not _is_sha256(statement.get("source_sha256")) or statement.get("format") != "computecredit-abs-distribution-statement/1":
+            raise ValueError("ABS distribution statement source format or digest is invalid")
+        reconciliation = statement.get("reconciliation")
+        if not isinstance(reconciliation, dict):
+            raise ValueError("ABS distribution statement reconciliation is malformed")
+        expected = reconcile_distribution_statement(plan, [
+            {key: line.get(key) for key in ("line_reference", "payment_reference", "beneficiary_reference", "amount_cents", "posted_at")}
+            for line in reconciliation.get("lines", [])
+            if line.get("status") != "MISSING_FROM_STATEMENT"
+        ])
+        if expected != reconciliation:
+            raise ValueError("ABS distribution statement reconciliation differs from its immutable plan")
+        matched_cents += reconciliation["matched_statement_cents"]
+        exception_cents += reconciliation["exception_cents"]
+        exception_count += sum(
+            count for status, count in reconciliation["status_counts"].items()
+            if status != "MATCHED_UNVERIFIED"
+        )
+    return {
+        "statements_verified": len(statements),
+        "matched_statement_cents": matched_cents,
+        "exception_cents": exception_cents,
+        "exception_count": exception_count,
+        "source_status": "RECONCILIATION_REPLAYED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
+    }
+
+
+def check_distribution_statement_artifacts(
+    pkg: dict, supplied_artifacts: dict[str, object] | None = None
+) -> list[dict]:
+    supplied = supplied_artifacts or {}
+    record = pkg.get("record", {})
+    statements = record.get("distribution_statements", [])
+    known = {item.get("source_sha256") for item in statements if _is_sha256(item.get("source_sha256"))}
+    if set(supplied) - known:
+        raise ValueError("A supplied distribution statement artifact is not referenced by this package")
+    plans = {item.get("id"): item for item in record.get("distribution_plans", [])}
+    checks = []
+    for statement in statements:
+        digest = statement["source_sha256"]
+        status = "DISTRIBUTION_STATEMENT_ARTIFACT_NOT_SUPPLIED"
+        if digest in supplied:
+            path = supplied[digest]
+            if file_sha256(path) != digest:
+                raise ValueError("Distribution statement artifact digest differs")
+            try:
+                lines = parse_distribution_statement(Path(path).read_text(encoding="utf-8"))
+                replay = reconcile_distribution_statement(plans[statement["plan_id"]], lines)
+            except (OSError, UnicodeDecodeError, ValueError) as exc:
+                raise ValueError(f"Distribution statement artifact cannot be replayed: {exc}") from exc
+            if replay != statement.get("reconciliation"):
+                raise ValueError("Distribution statement bytes differ from the recorded reconciliation")
+            status = "ARTIFACT_DIGEST_AND_RECONCILIATION_MATCHED_UNVERIFIED"
+        checks.append({
+            "statement_reference": statement.get("statement_reference"),
+            "source_identity": statement.get("source_identity"),
+            "sha256": digest,
+            "status": status,
+            "scope": "BYTES_AND_DECLARED_ROW_RECONCILIATION_ONLY; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED",
+        })
+    return checks
+
+
 def cross_reconcile_cash_sources(
     abs_record: dict, facility_packages: list[dict]
 ) -> dict:
@@ -674,6 +791,8 @@ def verify_abs_package(
     require_cash_receipt_artifacts: bool = True,
     distribution_receipt_artifacts: dict[str, object] | None = None,
     require_distribution_receipt_artifacts: bool = True,
+    distribution_statement_artifacts: dict[str, object] | None = None,
+    require_distribution_statement_artifacts: bool = True,
     facility_receipt_artifacts: dict[str, object] | None = None,
     require_facility_receipt_artifacts: bool = True,
     facility_recovery_receipt_artifacts: dict[str, object] | None = None,
@@ -691,6 +810,7 @@ def verify_abs_package(
         "computecredit-abs-trustee/1",
         "computecredit-abs-trustee/2",
         "computecredit-abs-trustee/3",
+        "computecredit-abs-trustee/4",
     }:
         raise ValueError("Unknown ABS investor package format")
     if package_format == "computecredit-abs-trustee/3" and any(
@@ -698,14 +818,19 @@ def verify_abs_package(
         for field in ("distribution_plans", "distribution_receipt_reviews")
     ):
         raise ValueError("ABS v3 package is missing distribution settlement manifests")
+    if package_format == "computecredit-abs-trustee/4" and any(
+        field not in record
+        for field in ("distribution_plans", "distribution_receipt_reviews", "distribution_statements")
+    ):
+        raise ValueError("ABS v4 package is missing payout statement manifests")
     allocation_witness = (
         verify_cash_allocation_witness(record)
-        if package_format in {"computecredit-abs-trustee/2", "computecredit-abs-trustee/3"}
+        if package_format in {"computecredit-abs-trustee/2", "computecredit-abs-trustee/3", "computecredit-abs-trustee/4"}
         else None
     )
     distribution_summary = (
         verify_distribution_plans(record)
-        if package_format == "computecredit-abs-trustee/3"
+        if package_format in {"computecredit-abs-trustee/3", "computecredit-abs-trustee/4"}
         else {
             "plans_verified": 0,
             "payments_planned": 0,
@@ -715,6 +840,17 @@ def verify_abs_package(
             "receipt_reviewed_cents": 0,
             "receipt_review_status": "NO_DISTRIBUTION_PLANS",
             "scope": "NO_DISTRIBUTION_PLANS_IN_LEGACY_PACKAGE",
+        }
+    )
+    distribution_statement_summary = (
+        verify_distribution_statements(record)
+        if package_format == "computecredit-abs-trustee/4"
+        else {
+            "statements_verified": 0,
+            "matched_statement_cents": 0,
+            "exception_cents": 0,
+            "exception_count": 0,
+            "source_status": "NO_DISTRIBUTION_STATEMENTS_IN_LEGACY_PACKAGE",
         }
     )
 
@@ -761,6 +897,9 @@ def verify_abs_package(
     distribution_receipt_checks = check_distribution_receipt_artifacts(
         pkg, distribution_receipt_artifacts
     )
+    distribution_statement_checks = check_distribution_statement_artifacts(
+        pkg, distribution_statement_artifacts
+    )
     cash_sources = [
         source
         for remit in record["remittances"]
@@ -783,6 +922,15 @@ def verify_abs_package(
     )
     if require_distribution_receipt_artifacts and distribution_receipt_checks and not distribution_receipt_bytes_matched:
         raise ValueError("Required distribution receipt artifacts must all be supplied and digest-matched")
+    distribution_statement_bytes_matched = (
+        len(distribution_statement_checks) == len(record.get("distribution_statements", []))
+        and all(
+            item["status"] == "ARTIFACT_DIGEST_AND_RECONCILIATION_MATCHED_UNVERIFIED"
+            for item in distribution_statement_checks
+        )
+    )
+    if require_distribution_statement_artifacts and distribution_statement_checks and not distribution_statement_bytes_matched:
+        raise ValueError("Required distribution statement artifacts must all be supplied and reconciliation-matched")
     attestation_info = None
     verified_attestations = []
     quorum_info = None
@@ -847,6 +995,14 @@ def verify_abs_package(
         format=record["format"],
         cash_allocation_witness=allocation_witness,
         distribution_settlement=distribution_summary,
+        distribution_statement_reconciliation=distribution_statement_summary,
+        distribution_statement_artifact_bytes_status=(
+            "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
+            if distribution_statement_checks and distribution_statement_bytes_matched
+            else "NOT_SUPPLIED_OR_INCOMPLETE"
+            if distribution_statement_checks
+            else "NO_DISTRIBUTION_STATEMENT_ARTIFACTS_REFERENCED"
+        ),
         distribution_receipt_artifact_bytes_status=(
             "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
             if distribution_receipt_checks and distribution_receipt_bytes_matched
@@ -882,6 +1038,8 @@ def verify_abs_package(
         result["cash_receipt_artifact_checks"] = receipt_artifact_checks
     if distribution_receipt_checks:
         result["distribution_receipt_artifact_checks"] = distribution_receipt_checks
+    if distribution_statement_checks:
+        result["distribution_statement_artifact_checks"] = distribution_statement_checks
     if facility_packages is None and facility_recovery_receipt_artifacts:
         raise ValueError(
             "Facility recovery receipt artifacts require included facility files"
@@ -1039,6 +1197,18 @@ def main(argv=None):
         help="Inspection only: permit reviewed distribution receipt bytes to be absent",
     )
     parser.add_argument(
+        "--distribution-statement",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply the original trustee/bank statement CSV so its digest and row reconciliation can be replayed offline",
+    )
+    parser.add_argument(
+        "--allow-missing-distribution-statements",
+        action="store_true",
+        help="Inspection only: permit statement CSV bytes to be absent",
+    )
+    parser.add_argument(
         "--facility-file",
         action="append",
         default=[],
@@ -1106,6 +1276,14 @@ def main(argv=None):
         if digest in distribution_receipt_artifacts:
             parser.error("Each distribution-receipt digest may be supplied only once")
         distribution_receipt_artifacts[digest] = Path(path)
+    distribution_statement_artifacts = {}
+    for value in args.distribution_statement:
+        digest, separator, path = value.partition("=")
+        if not separator or len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest) or not path:
+            parser.error("--distribution-statement must use SHA256=PATH")
+        if digest in distribution_statement_artifacts:
+            parser.error("Each distribution-statement digest may be supplied only once")
+        distribution_statement_artifacts[digest] = Path(path)
     facility_receipt_artifacts = {}
     for value in args.facility_receipt:
         digest, separator, path = value.partition("=")
@@ -1144,6 +1322,10 @@ def main(argv=None):
             distribution_receipt_artifacts=distribution_receipt_artifacts,
             require_distribution_receipt_artifacts=(
                 not args.allow_missing_distribution_receipts
+            ),
+            distribution_statement_artifacts=distribution_statement_artifacts,
+            require_distribution_statement_artifacts=(
+                not args.allow_missing_distribution_statements
             ),
             facility_receipt_artifacts=facility_receipt_artifacts,
             require_facility_receipt_artifacts=(

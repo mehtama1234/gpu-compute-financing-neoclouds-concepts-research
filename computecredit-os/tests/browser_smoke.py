@@ -550,7 +550,7 @@ with sync_playwright() as p:
         )
         payout_package.raise_for_status()
         payout_records = payout_package.json()["record"]
-        assert payout_records["format"] == "computecredit-abs-trustee/3"
+        assert payout_records["format"] == "computecredit-abs-trustee/4"
         assert payout_records["distribution_plans"]
         assert payout_records["distribution_receipt_reviews"]
         recorded_plan = payout_records["distribution_plans"][-1]
@@ -565,8 +565,31 @@ with sync_playwright() as p:
         reviewed_payment = payout_records["distribution_receipt_reviews"][0]
         assert reviewed_payment["payment_reference"] == beneficiary_splits[0]["payment_reference"]
         assert reviewed_payment["verified_by"] != recorded_plan["recorded_by"]
+    statement_csv = "line_reference,payment_reference,beneficiary_reference,amount_cents,posted_at\n"
+    statement_csv += "".join(
+        f"line-{index},{payment['payment_reference']},{payment['beneficiary_reference']},{payment['amount_cents']},{datetime.now(timezone.utc).isoformat()}\n"
+        for index, payment in enumerate(recorded_plan["payments"], start=1)
+    )
+    statement_csv += f"unexpected-line,UNPLANNED-SYNTHETIC-PAYMENT,UNPLANNED-BENEFICIARY,1,{datetime.now(timezone.utc).isoformat()}\n"
+    settlement.get_by_label("Statement reference").fill("BROWSER-SYNTHETIC-STATEMENT-1")
+    settlement.get_by_label("Source identity").last.fill("SYNTHETIC-TEST-TRUSTEE")
+    settlement.get_by_label("Authority basis").last.fill("SYNTHETIC-TEST-FIXTURE")
+    settlement.get_by_label("Statement CSV (amounts in integer cents)").fill(statement_csv)
+    with page.expect_response(
+        lambda response: response.url.endswith("/distribution-statements")
+        and response.request.method == "POST"
+    ) as statement_response:
+        settlement.get_by_role("button", name="Record statement and reconcile").click()
+    assert statement_response.value.status == 201, statement_response.value.text()
+    settlement.get_by_text("BROWSER-SYNTHETIC-STATEMENT-1", exact=False).wait_for()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        final_package = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
+        )
+        final_package.raise_for_status()
+        assert final_package.json()["record"]["distribution_statements"]
     print(
-        "PASS synthetic recovery, ABS collection, payout planning, receipt review, and portable package",
+        "PASS synthetic recovery, ABS collection, payout planning, receipt review, statement reconciliation, and portable package",
         flush=True,
     )
     second = browser.new_context()

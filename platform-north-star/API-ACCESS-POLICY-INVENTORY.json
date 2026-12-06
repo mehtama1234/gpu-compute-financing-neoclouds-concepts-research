@@ -1469,6 +1469,53 @@
     "scope_kind": "PATH_RESOURCE_GRANT"
   },
   {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_distribution_statement",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
     "action": "verify",
     "classification": "EXACT_PATH_RESOURCE_GRANT",
     "method": "POST",

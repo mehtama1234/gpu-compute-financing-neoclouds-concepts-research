@@ -494,6 +494,21 @@ class AbsDistributionReceiptReview(Record):
     )
 
 
+class AbsDistributionStatement(Record):
+    """Immutable external statement rows reconciled to a frozen payout plan."""
+
+    __tablename__ = "abs_distribution_statements"
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    remittance_id = Column(ForeignKey("abs_remittances.id"), index=True, nullable=False)
+    plan_id = Column(ForeignKey("abs_distribution_plans.id"), nullable=False)
+    statement_reference = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "remittance_id", "statement_reference", name="uq_abs_distribution_statement_reference"
+        ),
+    )
+
+
 async def db():
     async with Session() as session:
         async with session.begin():
