@@ -63,25 +63,31 @@ For repository mechanics, run `make verify-synthetic-tenant-isolation` from
 `computecredit-os/`. It creates two temporary SQLite databases, binds one to
 each synthetic workspace, rejects both cross-binding attempts, and calls the
 production `/api/v1/deals/{key}`, `/api/v1/deals`, and
-`/api/v1/deals/{key}/red-flags` handlers with a matching short-lived signed
-assertion plus exact deal grants in each direction. Each
+`/api/v1/deals/{key}/red-flags`, and `/api/v1/deals/{deal_id}/draws`
+handlers with matching short-lived signed assertions and exact deal grants in
+each direction. Each
 database contains one granted and one ungranted synthetic deal. The detail
 handler returns only the granted deal; the collection SQL and response include
 only its ID. Each deal has a synthetic red-flag document; the related-data route
 returns only the granted deal's marker and rejects an ungranted peer before
 reading either protected table. Cross-workspace assertions and ungranted
 same-workspace detail IDs are denied before the protected `deals` table is read.
+Draw history is tied to the same facility grant, and production-mode responses
+redact fund, hold, preparer, and packet-digest fields from a non-preparer.
+An ungranted draw-history request must be denied before the draw-review table
+is read.
 In CI, the same rehearsal also runs
 with `--postgres-url "$TEST_DATABASE_URL"`: it creates two randomly named,
 disposable PostgreSQL databases, checks each binding and both cross-binding
-denials, checks all three production handlers against each workspace's two
-synthetic deals, verifies grant-filtered collection and red-flag results, and
+denials, checks all four production handlers against each workspace's two
+synthetic deals, verifies grant-filtered collection and red-flag results plus
+draw-history outcome redaction, and
 confirms cross-workspace and ungranted-resource requests are denied before
-protected `deals` or `documents` table reads; it drops the databases
+protected `deals`, `documents`, or `draw_reviews` table reads; it drops the databases
 afterwards. This optional mode needs `CREATEDB` on
 the ephemeral test role; it must only target a dedicated test PostgreSQL server.
 The report uses an in-process memory audit sink and explicitly labels
-institutional acceptance false. This synthetic drill exercises only three
+institutional acceptance false. This synthetic drill exercises only four
 production deal read routes; it does not cover the other business handlers or
 their query paths. It does not test a real identity gateway, production credentials,
 network or deployment routing, audit delivery, backup scope, or institution
