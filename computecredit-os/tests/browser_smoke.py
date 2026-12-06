@@ -169,8 +169,10 @@ with sync_playwright() as p:
     if repayment_item.get_by_label(
         "Custodian credential or gateway assertion"
     ).count():
-        receipt_bytes = b"browser synthetic servicing receipt; not settlement evidence\n"
-        receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+        servicing_receipt_bytes = (
+            b"browser synthetic servicing receipt; not settlement evidence\n"
+        )
+        receipt_digest = hashlib.sha256(servicing_receipt_bytes).hexdigest()
         repayment_item.get_by_label(
             "Custodian credential or gateway assertion"
         ).fill("browser-one")
@@ -661,7 +663,11 @@ with sync_playwright() as p:
     )
     with httpx.Client(base_url=api, timeout=20) as backend:
         exercise_blind_draw_replay(
-            browser, web, backend, recovery_receipt_bytes=receipt_bytes
+            browser,
+            web,
+            backend,
+            recovery_receipt_bytes=receipt_bytes,
+            servicing_receipt_bytes=servicing_receipt_bytes,
         )
         exercise_institutional_workflows(page, web, backend)
     assert not errors, errors

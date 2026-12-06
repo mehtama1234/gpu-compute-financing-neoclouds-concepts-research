@@ -73,7 +73,13 @@ def exercise_institutional_workflows(page, web, backend):
     print("PASS full cure and independent default waterfall linked to recovery", flush=True)
 
 
-def exercise_blind_draw_replay(browser, web, backend, recovery_receipt_bytes=None):
+def exercise_blind_draw_replay(
+    browser,
+    web,
+    backend,
+    recovery_receipt_bytes=None,
+    servicing_receipt_bytes=None,
+):
     """Exercise a synthetic second-officer replay and verify its sealed record."""
     deals = backend.get("/api/v1/deals").json()
     aster = next(item for item in deals if "Aster" in item["name"])
@@ -192,6 +198,19 @@ def exercise_blind_draw_replay(browser, web, backend, recovery_receipt_bytes=Non
         artifact_path = Path(directory) / "synthetic-facility.json"
         artifact_path.write_text(json.dumps(artifact), encoding="utf-8")
         command = [sys.executable, "-m", "packages.reviewer.verify", str(artifact_path)]
+        servicing_receipt_path = None
+        if servicing_receipt_bytes is not None:
+            servicing_receipt_path = Path(directory) / "synthetic-servicing-receipt.bin"
+            servicing_receipt_path.write_bytes(servicing_receipt_bytes)
+            servicing_receipt_digest = hashlib.sha256(
+                servicing_receipt_bytes
+            ).hexdigest()
+            command.extend(
+                [
+                    "--receipt-record",
+                    f"{servicing_receipt_digest}={servicing_receipt_path}",
+                ]
+            )
         if recovery_receipt_bytes is not None:
             receipt_path = Path(directory) / "synthetic-recovery-receipt.bin"
             receipt_path.write_bytes(recovery_receipt_bytes)
@@ -220,8 +239,25 @@ def exercise_blind_draw_replay(browser, web, backend, recovery_receipt_bytes=Non
         tampered["sha256"] = hashlib.sha256(canonical).hexdigest()
         tampered_path = Path(directory) / "tampered-facility.json"
         tampered_path.write_text(json.dumps(tampered), encoding="utf-8")
+        tampered_command = [
+            sys.executable,
+            "-m",
+            "packages.reviewer.verify",
+            str(tampered_path),
+        ]
+        if servicing_receipt_path is not None:
+            tampered_command.extend(
+                [
+                    "--receipt-record",
+                    f"{servicing_receipt_digest}={servicing_receipt_path}",
+                ]
+            )
+        if recovery_receipt_bytes is not None:
+            tampered_command.extend(
+                ["--recovery-receipt", f"{receipt_digest}={receipt_path}"]
+            )
         rejected = subprocess.run(
-            [sys.executable, "-m", "packages.reviewer.verify", str(tampered_path)],
+            tampered_command,
             capture_output=True,
             text=True,
             timeout=60,
