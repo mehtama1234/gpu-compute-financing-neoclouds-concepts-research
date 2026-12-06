@@ -349,6 +349,17 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     source_audit = REPOSITORY_ROOT / "platform-north-star" / "ACCESS-AUDIT-EXPORT-REVIEW.md"
     assert audit_copy.read_bytes() == source_audit.read_bytes()
     assert "cannot authenticate the endpoint" in audit_copy.read_text()
+    audit_link_inventory_copy = output / "api-access-audit-link-inventory.json"
+    source_audit_link_inventory = (
+        REPOSITORY_ROOT
+        / "platform-north-star"
+        / "API-ACCESS-AUDIT-LINK-INVENTORY.json"
+    )
+    assert audit_link_inventory_copy.read_bytes() == source_audit_link_inventory.read_bytes()
+    assert packet["api_access_audit_link_inventory_sha256"] == hashlib.sha256(
+        audit_link_inventory_copy.read_bytes()
+    ).hexdigest()
+    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 51
     isolation_copy = output / "tenant-resource-isolation-drill.md"
     source_isolation = (
         REPOSITORY_ROOT / "platform-north-star" / "TENANT-RESOURCE-ISOLATION-DRILL.md"
@@ -369,6 +380,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
 
     manifest = json.loads((output / "MANIFEST.json").read_text())
     assert "runtime-data-surface-inventory.json" in manifest["files"]
+    assert "api-access-audit-link-inventory.json" in manifest["files"]
     assert "runtime-data-surface-review.md" in manifest["files"]
     assert "retention-disposition-review.schema.json" in manifest["files"]
     assert "runtime-data-surface-deployment-review.schema.json" in manifest["files"]

@@ -73,7 +73,7 @@ app.add_middleware(
     ],
     expose_headers=["X-Request-ID", "X-Original-Request-ID"],
 )
-for module in (
+API_ROUTER_MODULES = (
     abs_trustee,
     attestation,
     audit_export,
@@ -94,7 +94,8 @@ for module in (
     securitization,
     step_in_readiness,
     stress_engine,
-):
+)
+for module in API_ROUTER_MODULES:
     app.include_router(module.router, prefix="/api/v1")
 
 

@@ -16,6 +16,11 @@ from tools.export_access_policy_inventory import (
     DEFAULT_OUTPUT,
     build_resource_scope_inventory,
 )
+from tools.export_access_audit_link_inventory import (
+    DEFAULT_OUTPUT as DEFAULT_AUDIT_LINK_OUTPUT,
+    build_inventory as build_audit_link_inventory,
+    render_inventory as render_audit_link_inventory,
+)
 from tools.production_preflight import MANUAL_GATES, evaluate, read_env_file
 from packages.reviewer.retention_disposition import ReviewManifest
 from packages.reviewer.runtime_data_surfaces import evaluate as evaluate_runtime_data_surfaces
@@ -39,8 +44,8 @@ CHECKLIST = (
 
 PACKET_README = """# ComputeCredit production control review packet
 
-This packet contains a repository-generated static configuration report and a
-digest-pinned API access policy inventory, plus the repository's identity,
+This packet contains a repository-generated static configuration report,
+digest-pinned API access policy and audit-link inventories, plus the repository's identity,
 tenant/resource isolation, backup/restore, audit-export review, and
 incident/retention/deletion procedures. It contains no database URLs, keys,
 tokens, partner records, or confidential evidence.
@@ -60,8 +65,11 @@ their author, reviewer, source, or acceptance.
 
 ## Operator steps
 
-1. Inspect `preflight.json` and `api-access-policy-inventory.json` against the
-   intended deployment design. Use `identity-lifecycle-review.md`,
+1. Inspect `preflight.json`, `api-access-policy-inventory.json`, and
+   `api-access-audit-link-inventory.json` against the intended deployment
+   design. The audit-link inventory proves static call-path coverage only;
+   review its eight read-only POST exceptions and dynamic link fields, then
+   inspect route integration evidence for actual branch behavior. Use `identity-lifecycle-review.md`,
    `tenant-resource-isolation-drill.md`, `backup-restore-drill.md`, and
    `incident-retention-deletion-playbook.md` to prepare the corresponding
    institution-specific control reviews and exercises. The isolation drill
@@ -197,6 +205,26 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     checked_in_inventory = DEFAULT_OUTPUT.read_bytes()
     if checked_in_inventory != inventory_raw:
         raise ValueError("Checked-in API access policy inventory is stale")
+    audit_link_inventory = build_audit_link_inventory()
+    audit_link_route_errors = [
+        row for row in audit_link_inventory
+        if row["classification"] not in {
+            "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+            "READ_ONLY_POST_EXCEPTION",
+        }
+        or row["analysis_errors"]
+        or any(
+            entry["fields"] == ["unexpected_link_helper_on_read_only_route"]
+            for entry in row["dynamic_link_fields"]
+        )
+    ]
+    if audit_link_route_errors:
+        raise ValueError("API audit-link inventory contains unclassified routes")
+    audit_link_inventory_raw = render_audit_link_inventory(
+        audit_link_inventory
+    ).encode()
+    if DEFAULT_AUDIT_LINK_OUTPUT.read_bytes() != audit_link_inventory_raw:
+        raise ValueError("Checked-in API access audit-link inventory is stale")
 
     environment = dict(os.environ) if env is None else dict(env)
     preflight = evaluate(environment)
@@ -244,6 +272,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "preflight_sha256": _sha256(preflight_raw),
         "runtime_surfaces_sha256": _sha256(runtime_surfaces_raw),
         "api_access_inventory_sha256": _sha256(inventory_raw),
+        "api_access_audit_link_inventory_sha256": _sha256(audit_link_inventory_raw),
         "checklist_sha256": _sha256(checklist_raw),
         "scope": "REPOSITORY_CONFIGURATION_ROUTE_INVENTORY_AND_REVIEW_PROCEDURE_ONLY; NO_DEPLOYMENT_EVIDENCE_OR_INSTITUTIONAL_ACCEPTANCE",
     }
@@ -305,6 +334,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "preflight.json": preflight_raw,
         "runtime-data-surface-inventory.json": runtime_surfaces_raw,
         "api-access-policy-inventory.json": inventory_raw,
+        "api-access-audit-link-inventory.json": audit_link_inventory_raw,
         "review-checklist.json": checklist_raw,
         "packet.json": packet_raw,
         "README.md": readme_raw,
