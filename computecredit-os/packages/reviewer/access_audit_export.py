@@ -58,6 +58,7 @@ def verify_pages(pages, *, expected_workspace_id=None):
     incomplete_outcomes = 0
     self_export_pending_outcomes = 0
     unresolved_incomplete_outcomes = 0
+    write_recovery_states = []
     expected_cursor = None
     ended = False
     for page_number, page in enumerate(pages, start=1):
@@ -240,6 +241,9 @@ def verify_pages(pages, *, expected_workspace_id=None):
             if not isinstance(links, list):
                 errors.append(f"{record_prefix} resource_links must be an array")
                 continue
+            idempotency_reserved = record.get("idempotency_reserved")
+            if not isinstance(idempotency_reserved, bool):
+                errors.append(f"{record_prefix} idempotency_reserved must be a boolean")
             link_keys = set()
             for link in links:
                 if not isinstance(link, dict):
@@ -263,6 +267,33 @@ def verify_pages(pages, *, expected_workspace_id=None):
                         errors.append(f"{record_prefix} resource link follows its outcome")
                 except ValueError as exc:
                     errors.append(f"{record_prefix}: {exc}")
+
+            # Keep this derivation in parity with the caller-scoped live
+            # idempotency-status endpoint. A linked business row proves the
+            # transaction boundary, not the intended result or settlement.
+            if idempotency_reserved is True:
+                outcome_state = (
+                    "RECORDED"
+                    if response_status is not None
+                    else "BUSINESS_LINK_COMMITTED"
+                    if links
+                    else "INDETERMINATE"
+                )
+                write_recovery_states.append(
+                    {
+                        "request_id": request_id,
+                        "outcome_state": outcome_state,
+                        "resource_links": [
+                            {
+                                "action": link.get("action"),
+                                "resource_type": link.get("resource_type"),
+                                "resource_id": link.get("resource_id"),
+                            }
+                            for link in links
+                            if isinstance(link, dict)
+                        ],
+                    }
+                )
 
         if next_cursor is not None:
             if not page_keys:
@@ -292,6 +323,14 @@ def verify_pages(pages, *, expected_workspace_id=None):
         "status": status,
         "page_count": len(pages),
         "record_count": len(request_ids),
+        "write_recovery_states": write_recovery_states,
+        "write_recovery_state_counts": {
+            state: sum(
+                entry["outcome_state"] == state
+                for entry in write_recovery_states
+            )
+            for state in ("RECORDED", "BUSINESS_LINK_COMMITTED", "INDETERMINATE")
+        },
         "incomplete_outcome_count": incomplete_outcomes,
         "self_export_pending_outcome_count": self_export_pending_outcomes,
         "unresolved_incomplete_outcome_count": unresolved_incomplete_outcomes,

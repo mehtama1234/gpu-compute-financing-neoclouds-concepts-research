@@ -135,6 +135,64 @@ def test_verifier_reports_missing_outcomes_as_open_not_as_valid_complete_evidenc
     assert report["outcome_coverage"] == "INCOMPLETE"
 
 
+def test_verifier_reconstructs_reserved_write_recovery_states():
+    recorded = _record("request-recorded", "2026-12-05T12:00:03Z")
+    recorded["idempotency_reserved"] = True
+    linked = _record(
+        "request-linked", "2026-12-05T12:00:02Z", outcome=False
+    )
+    linked["idempotency_reserved"] = True
+    linked["resource_links"] = _record(
+        "link-source", "2026-12-05T12:00:02Z"
+    )["resource_links"]
+    indeterminate = _record(
+        "request-indeterminate", "2026-12-05T12:00:01Z", outcome=False
+    )
+    indeterminate["idempotency_reserved"] = True
+    pages = [{
+        "cursor": None,
+        "records": [recorded, linked, indeterminate],
+        "next_cursor": None,
+    }]
+
+    report = verify_pages(pages)
+
+    assert report["write_recovery_states"] == [
+        {
+            "request_id": "request-recorded",
+            "outcome_state": "RECORDED",
+            "resource_links": [{
+                "action": "create_deal",
+                "resource_type": "deal",
+                "resource_id": "deal-1",
+            }],
+        },
+        {
+            "request_id": "request-linked",
+            "outcome_state": "BUSINESS_LINK_COMMITTED",
+            "resource_links": [{
+                "action": "create_deal",
+                "resource_type": "deal",
+                "resource_id": "deal-1",
+            }],
+        },
+        {
+            "request_id": "request-indeterminate",
+            "outcome_state": "INDETERMINATE",
+            "resource_links": [],
+        },
+    ]
+    assert report["write_recovery_state_counts"] == {
+        "RECORDED": 1,
+        "BUSINESS_LINK_COMMITTED": 1,
+        "INDETERMINATE": 1,
+    }
+
+    malformed = deepcopy(pages)
+    malformed[0]["records"][0]["idempotency_reserved"] = "true"
+    assert verify_pages(malformed)["status"] == "INVALID"
+
+
 def test_verifier_accepts_only_the_precisely_scoped_pending_self_export():
     record = _record("request-1", "2026-12-05T12:00:01Z", outcome=False)
     record.update({
