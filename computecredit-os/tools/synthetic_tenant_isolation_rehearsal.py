@@ -50,6 +50,10 @@ WORKSPACES = {
     "beta": "synthetic-workspace-beta",
 }
 DEALS = {"alpha": "synthetic-deal-alpha", "beta": "synthetic-deal-beta"}
+PEER_DEALS = {
+    "alpha": "synthetic-deal-alpha-ungranted",
+    "beta": "synthetic-deal-beta-ungranted",
+}
 
 
 def _synthetic_revocation_approval(*, jti, workspace_id, expires_at):
@@ -233,6 +237,13 @@ def _postgres_database_checks(
                             data={"synthetic_workspace": workspace_id},
                         )
                     )
+                    session.add(
+                        Deal(
+                            id=PEER_DEALS[label],
+                            name=f"Unconditionally hidden synthetic facility {label}",
+                            data={"synthetic_workspace": workspace_id},
+                        )
+                    )
 
             checks = {}
             for owner, other in (("alpha", "beta"), ("beta", "alpha")):
@@ -259,6 +270,20 @@ def _postgres_database_checks(
                     and dispatched
                     and database_read
                     and facility == f"Synthetic facility {label}"
+                )
+                accepted, dispatched, database_read, visible_ids = await _request_check_async(
+                    configured_workspace=workspace_id,
+                    assertion=assertions[label],
+                    deal_id="",
+                    expected_status=200,
+                    collection=True,
+                    session_factory=factories[label],
+                )
+                checks[f"{label}_postgres_collection_filters_to_exact_grant"] = (
+                    accepted
+                    and dispatched
+                    and database_read
+                    and visible_ids == DEALS[label]
                 )
 
             revoked_assertion = _assertion(
@@ -316,7 +341,7 @@ def _postgres_database_checks(
                 accepted, dispatched, database_read, _facility = await _request_check_async(
                     configured_workspace=WORKSPACES[owner],
                     assertion=assertions[owner],
-                    deal_id=DEALS[other],
+                    deal_id=PEER_DEALS[owner],
                     expected_status=403,
                     session_factory=factories[owner],
                 )
@@ -366,6 +391,7 @@ def _request_check(
     assertion: str,
     deal_id: str,
     expected_status: int,
+    collection: bool = False,
     revoked: bool = False,
     session_factory=None,
 ) -> tuple[bool, bool, bool, str | None]:
@@ -395,6 +421,13 @@ def _request_check(
                 Deal(
                     id=DEALS[workspace],
                     name=f"Synthetic facility {workspace}",
+                    data={"synthetic_workspace": configured_workspace},
+                )
+            )
+            session.add(
+                Deal(
+                    id=PEER_DEALS[workspace],
+                    name=f"Unconditionally hidden synthetic facility {workspace}",
                     data={"synthetic_workspace": configured_workspace},
                 )
             )
@@ -432,6 +465,7 @@ def _request_check(
                 assertion=assertion,
                 deal_id=deal_id,
                 expected_status=expected_status,
+                collection=collection,
                 session_factory=session_factory,
             )
         )
@@ -447,6 +481,7 @@ async def _request_check_async(
     deal_id: str,
     expected_status: int,
     session_factory,
+    collection: bool = False,
 ) -> tuple[bool, bool, bool, str | None]:
     database_reads = []
     app = FastAPI()
@@ -493,7 +528,7 @@ async def _request_check_async(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as client:
                 response = await client.get(
-                    f"/api/v1/deals/{deal_id}",
+                    "/api/v1/deals" if collection else f"/api/v1/deals/{deal_id}",
                     headers={"X-Workspace-Assertion": assertion},
                 )
     finally:
@@ -504,9 +539,14 @@ async def _request_check_async(
             "before_cursor_execute",
             record_business_table_read,
         )
-    returned_facility = (
-        response.json().get("name") if response.status_code == 200 else None
-    )
+    if response.status_code != 200:
+        returned_facility = None
+    elif collection:
+        returned_facility = ",".join(
+            sorted(item["id"] for item in response.json())
+        )
+    else:
+        returned_facility = response.json().get("name")
     return (
         response.status_code == expected_status,
         bool(database_reads),
@@ -537,6 +577,19 @@ def rehearse(postgres_url: str | None = None) -> dict:
             and database_read
             and facility == f"Synthetic facility {label}"
         )
+        accepted, dispatched, database_read, visible_ids = _request_check(
+            configured_workspace=workspace_id,
+            assertion=assertions[label],
+            deal_id="",
+            expected_status=200,
+            collection=True,
+        )
+        request_checks[f"{label}_collection_filters_to_exact_grant"] = (
+            accepted
+            and dispatched
+            and database_read
+            and visible_ids == DEALS[label]
+        )
 
     for owner, other in (("alpha", "beta"), ("beta", "alpha")):
         accepted, dispatched, database_read, _facility = _request_check(
@@ -552,7 +605,7 @@ def rehearse(postgres_url: str | None = None) -> dict:
     accepted, dispatched, database_read, _facility = _request_check(
         configured_workspace=WORKSPACES["alpha"],
         assertion=assertions["alpha"],
-        deal_id=DEALS["beta"],
+        deal_id=PEER_DEALS["alpha"],
         expected_status=403,
     )
     request_checks["alpha_rejects_ungranted_same_workspace_resource_before_database_read"] = (
@@ -577,14 +630,14 @@ def rehearse(postgres_url: str | None = None) -> dict:
 
     checks = {**database_checks, **request_checks}
     return {
-        "format": "computecredit-synthetic-tenant-isolation-rehearsal/4",
+        "format": "computecredit-synthetic-tenant-isolation-rehearsal/5",
         "evidence_classification": "SYNTHETIC_SCENARIO",
         "checked_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "status": "SYNTHETIC_REHEARSAL_PASSED" if all(checks.values()) else "SYNTHETIC_REHEARSAL_FAILED",
         "checks": checks,
         "check_count": len(checks),
         "institutional_acceptance": False,
-        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_HANDLER_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_DEAL_DETAIL_HANDLER; DENIALS_CHECKED_BEFORE_DEAL_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
+        "scope": "TEMPORARY_SQLITE_DATABASE_BINDING_AND_REAL_DEAL_DETAIL_AND_GRANT_FILTERED_COLLECTION_HANDLERS_WITH_SYNTHETIC_DATA_AND_ASSERTION_REVOCATION; OPTIONAL_DISPOSABLE_POSTGRESQL_DATABASE_BINDING_AND_BOTH_DEAL_HANDLERS; COLLECTION_EXCLUDES_UNGRANTED_PEER_AND_DENIALS_CHECKED_BEFORE_DEAL_TABLE_READ; NO_REAL_GATEWAY_OPERATOR_APPROVAL_OR_AUDIT_SINK_TESTED",
     }
 
 
