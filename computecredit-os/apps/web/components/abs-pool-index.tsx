@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { usd } from "./credit-money";
+import PrimaryNavigation from "./primary-navigation";
 import { Pill, RequestError, useError } from "./shared";
 import { Button } from "./ui/button";
 
@@ -44,16 +45,9 @@ export default function AbsPoolIndex() {
     <>
       <header>
         <Link className="brand" href="/">ComputeCredit <small>OS</small></Link>
-        <Link href="/">Portfolio overview</Link>
       </header>
       <main className="shell">
-        <nav aria-label="Primary workspaces">
-          <Link href="/">Portfolio</Link>
-          <Link href="/collateral">Collateral</Link>
-          <Link href="/radar">Radar</Link>
-          <Link href="/oracle">Oracle</Link>
-          <Link href="/portfolio/abs-pools" className="active" aria-current="page">ABS pools</Link>
-        </nav>
+        <PrimaryNavigation current="ABS pools" />
         <p className="eyebrow">Capital markets · servicing and reconciliation</p>
         <h1>ABS pool ledger</h1>
         <p>

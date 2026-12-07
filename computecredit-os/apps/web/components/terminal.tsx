@@ -2,18 +2,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Activity,
-  Boxes,
-  ChartNoAxesCombined,
-  FileText,
-  Layers3,
-  Landmark,
-  RadioTower,
-  ShieldCheck,
-} from "lucide-react";
+import { ChartNoAxesCombined } from "lucide-react";
 import { api, Deal, money } from "./api";
 import { Metric, useError, RequestError } from "./shared";
+import PrimaryNavigation from "./primary-navigation";
 import { Room, Collateral } from "./underwriting";
 import FacilityRecord from "./facility-record";
 import { DrawReview } from "./draw-review";
@@ -31,6 +23,13 @@ export default function Terminal({
     [loaded, ready] = useState(false);
   const { error, run, retryPath, allowNewAttempt } = useError();
   const router = useRouter();
+  const currentWorkspace =
+    mode === "Portfolio" ? "Overview" :
+    mode === "Radar" ? "Monitoring" :
+    mode === "Deal room" ? "Deal room" :
+    mode === "Draw review" ? "Draw review" :
+    mode === "Collateral" ? "Collateral" :
+    mode === "Recovery" ? "Recovery" : "Oracle";
   useEffect(() => {
     void run(async () => {
       const ds: Deal[] = await api("/deals");
@@ -54,16 +53,6 @@ export default function Terminal({
     });
   }, [id, mode]);
   const d = deals.find((x) => x.id === selected);
-  const links = [
-    ["Portfolio", "/", Layers3],
-    ["Deal room", "/deals/" + (d?.id || ""), FileText],
-    ["Draw review", "/deals/" + (d?.id || "") + "/draws", Layers3],
-    ["Collateral", "/collateral", Boxes],
-    ["Radar", "/radar", Activity],
-    ["Recovery", "/recovery/" + (d?.case_id || ""), ShieldCheck],
-    ["ABS pools", "/portfolio/abs-pools", Landmark],
-    ["Oracle", "/oracle", RadioTower],
-  ] as const;
   function choose(k: string) {
     sessionStorage.setItem("deal", k);
     const deal = deals.find((x) => x.id === k);
@@ -100,24 +89,11 @@ export default function Terminal({
         )}
       </header>
       <main className="shell">
-        <nav>
-          {links
-            .filter(([n]) =>
-              n === "Recovery"
-                ? Boolean(d?.case_id)
-                : Boolean(d) || !["Deal room","Draw review"].includes(n),
-            )
-            .map(([n, url, Icon]) => (
-              <Link className={mode === n ? "active" : ""} key={n} href={url}>
-                <Icon size={16} />
-                {n}
-              </Link>
-            ))}
-        </nav>
+        <PrimaryNavigation current={currentWorkspace} dealId={d?.id} caseId={d?.case_id} />
         <h1>
           {
             {
-              Portfolio: "Credit portfolio",
+              Portfolio: "GPU credit clearinghouse",
               "Deal room": "Deal underwriting",
               "Draw review": "Draw decision",
               Collateral: "Collateral workbench",
@@ -150,7 +126,7 @@ export default function Terminal({
         )}
         {!loaded && !error && <p>Loading portfolio…</p>}
         {loaded && mode === "Portfolio" && (
-          <details className="panel">
+          <details className="panel create-deal" id="create-deal">
             <summary>Create financing deal</summary>
             <form
               className="row"
@@ -210,6 +186,118 @@ export default function Terminal({
               <button className="button primary">Create deal</button>
             </form>
           </details>
+        )}
+        {loaded && mode === "Portfolio" && (
+          <>
+            <section className="overview-hero" aria-labelledby="overview-title">
+              <div className="overview-copy">
+                <p className="eyebrow">GPU infrastructure finance · evidence-linked operations</p>
+                <h2 id="overview-title">Move a facility from diligence to capital markets.</h2>
+                <p>
+                  One workspace connects underwriting, rack-level draw decisions, servicing, collateral,
+                  recovery, and ABS cash operations. Each stage carries its own source record and review status.
+                </p>
+                <div className="row">
+                  {d ? (
+                    <Link className="button primary" href={`/deals/${d.id}`}>
+                      Continue with {d.name}
+                    </Link>
+                  ) : (
+                    <a className="button primary" href="#create-deal">Create a financing deal</a>
+                  )}
+                  <Link className="button secondary" href="/portfolio/abs-pools">Open ABS pool ledger</Link>
+                </div>
+              </div>
+              <div className="overview-aside" aria-label="Current workspace summary">
+                <span className="eyebrow">Current workspace</span>
+                <strong>{deals.length}</strong>
+                <span>{deals.length === 1 ? "facility in the portfolio" : "facilities in the portfolio"}</span>
+                {d && <p>Selected facility · <b>{d.name}</b></p>}
+                <small>Evidence and cash-settlement claims remain separately identified.</small>
+              </div>
+            </section>
+            <section className="workflow-section" aria-labelledby="workflow-title">
+              <div className="row between">
+                <div>
+                  <p className="eyebrow">Operating lifecycle</p>
+                  <h2 id="workflow-title">Choose the next workbench</h2>
+                </div>
+                <span className="pill">{d ? "FACILITY SELECTED" : "START WITH ORIGINATION"}</span>
+              </div>
+              <div className="workflow-grid">
+                {[
+                  {
+                    number: "01",
+                    title: "Origination & underwriting",
+                    text: "Review facility terms, source evidence, conditions, and the current decision record.",
+                    href: d ? `/deals/${d.id}` : "#create-deal",
+                    action: d ? "Open deal room" : "Create a deal",
+                    ready: Boolean(d),
+                  },
+                  {
+                    number: "02",
+                    title: "Draws & servicing",
+                    text: "Evaluate rack-level advances, record release decisions, and reconcile repayment receipts.",
+                    href: d ? `/deals/${d.id}/draws` : "#create-deal",
+                    action: "Open draw review",
+                    ready: Boolean(d),
+                  },
+                  {
+                    number: "03",
+                    title: "Collateral & monitoring",
+                    text: "Inspect equipment, financing exposure, infrastructure signals, and time-sensitive holds.",
+                    href: "/collateral",
+                    action: "Open collateral",
+                    ready: true,
+                  },
+                  {
+                    number: "04",
+                    title: "Recovery & disposition",
+                    text: "Coordinate intervention, custody, collateral disposition, and reviewed proceeds.",
+                    href: d?.case_id ? `/recovery/${d.case_id}` : d ? `/deals/${d.id}` : "#create-deal",
+                    action: d?.case_id ? "Open recovery case" : "Open recovery workflow",
+                    ready: Boolean(d),
+                  },
+                  {
+                    number: "05",
+                    title: "ABS collection & payout",
+                    text: "Inspect pool inputs, collect remittances, plan distributions, and reconcile trustee statements.",
+                    href: "/portfolio/abs-pools",
+                    action: "Open ABS pool ledger",
+                    ready: true,
+                  },
+                  {
+                    number: "06",
+                    title: "Market data & oracle",
+                    text: "Review compute benchmarks, collateral resale observations, and their provenance status.",
+                    href: "/oracle",
+                    action: "Open compute oracle",
+                    ready: true,
+                  },
+                ].map((workflow) => (
+                  <article className="workflow-card" key={workflow.number}>
+                    <div className="row between">
+                      <span className="workflow-number">{workflow.number}</span>
+                      <span className={`workflow-state ${workflow.ready ? "available" : "waiting"}`}>
+                        {workflow.ready ? "AVAILABLE" : "NEEDS A FACILITY"}
+                      </span>
+                    </div>
+                    <h3>{workflow.title}</h3>
+                    <p>{workflow.text}</p>
+                    <Link href={workflow.href}>{workflow.action} <span aria-hidden="true">→</span></Link>
+                  </article>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+        {loaded && mode === "Portfolio" && !d && (
+          <section className="panel empty-portfolio" aria-live="polite">
+            <p className="eyebrow">No facilities recorded</p>
+            <h2>Start the lifecycle with a financing deal.</h2>
+            <p>The origination workspace will take you from terms and source evidence into a first facility review.</p>
+            <a className="button primary" href="#create-deal">Create a financing deal</a>
+          </section>
         )}
         {d && (
           <section key={d.id + id}>

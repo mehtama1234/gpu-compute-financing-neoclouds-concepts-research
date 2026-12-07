@@ -1,7 +1,8 @@
 import "./style.css";
 export const metadata = {
-  title: "ComputeCredit OS | Credit terminal",
-  description: "GPU infrastructure credit workspaces",
+  title: "ComputeCredit OS | GPU credit clearinghouse",
+  description:
+    "Evidence-linked GPU financing across underwriting, servicing, collateral, recovery, and ABS operations.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

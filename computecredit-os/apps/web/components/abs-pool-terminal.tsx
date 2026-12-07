@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { parseCents, usd } from "./credit-money";
+import PrimaryNavigation from "./primary-navigation";
 import { Pill, RequestError, useError } from "./shared";
 import { Button } from "./ui/button";
 
@@ -129,8 +130,13 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
     setChainVerification(null);
   }
 
-  return <main className="container" style={{ padding: "24px 0" }}>
-    <p><a href="/radar">← Portfolio and controls</a></p>
+  return <>
+    <header>
+      <a className="brand" href="/">ComputeCredit <small>OS</small></a>
+      <a href="/portfolio/abs-pools">All pools</a>
+    </header>
+    <main className="shell">
+    <PrimaryNavigation current="ABS pools" dealId={pool?.members[0]?.deal_id} />
     {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
     {!pool ? <p className="muted">Loading pool ledger…</p> : <>
       <div className="row between"><div><p className="muted">GPU asset backed pool</p><h1>{pool.reference}</h1></div><Pill value={pool.indicative_senior_tier.startsWith("Review") ? "REVIEW" : "MODELED"} /></div>
@@ -161,7 +167,8 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
       </div>
       <p className="muted">Synthetic rehearsals and internal model results are not external evidence, settlement confirmation, or acceptance.</p>
     </>}
-  </main>;
+    </main>
+  </>;
 }
 
 function DistributionSettlement({ poolId, remittance, plan, statements, onSaved, run }: {
