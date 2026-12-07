@@ -1,6 +1,6 @@
 # gpu-compute-financing-neoclouds-concepts-research — NotebookLM Source & First-Principles Companion Index
 
-Generated: `2026-12-02` | Drive subfolder: `Signal-Desk-NotebookLM/gpu-compute-financing-neoclouds-concepts-research/`
+Generated: `2026-12-07` | Drive subfolder: `Signal-Desk-NotebookLM/gpu-compute-financing-neoclouds-concepts-research/`
 
 | Slug | Fundamental Limit | NotebookLM Source | Custom Host Prompt | Clean 3-Min Writeup |
 | --- | --- | --- | --- | --- |

@@ -5,5 +5,26 @@
     "file": "raw-material/auto-ingested/https-amcompute-com-deck.txt",
     "sha256": "ea09daff9e83daf9e5e7f48821b9e2712cb8df6bd6dc6eae9ff844a55edca040",
     "chars": 4503
+  },
+  {
+    "key": "https-www-amcompute-com-deck",
+    "url": "https://www.amcompute.com/deck",
+    "file": "raw-material/auto-ingested/https-www-amcompute-com-deck.txt",
+    "sha256": "bb47782d20892a15860e519371afa6db0ba544651c16d605227d800ff1dab5e5",
+    "chars": 4507
+  },
+  {
+    "key": "https-www-amcompute-com-glossary",
+    "url": "https://www.amcompute.com/glossary",
+    "file": "raw-material/auto-ingested/https-www-amcompute-com-glossary.txt",
+    "sha256": "0daa3194d37d099f5a6e198719f87ba9a97059d14d86a7203ee59cb3bb9ef5cb",
+    "chars": 42791
+  },
+  {
+    "key": "https-www-amcompute-com-gpulenders-gpu-financing-101",
+    "url": "https://www.amcompute.com/gpulenders/gpu-financing-101",
+    "file": "raw-material/auto-ingested/https-www-amcompute-com-gpulenders-gpu-financing-101.txt",
+    "sha256": "896a570173b75036e71edeb64dd8ce7de755f47870869a8e07eda70a737e2286",
+    "chars": 34998
   }
 ]
