@@ -342,3 +342,13 @@ This follow-up closes the remaining permission-history and verifier seam across 
 
 These are synthetic, repository-side controls only: valid signatures and digests prove key control and byte equality under configured trust bundles, not grantor legal authority, source identity, delivered compute service, cash settlement, or institutional acceptance. All external institutional gates (six authorized historical draw/delay/waiver replays across two institutions, lender-approved live shadow and repeat use/payment, institution-accepted production controls, completed partner recovery tabletop, and institution-used permissioned arm's-length sale-oracle evidence) remain explicitly open.
 
+### December 7, 2026 — Production auth broker, WORM audit chain, PostgreSQL restore drill & browser coverage
+
+Added three repository-side production-boundary controls while keeping all external institutional gates open:
+1. **OIDC PKCE + Nonce-Bound Session Broker (`apps/api/security/oidc_session_broker.py`):** Adds RFC 7636 S256 PKCE `begin_login`/`complete_login`, one-time state consumption, nonce verification, exact-SHA-256-pinned `rotate_jwks()`, and KMS-signed workspace assertion issuance through `OidcWorkspaceGateway`.
+2. **Hash-Chained WORM Audit Archive & Disposable PostgreSQL 16 Restore Rehearsal (`packages/reviewer/worm_audit_archive.py`, `tools/postgres_restore_rehearsal.py`):** Produces Ed25519-signed, hash-chained `computecredit-worm-audit-segment/1` exports verifiable offline against a pinned trust bundle, and adds a disposable PostgreSQL `pg_dump`/`pg_restore` rehearsal verifying migration head, workspace binding, row counts, and restored `BEFORE UPDATE` immutability triggers (`production_rpo_rto: "UNMEASURED_SYNTHETIC_DRILL"`).
+3. **Rental Dossier Linkage Verifier & Chromium Smoke Expansion (`packages/reviewer/rental_dossier_link.py`, `tests/browser_smoke.py`):** Verifies content-addressed rental oracle bundles/witnesses/evidence/withdrawals inside dossier archives with path-traversal and pre-parse SHA-256 guards, and extends headless Chromium smoke to cover `/oracle/rentals`, `/security/custody-bundle-reviews`, and `/oracle` permission-history validation.
+
+All verification remains synthetic/repository-side; live IdP integration, external WORM storage policy, production RPO/RTO measurements, and all five external institutional gates remain open.
+
+
