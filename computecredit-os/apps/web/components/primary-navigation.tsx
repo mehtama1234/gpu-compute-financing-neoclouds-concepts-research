@@ -9,7 +9,8 @@ type Workspace =
   | "Recovery"
   | "ABS pools"
   | "Oracle"
-  | "Access audit";
+  | "Access audit"
+  | "Custody review";
 
 export default function PrimaryNavigation({
   current,
@@ -35,6 +36,7 @@ export default function PrimaryNavigation({
     { label: "ABS pools", href: "/portfolio/abs-pools" },
     { label: "Oracle", href: "/oracle" },
     { label: "Access audit", href: "/security/access-audit" },
+    { label: "Custody review", href: "/security/custody-bundle-reviews" },
   ];
 
   return (
