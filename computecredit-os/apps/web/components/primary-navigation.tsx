@@ -5,7 +5,7 @@ type Workspace =
   | "Deal room"
   | "Draw review"
   | "Collateral"
-  | "Monitoring"
+  | "Radar"
   | "Recovery"
   | "ABS pools"
   | "Oracle";
@@ -29,7 +29,7 @@ export default function PrimaryNavigation({
     { label: "Deal room", href: dealHref },
     { label: "Draw review", href: drawHref },
     { label: "Collateral", href: "/collateral" },
-    { label: "Monitoring", href: "/radar" },
+    { label: "Radar", href: "/radar" },
     { label: "Recovery", href: recoveryHref },
     { label: "ABS pools", href: "/portfolio/abs-pools" },
     { label: "Oracle", href: "/oracle" },

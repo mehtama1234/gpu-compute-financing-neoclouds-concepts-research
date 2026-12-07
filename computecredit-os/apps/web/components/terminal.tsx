@@ -25,7 +25,7 @@ export default function Terminal({
   const router = useRouter();
   const currentWorkspace =
     mode === "Portfolio" ? "Overview" :
-    mode === "Radar" ? "Monitoring" :
+    mode === "Radar" ? "Radar" :
     mode === "Deal room" ? "Deal room" :
     mode === "Draw review" ? "Draw review" :
     mode === "Collateral" ? "Collateral" :
