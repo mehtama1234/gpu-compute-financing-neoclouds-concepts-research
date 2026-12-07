@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 68,
+  "route_count": 69,
   "routes": [
     {
       "analysis_errors": [],
@@ -1268,6 +1268,23 @@
         {
           "action": "record_telemetry",
           "resource_type": "telemetry"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.register_lifecycle_custody_bundle_review",
+      "method": "POST",
+      "path": "/api/v1/recovery/lifecycle-custody-bundle-reviews",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_lifecycle_custody_bundle",
+          "resource_type": "lifecycle_custody_bundle_review"
         }
       ],
       "reachable_link_call_count": 1,

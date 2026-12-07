@@ -17,6 +17,15 @@ from packages.reviewer.lifecycle_dossier_custody_bundle import (
     main as custody_bundle_main,
     verify_bundle,
 )
+from packages.reviewer.lifecycle_custody_bundle_review import (
+    TRUST_FORMAT as CUSTODY_REVIEW_TRUST_FORMAT,
+    sign_review as sign_custody_review,
+    verify_review as verify_custody_review,
+)
+from packages.reviewer.lifecycle_custody_bundle_review_custody import (
+    FORMAT as BUNDLE_REVIEW_CUSTODY_FORMAT,
+    verify as verify_bundle_review_custody,
+)
 from packages.reviewer.retention_action_attestation import (
     TRUST_FORMAT,
     canonical_json as action_canonical_json,
@@ -100,6 +109,217 @@ def _manifests(dossier_digest: str):
     export_copy = export_class["copies"][0]
     export_copy["artifact_sha256"] = dossier_digest
     return runtime, retention, export_copy
+
+
+def _assert_independent_bundle_review(bundle, report, tmp_path):
+    report_path = tmp_path / "replay-report.json"
+    report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    private = Ed25519PrivateKey.from_private_bytes(bytes.fromhex("31" * 32))
+    private_path = tmp_path / "reviewer.key"
+    private_path.write_text(private.private_bytes(
+        serialization.Encoding.Raw,
+        serialization.PrivateFormat.Raw,
+        serialization.NoEncryption(),
+    ).hex(), encoding="ascii")
+    private_path.chmod(0o600)
+    public_hex = private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    ).hex()
+    key_id = hashlib.sha256(bytes.fromhex(public_hex)).hexdigest()[:16]
+    trust_raw = (json.dumps({
+        "format": CUSTODY_REVIEW_TRUST_FORMAT,
+        "keys": [{
+            "reviewer_reference": "reviewer:independent-1",
+            "key_id": key_id,
+            "public_key_hex": public_hex,
+            "status": "active",
+        }],
+    }, sort_keys=True, indent=2) + "\n").encode()
+    trust_path = tmp_path / "reviewer-trust.json"
+    trust_path.write_bytes(trust_raw)
+    trust_sha = hashlib.sha256(trust_raw).hexdigest()
+    review_path = tmp_path / "review-attestation.json"
+    signed = sign_custody_review(
+        bundle, report_path, "reviewer:independent-1", private_path, review_path,
+        operator="operator:bundle-preparer", decision="confirmed",
+        rationale="Bundle bytes replayed from the sealed handoff.",
+        reviewed_at="2026-11-30T12:00:00Z",
+    )
+    verified = verify_custody_review(bundle, report_path, review_path, trust_path, trust_sha)
+    assert signed["status"] == "OFFLINE_CUSTODY_BUNDLE_REVIEW_SIGNED"
+    assert verified["status"] == "OFFLINE_CUSTODY_BUNDLE_REVIEW_VERIFIED"
+    assert verified["decision"] == "confirmed"
+    assert verified["bundle_sha256"] == hashlib.sha256(bundle.read_bytes()).hexdigest()
+    assert verified["replay_report_sha256"] == report["sha256"]
+    altered_report = dict(report)
+    altered_report["bundle_sha256"] = "0" * 64
+    report_path.write_text(json.dumps(altered_report), encoding="utf-8")
+    with pytest.raises(ValueError, match="self-digest|differs"):
+        verify_custody_review(bundle, report_path, review_path, trust_path, trust_sha)
+    report_path.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+    # The full envelope links the independent signature to the authenticated
+    # API registration, access-audit row, and exact retained copy bytes.
+    from apps.api.security.attestation import ROLES
+
+    api_private_keys = {
+        role: Ed25519PrivateKey.from_private_bytes(bytes([70 + index]) * 32)
+        for index, role in enumerate(ROLES)
+    }
+    api_keys = []
+    for role, key in api_private_keys.items():
+        public = key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        api_keys.append({
+            "role": role,
+            "algorithm": "Ed25519",
+            "key_id": hashlib.sha256(public).hexdigest()[:16],
+            "public_key_hex": public.hex(),
+            "status": "active",
+        })
+    api_trust_raw = (json.dumps({
+        "format": "computecredit-signing-trust-bundle/1", "keys": api_keys,
+    }, sort_keys=True, indent=2) + "\n").encode()
+    api_trust_path = tmp_path / "api-trust.json"
+    api_trust_path.write_bytes(api_trust_raw)
+    workspace_id = "workspace-synthetic-01"
+    request_id = "request-synthetic-review-01"
+    api_claim = {
+        "status": "OFFLINE_CUSTODY_BUNDLE_REVIEW_REGISTERED",
+        "bundle_sha256": hashlib.sha256(bundle.read_bytes()).hexdigest(),
+        "replay_report_sha256": report["sha256"],
+        "manifest_sha256": report["manifest_sha256"],
+        "custody_report_sha256": hashlib.sha256(canonical(report["custody_report"])).hexdigest(),
+        "review_attestation_sha256": hashlib.sha256(review_path.read_bytes()).hexdigest(),
+        "reviewer_trust_bundle_sha256": trust_sha,
+        "operator_reference": "operator:bundle-preparer",
+        "reviewer_reference": "reviewer:independent-1",
+        "decision": "confirmed",
+        "rationale": "Bundle bytes replayed from the sealed handoff.",
+        "verified_by": "reviewer:independent-1",
+        "access_request_id": request_id,
+        "offline_signature_status": "CALLER_SUPPLIED_DIGEST; OFFLINE REVIEW SIGNATURE NOT VERIFIED BY API",
+        "scope": "SYNTHETIC TEST CLAIM",
+        "review_version": 2,
+        "workspace_id": workspace_id,
+        "reviewer_role": "officer",
+    }
+    api_statement = hashlib.sha256(canonical(api_claim)).hexdigest()
+    subject_sha = hashlib.sha256(b"reviewer:independent-1").hexdigest()
+    api_claim["statement_sha256"] = api_statement
+    api_key = api_private_keys["credit_officer"]
+    public_hex = next(row["public_key_hex"] for row in api_keys if row["role"] == "credit_officer")
+    api_claim["review_attestation"] = {
+        "algorithm": "Ed25519",
+        "key_id": hashlib.sha256(bytes.fromhex(public_hex)).hexdigest()[:16],
+        "public_key_hex": public_hex,
+        "signer_role": "credit_officer",
+        "signed_digest": api_statement,
+        "signer_subject_hash": subject_sha,
+        "signature_hex": api_key.sign(f"credit_officer:{api_statement}:{subject_sha}".encode()).hex(),
+    }
+    api_claim_path = tmp_path / "api-claim.json"
+    api_claim_path.write_text(json.dumps(api_claim, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    review_sha = hashlib.sha256(review_path.read_bytes()).hexdigest()
+    audit_path = tmp_path / "review-audit.json"
+    audit_path.write_text(json.dumps({"records": [{
+        "request_id": request_id,
+        "principal": "reviewer:independent-1",
+        "workspace_id": workspace_id,
+        "method": "POST",
+        "resource": "/api/v1/recovery/lifecycle-custody-bundle-reviews",
+        "decision": "ALLOW",
+        "attempted_at": "2026-12-07T10:00:00Z",
+        "response_status": 201,
+        "outcome_decision": "ALLOW",
+        "completed_at": "2026-12-07T10:00:03Z",
+        "outcome_trace": {
+            "principal": "reviewer:independent-1", "workspace_id": workspace_id,
+            "method": "POST", "resource": "/api/v1/recovery/lifecycle-custody-bundle-reviews",
+        },
+        "resource_links": [{
+            "workspace_id": workspace_id,
+            "action": "review_lifecycle_custody_bundle",
+            "resource_type": "lifecycle_custody_bundle_review",
+            "resource_id": f"{hashlib.sha256(bundle.read_bytes()).hexdigest()}:{review_sha}",
+            "principal": "reviewer:independent-1",
+            "occurred_at": "2026-12-07T10:00:01Z",
+        }],
+    }]}, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    runtime_path = tmp_path / "runtime.json"
+    retention_path = tmp_path / "retention.json"
+    retention = json.loads((tmp_path / "retention.json").read_text(encoding="utf-8"))
+    export_class = next(row for row in retention["classes"] if row["domain_id"] == "external_evidence_exports")
+    export_class["copies"][0]["artifact_sha256"] = review_sha
+    retention_path.write_text(json.dumps(retention, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    refs = {
+        "bundle": bundle.read_bytes(),
+        "report": report_path.read_bytes(),
+        "review": review_path.read_bytes(),
+        "review_trust": trust_path.read_bytes(),
+        "api_claim": api_claim_path.read_bytes(),
+        "api_trust": api_trust_raw,
+        "audit": audit_path.read_bytes(),
+        "runtime": runtime_path.read_bytes(),
+        "retention": retention_path.read_bytes(),
+    }
+    evidence = []
+    ref_values = {}
+    for name, raw in refs.items():
+        sha = hashlib.sha256(raw).hexdigest()
+        ref_values[name] = {"reference": f"protected://review/{name}", "sha256": sha}
+        artifact_path = tmp_path / f"artifact-{name}"
+        artifact_path.write_bytes(raw)
+        evidence.append(f"{sha}={artifact_path}")
+    retained_reference = export_class["copies"][0]["inventory_ref"]
+    retained_ref = {"reference": retained_reference, "sha256": review_sha}
+    review_copy_path = tmp_path / "retained-review.json"
+    review_copy_path.write_bytes(review_path.read_bytes())
+    packet = {
+        "format": BUNDLE_REVIEW_CUSTODY_FORMAT,
+        "evidence_classification": "SYNTHETIC_SCENARIO",
+        "bundle": ref_values["bundle"],
+        "replay_report": ref_values["report"],
+        "review_attestation": ref_values["review"],
+        "reviewer_trust_bundle": ref_values["review_trust"],
+        "api_registration_claim": ref_values["api_claim"],
+        "api_signer_trust_bundle": ref_values["api_trust"],
+        "access_audit_export": ref_values["audit"],
+        "runtime_manifest": ref_values["runtime"],
+        "retention_manifest": ref_values["retention"],
+        "retained_review_copy": retained_ref,
+        "operator_reference": "operator:bundle-preparer",
+        "reviewer_reference": "reviewer:independent-1",
+        "decision": "confirmed",
+        "access_request_id": request_id,
+        "retention_copy_reference": retained_reference,
+    }
+    custody_report = verify_bundle_review_custody(packet, evidence)
+    assert custody_report["status"] == "LIFECYCLE_CUSTODY_BUNDLE_REVIEW_CUSTODY_VERIFIED"
+    assert custody_report["access_audit"]["resource_link_count"] == 1
+    assert custody_report["retention"]["review_copy_bytes_match"] is True
+    wrong_request = {**packet, "access_request_id": "request-not-in-export"}
+    with pytest.raises(ValueError, match="differs from the offline review evidence"):
+        verify_bundle_review_custody(wrong_request, evidence)
+    tampered_audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    tampered_audit["records"][0]["resource_links"][0]["resource_id"] = "0" * 128
+    tampered_audit_path = tmp_path / "tampered-review-audit.json"
+    tampered_audit_path.write_text(json.dumps(tampered_audit), encoding="utf-8")
+    tampered_audit_sha = hashlib.sha256(tampered_audit_path.read_bytes()).hexdigest()
+    tampered_packet = {**packet, "access_audit_export": {
+        **packet["access_audit_export"], "sha256": tampered_audit_sha,
+    }}
+    tampered_evidence = [
+        entry for entry in evidence
+        if entry.partition("=")[0] != packet["access_audit_export"]["sha256"]
+    ]
+    tampered_evidence.append(f"{tampered_audit_sha}={tampered_audit_path}")
+    with pytest.raises(ValueError, match="lacks the unique custody review resource link"):
+        verify_bundle_review_custody(tampered_packet, tampered_evidence)
+    wrong_decision = {**packet, "decision": "disputed"}
+    with pytest.raises(ValueError, match="differs from custody packet"):
+        verify_bundle_review_custody(wrong_decision, evidence)
 
 
 def test_dossier_archive_digest_binds_to_runtime_inventory_and_retention_copy():
@@ -623,6 +843,7 @@ def test_portable_bundle_replays_archive_manifests_and_both_signed_custody_state
     body = dict(report)
     report_digest = body.pop("sha256")
     assert report_digest == hashlib.sha256(canonical(body)).hexdigest()
+    _assert_independent_bundle_review(bundle_path, report, tmp_path)
 
 
 def test_portable_bundle_rejects_tampered_evidence_and_unreferenced_members(tmp_path):

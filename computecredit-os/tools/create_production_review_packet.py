@@ -26,6 +26,7 @@ from packages.reviewer.retention_disposition import ReviewManifest
 from packages.reviewer.runtime_data_surfaces import evaluate as evaluate_runtime_data_surfaces
 from packages.reviewer.runtime_deployment_review import ReviewManifest as RuntimeDeploymentReview
 from packages.reviewer.identity_lifecycle_review import ReviewManifest as IdentityLifecycleReview
+from packages.reviewer.lifecycle_custody_bundle_review_custody import ReviewCustody as LifecycleCustodyBundleReviewCustody
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -342,6 +343,15 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     lifecycle_custody_bundle_input_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-dossier-custody-evidence-bundle-input.schema.json"
     ).read_bytes()
+    lifecycle_bundle_review_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-custody-bundle-review.schema.json"
+    ).read_bytes()
+    lifecycle_bundle_review_trust_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-custody-bundle-review-trust.schema.json"
+    ).read_bytes()
+    lifecycle_bundle_review_custody_schema_raw = (
+        json.dumps(LifecycleCustodyBundleReviewCustody.model_json_schema(), indent=2, sort_keys=True) + "\n"
+    ).encode()
     runtime_deployment_schema_raw = (
         json.dumps(RuntimeDeploymentReview.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
@@ -418,6 +428,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "retention-action-observation-trust.schema.json": retention_action_observation_trust_schema_raw,
         "lifecycle-dossier-custody-evidence-bundle.schema.json": lifecycle_custody_bundle_schema_raw,
         "lifecycle-dossier-custody-evidence-bundle-input.schema.json": lifecycle_custody_bundle_input_schema_raw,
+        "lifecycle-custody-bundle-review.schema.json": lifecycle_bundle_review_schema_raw,
+        "lifecycle-custody-bundle-review-trust.schema.json": lifecycle_bundle_review_trust_schema_raw,
+        "lifecycle-custody-bundle-review-custody.schema.json": lifecycle_bundle_review_custody_schema_raw,
         "runtime-data-surface-deployment-review.schema.json": runtime_deployment_schema_raw,
         "identity-lifecycle-review.schema.json": identity_lifecycle_schema_raw,
         "servicing-feed.schema.json": servicing_feed_schema_raw,

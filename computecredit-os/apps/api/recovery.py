@@ -102,6 +102,19 @@ class TabletopReplayReview(RequestModel):
     rationale: str = Field(min_length=1, max_length=4000)
 
 
+class LifecycleCustodyBundleReview(RequestModel):
+    bundle_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    replay_report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    custody_report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    review_attestation_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reviewer_trust_bundle_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    operator_reference: str = Field(min_length=1, max_length=160)
+    reviewer_reference: str = Field(min_length=1, max_length=160)
+    decision: Literal["confirmed", "disputed"]
+    rationale: str = Field(min_length=1, max_length=4000)
+
+
 async def sign_proceeds_receipt_review(review_data, reviewer, request):
     from .security.attestation import sign_reviewer_claim
 
@@ -467,6 +480,49 @@ async def register_tabletop_replay_review(
         request,
         action="review_recovery_tabletop",
         resource_type="recovery_tabletop_replay_record",
+        resource_id=resource_id,
+    )
+    return claim
+
+
+@router.post("/lifecycle-custody-bundle-reviews", status_code=201)
+async def register_lifecycle_custody_bundle_review(
+    body: LifecycleCustodyBundleReview,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    """Link an independently signed offline bundle review to this access event."""
+    if body.reviewer_reference != actor:
+        raise HTTPException(403, "Reviewer reference must match the authenticated custodian")
+    if body.operator_reference == body.reviewer_reference:
+        raise HTTPException(403, "Bundle operator and reviewer must be distinct")
+    resource_id = f"{body.bundle_sha256}:{body.review_attestation_sha256}"
+    claim = {
+        "status": "OFFLINE_CUSTODY_BUNDLE_REVIEW_REGISTERED",
+        **body.model_dump(),
+        "verified_by": actor,
+        "access_request_id": getattr(request.state, "request_id", None),
+        "offline_signature_status": "CALLER_SUPPLIED_DIGEST; OFFLINE REVIEW SIGNATURE NOT VERIFIED BY API",
+        "scope": (
+            "AUTHENTICATED REVIEW CLAIM LINKED TO REQUEST ACCESS AUDIT; OFFLINE BUNDLE, "
+            "REVIEW SIGNATURE, RETENTION COPY, STORAGE TRUTH, AND INSTITUTIONAL ACCEPTANCE "
+            "REQUIRE INDEPENDENT VERIFICATION"
+        ),
+    }
+    from .security.attestation import sign_reviewer_claim
+
+    claim = await sign_reviewer_claim(
+        claim,
+        actor,
+        request,
+        route="/api/v1/recovery/lifecycle-custody-bundle-reviews",
+    )
+    link_request_resource(
+        s,
+        request,
+        action="review_lifecycle_custody_bundle",
+        resource_type="lifecycle_custody_bundle_review",
         resource_id=resource_id,
     )
     return claim

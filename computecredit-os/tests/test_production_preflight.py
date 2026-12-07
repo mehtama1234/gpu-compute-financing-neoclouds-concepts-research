@@ -12,6 +12,7 @@ from packages.reviewer.end_to_end_evidence import GATE_REQUIREMENTS
 from packages.reviewer.retention_disposition import ReviewManifest
 from packages.reviewer.runtime_deployment_review import ReviewManifest as RuntimeDeploymentReview
 from packages.reviewer.identity_lifecycle_review import ReviewManifest as IdentityLifecycleReview
+from packages.reviewer.lifecycle_custody_bundle_review_custody import ReviewCustody
 from tools.create_production_review_packet import CHECKLIST, REPOSITORY_ROOT, create_packet
 from tools.production_preflight import evaluate, main, read_env_file
 
@@ -332,6 +333,16 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert lifecycle_custody_bundle_input_schema == json.loads(
         (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-dossier-custody-evidence-bundle-input.schema.json").read_text()
     )
+    for schema_name in (
+        "lifecycle-custody-bundle-review.schema.json",
+        "lifecycle-custody-bundle-review-trust.schema.json",
+    ):
+        assert json.loads((output / schema_name).read_text()) == json.loads(
+            (REPOSITORY_ROOT / "computecredit-os" / "contracts" / schema_name).read_text()
+        )
+    assert json.loads(
+        (output / "lifecycle-custody-bundle-review-custody.schema.json").read_text()
+    ) == ReviewCustody.model_json_schema()
     runtime_deployment_schema = json.loads(
         (output / "runtime-data-surface-deployment-review.schema.json").read_text()
     )
@@ -408,7 +419,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert packet["api_access_audit_link_inventory_sha256"] == hashlib.sha256(
         audit_link_inventory_copy.read_bytes()
     ).hexdigest()
-    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 68
+    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 69
     isolation_copy = output / "tenant-resource-isolation-drill.md"
     source_isolation = (
         REPOSITORY_ROOT / "platform-north-star" / "TENANT-RESOURCE-ISOLATION-DRILL.md"

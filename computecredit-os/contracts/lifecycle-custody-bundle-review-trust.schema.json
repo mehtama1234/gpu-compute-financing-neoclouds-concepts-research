@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.invalid/contracts/lifecycle-custody-bundle-review-trust.schema.json",
+  "title": "ComputeCredit pinned lifecycle custody reviewer keys",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "keys"],
+  "properties": {
+    "format": {"const": "computecredit-lifecycle-custody-bundle-review-trust/1"},
+    "keys": {"type": "array", "items": {"$ref": "#/$defs/key"}}
+  },
+  "$defs": {
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewer_reference", "key_id", "public_key_hex", "status"],
+      "properties": {
+        "reviewer_reference": {"type": "string", "minLength": 1, "maxLength": 160},
+        "key_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+        "public_key_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "status": {"enum": ["active", "retired", "revoked"]}
+      }
+    }
+  }
+}

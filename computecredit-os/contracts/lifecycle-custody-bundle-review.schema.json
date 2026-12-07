@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.invalid/contracts/lifecycle-custody-bundle-review.schema.json",
+  "title": "ComputeCredit independent lifecycle custody bundle review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "decision", "operator_reference", "reviewer_reference", "bundle_sha256", "replay_report_sha256", "manifest_sha256", "custody_report_sha256", "reviewed_at", "rationale", "key_id", "algorithm", "signature_hex"],
+  "properties": {
+    "format": {"const": "computecredit-lifecycle-custody-bundle-review/1"},
+    "decision": {"enum": ["confirmed", "disputed"]},
+    "operator_reference": {"type": "string", "minLength": 1, "maxLength": 160},
+    "reviewer_reference": {"type": "string", "minLength": 1, "maxLength": 160},
+    "bundle_sha256": {"$ref": "#/$defs/sha256"},
+    "replay_report_sha256": {"$ref": "#/$defs/sha256"},
+    "manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "custody_report_sha256": {"$ref": "#/$defs/sha256"},
+    "reviewed_at": {"type": "string", "format": "date-time"},
+    "rationale": {"type": "string", "minLength": 1, "maxLength": 4000},
+    "key_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+    "algorithm": {"const": "Ed25519"},
+    "signature_hex": {"type": "string", "pattern": "^[0-9a-f]{128}$"}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}

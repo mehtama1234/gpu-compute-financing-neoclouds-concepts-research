@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "EvidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "sha256"
+      ],
+      "title": "EvidenceReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "access_audit_export": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "access_request_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Access Request Id",
+      "type": "string"
+    },
+    "api_registration_claim": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "api_signer_trust_bundle": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "bundle": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "decision": {
+      "enum": [
+        "confirmed",
+        "disputed"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "evidence_classification": {
+      "enum": [
+        "SYNTHETIC_SCENARIO",
+        "PARTNER_AUTHORIZED"
+      ],
+      "title": "Evidence Classification",
+      "type": "string"
+    },
+    "format": {
+      "const": "computecredit-lifecycle-custody-bundle-review-custody/1",
+      "title": "Format",
+      "type": "string"
+    },
+    "operator_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Operator Reference",
+      "type": "string"
+    },
+    "replay_report": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "retained_review_copy": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "retention_copy_reference": {
+      "maxLength": 220,
+      "minLength": 5,
+      "title": "Retention Copy Reference",
+      "type": "string"
+    },
+    "retention_manifest": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "review_attestation": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "reviewer_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Reviewer Reference",
+      "type": "string"
+    },
+    "reviewer_trust_bundle": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "runtime_manifest": {
+      "$ref": "#/$defs/EvidenceReference"
+    }
+  },
+  "required": [
+    "format",
+    "evidence_classification",
+    "bundle",
+    "replay_report",
+    "review_attestation",
+    "reviewer_trust_bundle",
+    "api_registration_claim",
+    "api_signer_trust_bundle",
+    "access_audit_export",
+    "runtime_manifest",
+    "retention_manifest",
+    "retained_review_copy",
+    "operator_reference",
+    "reviewer_reference",
+    "decision",
+    "access_request_id",
+    "retention_copy_reference"
+  ],
+  "title": "ReviewCustody",
+  "type": "object"
+}

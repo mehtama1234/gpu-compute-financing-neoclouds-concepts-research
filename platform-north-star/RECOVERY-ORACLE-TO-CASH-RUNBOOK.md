@@ -303,3 +303,34 @@ python -m packages.reviewer.lifecycle_dossier_custody_bundle verify custody-evid
 The generated ZIP contains `bundle.json` and one content-addressed file per distinct byte sequence. Its manifest binds every role to its member and digest. The offline verifier rejects duplicate member names, symlinks, unsafe paths, missing or unreferenced files, byte-count/hash mismatch, excess compressed or expanded size, and a changed self-digest. It materializes members only inside a temporary directory and replays the existing lifecycle dossier custody verifier from those bytes; a portable bundle cannot replace the verifier or upgrade an evidence label. The bundle ZIP digest, manifest digest, custody report, and replay report digest are printed so an operator can retain or transmit the result separately.
 
 Keep private keys out of the bundle. Trust inputs are public verification material and their pins must still come from a separate trusted channel. A successful replay proves consistency of this exact archive and its supplied inputs only. It does not authenticate the signers as people, establish policy authority or legal effect, prove provider storage/deletion truth or completeness, or close an institutional acceptance gate.
+
+## Independently review and retain a portable custody replay
+
+The bundle replay report is a machine result, not a reviewer decision. Keep the replay separate and have an independent reviewer sign a decision using `computecredit-lifecycle-custody-bundle-review/1`. The signer re-runs the bundle verifier and refuses to sign a report whose canonical digest or replay result differs. It binds the raw ZIP SHA-256, manifest digest, custody report digest, replay report digest, operator and reviewer references, decision, rationale, timestamp, and Ed25519 key ID. The exact reviewer trust file is supplied again as a digest pin during verification.
+
+```sh
+python -m packages.reviewer.lifecycle_dossier_custody_bundle verify custody-evidence.zip > custody-replay.json
+python -m packages.reviewer.lifecycle_custody_bundle_review sign \
+  custody-evidence.zip custody-replay.json reviewer:independent operator:preparer \
+  /secure/reviewer-ed25519.key custody-review.json \
+  --decision confirmed --rationale "Reviewed the replayed bundle and its component evidence limits."
+python -m packages.reviewer.lifecycle_custody_bundle_review verify \
+  custody-evidence.zip custody-replay.json custody-review.json reviewer-trust.json \
+  <independently-obtained-reviewer-trust-sha256>
+```
+
+Do not include reviewer private keys in the evidence handoff. A synthetic key and declared reviewer name test the byte protocol only; they do not establish a person's identity, independence, or authority. A `disputed` decision is preserved as a negative review result and must not be rewritten as confirmation.
+
+After offline verification, an authenticated officer can register the decision with `POST /api/v1/recovery/lifecycle-custody-bundle-reviews`. Submit the bundle digest, canonical replay report digest, manifest and custody report digests, raw review-attestation and reviewer-trust digests, declared operator/reviewer references, decision, and rationale. Production workspace authorization and custodian identity apply. The API appends a resource link keyed by `<bundle-sha256>:<review-attestation-file-sha256>` to the request's access-audit event and signs its registration claim. It records supplied digests; it does not verify the offline signature, independently replay the bundle, observe storage, or validate that the retention declaration is true.
+
+The offline envelope verifier closes those byte-level seams. Prepare a strict `computecredit-lifecycle-custody-bundle-review-custody/1` packet matching [`lifecycle-custody-bundle-review-custody.schema.json`](../computecredit-os/contracts/lifecycle-custody-bundle-review-custody.schema.json). It references the bundle, replay report, offline reviewer attestation and trust file, API registration claim and API signer trust bundle, access-audit export, runtime and retention manifests, and exact retained review copy. Supply every distinct artifact as `--artifact SHA256=PATH`:
+
+```sh
+python -m packages.reviewer.lifecycle_custody_bundle_review_custody review-custody.json \
+  --artifact <bundle-file-sha256>=custody-evidence.zip \
+  --artifact <report-file-sha256>=custody-replay.json \
+  --artifact <review-file-sha256>=custody-review.json \
+  --artifact <remaining-declared-sha256>=<evidence-path>
+```
+
+The verifier independently replays the archive, validates the reviewer signature against the pinned trust bundle, verifies the API registration signature and route role, requires the unique allowed POST/outcome and resource link for the exact reviewer/bundle/review digests, and reconciles runtime and retention declarations with a byte-identical retained review copy. It reports retention as declared evidence only; a successful report does not prove a storage provider retained the bytes or that retention policy is institutionally approved. See [`lifecycle-custody-bundle-review.schema.json`](../computecredit-os/contracts/lifecycle-custody-bundle-review.schema.json) and [`lifecycle-custody-bundle-review-trust.schema.json`](../computecredit-os/contracts/lifecycle-custody-bundle-review-trust.schema.json) for the strict review and trust shapes.
