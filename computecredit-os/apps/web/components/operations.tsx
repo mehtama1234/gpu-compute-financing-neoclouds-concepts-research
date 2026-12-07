@@ -722,7 +722,7 @@ type Tick = {
     | "VERIFIED_FOR_ALL_SOURCES"
     | "NOT_ESTABLISHED_LEGACY_PERMISSION";
 };
-function oracleDataStatus(ticks: Tick[]) {
+function oracleDataStatus(ticks: Tick[], source: "rental" | "recovery") {
   if (!ticks.length) return "NO PRINTS";
   if (ticks.some((tick) => typeof tick.synthetic !== "boolean"))
     return "UNCLASSIFIED LEGACY DATA";
@@ -739,10 +739,10 @@ function oracleDataStatus(ticks: Tick[]) {
           tick.permission_attestation_status === "VERIFIED_FOR_ALL_SOURCES",
       )
     )
-      return "OBSERVED RECOVERY · PERMISSION RIGHTS SIGNATURE VERIFIED";
+      return `OBSERVED ${source.toUpperCase()} · PERMISSION RIGHTS SIGNATURE VERIFIED`;
     if (ticks.every((tick) => tick.permission_status === "REVIEWED_PERMISSION_CLAIM"))
-      return "OBSERVED RECOVERY · CREDIT DECISION RIGHT NOT ESTABLISHED";
-    return "OBSERVED RECOVERY · PERMISSION UNVERIFIED";
+      return `OBSERVED ${source.toUpperCase()} · CREDIT DECISION RIGHT NOT ESTABLISHED`;
+    return `OBSERVED ${source.toUpperCase()} · PERMISSION UNVERIFIED`;
   }
   return "UNVERIFIED OBSERVED DATA";
 }
@@ -801,8 +801,8 @@ export function Oracle({ d }: { d: Deal }) {
         <section className="panel sd-card">
           <h2>Rental & resale divergence</h2>
           <p>H100 · first observation = 100</p>
-          <p>Rental source status: {oracleDataStatus(rental)}</p>
-          <p>Resale source status: {oracleDataStatus(resale)}</p>
+          <p>Rental source status: {oracleDataStatus(rental, "rental")}</p>
+          <p>Resale source status: {oracleDataStatus(resale, "recovery")}</p>
           {resale.some((tick) => !!tick.source_observation_ids?.length) && (
             <p>
               Rights status reflects a reviewed permission claim, reference, digest,

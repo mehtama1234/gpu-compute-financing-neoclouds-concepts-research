@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     JSON,
     LargeBinary,
+    Numeric,
     String,
     UniqueConstraint,
 )
@@ -281,6 +282,33 @@ class RecoveryObservationReview(Record):
     __tablename__ = "recovery_observation_reviews"
     observation_id = Column(
         ForeignKey("recovery_sale_observations.id"), nullable=False
+    )
+    reviewer = Column(String(128), nullable=False)
+    decision = Column(String(16), nullable=False)
+    ts = Column(DateTime(timezone=True), nullable=False, default=utc)
+    __table_args__ = (UniqueConstraint("observation_id", "reviewer"),)
+
+
+class RentalMarketObservation(Record):
+    __tablename__ = "rental_market_observations"
+    permission_sha256 = Column(String(64), nullable=True, index=True)
+    sku = Column(String(50), nullable=False)
+    participant = Column(String(128), nullable=False)
+    source_reference = Column(String(500), nullable=False)
+    observed_on = Column(Date, nullable=False)
+    price = Column(Numeric(16, 6), nullable=False)
+    volume = Column(Numeric(16, 6), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("sku", "source_reference"),
+        CheckConstraint("price > 0", name="ck_rental_market_observation_price_positive"),
+        CheckConstraint("volume > 0", name="ck_rental_market_observation_volume_positive"),
+    )
+
+
+class RentalMarketObservationReview(Record):
+    __tablename__ = "rental_market_observation_reviews"
+    observation_id = Column(
+        ForeignKey("rental_market_observations.id"), nullable=False
     )
     reviewer = Column(String(128), nullable=False)
     decision = Column(String(16), nullable=False)

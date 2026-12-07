@@ -1083,6 +1083,32 @@
     "scope_kind": "PUBLIC_GLOBAL_EXCEPTION"
   },
   {
+    "action": "read_rental_witness",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/indices/rental_dscr/{sku}/rental-witness/{day}",
+    "resource_id_template": "rental_dscr/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_rental_witness",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/indices/rental_dscr/{sku}/rental-witness/{day}",
+    "resource_id_template": "rental_dscr/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
     "action": "read_recovery_witness",
     "classification": "EXACT_PATH_RESOURCE_GRANT",
     "method": "GET",
@@ -1284,6 +1310,87 @@
       {
         "action": "publish_recovery_print",
         "resource_id_source": "resale_ltv/{sku}",
+        "resource_type": "oracle_index"
+      }
+    ],
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope": "BODY_OBSERVATION_AND_INDEX_GRANTS",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_ORACLE_INDEX_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/rental-observations",
+    "resource_requirements": [
+      {
+        "action": "record_observation",
+        "resource_id_source": "rental_dscr/{body.sku}",
+        "resource_type": "oracle_index"
+      }
+    ],
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "BODY_ORACLE_INDEX_GRANT",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/rental-observations/{observation_id}",
+    "resource_id_template": "{observation_id}",
+    "resource_type": "rental_observation",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/rental-observations/{observation_id}",
+    "resource_id_template": "{observation_id}",
+    "resource_type": "rental_observation",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/rental-observations/{observation_id}/review",
+    "resource_id_template": "{observation_id}",
+    "resource_type": "rental_observation",
+    "roles": [
+      "credit_officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_OBSERVATION_AND_INDEX_GRANTS",
+    "method": "POST",
+    "path": "/api/v1/oracle/rental-ticks",
+    "resource_requirements": [
+      {
+        "action": "settle",
+        "resource_id_source": "each observation_id",
+        "resource_type": "rental_observation"
+      },
+      {
+        "action": "publish_observed_print",
+        "resource_id_source": "rental_dscr/{body.sku}",
         "resource_type": "oracle_index"
       }
     ],

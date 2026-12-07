@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 69,
+  "route_count": 72,
   "routes": [
     {
       "analysis_errors": [],
@@ -829,6 +829,69 @@
         }
       ],
       "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.record_rental_observation",
+      "method": "POST",
+      "path": "/api/v1/oracle/rental-observations",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_rental_observation",
+          "resource_type": "oracle_index"
+        },
+        {
+          "action": "record_rental_observation",
+          "resource_type": "rental_observation"
+        }
+      ],
+      "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.review_rental_observation",
+      "method": "POST",
+      "path": "/api/v1/oracle/rental-observations/{observation_id}/review",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_rental_observation",
+          "resource_type": "rental_observation"
+        },
+        {
+          "action": "review_rental_observation",
+          "resource_type": "rental_observation_review"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.settle_rental_observations",
+      "method": "POST",
+      "path": "/api/v1/oracle/rental-ticks",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "publish_observed_rental_print",
+          "resource_type": "oracle_index"
+        },
+        {
+          "action": "publish_observed_rental_print",
+          "resource_type": "oracle_print"
+        }
+      ],
+      "reachable_link_call_count": 2,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {
