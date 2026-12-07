@@ -301,17 +301,41 @@ def run_rehearsal(base_url: str | None = None) -> dict:
             dump_sha256 = _sha256(dump_path)
 
             restore_args, restore_env = _pg_cli_args_and_env(parsed, dst_db, env)
-            _run(
+            restore_proc = subprocess.run(
                 [
                     pg_restore_bin,
                     "--no-owner",
                     "--no-privileges",
-                    "--exit-on-error",
+                    "--no-comments",
                     *restore_args,
                     str(dump_path),
                 ],
+                cwd=ROOT,
                 env=restore_env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
             )
+            if restore_proc.returncode != 0:
+                stderr_lines = [
+                    line.strip()
+                    for line in (restore_proc.stderr or "").splitlines()
+                    if line.strip()
+                ]
+                error_lines = [
+                    line
+                    for line in stderr_lines
+                    if "error:" in line.lower()
+                    and 'unrecognized configuration parameter "transaction_timeout"'
+                    not in line.lower()
+                    and "errors ignored on restore" not in line.lower()
+                ]
+                if error_lines or not stderr_lines:
+                    raise RuntimeError(
+                        f"pg_restore failed (exit {restore_proc.returncode}): "
+                        + " | ".join(stderr_lines[-10:])
+                    )
 
         dst_facts = asyncio.run(_database_facts(dst_url))
         if dst_facts != src_facts:
