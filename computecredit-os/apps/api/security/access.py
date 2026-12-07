@@ -44,6 +44,13 @@ _AUDIT_RESPONSE_MAX_BYTES = 64 * 1024 * 1024
 WRITE_ROLE_POLICIES = {
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify": _OFFICER,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/review": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}/review": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan/{payment_reference}/verify-receipt": _SETTLEMENT,
@@ -86,12 +93,15 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/recovery/{key}/trigger": _OFFICER,
     "/api/v1/recovery/{key}/disposition": _OFFICER,
     "/api/v1/recovery/{key}/verify-proceeds-receipt": _OFFICER,
+    "/api/v1/recovery/{key}/replay-review": _OFFICER,
+    "/api/v1/recovery/tabletop-replay-reviews": _OFFICER,
     "/api/v1/recovery/{key}/approve-escrow": _OFFICER,
     "/api/v1/recovery/{deal_id}/vault": _OFFICER,
     "/api/v1/recovery/{key}/release/{vault_id}": _OFFICER,
     "/api/v1/recovery/{key}/advance-step": _OFFICER,
     "/api/v1/oracle/recovery-observations/{observation_id}/review": _CREDIT_OFFICER,
     "/api/v1/oracle/recovery-observations": _ANALYST,
+    "/api/v1/oracle/permission-revocations": _CREDIT_OFFICER,
     "/api/v1/oracle/recovery-ticks": _SETTLEMENT,
     "/api/v1/oracle/ticks": _SETTLEMENT,
     "/api/v1/oracle/risk-transfer/quote": _ANALYST,
@@ -108,6 +118,11 @@ READ_ROLE_POLICIES = {
     "/api/v1/security/idempotency-status": _WORKSPACE_READ,
     "/api/v1/security/access-audit": _ADMIN,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances": _ABS_READ,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections": _ABS_READ,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups": _SETTLEMENT,
+    "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan": _ABS_READ,
     "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements": _ABS_READ,
@@ -137,6 +152,7 @@ READ_ROLE_POLICIES = {
     "/api/v1/radar/{key}/alerts": _CREDIT_READ,
     "/api/v1/recovery/{key}": _OFFICER,
     "/api/v1/oracle/recovery-observations/{observation_id}": _OFFICER,
+    "/api/v1/oracle/permission-history/{permission_sha256}": _CREDIT_READ,
     "/api/v1/oracle/indices/{family}/{sku}": _WORKSPACE_READ,
     "/api/v1/oracle/indices/{family}/{sku}/signed-bundle": _SETTLEMENT,
     "/api/v1/oracle/indices/resale_ltv/{sku}/recovery-witness/{day}": _SETTLEMENT,
@@ -163,6 +179,7 @@ ROOT_RESOURCE_SCOPE_POLICIES = {
     ("GET", "/api/v1/security/idempotency-status"): "WORKSPACE_SCOPED_SELF_STATUS",
     ("GET", "/api/v1/attestations/public-keys"): "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
     ("GET", "/api/v1/security/access-audit"): "WORKSPACE_ADMIN_AUDIT_EXPORT",
+    ("POST", "/api/v1/recovery/tabletop-replay-reviews"): "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
     ("GET", "/api/v1/deals"): "FILTERED_DEAL_COLLECTION",
     ("POST", "/api/v1/deals"): "WORKSPACE_CAPABILITY_CREATE_DEAL",
     ("POST", "/api/v1/collateral/residual-bands"): "ROLE_SCOPED_GLOBAL_CALCULATION",
@@ -170,6 +187,7 @@ ROOT_RESOURCE_SCOPE_POLICIES = {
     ("POST", "/api/v1/collateral/size-rvi"): "ROLE_SCOPED_GLOBAL_CALCULATION",
     ("GET", "/api/v1/portfolio/exposure-graph"): "ALL_DEAL_EXPOSURE_GRANTS",
     ("POST", "/api/v1/oracle/recovery-observations"): "BODY_RECOVERY_CASE_GRANT",
+    ("POST", "/api/v1/oracle/permission-revocations"): "BODY_ORACLE_PERMISSION_REVOCATION_GRANT",
     ("POST", "/api/v1/oracle/recovery-ticks"): "BODY_OBSERVATION_AND_INDEX_GRANTS",
     ("POST", "/api/v1/oracle/ticks"): "BODY_ORACLE_INDEX_GRANT",
     ("POST", "/api/v1/oracle/risk-transfer/quote"): "BODY_DEAL_GRANT",
@@ -189,6 +207,9 @@ ROOT_RESOURCE_SCOPE_REQUIREMENTS = {
     ],
     ("POST", "/api/v1/oracle/recovery-observations"): [
         {"resource_type": "recovery_case", "action": "record_observation", "resource_id_source": "parent case of disposition_id"}
+    ],
+    ("POST", "/api/v1/oracle/permission-revocations"): [
+        {"resource_type": "oracle_permission", "action": "revoke", "resource_id_source": "body.permission_sha256"}
     ],
     ("POST", "/api/v1/oracle/recovery-ticks"): [
         {"resource_type": "recovery_observation", "action": "settle", "resource_id_source": "each observation_id"},
@@ -403,6 +424,18 @@ def _resource_template(path, scope):
     route = scope.get("route")
     if route is not None and isinstance(getattr(route, "path", None), str):
         return route.path[:256]
+    exact = {
+        template
+        for policies in (
+            WRITE_ROLE_POLICIES,
+            READ_ROLE_POLICIES,
+            WEBSOCKET_ROLE_POLICIES,
+        )
+        for template in policies
+        if template == path
+    }
+    if len(exact) == 1:
+        return next(iter(exact))[:256]
     templates = {
         template
         for policies in (
@@ -440,6 +473,13 @@ def _resource_grant_requirement(path, method):
         action = action_by_route_method.get((parts[4], method))
         if action:
             return "deal", parts[3], action
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "oracle"]
+        and parts[3] == "permission-history"
+        and method in {"GET", "HEAD"}
+    ):
+        return "oracle_permission", parts[4], "read_history"
     if (
         len(parts) == 6
         and parts[:3] == ["api", "v1", "deals"]
@@ -562,6 +602,8 @@ def _resource_grant_requirement(path, method):
             return "recovery_case", parts[3], "record_disposition"
         if len(parts) == 5 and parts[4] == "verify-proceeds-receipt" and method == "POST":
             return "recovery_case", parts[3], "verify_proceeds_receipt"
+        if len(parts) == 5 and parts[4] == "replay-review" and method == "POST":
+            return "recovery_case", parts[3], "record_replay_review"
         if len(parts) == 5 and parts[4] == "approve-escrow" and method == "POST":
             return "recovery_case", parts[3], "approve_escrow"
         if len(parts) == 5 and parts[4] == "advance-step" and method == "POST":
@@ -711,6 +753,70 @@ def _resource_grant_requirement(path, method):
         and parts[6] in {"verify", "collect"}
     ):
         return "abs_pool", parts[4], parts[6]
+    if (
+        len(parts) == 7
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and parts[6] == "cash-corrections"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "abs_pool", parts[4], "read"
+        if method == "POST":
+            return "abs_pool", parts[4], "create_cash_correction"
+    if (
+        len(parts) == 9
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and parts[6] == "cash-corrections"
+        and parts[8] == "review"
+        and method == "POST"
+    ):
+        return "abs_pool", parts[4], "review_cash_correction"
+    if (
+        len(parts) == 9
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5] == "remittances"
+        and parts[6] == "cash-corrections"
+        and parts[8] == "evidence"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "abs_pool", parts[4], "read"
+        if method == "POST":
+            return "abs_pool", parts[4], "create_cash_correction_evidence"
+    if (
+        len(parts) == 9
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5:7] == ["remittances", "cash-corrections"]
+        and parts[8] == "authority-evidence"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "abs_pool", parts[4], "read"
+        if method == "POST":
+            return "abs_pool", parts[4], "create_cash_correction_authority_evidence"
+    if (
+        len(parts) == 9
+        and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]
+        and parts[5:7] == ["remittances", "cash-exception-ledger"]
+        and parts[8] == "follow-ups"
+    ):
+        if method in {"GET", "HEAD"}:
+            return "abs_pool", parts[4], "read"
+        if method == "POST":
+            return "abs_pool", parts[4], "record_cash_exception_followup"
+    if (
+        len(parts) in {11, 12, 13}
+        and parts[:7] == ["api", "v1", "portfolio", "abs-pools", parts[4], "remittances", "cash-exception-ledger"]
+        and parts[8] == "follow-ups"
+    ):
+        action = None
+        if len(parts) == 11 and parts[10] == "evidence" and method == "POST":
+            action = "upload_cash_exception_evidence"
+        elif len(parts) == 12 and parts[10] == "evidence" and method in {"GET", "HEAD"}:
+            action = "read_cash_exception_evidence"
+        elif len(parts) == 13 and parts[10] == "evidence" and parts[12] == "review" and method == "POST":
+            action = "review_cash_exception_evidence"
+        if action:
+            return "abs_pool", parts[4], action
     if (
         len(parts) == 8
         and parts[:4] == ["api", "v1", "portfolio", "abs-pools"]

@@ -38,6 +38,7 @@ from apps.api.security.access import (
     workspace_grant_requirement,
 )
 from apps.api.security.kms_escrow import verified_workspace_identity
+from apps.api.security.kms_escrow import _workspace_resource_grants
 
 
 class TestClient(FastAPITestClient):
@@ -198,6 +199,20 @@ def _configure_identity(monkeypatch):
         json.dumps({"gateway-2026": public_key.hex()}),
     )
     return private_key
+
+
+def test_oracle_permission_history_grants_are_validated_as_exact_resources():
+    grants = _workspace_resource_grants([
+        {
+            "resource_type": "oracle_permission",
+            "resource_id": "a" * 64,
+            "actions": ["read_history", "revoke"],
+        }
+    ])
+    assert grants == frozenset({
+        ("oracle_permission", "a" * 64, "read_history"),
+        ("oracle_permission", "a" * 64, "revoke"),
+    })
 
 
 def test_production_access_uses_short_lived_workspace_assertions(monkeypatch):
@@ -1816,6 +1831,30 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
     assert roles_for_read(
         "/api/v1/portfolio/abs-pools/pool-1/remittances/investor-package"
     ) == frozenset({"settlement", "admin"})
+    followups_path = "/api/v1/portfolio/abs-pools/pool-1/remittances/cash-exception-ledger/" + "a" * 64 + "/follow-ups"
+    assert roles_for_read(followups_path) == frozenset({"settlement", "admin"})
+    assert roles_for_write(followups_path) == frozenset({"settlement", "admin"})
+    assert _resource_grant_requirement(followups_path, "GET") == (
+        "abs_pool", "pool-1", "read"
+    )
+    assert _resource_grant_requirement(followups_path, "POST") == (
+        "abs_pool", "pool-1", "record_cash_exception_followup"
+    )
+    evidence_path = followups_path + "/" + "b" * 64 + "/evidence"
+    evidence_get_path = evidence_path + "/" + "c" * 64
+    evidence_review_path = evidence_get_path + "/review"
+    assert roles_for_write(evidence_path) == frozenset({"settlement", "admin"})
+    assert roles_for_read(evidence_get_path) == frozenset({"settlement", "admin"})
+    assert roles_for_write(evidence_review_path) == frozenset({"settlement", "admin"})
+    assert _resource_grant_requirement(evidence_path, "POST") == (
+        "abs_pool", "pool-1", "upload_cash_exception_evidence"
+    )
+    assert _resource_grant_requirement(evidence_get_path, "GET") == (
+        "abs_pool", "pool-1", "read_cash_exception_evidence"
+    )
+    assert _resource_grant_requirement(evidence_review_path, "POST") == (
+        "abs_pool", "pool-1", "review_cash_exception_evidence"
+    )
     paths = app.openapi()["paths"]
     for path in READ_ROLE_POLICIES:
         assert path in paths and "get" in paths[path], path
@@ -3164,6 +3203,7 @@ def test_signed_production_assertion_scopes_abs_pool_creation_and_read(
         ("GET", "/api/v1/oracle/indices/rental_dscr/H100", ("oracle_index", "rental_dscr/H100", "read")),
         ("GET", "/api/v1/oracle/indices/rental_dscr/H100/signed-bundle", ("oracle_index", "rental_dscr/H100", "export")),
         ("GET", "/api/v1/oracle/indices/resale_ltv/H100/recovery-witness/day", ("oracle_index", "resale_ltv/H100", "read_recovery_witness")),
+        ("GET", "/api/v1/oracle/permission-history/" + "a" * 64, ("oracle_permission", "a" * 64, "read_history")),
         ("GET", "/api/v1/oracle/recovery-observations/o-1", ("recovery_observation", "o-1", "read")),
         ("POST", "/api/v1/oracle/recovery-observations/o-1/review", ("recovery_observation", "o-1", "review")),
         ("GET", "/api/v1/deals/d-1", ("deal", "d-1", "read_deal")),
@@ -3208,6 +3248,7 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
                     ("recovery_observation", "obs-1", "settle"),
                     ("oracle_index", "resale_ltv/H100", "publish_recovery_print"),
                     ("oracle_index", "rental_dscr/H100", "publish_synthetic_print"),
+                    ("oracle_permission", "a" * 64, "read_history"),
                 }
             )
         )
@@ -3225,6 +3266,7 @@ def test_body_resolved_resource_grant_uses_exact_recovery_case(monkeypatch):
     require_resource_grant(
         request, "oracle_index", "rental_dscr/H100", "publish_synthetic_print"
     )
+    require_resource_grant(request, "oracle_permission", "a" * 64, "read_history")
     with pytest.raises(HTTPException) as exc:
         require_resource_grant(
             request,

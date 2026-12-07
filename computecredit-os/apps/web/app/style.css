@@ -8,6 +8,7 @@
   --line: #293344;
   --quiet: #a5b2c3;
   --mint: #73e4bd;
+  --rust: #e6a06d;
 }
 * {
   box-sizing: border-box;
@@ -44,6 +45,51 @@ header {
   font-size: 12px;
   color: var(--quiet);
   letter-spacing: 1px;
+}
+.eyebrow {
+  color: var(--rust);
+  font: 600 12px/1.4 Consolas, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.pool-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+.pool-summary div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0e1420;
+}
+.pool-summary dt {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.pool-summary dd {
+  margin: 5px 0 0;
+  font: 600 16px/1.4 Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.pool-members,
+.pool-tranches {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pool-members p,
+.pool-tranches p {
+  margin: 6px 0;
+}
+.digest {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.pool-open {
+  display: inline-block;
+  margin-top: 12px;
 }
 .shell {
   max-width: 1500px;

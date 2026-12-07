@@ -343,6 +343,9 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert json.loads((output / "oracle-permission-trust.schema.json").read_text()) == json.loads(
         (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-permission-trust.schema.json").read_text()
     )
+    assert json.loads((output / "credit-decision-permission.schema.json").read_text()) == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "credit-decision-permission.schema.json").read_text()
+    )
     drill_copy = output / "backup-restore-drill.md"
     source_drill = REPOSITORY_ROOT / "platform-north-star" / "BACKUP-RESTORE-DRILL.md"
     assert drill_copy.read_bytes() == source_drill.read_bytes()
@@ -369,7 +372,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert packet["api_access_audit_link_inventory_sha256"] == hashlib.sha256(
         audit_link_inventory_copy.read_bytes()
     ).hexdigest()
-    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 58
+    assert json.loads(audit_link_inventory_copy.read_text())["route_count"] == 68
     isolation_copy = output / "tenant-resource-isolation-drill.md"
     source_isolation = (
         REPOSITORY_ROOT / "platform-north-star" / "TENANT-RESOURCE-ISOLATION-DRILL.md"
@@ -406,6 +409,7 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "oracle-recovery-witness.schema.json" in manifest["files"]
     assert "oracle-data-rights-claim.schema.json" in manifest["files"]
     assert "oracle-permission-trust.schema.json" in manifest["files"]
+    assert "credit-decision-permission.schema.json" in manifest["files"]
     for name, expected in manifest["files"].items():
         contents = (output / name).read_bytes()
         assert len(contents) == expected["bytes"]

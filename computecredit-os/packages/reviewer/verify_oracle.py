@@ -82,7 +82,10 @@ def cross_reconcile_recovery_witness_facilities(
     the facility verifier separately to establish signature/key trust; neither this
     join nor a digest match establishes source authority or sale truth.
     """
-    if not isinstance(witness, dict) or witness.get("format") != "computecredit-recovery-witness/1":
+    if not isinstance(witness, dict) or witness.get("format") not in {
+        "computecredit-recovery-witness/1",
+        "computecredit-recovery-witness/2",
+    }:
         raise ValueError("Unsupported recovery witness format for facility linkage")
     reconciliation = witness.get("reconciliation")
     if not isinstance(reconciliation, dict):
@@ -102,6 +105,7 @@ def cross_reconcile_recovery_witness_facilities(
 
     facilities_by_deal = {}
     cases_by_id = {}
+    sale_observations_by_case = {}
     collateral_by_deal = {}
     for package in facility_packages:
         if not isinstance(package, dict) or not isinstance(package.get("record"), dict):
@@ -132,6 +136,14 @@ def cross_reconcile_recovery_witness_facilities(
             if not isinstance(case_id, str) or not case_id or case_id in cases_by_id:
                 raise ValueError("Facility recovery case ID is missing or duplicated")
             cases_by_id[case_id] = (deal_id, case)
+            exported_observations = {}
+            for exported in case.get("sale_observations", []):
+                packet = exported.get("observation") if isinstance(exported, dict) else None
+                observation_id = packet.get("id") if isinstance(packet, dict) else None
+                if not isinstance(observation_id, str) or observation_id in exported_observations:
+                    raise ValueError("Facility sale observations are malformed or duplicated")
+                exported_observations[observation_id] = exported
+            sale_observations_by_case[case_id] = exported_observations
 
     dispositions_by_id = {}
     for disposition in dispositions:
@@ -179,14 +191,49 @@ def cross_reconcile_recovery_witness_facilities(
             uuid5(NAMESPACE_URL, "recovery-disposition/" + case_id)
         )
         facility_disposition = case.get("disposition")
+        facility_disposition_data = (
+            {
+                key: value
+                for key, value in facility_disposition.items()
+                if key not in {"id", "reference"}
+            }
+            if isinstance(facility_disposition, dict)
+            else None
+        )
         if (
             disposition_id != expected_disposition_id
             or not isinstance(facility_disposition, dict)
-            or canonical(data) != canonical(facility_disposition)
+            or canonical(data) != canonical(facility_disposition_data)
+            or facility_disposition.get("id", disposition_id) != disposition_id
             or disposition.get("reference")
             != (facility_disposition.get("command") or {}).get("reference")
         ):
             raise ValueError("Recovery witness disposition differs from facility disposition")
+        exported_sale = sale_observations_by_case.get(case_id, {}).get(observation_id)
+        exported_packet = (
+            exported_sale.get("observation") if isinstance(exported_sale, dict) else None
+        )
+        if not isinstance(exported_packet, dict) or canonical(observation) != canonical(exported_packet):
+            raise ValueError("Recovery witness observation differs from facility sale observation")
+        witness_reviews = [
+            review
+            for review in (witness.get("reviews") or [])
+            if isinstance(review, dict) and review.get("observation_id") == observation_id
+        ]
+        facility_reviews = exported_sale.get("reviews", [])
+        project_reviews = lambda items: sorted(
+            [
+                {
+                    key: item.get(key)
+                    for key in ("id", "observation_id", "reviewer", "decision", "data")
+                }
+                for item in items
+                if isinstance(item, dict)
+            ],
+            key=lambda item: (item["observation_id"], item["reviewer"]),
+        )
+        if project_reviews(witness_reviews) != project_reviews(facility_reviews):
+            raise ValueError("Recovery witness reviews differ from facility sale reviews")
         serial_map = collateral_by_deal[deal_id]
         serial_list = observation.get("serials")
         if (
@@ -203,8 +250,23 @@ def cross_reconcile_recovery_witness_facilities(
         key = (deal_id, case_id, disposition_id)
         links.setdefault(key, set()).add(observation_id)
 
-    result_links = [
-        {
+    result_links = []
+    for (deal_id, case_id, disposition_id), observation_ids in sorted(links.items()):
+        _facility_deal_id, linked_case = cases_by_id[case_id]
+        replay_reviews = [
+            {
+                "replay_record_sha256": (event.get("replay_review") or {}).get("replay_record_sha256"),
+                "replay_report_sha256": (event.get("replay_review") or {}).get("replay_report_sha256"),
+                "review_attestation_sha256": (event.get("replay_review") or {}).get("review_attestation_sha256"),
+                "reviewer_trust_bundle_sha256": (event.get("replay_review") or {}).get("reviewer_trust_bundle_sha256"),
+                "reviewer_reference": (event.get("replay_review") or {}).get("reviewer_reference"),
+                "decision": (event.get("replay_review") or {}).get("decision"),
+            }
+            for event in linked_case.get("history", [])
+            if event.get("action") == "offline recovery replay review registered"
+            and isinstance(event.get("replay_review"), dict)
+        ]
+        link = {
             "deal_id": deal_id,
             "case_id": case_id,
             "disposition_id": disposition_id,
@@ -214,8 +276,12 @@ def cross_reconcile_recovery_witness_facilities(
             "observation_ids": sorted(observation_ids),
             "status": "FACILITY_DISPOSITION_AND_COLLATERAL_LINKED",
         }
-        for (deal_id, case_id, disposition_id), observation_ids in sorted(links.items())
-    ]
+        if replay_reviews:
+            link["recovery_replay_reviews"] = sorted(
+                replay_reviews,
+                key=lambda item: (item["replay_record_sha256"] or "", item["reviewer_reference"] or ""),
+            )
+        result_links.append(link)
     return {
         "facility_packages_supplied": len(facility_packages),
         "recovery_disposition_count": len(result_links),

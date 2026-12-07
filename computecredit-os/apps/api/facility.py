@@ -195,6 +195,113 @@ async def review_context(s, deal_id, review_id):
     return review
 
 
+async def current_oracle_permission_decision(session, deal_id):
+    """Recheck current permission before a new draw decision for marked collateral."""
+    from .db import CollateralRemark, OraclePermissionRevocation
+    from packages.oracle.decision_permission import (
+        reevaluate_credit_decision_permission_report,
+        verify_credit_decision_permission_report,
+    )
+
+    remarks = list(await session.scalars(select(CollateralRemark).where(
+        CollateralRemark.deal_id == deal_id
+    )))
+    if not remarks:
+        return None
+    decision_date = datetime.now(timezone.utc).date()
+    latest_by_sku = {}
+    for remark in remarks:
+        sku = remark.data.get("sku")
+        if sku is None:
+            continue
+        previous = latest_by_sku.get(sku)
+        if previous is None or (
+            remark.data.get("recorded_at", ""), remark.id
+        ) > (
+            previous.data.get("recorded_at", ""), previous.id
+        ):
+            latest_by_sku[sku] = remark
+
+    decisions = []
+    blockers = []
+    for remark in sorted(latest_by_sku.values(), key=lambda item: item.data.get("sku", "")):
+        payload = remark.data
+        archived = payload.get("decision_permission_evidence")
+        entry = {
+            "remark_reference": payload.get("reference"),
+            "remark_sha256": payload.get("remark_sha256"),
+            "decision_permission_report_sha256": (
+                archived.get("sha256") if isinstance(archived, dict) else None
+            ),
+        }
+        if not isinstance(archived, dict):
+            entry.update(status="HOLD_PERMISSION_NOT_ESTABLISHED", blockers=["PERMISSION_REPORT_MISSING"])
+        else:
+            try:
+                checked = verify_credit_decision_permission_report(archived)
+                digests = {
+                    source.get("permission_sha256")
+                    for source in checked.get("sources", [])
+                    if isinstance(source.get("permission_sha256"), str)
+                }
+                rows = list(await session.scalars(select(OraclePermissionRevocation).where(
+                    OraclePermissionRevocation.permission_sha256.in_(digests)
+                ))) if digests else []
+                withdrawals = [
+                    {
+                        "claim": row.data,
+                        "attestation_verification": (row.data or {}).get("attestation_verification"),
+                    }
+                    for row in rows
+                ]
+                current = reevaluate_credit_decision_permission_report(
+                    checked, decision_date, withdrawals
+                )
+                entry.update(
+                    status=current["status"],
+                    decision_date=current["decision_date"],
+                    report=current,
+                    blockers=current["blockers"],
+                )
+            except (KeyError, TypeError, ValueError):
+                entry.update(status="HOLD_PERMISSION_NOT_ESTABLISHED", blockers=["PERMISSION_REPORT_INVALID"])
+        if entry["status"] not in {
+            "PERMITTED_FOR_CREDIT_DECISION",
+            "SYNTHETIC_NOT_APPLICABLE",
+        }:
+            blockers.extend(
+                f"{entry['remark_reference']}:{reason}"
+                for reason in entry.get("blockers", [])
+            )
+        decisions.append(entry)
+
+    decision_statuses = {item["status"] for item in decisions}
+    if (
+        "SYNTHETIC_NOT_APPLICABLE" in decision_statuses
+        and "PERMITTED_FOR_CREDIT_DECISION" in decision_statuses
+    ):
+        blockers.append("MIXED_SYNTHETIC_AND_REPORTED_COLLATERAL_MARKS")
+    status = (
+        "HOLD_MIXED_EVIDENCE_CLASS"
+        if "MIXED_SYNTHETIC_AND_REPORTED_COLLATERAL_MARKS" in blockers
+        else "HOLD_PERMISSION_NOT_ESTABLISHED"
+        if blockers
+        else "SYNTHETIC_NOT_APPLICABLE"
+        if decisions and all(item["status"] == "SYNTHETIC_NOT_APPLICABLE" for item in decisions)
+        else "PERMITTED_FOR_CREDIT_DECISION"
+    )
+    report = {
+        "format": "computecredit-draw-permission-decision/1",
+        "decision_date": decision_date.isoformat(),
+        "status": status,
+        "remarks": decisions,
+        "blockers": sorted(blockers),
+        "scope": "LATEST_COLLATERAL_REMARKS_REEVALUATED_FOR_DRAW_DECISION; DECLARED_USE_ONLY; AUTHORITY_AND_LEGAL_EFFECT_NOT_ESTABLISHED",
+    }
+    report["sha256"] = sha256(canonical(report)).hexdigest()
+    return report
+
+
 async def preview(s, deal_id, review):
     opening = await s.get(FacilityOpening, deal_id)
     if opening is None:
@@ -242,6 +349,16 @@ async def preview(s, deal_id, review):
         if latest_gate and latest_gate.get("gate_call") == "HOLD"
         else ""
     )
+    permission_decision = await current_oracle_permission_decision(s, deal_id)
+    permission_hold_reason = (
+        "Oracle credit-decision permission hold: " + "; ".join(permission_decision["blockers"])
+        if permission_decision
+        and permission_decision["status"] in {
+            "HOLD_PERMISSION_NOT_ESTABLISHED",
+            "HOLD_MIXED_EVIDENCE_CLASS",
+        }
+        else ""
+    )
     lines = []
     for line in review.data["racks"]:
         amount = line["requested_cents"]
@@ -251,6 +368,8 @@ async def preview(s, deal_id, review):
             )
         elif gate_hold_reason:
             reason = gate_hold_reason
+        elif permission_hold_reason:
+            reason = permission_hold_reason
         elif line["rack"].casefold() in used:
             reason = "Rack already encumbered by the opening ledger or a recorded reservation."
         elif amount > remaining:
@@ -290,6 +409,7 @@ async def preview(s, deal_id, review):
         approved_cents=before - remaining,
         held_cents=review.data["requested_cents"] - (before - remaining),
         racks=lines,
+        oracle_permission_decision=permission_decision,
     )
     if review.data.get("follow_up"):
         p["follow_up"] = review.data["follow_up"]
@@ -434,11 +554,32 @@ async def import_draw_funding_instruction(
         )
     )
     if existing is not None:
-        stable_existing = {key: value for key, value in existing.data.items() if key != "imported_at"}
-        stable_candidate = {key: value for key, value in candidate.items() if key != "imported_at"}
-        if stable_existing == stable_candidate:
+        idempotent_fields = (
+            "instruction",
+            "instruction_reference",
+            "instruction_sha256",
+            "authorization_sha256",
+        )
+        if all(existing.data.get(key) == candidate.get(key) for key in idempotent_fields):
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "A different immutable funding instruction already uses this reference")
+    permission_decision = await current_oracle_permission_decision(s, deal_id)
+    if (
+        permission_decision
+        and permission_decision.get("status") in {
+            "HOLD_PERMISSION_NOT_ESTABLISHED",
+            "HOLD_MIXED_EVIDENCE_CLASS",
+        }
+    ):
+        raise HTTPException(
+            409,
+            "Oracle permission history holds this funding instruction: "
+            + "; ".join(permission_decision["blockers"]),
+        )
+    candidate["oracle_permission_decision"] = permission_decision
+    candidate["oracle_permission_decision_sha256"] = (
+        permission_decision.get("sha256") if permission_decision else None
+    )
     row = DrawFundingInstruction(
         deal_id=deal_id,
         review_id=review_id,

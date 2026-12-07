@@ -1,0 +1,526 @@
+{
+  "affected_collateral": [
+    {
+      "reference": "protected://facility/rack-01",
+      "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  ],
+  "authorization_evidence": null,
+  "evidence_classification": "SYNTHETIC_SCENARIO",
+  "exercise_date": "2026-12-05T10:00:00Z",
+  "exercise_id": "EXERCISE-001",
+  "facility_reference": "ref:FACILITY-001",
+  "findings": [
+    {
+      "blocker_id": "B-001",
+      "closed_by": "recorder-1",
+      "closure_evidence": {
+        "reference": "protected://closure/B-001",
+        "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "description": "Fictional follow-up blocker closed for schema test",
+      "due_date": "2026-12-06",
+      "owner_participant": "lender-1",
+      "status": "CLOSED"
+    }
+  ],
+  "format": "computecredit-recovery-tabletop/3",
+  "gates": [
+    {
+      "accountable_participant": "lender-1",
+      "decided_at": "2026-12-05T10:02:00Z",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-001",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+        }
+      ],
+      "gate": "cash_posting",
+      "handoff_id": "H-001",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic scenario only; handoff evidence is shared by reference."
+    },
+    {
+      "accountable_participant": "agent-1",
+      "decided_at": "2026-12-05T10:03:00Z",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-002",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000002"
+        }
+      ],
+      "gate": "custody",
+      "handoff_id": "H-002",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic scenario only; handoff evidence is shared by reference."
+    },
+    {
+      "accountable_participant": "agent-1",
+      "decided_at": "2026-12-05T10:04:00Z",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-003",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000003"
+        }
+      ],
+      "gate": "disposition",
+      "handoff_id": "H-003",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic scenario only; handoff evidence is shared by reference."
+    },
+    {
+      "accountable_participant": "lender-1",
+      "decided_at": "2026-12-05T10:05:00Z",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-004",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000004"
+        }
+      ],
+      "gate": "notice_and_cure",
+      "handoff_id": "H-004",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic scenario only; handoff evidence is shared by reference."
+    },
+    {
+      "accountable_participant": "site-1",
+      "decided_at": "2026-12-05T10:06:00Z",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-005",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000005"
+        }
+      ],
+      "gate": "power_continuity",
+      "handoff_id": "H-005",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic scenario only; handoff evidence is shared by reference."
+    },
+    {
+      "accountable_participant": "agent-1",
+      "decided_at": "2026-12-05T10:07:00Z",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-006",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000006"
+        }
+      ],
+      "gate": "sale_authority",
+      "handoff_id": "H-006",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic scenario only; handoff evidence is shared by reference."
+    },
+    {
+      "accountable_participant": "site-1",
+      "decided_at": "2026-12-05T10:08:00Z",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-007",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000007"
+        }
+      ],
+      "gate": "site_access",
+      "handoff_id": "H-007",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic scenario only; handoff evidence is shared by reference."
+    },
+    {
+      "accountable_participant": "replay-operator-01",
+      "decided_at": "2026-12-05T12:20:00Z",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-20",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000014"
+        }
+      ],
+      "gate": "replay_intake",
+      "handoff_id": "REPLAY-H-020",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic replay custody flow only."
+    },
+    {
+      "accountable_participant": "replay-reviewer-01",
+      "decided_at": "2026-12-05T12:21:00Z",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-21",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000015"
+        }
+      ],
+      "gate": "independent_reproduction",
+      "handoff_id": "REPLAY-H-021",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic replay custody flow only."
+    },
+    {
+      "accountable_participant": "replay-custodian-01",
+      "decided_at": "2026-12-05T12:22:00Z",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-22",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000016"
+        }
+      ],
+      "gate": "case_registration",
+      "handoff_id": "REPLAY-H-022",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic replay custody flow only."
+    },
+    {
+      "accountable_participant": "recorder-1",
+      "decided_at": "2026-12-05T12:23:00Z",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-23",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000017"
+        }
+      ],
+      "gate": "access_audit",
+      "handoff_id": "REPLAY-H-023",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic replay custody flow only."
+    },
+    {
+      "accountable_participant": "retention-reviewer-01",
+      "decided_at": "2026-12-05T12:24:00Z",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-24",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000018"
+        }
+      ],
+      "gate": "retention_disposition",
+      "handoff_id": "REPLAY-H-024",
+      "outcome": "CONFIRMED",
+      "rationale": "Synthetic replay custody flow only."
+    }
+  ],
+  "handoffs": [
+    {
+      "acknowledged_at": "2026-12-05T10:01:30Z",
+      "acknowledged_by": "lender-1",
+      "decision": "Synthetic cash_posting handoff rehearsed",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-001",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+        }
+      ],
+      "from_participant": "agent-1",
+      "gate": "cash_posting",
+      "handoff_id": "H-001",
+      "occurred_at": "2026-12-05T10:01:00Z",
+      "to_participant": "lender-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T10:02:30Z",
+      "acknowledged_by": "agent-1",
+      "decision": "Synthetic custody handoff rehearsed",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-002",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000002"
+        }
+      ],
+      "from_participant": "lender-1",
+      "gate": "custody",
+      "handoff_id": "H-002",
+      "occurred_at": "2026-12-05T10:02:00Z",
+      "to_participant": "agent-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T10:03:30Z",
+      "acknowledged_by": "agent-1",
+      "decision": "Synthetic disposition handoff rehearsed",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-003",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000003"
+        }
+      ],
+      "from_participant": "lender-1",
+      "gate": "disposition",
+      "handoff_id": "H-003",
+      "occurred_at": "2026-12-05T10:03:00Z",
+      "to_participant": "agent-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T10:04:30Z",
+      "acknowledged_by": "lender-1",
+      "decision": "Synthetic notice_and_cure handoff rehearsed",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-004",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000004"
+        }
+      ],
+      "from_participant": "agent-1",
+      "gate": "notice_and_cure",
+      "handoff_id": "H-004",
+      "occurred_at": "2026-12-05T10:04:00Z",
+      "to_participant": "lender-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T10:05:30Z",
+      "acknowledged_by": "site-1",
+      "decision": "Synthetic power_continuity handoff rehearsed",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-005",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000005"
+        }
+      ],
+      "from_participant": "lender-1",
+      "gate": "power_continuity",
+      "handoff_id": "H-005",
+      "occurred_at": "2026-12-05T10:05:00Z",
+      "to_participant": "site-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T10:06:30Z",
+      "acknowledged_by": "agent-1",
+      "decision": "Synthetic sale_authority handoff rehearsed",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-006",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000006"
+        }
+      ],
+      "from_participant": "lender-1",
+      "gate": "sale_authority",
+      "handoff_id": "H-006",
+      "occurred_at": "2026-12-05T10:06:00Z",
+      "to_participant": "agent-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T10:07:30Z",
+      "acknowledged_by": "site-1",
+      "decision": "Synthetic site_access handoff rehearsed",
+      "evidence": [
+        {
+          "reference": "protected://handoff/H-007",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000007"
+        }
+      ],
+      "from_participant": "lender-1",
+      "gate": "site_access",
+      "handoff_id": "H-007",
+      "occurred_at": "2026-12-05T10:07:00Z",
+      "to_participant": "site-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T11:20:30Z",
+      "acknowledged_by": "replay-operator-01",
+      "decision": "Synthetic replay_intake handoff",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-20",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000014"
+        }
+      ],
+      "from_participant": "operator-1",
+      "gate": "replay_intake",
+      "handoff_id": "REPLAY-H-020",
+      "occurred_at": "2026-12-05T11:20:00Z",
+      "to_participant": "replay-operator-01"
+    },
+    {
+      "acknowledged_at": "2026-12-05T11:21:30Z",
+      "acknowledged_by": "replay-reviewer-01",
+      "decision": "Synthetic independent_reproduction handoff",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-21",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000015"
+        }
+      ],
+      "from_participant": "replay-operator-01",
+      "gate": "independent_reproduction",
+      "handoff_id": "REPLAY-H-021",
+      "occurred_at": "2026-12-05T11:21:00Z",
+      "to_participant": "replay-reviewer-01"
+    },
+    {
+      "acknowledged_at": "2026-12-05T11:22:30Z",
+      "acknowledged_by": "replay-custodian-01",
+      "decision": "Synthetic case_registration handoff",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-22",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000016"
+        }
+      ],
+      "from_participant": "replay-reviewer-01",
+      "gate": "case_registration",
+      "handoff_id": "REPLAY-H-022",
+      "occurred_at": "2026-12-05T11:22:00Z",
+      "to_participant": "replay-custodian-01"
+    },
+    {
+      "acknowledged_at": "2026-12-05T11:23:30Z",
+      "acknowledged_by": "recorder-1",
+      "decision": "Synthetic access_audit handoff",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-23",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000017"
+        }
+      ],
+      "from_participant": "replay-custodian-01",
+      "gate": "access_audit",
+      "handoff_id": "REPLAY-H-023",
+      "occurred_at": "2026-12-05T11:23:00Z",
+      "to_participant": "recorder-1"
+    },
+    {
+      "acknowledged_at": "2026-12-05T11:24:30Z",
+      "acknowledged_by": "retention-reviewer-01",
+      "decision": "Synthetic retention_disposition handoff",
+      "evidence": [
+        {
+          "reference": "protected://replay/handoff-24",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000018"
+        }
+      ],
+      "from_participant": "replay-custodian-01",
+      "gate": "retention_disposition",
+      "handoff_id": "REPLAY-H-024",
+      "occurred_at": "2026-12-05T11:24:00Z",
+      "to_participant": "retention-reviewer-01"
+    }
+  ],
+  "institution_reference": "LENDER-001",
+  "participants": [
+    {
+      "authority_evidence": {
+        "reference": "protected://auth/lender",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "participant_id": "lender-1",
+      "role": "lender_incident_lead"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://auth/site",
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "participant_id": "site-1",
+      "role": "site_representative"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://auth/agent",
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "participant_id": "agent-1",
+      "role": "collateral_agent"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://auth/operator",
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "participant_id": "operator-1",
+      "role": "backup_operator"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://auth/recorder",
+        "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "participant_id": "recorder-1",
+      "role": "recorder"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://replay/authority-recovery_replay_operator",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000014"
+      },
+      "participant_id": "replay-operator-01",
+      "role": "recovery_replay_operator"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://replay/authority-independent_replay_reviewer",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000015"
+      },
+      "participant_id": "replay-reviewer-01",
+      "role": "independent_replay_reviewer"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://replay/authority-evidence_custodian",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000016"
+      },
+      "participant_id": "replay-custodian-01",
+      "role": "evidence_custodian"
+    },
+    {
+      "authority_evidence": {
+        "reference": "protected://replay/authority-retention_reviewer",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000017"
+      },
+      "participant_id": "retention-reviewer-01",
+      "role": "retention_reviewer"
+    }
+  ],
+  "recovery_case_reference": "ref:RECOVERY-CASE-001",
+  "replay_custody": {
+    "access_audit_export": {
+      "reference": "protected://replay/access_audit_export",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000023"
+    },
+    "access_request_id": "synthetic-request-001",
+    "custodian_participant_id": "replay-custodian-01",
+    "decision": "confirmed",
+    "disposition_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "facility_package": {
+      "reference": "protected://replay/facility_package",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000021"
+    },
+    "facility_signer_trust_bundle": {
+      "reference": "protected://replay/facility_signer_trust_bundle",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000022"
+    },
+    "offline_review": {
+      "reference": "protected://replay/offline_review",
+      "sha256": "000000000000000000000000000000000000000000000000000000000000001f"
+    },
+    "operator_participant_id": "replay-operator-01",
+    "operator_reference": "replay-operator-01",
+    "record_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "replay_record": {
+      "reference": "protected://replay/replay_record",
+      "sha256": "000000000000000000000000000000000000000000000000000000000000001e"
+    },
+    "report_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "retention_copy_reference": "ref:recovery-replay-record-001",
+    "retention_manifest": {
+      "reference": "protected://replay/retention_manifest",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000025"
+    },
+    "retention_reviewer_participant_id": "retention-reviewer-01",
+    "reviewer_participant_id": "replay-reviewer-01",
+    "reviewer_reference": "replay-reviewer-01",
+    "reviewer_trust_bundle": {
+      "reference": "protected://replay/reviewer_trust_bundle",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000020"
+    },
+    "runtime_manifest": {
+      "reference": "protected://replay/runtime_manifest",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000024"
+    },
+    "retention_copy_artifact": {
+      "reference": "ref:recovery-replay-record-001",
+      "sha256": "000000000000000000000000000000000000000000000000000000000000001e"
+    }
+  },
+  "sealed_facility_snapshot": {
+    "reference": "protected://facility/snapshot",
+    "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "servicing_trigger_evidence": {
+    "reference": "protected://servicing/trigger",
+    "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+  }
+}

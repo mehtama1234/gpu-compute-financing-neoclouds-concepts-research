@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 58,
+  "route_count": 68,
   "routes": [
     {
       "analysis_errors": [],
@@ -747,6 +747,23 @@
       "analysis_errors": [],
       "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
       "dynamic_link_fields": [],
+      "endpoint": "apps.api.oracle.record_permission_revocation",
+      "method": "POST",
+      "path": "/api/v1/oracle/permission-revocations",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_oracle_permission_revocation",
+          "resource_type": "oracle_permission_revocation"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
       "endpoint": "apps.api.oracle.record_recovery_observation",
       "method": "POST",
       "path": "/api/v1/oracle/recovery-observations",
@@ -866,6 +883,157 @@
         }
       ],
       "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.create_cash_correction",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_abs_cash_correction",
+          "resource_type": "abs_cash_correction"
+        },
+        {
+          "action": "create_abs_cash_correction",
+          "resource_type": "abs_pool"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.create_cash_correction_authority_evidence",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_abs_cash_correction_authority_evidence",
+          "resource_type": "abs_cash_correction"
+        },
+        {
+          "action": "create_abs_cash_correction_authority_evidence",
+          "resource_type": "abs_cash_correction_authority_evidence"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.create_cash_correction_evidence",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "create_abs_cash_correction_evidence",
+          "resource_type": "abs_cash_correction"
+        },
+        {
+          "action": "create_abs_cash_correction_evidence",
+          "resource_type": "abs_cash_correction_evidence"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.review_cash_correction",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/review",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_abs_cash_correction",
+          "resource_type": "abs_cash_correction"
+        },
+        {
+          "action": "review_abs_cash_correction",
+          "resource_type": "abs_cash_correction_review"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.record_cash_exception_followup",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_cash_exception_followup",
+          "resource_type": "abs_cash_exception_followup"
+        },
+        {
+          "action": "record_cash_exception_followup",
+          "resource_type": "abs_investor_package_snapshot"
+        },
+        {
+          "action": "record_cash_exception_followup",
+          "resource_type": "facility_file"
+        },
+        {
+          "action": "record_cash_exception_followup",
+          "resource_type": "recovery_case"
+        }
+      ],
+      "reachable_link_call_count": 4,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.retain_cash_exception_evidence",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "upload_cash_exception_evidence",
+          "resource_type": "abs_cash_exception_evidence"
+        },
+        {
+          "action": "upload_cash_exception_evidence",
+          "resource_type": "abs_investor_package_snapshot"
+        }
+      ],
+      "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.abs_trustee.review_cash_exception_evidence",
+      "method": "POST",
+      "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}/review",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_cash_exception_evidence",
+          "resource_type": "abs_cash_exception_evidence"
+        }
+      ],
+      "reachable_link_call_count": 1,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     },
     {
@@ -1109,6 +1277,23 @@
       "analysis_errors": [],
       "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
       "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.register_tabletop_replay_review",
+      "method": "POST",
+      "path": "/api/v1/recovery/tabletop-replay-reviews",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "review_recovery_tabletop",
+          "resource_type": "recovery_tabletop_replay_record"
+        }
+      ],
+      "reachable_link_call_count": 1,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
       "endpoint": "apps.api.recovery.provision",
       "method": "POST",
       "path": "/api/v1/recovery/{deal_id}/vault",
@@ -1213,6 +1398,27 @@
         {
           "action": "release_escrow",
           "resource_type": "recovery_vault"
+        }
+      ],
+      "reachable_link_call_count": 3,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "TRANSACTIONAL_LINK_HELPER_REACHABLE",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.recovery.register_replay_review",
+      "method": "POST",
+      "path": "/api/v1/recovery/{key}/replay-review",
+      "rationale": "The route endpoint reaches the transactional resource-link helper.",
+      "reachable_link_actions": [
+        {
+          "action": "record_replay_review",
+          "resource_type": "deal"
+        },
+        {
+          "action": "record_replay_review",
+          "resource_type": "recovery_case"
         }
       ],
       "reachable_link_call_count": 3,

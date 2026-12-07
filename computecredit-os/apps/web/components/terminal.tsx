@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   FileText,
   Layers3,
+  Landmark,
   RadioTower,
   ShieldCheck,
 } from "lucide-react";
@@ -60,6 +61,7 @@ export default function Terminal({
     ["Collateral", "/collateral", Boxes],
     ["Radar", "/radar", Activity],
     ["Recovery", "/recovery/" + (d?.case_id || ""), ShieldCheck],
+    ["ABS pools", "/portfolio/abs-pools", Landmark],
     ["Oracle", "/oracle", RadioTower],
   ] as const;
   function choose(k: string) {

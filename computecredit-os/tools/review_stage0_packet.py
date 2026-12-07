@@ -14,11 +14,22 @@ import zipfile
 
 from packages.reviewer.lifecycle_dossier import verify_dossier
 
-EXPECTED_ARCHIVE_SHA256 = "34cb87a539d29e6a2a7681c820bc3911ee99707bf8d6b4715dfef64ad81cc935"
-EXPECTED_DOSSIER_SHA256 = "43fdf5f9f626c6e62958fedda59c51bf67c52ce85691f0c44a1cbb9f743ce83d"
+EXPECTED_ARCHIVE_SHA256 = "86f282488645eae03720fa328a4a8e806bf6c08c25f6c59008c74dd9dfbb36b2"
+EXPECTED_DOSSIER_SHA256 = "6b31420304ceb6ea3178770ffe4330d20a62dcd67aed7d61485151c5c1359de1"
 EXPECTED_RECEIPT_SHA256 = "efad42c5dbc0c75bd3ea3f36cfc824b371fe7c3c4215596edebdf85fd27f8306"
 EXPECTED_DISTRIBUTION_RECEIPT_SHA256 = "7228053266db4e1a6f75732c5ef11b63ed2860a707a3cfd738584a50796d1aa9"
-EXPECTED_DISTRIBUTION_STATEMENT_SHA256 = "af1137450090f6eb99a83c09deccd87a071f23786ef16f683301ad92e30ef386"
+EXPECTED_DISTRIBUTION_STATEMENT_SHA256 = "8b0c95af39383386a235ecf21fea55dac21d848232b1aaccf37e71e354fbbe8b"
+APPLIED_PAYOUT_RECEIPT_PATH = Path(__file__).resolve().parents[1] / "fixtures/synthetic-stage0-applied-correction-payout-receipt.bin"
+APPLIED_PAYOUT_STATEMENT_PATH = Path(__file__).resolve().parents[1] / "fixtures/synthetic-stage0-applied-correction-payout-statement.csv"
+
+
+def _applied_payout_artifacts() -> tuple[dict[str, Path], dict[str, Path]]:
+    receipt = APPLIED_PAYOUT_RECEIPT_PATH
+    statement = APPLIED_PAYOUT_STATEMENT_PATH
+    return (
+        {hashlib.sha256(receipt.read_bytes()).hexdigest(): receipt},
+        {hashlib.sha256(statement.read_bytes()).hexdigest(): statement},
+    )
 TAMPER_TARGETS = {
     "component": "components/facility-01.json",
     "servicing_source": "sources/servicing-b6908a0ab6b7767ff50c46f6533f4f2c2b8c85e192a243443159bc9197699cb7.csv",
@@ -96,6 +107,9 @@ def _check_tamper(
     disbursement_trust_sha256: str,
     receipt_trust_bundle: dict,
     receipt_trust_sha256: str,
+    correction_basis_artifact: Path | None = None,
+    correction_authority_artifact: Path | None = None,
+    correction_future_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
     copy = directory / f"tampered-{Path(target).name}.zip"
     _tampered_copy(source, copy, target)
@@ -106,13 +120,28 @@ def _check_tamper(
             facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
             cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
             distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
-            distribution_statement_artifacts={
-                EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
-            },
+            distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact},
+            cash_correction_scenario_distribution_receipt_artifacts=_applied_payout_artifacts()[0],
+            cash_correction_scenario_distribution_statement_artifacts=_applied_payout_artifacts()[1],
             disbursement_authorization_trust_bundle=disbursement_trust_bundle,
             disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
             servicing_receipt_trust_bundle=receipt_trust_bundle,
             servicing_receipt_trust_bundle_sha256=receipt_trust_sha256,
+            cash_correction_evidence_artifacts=(
+                {
+                    hashlib.sha256(correction_basis_artifact.read_bytes()).hexdigest():
+                    correction_basis_artifact
+                }
+                if correction_basis_artifact else None
+            ),
+            cash_correction_authority_artifacts=(
+                {
+                    hashlib.sha256(correction_authority_artifact.read_bytes()).hexdigest():
+                    correction_authority_artifact
+                }
+                if correction_authority_artifact else None
+            ),
+            cash_correction_scenario_cash_receipt_artifacts=correction_future_receipt_artifacts,
         )
     except (ValueError, zipfile.BadZipFile) as exc:
         reason = str(exc)
@@ -138,6 +167,9 @@ def review(
     disbursement_trust_sha256: str,
     receipt_trust_bundle: dict,
     receipt_trust_sha256: str,
+    correction_basis_artifact: Path | None = None,
+    correction_authority_artifact: Path | None = None,
+    correction_future_receipt_artifacts: dict[str, Path] | None = None,
 ) -> dict:
     archive_sha256 = hashlib.sha256(dossier.read_bytes()).hexdigest()
     if archive_sha256 != expected_archive_sha256:
@@ -150,13 +182,30 @@ def review(
         facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
         cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
         distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
-        distribution_statement_artifacts={
-            EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
-        },
+        distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact},
+        cash_correction_scenario_distribution_receipt_artifacts=_applied_payout_artifacts()[0],
+        cash_correction_scenario_distribution_statement_artifacts=_applied_payout_artifacts()[1],
         disbursement_authorization_trust_bundle=disbursement_trust_bundle,
         disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
         servicing_receipt_trust_bundle=receipt_trust_bundle,
         servicing_receipt_trust_bundle_sha256=receipt_trust_sha256,
+        cash_correction_evidence_artifacts=(
+            {
+                hashlib.sha256(correction_basis_artifact.read_bytes()).hexdigest():
+                correction_basis_artifact
+            }
+            if correction_basis_artifact else None
+        ),
+        cash_correction_authority_artifacts=(
+            {
+                hashlib.sha256(correction_authority_artifact.read_bytes()).hexdigest():
+                correction_authority_artifact
+            }
+            if correction_authority_artifact else None
+        ),
+        cash_correction_scenario_cash_receipt_artifacts=(
+            correction_future_receipt_artifacts
+        ),
     )
     if not report.get("integrity_verified"):
         raise ValueError("Dossier integrity was not verified")
@@ -200,6 +249,15 @@ def review(
         raise ValueError("Stage 0 facility cash evidence status differs from expected unverified state")
     if cash_summary.get("abs_receipt_status_cents") != {"REVIEWER_ATTESTATION_RECORDED": 40_000_000}:
         raise ValueError("Stage 0 ABS receipt status or cash amount differs from expected synthetic result")
+    expected_abs_correction_lifecycle = cash_summary.get("abs_cash_correction_lifecycle", {})
+    if (
+        expected_abs_correction_lifecycle.get("status")
+        != "CASH_CORRECTION_LIFECYCLE_MANIFESTS_REPLAYED"
+        or expected_abs_correction_lifecycle.get("correction_count") != 1
+        or expected_abs_correction_lifecycle.get("application_count") != 0
+        or expected_abs_correction_lifecycle.get("legacy_package_count") != 0
+    ):
+        raise ValueError("Stage 0 v8 rejected correction lifecycle manifest differs")
     if cash_summary.get("recovery_receipt_review_statuses") != [
         "NO_DISPOSITION", "SYNTHETIC_SCENARIO"
     ]:
@@ -211,9 +269,9 @@ def review(
     )
     expected_distribution = {
         "statements_verified": 1,
-        "matched_statement_cents": 40_000_000,
-        "exception_cents": 0,
-        "exception_count": 0,
+        "matched_statement_cents": 39_999_900,
+        "exception_cents": 100,
+        "exception_count": 1,
         "source_status": "RECONCILIATION_REPLAYED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
     }
     if abs_verification.get("distribution_statement_reconciliation") != expected_distribution:
@@ -223,13 +281,160 @@ def review(
     ):
         raise ValueError("Stage 0 payout statement bytes were not verified")
     if abs_verification.get("distribution_settlement", {}).get("receipt_review_status") != (
-        "ALL_PLANNED_PAYMENTS_REVIEWED_UNVERIFIED"
+        "PARTIAL_OR_NO_RECEIPT_REVIEWS"
     ):
-        raise ValueError("Stage 0 investor payout receipt review is incomplete")
+        raise ValueError("Stage 0 synthetic partial payout review differs")
+    payout_evidence = abs_verification.get("distribution_evidence_summary", {})
+    if (
+        payout_evidence.get("payment_count") != 2
+        or payout_evidence.get("receipt_reviewed_count") != 1
+        or not any(
+            payment.get("receipt_review_status") == "AWAITING_RECEIPT_REVIEW"
+            for payment in payout_evidence.get("payments", [])
+        )
+    ):
+        raise ValueError("Stage 0 synthetic partial payout evidence differs")
     if abs_verification.get("distribution_receipt_artifact_bytes_status") != (
         "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
     ):
         raise ValueError("Stage 0 investor payout receipt bytes were not verified")
+    followup_replay = abs_verification.get("cash_exception_followup_replay", {})
+    origin_links = followup_replay.get("origin_followup_links", [])
+    if (
+        followup_replay.get("events_verified") != 0
+        or len(origin_links) != 1
+        or origin_links[0].get("status") != "ORIGIN_EXCEPTION_AND_FOLLOWUP_REPLAYED"
+    ):
+        raise ValueError("Stage 0 cross-package correction origin replay differs")
+    correction_manifest = abs_verification.get("cash_correction_manifest", {})
+    if (
+        correction_manifest.get("corrections_verified") != 1
+        or correction_manifest.get("outstanding_cents") != 40_000_000
+        or abs_verification.get("cash_correction_summary", {}).get("applications_verified") != 0
+    ):
+        raise ValueError("Stage 0 rejected correction balance or application state differs")
+    with zipfile.ZipFile(dossier) as archive:
+        sealed_abs_record = json.loads(archive.read("components/abs-01.json"))["record"]
+    sealed_correction = sealed_abs_record["cash_corrections"][0]
+    correction_case_matrix = {
+        "missing_correction_basis": sealed_correction["evidence_artifact"]["status"],
+        "disputed_origin": sealed_correction["origin_exception_binding"]["exception_status"],
+        "rejected_correction": {
+            "decision": sealed_correction["review"]["decision"],
+            "applications": sealed_correction["application_count"],
+            "outstanding_cents": sealed_correction["outstanding_cents"],
+        },
+        "partial_payout": {
+            "review_status": abs_verification["distribution_settlement"]["receipt_review_status"],
+            "unreviewed_payments": abs_verification["distribution_settlement"][
+                "payments_awaiting_receipt_review"
+            ],
+            "statement_exception_cents": expected_distribution["exception_cents"],
+        },
+    }
+    if (
+        correction_case_matrix["missing_correction_basis"] != "ARTIFACT_BYTES_NOT_SUPPLIED"
+        or correction_case_matrix["disputed_origin"] != "RECEIPT_DISPUTED_AFTER_ALLOCATION"
+        or correction_case_matrix["rejected_correction"]
+        != {"decision": "reject", "applications": 0, "outstanding_cents": 40_000_000}
+        or correction_case_matrix["partial_payout"]
+        != {
+            "review_status": "PARTIAL_OR_NO_RECEIPT_REVIEWS",
+            "unreviewed_payments": 1,
+            "statement_exception_cents": 100,
+        }
+    ):
+        raise ValueError("Stage 0 correction and payout case matrix differs")
+    scenario_reports = [
+        item for item in report.get("verification", [])
+        if item.get("kind") == "cash_correction_scenario"
+    ]
+    applied_entry = next(
+        (item for item in scenario_reports
+         if item.get("scenario_reference") == "SYNTHETIC-STAGE0-CORRECTION-PAYOUT-MATCHED-001"),
+        None,
+    )
+    open_exception_entry = next(
+        (item for item in scenario_reports
+         if item.get("scenario_reference") == "SYNTHETIC-STAGE0-OPEN-CASH-EXCEPTIONS-001"),
+        None,
+    )
+    applied_scenario = applied_entry.get("verification") if applied_entry else None
+    open_exception_scenario = (
+        open_exception_entry.get("verification") if open_exception_entry else None
+    )
+    if (
+        report.get("cash_correction_scenario_count") != 2
+        or not isinstance(applied_scenario, dict)
+        or applied_scenario.get("cash_correction_manifest", {}).get("corrections_verified") != 1
+        or applied_scenario.get("cash_correction_manifest", {}).get("outstanding_cents") != 0
+        or applied_scenario.get("cash_correction_lifecycle", {}).get("applications_verified") != 2
+        or applied_scenario.get("cash_correction_summary", {}).get("offset_cents") != 40_000_000
+        or applied_scenario.get("cash_correction_evidence", [{}])[0].get("status")
+        != "ARTIFACT_BYTES_MATCHED_UNVERIFIED"
+        or applied_scenario.get("cash_correction_authority_documents", [{}])[0].get("status")
+        != "ARTIFACT_BYTES_MATCHED_UNVERIFIED"
+        or applied_scenario.get("cash_receipt_artifact_bytes_status")
+        != "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+        or applied_scenario.get("distribution_receipt_artifact_bytes_status")
+        != "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED"
+        or applied_scenario.get("distribution_statement_artifact_bytes_status")
+        != "ALL_REQUIRED_BYTES_AND_RECONCILIATIONS_MATCHED_UNVERIFIED"
+        or applied_scenario.get("distribution_evidence_summary", {}).get("payment_count") != 3
+        or applied_scenario.get("distribution_evidence_summary", {}).get("receipt_reviewed_count") != 2
+        or not any(
+            payment.get("payment_reference") == "SYNTHETIC-CORRECTION-PAYOUT-004"
+            and payment.get("planned_cents") == 15_000_000
+            and payment.get("receipt_review_status") == "REVIEWER_ATTESTATION_RECORDED"
+            and payment.get("remittance_cash_sources", [{}])[0].get("facility_link_status")
+            == "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED"
+            for payment in applied_scenario.get("distribution_evidence_summary", {}).get("payments", [])
+        )
+        or applied_scenario.get("cross_component_cash_links", {}).get("status_counts")
+        != {"REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 3}
+        or len(applied_scenario.get("scenario_facility_verifications", [])) != 1
+        or applied_scenario.get("scenario_facility_verifications", [{}])[0].get("record_integrity_status")
+        != "DIGEST_AND_REPLAY_VERIFIED"
+    ):
+        raise ValueError("Stage 0 applied correction and matched payout scenario differs")
+    open_ledger_entries = (
+        open_exception_scenario.get("cash_exception_ledger", {}).get("entries", [])
+        if isinstance(open_exception_scenario, dict) else []
+    )
+    open_cash_link_statuses = (
+        open_exception_scenario.get("cross_component_cash_links", {}).get("status_counts", {})
+        if isinstance(open_exception_scenario, dict) else {}
+    )
+    missing_receipt_exceptions = [
+        row for row in open_ledger_entries
+        if row.get("kind") == "CASH_RECEIPT_ARTIFACT"
+        and row.get("status") == "CASH_RECEIPT_ARTIFACT_NOT_SUPPLIED"
+        and row.get("period_index") == 3
+    ]
+    mismatch_exceptions = [
+        row for row in open_ledger_entries
+        if row.get("kind") == "FACILITY_TO_ABS_CASH_LINK"
+        and row.get("status") == "EVENT_AMOUNT_MISMATCH"
+        and row.get("period_index") == 4
+    ]
+    if (
+        report.get("cash_correction_scenario_count") != 2
+        or not isinstance(open_exception_scenario, dict)
+        or open_exception_scenario.get("integrity_verified") is not True
+        or open_exception_scenario.get("open_cash_exception_replay_status")
+        != "OPEN_CASH_LINK_EXCEPTIONS_PRESERVED"
+        or open_cash_link_statuses
+        != {
+            "EVENT_AMOUNT_MISMATCH": 1,
+            "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": 2,
+        }
+        or len(missing_receipt_exceptions) != 1
+        or len(mismatch_exceptions) != 1
+        or open_exception_scenario.get("cash_exception_ledger_replay", {}).get(
+            "exceptions_verified"
+        ) != len(open_ledger_entries)
+    ):
+        raise ValueError("Stage 0 open cash receipt and facility-link exceptions were not preserved")
     source_checks = [
         item.get("status")
         for result in report.get("verification", [])
@@ -253,6 +458,19 @@ def review(
         raise ValueError("Dossier outcome or evidence limits differ from expected review")
     with tempfile.TemporaryDirectory(prefix="computecredit-stage0-tamper-") as temporary:
         temporary_path = Path(temporary)
+        with zipfile.ZipFile(dossier) as archive:
+            dossier_manifest = json.loads(archive.read("manifest.json"))
+        followup_targets = [
+            item["path"] for item in dossier_manifest.get("cash_exception_followup_exports", [])
+        ]
+        correction_scenario_targets = [
+            item["path"] for item in dossier_manifest.get("cash_correction_scenarios", [])
+        ]
+        tamper_targets = [
+            *TAMPER_TARGETS.values(),
+            *followup_targets,
+            *correction_scenario_targets,
+        ]
         tamper_checks = [
             _check_tamper(
                 dossier,
@@ -266,8 +484,11 @@ def review(
                 disbursement_trust_sha256,
                 receipt_trust_bundle,
                 receipt_trust_sha256,
+                correction_basis_artifact,
+                correction_authority_artifact,
+                correction_future_receipt_artifacts,
             )
-            for target in TAMPER_TARGETS.values()
+            for target in tamper_targets
         ]
         changed_receipt = temporary_path / "tampered-synthetic-receipt.bin"
         changed_receipt.write_bytes(receipt_artifact.read_bytes() + b"tampered")
@@ -278,9 +499,9 @@ def review(
                 facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: changed_receipt},
                 cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: changed_receipt},
                 distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
-                distribution_statement_artifacts={
-                    EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact
-                },
+                distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact},
+                cash_correction_scenario_distribution_receipt_artifacts=_applied_payout_artifacts()[0],
+                cash_correction_scenario_distribution_statement_artifacts=_applied_payout_artifacts()[1],
                 disbursement_authorization_trust_bundle=disbursement_trust_bundle,
                 disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
                 servicing_receipt_trust_bundle=receipt_trust_bundle,
@@ -301,9 +522,9 @@ def review(
                 facility_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
                 cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
                 distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: distribution_receipt_artifact},
-                distribution_statement_artifacts={
-                    EXPECTED_DISTRIBUTION_STATEMENT_SHA256: changed_statement
-                },
+                distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: changed_statement},
+                cash_correction_scenario_distribution_receipt_artifacts=_applied_payout_artifacts()[0],
+                cash_correction_scenario_distribution_statement_artifacts=_applied_payout_artifacts()[1],
                 disbursement_authorization_trust_bundle=disbursement_trust_bundle,
                 disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
                 servicing_receipt_trust_bundle=receipt_trust_bundle,
@@ -325,6 +546,8 @@ def review(
                 cash_receipt_artifacts={EXPECTED_RECEIPT_SHA256: receipt_artifact},
                 distribution_receipt_artifacts={EXPECTED_DISTRIBUTION_RECEIPT_SHA256: changed_distribution_receipt},
                 distribution_statement_artifacts={EXPECTED_DISTRIBUTION_STATEMENT_SHA256: distribution_statement_artifact},
+                cash_correction_scenario_distribution_receipt_artifacts=_applied_payout_artifacts()[0],
+                cash_correction_scenario_distribution_statement_artifacts=_applied_payout_artifacts()[1],
                 disbursement_authorization_trust_bundle=disbursement_trust_bundle,
                 disbursement_authorization_trust_bundle_sha256=disbursement_trust_sha256,
                 servicing_receipt_trust_bundle=receipt_trust_bundle,
@@ -345,6 +568,56 @@ def review(
         "servicing_source_count": report["servicing_source_count"],
         "servicing_source_checks": source_checks,
         "decision_replay_count": report["decision_replay_count"],
+        "cash_exception_followup_replay": {
+            "events_verified": followup_replay["events_verified"],
+            "origin_followup_links": origin_links,
+        },
+        "cash_exception_case_matrix": correction_case_matrix,
+        "applied_correction_scenario": {
+            "corrections_verified": applied_scenario["cash_correction_manifest"]["corrections_verified"],
+            "applications_verified": applied_scenario["cash_correction_lifecycle"]["applications_verified"],
+            "offset_cents": applied_scenario["cash_correction_summary"]["offset_cents"],
+            "outstanding_cents": applied_scenario["cash_correction_manifest"]["outstanding_cents"],
+            "periods_verified": applied_scenario["periods_verified"],
+            "basis_bytes_status": applied_scenario["cash_correction_evidence"][0]["status"],
+            "authority_document_bytes_status": applied_scenario[
+                "cash_correction_authority_documents"
+            ][0]["status"],
+            "future_receipt_bytes_status": applied_scenario[
+                "cash_receipt_artifact_bytes_status"
+            ],
+            "payout": {
+                "payment_count": applied_scenario["distribution_evidence_summary"]["payment_count"],
+                "receipt_reviewed_count": applied_scenario["distribution_evidence_summary"]["receipt_reviewed_count"],
+                "receipt_bytes_status": applied_scenario["distribution_receipt_artifact_bytes_status"],
+                "statement_bytes_status": applied_scenario["distribution_statement_artifact_bytes_status"],
+            "matched_payment": next(
+                    payment for payment in applied_scenario["distribution_evidence_summary"]["payments"]
+                    if payment.get("payment_reference") == "SYNTHETIC-CORRECTION-PAYOUT-004"
+                ),
+            },
+            "facility_cash_links": {
+                "facility_packages_supplied": applied_scenario["cross_component_cash_links"]["facility_packages_supplied"],
+                "cash_source_count": applied_scenario["cross_component_cash_links"]["cash_source_count"],
+                "status_counts": applied_scenario["cross_component_cash_links"]["status_counts"],
+                "facility_package_replay": applied_scenario["scenario_facility_verifications"][0]["record_integrity_status"],
+            },
+        },
+        "open_exception_scenario": {
+            "scenario_reference": open_exception_entry["scenario_reference"],
+            "missing_receipt_exception_count": len(missing_receipt_exceptions),
+            "facility_link_exceptions": [
+                {"status": row["status"], "amount_cents": row["amount_cents"],
+                 "period_index": row["period_index"],
+                 "exception_sha256": row["exception_sha256"]}
+                for row in mismatch_exceptions
+            ],
+            "cash_link_status_counts": open_cash_link_statuses,
+            "exception_ledger_replay": open_exception_scenario[
+                "cash_exception_ledger_replay"
+            ],
+            "integrity_verified": open_exception_scenario["integrity_verified"],
+        },
         "decision_replay": {
             key: replay[key]
             for key in ("verified", "reviewer_matches_preparer", "reviewer_independence", "institutional_evidence")
@@ -375,21 +648,25 @@ def review(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dossier", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v7.zip"))
+    parser.add_argument("--dossier", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v8.zip"))
     parser.add_argument(
         "--receipt-artifact", type=Path,
         default=Path("fixtures/synthetic-stage0-repayment-receipt.bin"),
     )
     parser.add_argument(
         "--distribution-statement-artifact", type=Path,
-        default=Path("fixtures/synthetic-stage0-payout-statement.csv"),
+        default=Path("fixtures/synthetic-stage0-v8-payout-statement.csv"),
     )
-    parser.add_argument("--replay-trust-sha256", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v7-replay-trust.sha256"))
+    parser.add_argument("--replay-trust-sha256", type=Path, default=Path("fixtures/synthetic-lifecycle-dossier-stage0-v8-replay-trust.sha256"))
     parser.add_argument("--disbursement-trust-bundle", type=Path, default=Path("fixtures/synthetic-stage0-disbursement-trust.json"))
     parser.add_argument("--disbursement-trust-sha256", type=Path, default=Path("fixtures/synthetic-stage0-disbursement-trust.sha256"))
     parser.add_argument("--receipt-trust-bundle", type=Path, default=Path("fixtures/synthetic-stage0-receipt-trust.json"))
     parser.add_argument("--receipt-trust-sha256", type=Path, default=Path("fixtures/synthetic-stage0-receipt-trust.sha256"))
     parser.add_argument("--distribution-receipt-artifact", type=Path, default=Path("fixtures/synthetic-stage0-distribution-receipt.bin"))
+    parser.add_argument("--correction-basis-artifact", type=Path, default=Path("fixtures/synthetic-stage0-applied-correction-basis.bin"))
+    parser.add_argument("--correction-authority-artifact", type=Path, default=Path("fixtures/synthetic-stage0-applied-correction-authority.bin"))
+    parser.add_argument("--correction-future-receipt-3", type=Path, default=Path("fixtures/synthetic-stage0-applied-future-receipt-003.bin"))
+    parser.add_argument("--correction-future-receipt-4", type=Path, default=Path("fixtures/synthetic-stage0-applied-future-receipt-004.bin"))
     parser.add_argument("--expected-archive-sha256", default=EXPECTED_ARCHIVE_SHA256)
     args = parser.parse_args()
     from packages.servicing.disbursement_authorization import load_pinned_trust_bundle
@@ -411,6 +688,18 @@ def main() -> None:
         disbursement_trust_sha256,
         receipt_trust_bundle,
         receipt_trust_sha256,
+        args.correction_basis_artifact,
+        args.correction_authority_artifact,
+        {
+            EXPECTED_RECEIPT_SHA256: args.receipt_artifact,
+            **{
+            hashlib.sha256(path.read_bytes()).hexdigest(): path
+            for path in (
+                args.correction_future_receipt_3,
+                args.correction_future_receipt_4,
+            )
+            },
+        },
     )
     print(json.dumps(result, indent=2, sort_keys=True))
 

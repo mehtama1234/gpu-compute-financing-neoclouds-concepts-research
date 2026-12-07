@@ -78,6 +78,30 @@ class ProceedsReceiptReview(RequestModel):
     amount_cents: int = Field(strict=True, gt=0, le=9_000_000_000_000_000)
 
 
+class RecoveryReplayReview(RequestModel):
+    disposition_id: str = Field(min_length=1, max_length=160)
+    disposition_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    replay_record_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    replay_report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    review_attestation_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reviewer_trust_bundle_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    operator_reference: str = Field(min_length=1, max_length=160)
+    reviewer_reference: str = Field(min_length=1, max_length=160)
+    decision: Literal["confirmed", "disputed"]
+    rationale: str = Field(min_length=1, max_length=4000)
+
+
+class TabletopReplayReview(RequestModel):
+    replay_record_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    replay_report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    review_attestation_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reviewer_trust_bundle_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    operator_reference: str = Field(min_length=1, max_length=160)
+    reviewer_reference: str = Field(min_length=1, max_length=160)
+    decision: Literal["confirmed", "disputed"]
+    rationale: str = Field(min_length=1, max_length=4000)
+
+
 async def sign_proceeds_receipt_review(review_data, reviewer, request):
     from .security.attestation import sign_reviewer_claim
 
@@ -144,7 +168,12 @@ async def _details(key: str, s: AsyncSession, request: Request | None = None):
         for event in events
         if event.data.get("action") == "recovery proceeds receipt reviewed"
     ]
-    return dict(
+    replay_reviews = [
+        event.data["replay_review"]
+        for event in events
+        if event.data.get("action") == "offline recovery replay review registered"
+    ]
+    result = dict(
         case_id=key,
         deal_id=c.deal_id,
         trigger=c.trigger,
@@ -157,6 +186,9 @@ async def _details(key: str, s: AsyncSession, request: Request | None = None):
         proceeds_receipt_reviews=receipt_reviews,
         **c.data,
     )
+    if replay_reviews:
+        result["replay_reviews"] = replay_reviews
+    return result
 
 
 @router.get("/{key}")
@@ -289,6 +321,155 @@ async def verify_proceeds_receipt(
         resource_id=key,
     )
     return review_data
+
+
+@router.post("/{key}/replay-review", status_code=201)
+async def register_replay_review(
+    key: str,
+    body: RecoveryReplayReview,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    case = await s.scalar(select(Case).where(Case.id == key).with_for_update())
+    if case is None:
+        raise HTTPException(404, "Recovery case not found")
+    disposition = await s.scalar(
+        select(RecoveryDisposition).where(RecoveryDisposition.case_id == key)
+    )
+    if disposition is None:
+        raise HTTPException(409, "Record the recovery disposition before registering a replay review")
+    if disposition.id != body.disposition_id:
+        raise HTTPException(409, "Replay review disposition ID differs from the recovery case")
+    actual_disposition_sha256 = sha256(canonical(disposition.data)).hexdigest()
+    if actual_disposition_sha256 != body.disposition_sha256:
+        raise HTTPException(409, "Replay review disposition digest differs from the stored disposition")
+    reviewer = actor
+    if body.reviewer_reference != reviewer:
+        raise HTTPException(403, "Reviewer reference must match the authenticated custodian")
+    if body.operator_reference == body.reviewer_reference:
+        raise HTTPException(403, "Replay operator and reviewer must be distinct")
+    if reviewer == disposition.data.get("officer"):
+        raise HTTPException(403, "The disposition officer cannot review the replay")
+
+    review_claim = {
+        "status": "OFFLINE_REPLAY_REVIEW_REGISTERED",
+        "evidence_classification": (
+            "REPORTED_UNVERIFIED"
+            if disposition.data.get("synthetic") is False
+            else "SYNTHETIC_SCENARIO"
+        ),
+        "case_id": key,
+        "deal_id": case.deal_id,
+        "disposition_id": disposition.id,
+        "disposition_sha256": actual_disposition_sha256,
+        "replay_record_sha256": body.replay_record_sha256,
+        "replay_report_sha256": body.replay_report_sha256,
+        "review_attestation_sha256": body.review_attestation_sha256,
+        "reviewer_trust_bundle_sha256": body.reviewer_trust_bundle_sha256,
+        "operator_reference": body.operator_reference,
+        "reviewer_reference": reviewer,
+        "verified_by": reviewer,
+        "decision": body.decision,
+        "rationale": body.rationale.strip(),
+        "offline_signature_status": "CALLER_SUPPLIED_DIGEST; API_DID_NOT_REVERIFY_OFFLINE_ATTESTATION",
+        "scope": (
+            "AUTHENTICATED_API_REVIEW_CLAIM_LINKED_TO_RECOVERY_DISPOSITION; "
+            "SOURCE_TRUTH_SETTLEMENT_AND_INSTITUTIONAL_ACCEPTANCE_NOT_ESTABLISHED"
+        ),
+    }
+    event_id = str(uuid5(
+        NAMESPACE_URL,
+        f"recovery-replay-review/{key}/{body.replay_record_sha256}/{reviewer}",
+    ))
+    existing = await s.get(Event, event_id)
+    if existing:
+        prior = existing.data.get("replay_review") or {}
+        if {
+            field: prior.get(field) for field in review_claim
+        } == review_claim:
+            link_request_resource(
+                s, request, action="record_replay_review",
+                resource_type="recovery_case", resource_id=key,
+            )
+            return prior
+        raise HTTPException(409, "A replay review is already fixed for this record and reviewer")
+
+    from .security.attestation import sign_reviewer_claim
+
+    review_claim = await sign_reviewer_claim(
+        review_claim,
+        reviewer,
+        request,
+        route="/api/v1/recovery/{key}/replay-review",
+    )
+    s.add(Event(
+        id=event_id,
+        case_id=key,
+        data={
+            "action": "offline recovery replay review registered",
+            "access_request_id": getattr(request.state, "request_id", None),
+            "replay_review": review_claim,
+        },
+    ))
+    link_request_resource(
+        s, request, action="record_replay_review",
+        resource_type="recovery_case", resource_id=key,
+    )
+    link_request_resource(
+        s, request, action="record_replay_review",
+        resource_type="deal", resource_id=case.deal_id,
+    )
+    return review_claim
+
+
+@router.post("/tabletop-replay-reviews", status_code=201)
+async def register_tabletop_replay_review(
+    body: TabletopReplayReview,
+    request: Request,
+    actor: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    """Bind a signed tabletop review to a durable request/resource audit link."""
+    if body.reviewer_reference != actor:
+        raise HTTPException(403, "Reviewer reference must match the authenticated custodian")
+    if body.operator_reference == body.reviewer_reference:
+        raise HTTPException(403, "Replay operator and reviewer must be distinct")
+    resource_id = f"{body.replay_record_sha256}:{body.review_attestation_sha256}"
+    claim = {
+        "status": "OFFLINE_TABLETOP_REVIEW_REGISTERED",
+        "replay_record_sha256": body.replay_record_sha256,
+        "replay_report_sha256": body.replay_report_sha256,
+        "review_attestation_sha256": body.review_attestation_sha256,
+        "reviewer_trust_bundle_sha256": body.reviewer_trust_bundle_sha256,
+        "operator_reference": body.operator_reference,
+        "reviewer_reference": actor,
+        "verified_by": actor,
+        "decision": body.decision,
+        "rationale": body.rationale.strip(),
+        "access_request_id": getattr(request.state, "request_id", None),
+        "offline_signature_status": "CALLER_SUPPLIED_DIGEST; OFFLINE REVIEWER SIGNATURE NOT VERIFIED BY API",
+        "scope": (
+            "AUTHENTICATED REVIEW CLAIM LINKED TO REQUEST ACCESS AUDIT; "
+            "TABLETOP BYTES SOURCE AUTHORITY AND INSTITUTIONAL ACCEPTANCE NOT ESTABLISHED"
+        ),
+    }
+    from .security.attestation import sign_reviewer_claim
+
+    claim = await sign_reviewer_claim(
+        claim,
+        actor,
+        request,
+        route="/api/v1/recovery/tabletop-replay-reviews",
+    )
+    link_request_resource(
+        s,
+        request,
+        action="review_recovery_tabletop",
+        resource_type="recovery_tabletop_replay_record",
+        resource_id=resource_id,
+    )
+    return claim
 
 
 @router.post("/{key}/disposition", status_code=201)

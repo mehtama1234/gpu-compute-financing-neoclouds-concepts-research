@@ -186,6 +186,29 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
                 "source_receipt_signature_statuses": [],
             },
         ],
+        "draw_permission_to_servicing_cash": {
+            "status": "NO_SERVICING_REPAYMENT_CASH_LINKS",
+            "servicing_repayment_cash_link_count": 0,
+            "complete_draw_permission_link_count": 0,
+            "permission_link_status_counts": {},
+            "draw_permission_status_counts": {},
+            "funding_permission_status_counts": {},
+            "links": [],
+            "scope": (
+                "DECISION-TIME_PERMISSION_REPORT_DIGESTS_REPLAYED_FROM_FACILITY_RECORDS_AND_LINKED_TO_ABS_SERVICING_CASH; "
+                "DOES_NOT_ESTABLISH_SOURCE_AUTHORITY_OR_PAYMENT_SETTLEMENT"
+            ),
+        },
+        "recovery_permission_to_abs_cash": {
+            "status": "NO_RECOVERY_PROCEEDS_CASH_LINKS",
+            "recovery_proceeds_cash_link_count": 0,
+            "permission_lineage_status_counts": {},
+            "links": [],
+            "scope": (
+                "ARCHIVED_PERMISSION_HISTORY_REPLAY_JOINED_TO_THE_EXACT_FACILITY_CASE_DISPOSITION_AND_ABS_CASH_LINK; "
+                "DOES_NOT_ESTABLISH_LEGAL_AUTHORITY_SALE_TRUTH_OR_PAYMENT_SETTLEMENT"
+            ),
+        },
         "facility_repayment_posted_cents": 44_000_000,
         "facility_repayment_statuses": ["ALL_REPAYMENT_POSTINGS_UNVERIFIED"],
         "facility_receipt_review_statuses": ["NO_SEPARATE_RECEIPT_REVIEWS"],
@@ -215,6 +238,21 @@ def test_reference_dossier_replays_and_rejects_component_and_source_tampering(
         },
         "recovery_receipt_review_statuses": ["NO_DISPOSITION"],
         "rvi_receipt_review_statuses": [],
+        "abs_cash_correction_lifecycle": {
+            "status": "LEGACY_PACKAGES_WITHOUT_CASH_CORRECTION_LIFECYCLE_MANIFEST",
+            "correction_count": 0,
+            "application_count": 0,
+            "payout_period_context_count": 0,
+            "legacy_package_count": 1,
+            "reports": [
+                {
+                    "corrections_verified": 0,
+                    "applications_verified": 0,
+                    "scope": "LEGACY_PACKAGE_WITHOUT_CASH_CORRECTION_LIFECYCLE_MANIFEST",
+                }
+            ],
+            "scope": "OFFLINE ABS CORRECTION ORIGIN/APPLICATION/PERIOD PAYOUT CONTEXT; HISTORICAL PACKAGES WITHOUT THE MANIFEST REMAIN EXPLICIT",
+        },
         "interpretation": (
             "REPLAYED_COMPONENT_TOTALS_ONLY; FACILITY_POSTINGS_ARE_INTERNAL_LEDGER_EVENTS; "
             "RECEIPT_ARTIFACT_MATCHES_DO_NOT_PROVE_SETTLEMENT; "
@@ -749,3 +787,198 @@ def test_lifecycle_dossier_links_signed_draw_replay_to_facility_sources(tmp_path
             tampered_replay,
             decision_replay_trust_bundle_sha256=trust_sha,
         )
+
+
+def test_recovery_cash_replay_analysis_rebuilds_report_and_rejects_tampering(tmp_path, monkeypatch):
+    from packages.reviewer import verify_oracle_witness
+    from apps.api.draws import canonical
+
+    report = {
+        "recovery_to_cash_trace": {
+            "tabletop_custody_verification": {
+                "packet_format": "computecredit-recovery-tabletop/4",
+                "evidence_classification": "SYNTHETIC_SCENARIO",
+                "status": "TABLETOP_CUSTODY_EVIDENCE_INCOMPLETE",
+            },
+            "trace_completeness": "INCOMPLETE",
+            "cash_exception_outcome": "ABSENT",
+            "abs_cash_exception_recovery_trace": {
+                "deal_id": "facility-synthetic-1", "case_id": "case-1",
+                "disposition_id": "disposition-1", "exception_sha256": "a" * 64,
+            },
+        },
+        "integrity_verified": True,
+        "institutional_acceptance": False,
+    }
+    monkeypatch.setattr(
+        verify_oracle_witness, "main",
+        lambda argv: (print(json.dumps(report, sort_keys=True)) or 0),
+    )
+    input_artifacts = []
+    inputs = []
+    for role in ("abs_package", "bundle", "signer_trust_bundle", "tabletop_packet", "witness"):
+        path = tmp_path / f"{role}.bin"
+        path.write_bytes(role.encode())
+        input_artifacts.append({"role": role, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+        inputs.append(f"{role}={path}")
+    input_artifacts.sort(key=lambda item: (item["role"], item["sha256"]))
+    record = {
+        "format": "computecredit-recovery-oracle-replay-record/1",
+        "input_artifacts": input_artifacts,
+        "replay_report": report,
+        "replay_report_sha256": hashlib.sha256(canonical(report)).hexdigest(),
+        "operator_reference": "synthetic-operator",
+    }
+    record["record_sha256"] = hashlib.sha256(canonical(record)).hexdigest()
+    record_path = tmp_path / "replay-record.json"
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    entries, reports, links, archived_bytes = lifecycle_dossier._recovery_cash_replay_analysis(
+        [record_path], inputs
+    )
+    assert entries[0]["trace_completeness"] == "INCOMPLETE"
+    assert entries[0]["cash_exception_outcome"] == "ABSENT"
+    assert links[0]["case_id"] == "case-1"
+    assert len(reports) == 1
+    assert hashlib.sha256(archived_bytes[record["record_sha256"]]).hexdigest() == hashlib.sha256(record_path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="differ from the dossier component archive"):
+        lifecycle_dossier._recovery_cash_replay_analysis(
+            [record_path], inputs,
+            {"bundle": {"0" * 64}, "abs_package": {"0" * 64}, "facility_package": set()},
+        )
+    (tmp_path / "witness.bin").write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="input bytes are missing"):
+        lifecycle_dossier._recovery_cash_replay_analysis([record_path], inputs)
+
+
+def test_dossier_archive_replays_recovery_cash_section_and_rejects_evidence_tamper(
+    tmp_path, monkeypatch
+):
+    from apps.api.draws import canonical
+
+    with zipfile.ZipFile(FIXTURE) as source:
+        manifest = json.loads(source.read("manifest.json"))
+        oracle_component = next(item for item in manifest["components"] if item["kind"] == "oracle")
+        abs_component = next(item for item in manifest["components"] if item["kind"] == "abs")
+        oracle_bytes = source.read(oracle_component["path"])
+        abs_bytes = source.read(abs_component["path"])
+        external_bytes = {
+            "bundle": oracle_bytes,
+            "abs_package": abs_bytes,
+            "signer_trust_bundle": b"synthetic pinned trust bytes",
+            "tabletop_packet": b"synthetic tabletop /4 packet bytes",
+            "witness": b"synthetic oracle witness bytes",
+        }
+        input_entries = []
+        archived = {}
+        for role, raw in external_bytes.items():
+            digest = hashlib.sha256(raw).hexdigest()
+            archived[digest] = raw
+            input_entries.append({
+                "role": role,
+                "sha256": digest,
+                "path": f"recovery-evidence/{digest}.bin",
+            })
+        input_entries.sort(key=lambda item: (item["role"], item["sha256"]))
+        replay_report = {
+            "recovery_to_cash_trace": {
+                "tabletop_custody_verification": {
+                    "packet_format": "computecredit-recovery-tabletop/4",
+                    "evidence_classification": "SYNTHETIC_SCENARIO",
+                    "status": "TABLETOP_CUSTODY_EVIDENCE_INCOMPLETE",
+                },
+                "trace_completeness": "INCOMPLETE",
+                "cash_exception_outcome": "ABSENT",
+                "abs_cash_exception_recovery_trace": {
+                    "deal_id": "synthetic-facility",
+                    "case_id": "synthetic-case",
+                    "disposition_id": "synthetic-disposition",
+                    "exception_sha256": "a" * 64,
+                },
+            },
+            "integrity_verified": True,
+            "institutional_acceptance": False,
+        }
+        report_digest = hashlib.sha256(canonical(replay_report)).hexdigest()
+        record = {
+            "format": "computecredit-recovery-oracle-replay-record/1",
+            "input_artifacts": [
+                {"role": item["role"], "sha256": item["sha256"]}
+                for item in input_entries
+            ],
+            "replay_report": replay_report,
+            "replay_report_sha256": report_digest,
+            "operator_reference": "synthetic-operator",
+            "record_sha256": "b" * 64,
+        }
+        record_bytes = json.dumps(record, sort_keys=True).encode("utf-8")
+        record_digest = "b" * 64
+        entry = {
+            "path": "recovery-replays/oracle-witness-01.json",
+            "sha256": hashlib.sha256(record_bytes).hexdigest(),
+            "record_sha256": record_digest,
+            "replay_report_sha256": report_digest,
+            "status": "TABLETOP_CUSTODY_EVIDENCE_INCOMPLETE",
+            "trace_completeness": "INCOMPLETE",
+            "cash_exception_outcome": "ABSENT",
+            "input_artifacts": input_entries,
+            "evidence_status": lifecycle_dossier.EVIDENCE_STATUS,
+        }
+        replay_link = {
+            "kind": "recovery_oracle_to_abs_cash_trace",
+            "deal_id": "synthetic-facility",
+            "case_id": "synthetic-case",
+            "disposition_id": "synthetic-disposition",
+            "exception_sha256": "a" * 64,
+            "record_sha256": record_digest,
+            "replay_report_sha256": report_digest,
+            "custody_status": "TABLETOP_CUSTODY_EVIDENCE_INCOMPLETE",
+            "cash_exception_outcome": "ABSENT",
+            "trace_completeness": "INCOMPLETE",
+        }
+        report_item = {
+            "kind": "recovery_cash_replay",
+            "path": entry["path"],
+            "record_sha256": record_digest,
+            "replay_report_sha256": report_digest,
+            "verification": replay_report,
+        }
+        monkeypatch.setattr(
+            lifecycle_dossier,
+            "_recovery_cash_replay_analysis",
+            lambda *_args, **_kwargs: (
+                [entry], [report_item], [replay_link],
+                {record_digest: record_bytes, **archived},
+            ),
+        )
+        core = {key: value for key, value in manifest.items() if key != "dossier_sha256"}
+        core["recovery_cash_replays"] = [entry]
+        core["links"] = sorted([*core["links"], replay_link], key=canonical)
+        manifest = {**core, "dossier_sha256": hashlib.sha256(canonical(core)).hexdigest()}
+        dossier_path = tmp_path / "recovery-cash-dossier.zip"
+        with zipfile.ZipFile(dossier_path, "w", compression=zipfile.ZIP_DEFLATED) as output:
+            output.writestr("manifest.json", canonical(manifest) + b"\n")
+            for name in source.namelist():
+                if name != "manifest.json":
+                    output.writestr(name, source.read(name))
+            output.writestr(entry["path"], record_bytes)
+            for item in input_entries:
+                output.writestr(item["path"], archived[item["sha256"]])
+
+    verified = verify_dossier(dossier_path)
+    assert verified["integrity_verified"] is True
+    assert any(item.get("kind") == "recovery_cash_replay" for item in verified["verification"])
+    with zipfile.ZipFile(dossier_path) as archived_dossier:
+        verified_manifest = json.loads(archived_dossier.read("manifest.json"))
+    assert any(item.get("case_id") == "synthetic-case" for item in verified_manifest["links"])
+
+    tampered_path = tmp_path / "recovery-cash-dossier-tampered.zip"
+    with zipfile.ZipFile(dossier_path) as source, zipfile.ZipFile(
+        tampered_path, "w", compression=zipfile.ZIP_DEFLATED
+    ) as output:
+        for name in source.namelist():
+            raw = source.read(name)
+            if name == input_entries[0]["path"]:
+                raw += b"tampered"
+            output.writestr(name, raw)
+    with pytest.raises(ValueError, match="evidence digest differs"):
+        verify_dossier(tampered_path)

@@ -341,6 +341,9 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     oracle_permission_trust_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "oracle-permission-trust.schema.json"
     ).read_bytes()
+    credit_decision_permission_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "credit-decision-permission.schema.json"
+    ).read_bytes()
     oracle_data_rights_claim_schema_raw = (
         json.dumps(RecoveryDataRights.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
@@ -386,6 +389,7 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "servicing-receipt-trust.schema.json": servicing_receipt_trust_schema_raw,
         "oracle-recovery-witness.schema.json": oracle_recovery_witness_schema_raw,
         "oracle-permission-trust.schema.json": oracle_permission_trust_schema_raw,
+        "credit-decision-permission.schema.json": credit_decision_permission_schema_raw,
         "oracle-data-rights-claim.schema.json": oracle_data_rights_claim_schema_raw,
         "workspace-revocation-approvers.schema.json": revocation_approvers_schema_raw,
         "workspace-revocation-approval.schema.json": revocation_approval_schema_raw,

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.example/contracts/credit-decision-permission.schema.json",
+  "title": "ComputeCredit Credit Decision Permission Evaluation",
+  "description": "A replayable declared-use permission evaluation embedded in an immutable collateral re-mark. Signatures establish key control over claims only, not legal authority or effect.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "decision_date",
+    "intended_use",
+    "status",
+    "source_count",
+    "sources",
+    "blockers",
+    "authority_and_legal_effect",
+    "scope",
+    "sha256"
+  ],
+  "properties": {
+    "format": { "const": "computecredit-credit-decision-permission/1" },
+    "decision_date": { "type": "string", "format": "date" },
+    "intended_use": { "const": "credit_decision" },
+    "status": {
+      "enum": [
+        "SYNTHETIC_NOT_APPLICABLE",
+        "PERMITTED_FOR_CREDIT_DECISION",
+        "HOLD_PERMISSION_NOT_ESTABLISHED",
+        "HOLD_MIXED_EVIDENCE_CLASS",
+        "HOLD_MISSING_ORACLE_SOURCES"
+      ]
+    },
+    "source_count": { "type": "integer", "minimum": 0 },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["observation_id", "synthetic", "status"],
+        "properties": {
+          "observation_id": { "type": "string", "minLength": 1 },
+          "synthetic": { "type": "boolean" },
+          "permission_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "evidence_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "permission_claim": { "type": "object" },
+          "permission_verification": { "type": "object" },
+          "withdrawal_history": { "type": "array", "items": { "type": "object" } },
+          "applicable_withdrawals": { "type": "array", "items": { "type": "object" } },
+          "status": { "enum": ["NOT_APPLICABLE_SYNTHETIC", "PERMITTED_FOR_CREDIT_DECISION", "HELD"] },
+          "reasons": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "blockers": { "type": "array", "items": { "type": "string" } },
+    "authority_and_legal_effect": { "const": "NOT_ESTABLISHED_BY_SIGNATURE" },
+    "scope": { "type": "string", "minLength": 1 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

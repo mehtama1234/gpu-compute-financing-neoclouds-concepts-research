@@ -86,6 +86,7 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "advance_step",
             "record_observation",
             "verify_proceeds_receipt",
+            "record_replay_review",
         }
     ),
     "abs_pool": frozenset({"read", "verify", "collect", "export", "cosign"}),
@@ -98,6 +99,7 @@ WORKSPACE_RESOURCE_ACTIONS = {
             "publish_synthetic_print",
         }
     ),
+    "oracle_permission": frozenset({"read_history", "revoke"}),
     "recovery_observation": frozenset({"read", "review", "settle"}),
 }
 

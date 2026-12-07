@@ -277,6 +277,182 @@
       ],
       "title": "RecoveryGate",
       "type": "object"
+    },
+    "ReplayCustody": {
+      "additionalProperties": false,
+      "description": "Hash references and accountable roles for the replay-to-retention handoff.",
+      "properties": {
+        "replay_record": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "offline_review": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "reviewer_trust_bundle": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "facility_package": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "facility_signer_trust_bundle": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "access_audit_export": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "runtime_manifest": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "retention_manifest": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "retention_copy_artifact": {
+          "$ref": "#/$defs/EvidenceReference"
+        },
+        "api_registration_claim": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "api_signer_trust_bundle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "api_access_audit_export": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "api_access_request_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Access Request Id"
+        },
+        "operator_reference": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Operator Reference",
+          "type": "string"
+        },
+        "reviewer_reference": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Reviewer Reference",
+          "type": "string"
+        },
+        "operator_participant_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Operator Participant Id",
+          "type": "string"
+        },
+        "reviewer_participant_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Reviewer Participant Id",
+          "type": "string"
+        },
+        "custodian_participant_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Custodian Participant Id",
+          "type": "string"
+        },
+        "retention_reviewer_participant_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Retention Reviewer Participant Id",
+          "type": "string"
+        },
+        "record_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Record Sha256",
+          "type": "string"
+        },
+        "report_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Report Sha256",
+          "type": "string"
+        },
+        "disposition_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Disposition Sha256",
+          "type": "string"
+        },
+        "access_request_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Access Request Id",
+          "type": "string"
+        },
+        "retention_copy_reference": {
+          "maxLength": 220,
+          "minLength": 1,
+          "title": "Retention Copy Reference",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "confirmed",
+            "disputed"
+          ],
+          "title": "Decision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "replay_record",
+        "offline_review",
+        "reviewer_trust_bundle",
+        "facility_package",
+        "facility_signer_trust_bundle",
+        "access_audit_export",
+        "runtime_manifest",
+        "retention_manifest",
+        "retention_copy_artifact",
+        "operator_reference",
+        "reviewer_reference",
+        "operator_participant_id",
+        "reviewer_participant_id",
+        "custodian_participant_id",
+        "retention_reviewer_participant_id",
+        "record_sha256",
+        "report_sha256",
+        "disposition_sha256",
+        "access_request_id",
+        "retention_copy_reference",
+        "decision"
+      ],
+      "title": "ReplayCustody",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -284,7 +460,9 @@
     "format": {
       "enum": [
         "computecredit-recovery-tabletop/1",
-        "computecredit-recovery-tabletop/2"
+        "computecredit-recovery-tabletop/2",
+        "computecredit-recovery-tabletop/3",
+        "computecredit-recovery-tabletop/4"
       ],
       "title": "Format",
       "type": "string"
@@ -386,6 +564,17 @@
       "maxItems": 200,
       "title": "Findings",
       "type": "array"
+    },
+    "replay_custody": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReplayCustody"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [
@@ -411,7 +600,11 @@
       "if": {
         "properties": {
           "format": {
-            "const": "computecredit-recovery-tabletop/2"
+            "enum": [
+              "computecredit-recovery-tabletop/2",
+              "computecredit-recovery-tabletop/3",
+              "computecredit-recovery-tabletop/4"
+            ]
           }
         },
         "required": [
@@ -455,6 +648,50 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "enum": [
+              "computecredit-recovery-tabletop/3",
+              "computecredit-recovery-tabletop/4"
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "required": [
+          "replay_custody"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "const": "computecredit-recovery-tabletop/4"
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "then": {
+        "properties": {
+          "replay_custody": {
+            "required": [
+              "api_registration_claim",
+              "api_signer_trust_bundle",
+              "api_access_audit_export",
+              "api_access_request_id"
+            ]
           }
         }
       }

@@ -1,8 +1,10 @@
 from collections import defaultdict
+import base64
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 import os
+import re
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -18,6 +20,7 @@ from .db import (
     Print,
     RecoveryDisposition,
     RecoveryObservationReview,
+    OraclePermissionRevocation,
     RecoverySaleObservation,
     db,
 )
@@ -27,6 +30,11 @@ from .db import Document, Policy
 from packages.oracle.permission import (
     load_pinned_trust_bundle as load_oracle_permission_trust_bundle,
     verify_permission_attestation,
+)
+from packages.oracle.permission_revocation import (
+    FORMAT as PERMISSION_REVOCATION_FORMAT,
+    revocation_applies,
+    verify_permission_revocation,
 )
 from .security.kms_escrow import custodian
 from .security.audit import link_request_resource
@@ -94,6 +102,24 @@ class RecoveryDataRights(RequestModel):
         return self
 
 
+class RecoveryPermissionRevocationInput(RequestModel):
+    grantor: str = Field(min_length=1, max_length=128)
+    permission_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    revocation_reference: str = Field(min_length=1, max_length=500)
+    revoked_uses: list[Literal["retain", "anonymize", "index", "credit_decision"]] = Field(
+        min_length=1, max_length=4
+    )
+    effective_on: date
+    reported_signed_on: date
+    attestation: OraclePermissionAttestation
+
+    @model_validator(mode="after")
+    def unique_revoked_uses(self):
+        if len(set(self.revoked_uses)) != len(self.revoked_uses):
+            raise ValueError("Revoked uses must be unique")
+        return self
+
+
 def verify_configured_permission_attestation(permission):
     path = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_PATH", "").strip()
     digest = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_SHA256", "").strip()
@@ -111,12 +137,239 @@ def verify_configured_permission_attestation(permission):
         )
     try:
         return verify_permission_attestation(
-            permission,
-            trust_bundle,
-            expected_bundle_sha256=actual_digest,
-        )
+            permission, trust_bundle, expected_bundle_sha256=actual_digest,
+        ) | {
+            "trust_bundle_bytes_b64": base64.b64encode(Path(path).read_bytes()).decode("ascii")
+        }
     except ValueError as exc:
         raise HTTPException(422, "Oracle permission signature is invalid") from exc
+
+
+def verify_configured_permission_revocation(revocation):
+    path = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_PATH", "").strip()
+    digest = os.environ.get("ORACLE_PERMISSION_TRUST_BUNDLE_SHA256", "").strip()
+    if not path or not digest:
+        raise HTTPException(503, "Oracle permission signature verification is unavailable")
+    try:
+        trust_bundle, actual_digest = load_oracle_permission_trust_bundle(Path(path), digest)
+        return verify_permission_revocation(
+            revocation, trust_bundle, expected_bundle_sha256=actual_digest
+        ) | {
+            "trust_bundle_bytes_b64": base64.b64encode(Path(path).read_bytes()).decode("ascii")
+        }
+    except (OSError, ValueError) as exc:
+        raise HTTPException(422, "Oracle permission revocation signature is invalid") from exc
+
+
+async def active_permission_revocations(
+    session: AsyncSession, permission_sha256: str, *, grantor: str,
+    uses: set[str], as_of: date
+) -> list[OraclePermissionRevocation]:
+    rows = list(await session.scalars(select(OraclePermissionRevocation).where(
+        OraclePermissionRevocation.permission_sha256 == permission_sha256,
+        OraclePermissionRevocation.effective_on <= as_of,
+    )))
+    return [row for row in rows if any(
+        revocation_applies(
+            row.data, grantor=grantor,
+            permission_sha256=permission_sha256, use=use, as_of=as_of,
+        ) for use in uses.intersection(row.revoked_uses)
+    )]
+
+
+@router.post("/permission-revocations", status_code=201)
+async def record_permission_revocation(
+    body: RecoveryPermissionRevocationInput,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    from .security.access import require_resource_grant
+
+    revocation = {
+        "format": PERMISSION_REVOCATION_FORMAT,
+        **body.model_dump(mode="json"),
+    }
+    verification = verify_configured_permission_revocation(revocation)
+    existing = await s.scalar(select(OraclePermissionRevocation).where(
+        OraclePermissionRevocation.permission_sha256 == body.permission_sha256,
+        OraclePermissionRevocation.revocation_reference == body.revocation_reference,
+    ))
+    if existing is not None:
+        raise HTTPException(409, "Permission revocation reference already exists")
+    require_resource_grant(
+        request, "oracle_permission", body.permission_sha256, "revoke", hide_existence=True
+    )
+    row = OraclePermissionRevocation(
+        grantor=body.grantor,
+        permission_sha256=body.permission_sha256,
+        revocation_reference=body.revocation_reference,
+        effective_on=body.effective_on,
+        reported_signed_on=body.reported_signed_on,
+        revoked_uses=sorted(body.revoked_uses),
+        data={**revocation, "attestation_verification": verification},
+    )
+    s.add(row)
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "Permission revocation reference already exists") from exc
+    link_request_resource(
+        s,
+        request,
+        action="record_oracle_permission_revocation",
+        resource_type="oracle_permission_revocation",
+        resource_id=row.id,
+    )
+    return {
+        "id": row.id,
+        "format": PERMISSION_REVOCATION_FORMAT,
+        "grantor": row.grantor,
+        "permission_sha256": row.permission_sha256,
+        "revocation_reference": row.revocation_reference,
+        "revoked_uses": row.revoked_uses,
+        "effective_on": row.effective_on.isoformat(),
+        "reported_signed_on": row.reported_signed_on.isoformat(),
+        "signature_status": "GRANTOR_KEY_SIGNATURE_VERIFIED; AUTHORITY_AND_LEGAL_EFFECT_NOT_ESTABLISHED",
+        "trust_bundle_sha256": verification["trust_bundle_sha256"],
+    }
+
+
+@router.get("/permission-history/{permission_sha256}")
+async def permission_history(
+    permission_sha256: str,
+    request: Request,
+    s: AsyncSession = Depends(db),
+):
+    if not re.fullmatch(r"[0-9a-f]{64}", permission_sha256):
+        raise HTTPException(404, "Permission history not found")
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request, "oracle_permission", permission_sha256, "read_history",
+        hide_existence=True,
+    )
+    observations = list(await s.scalars(select(RecoverySaleObservation).where(
+        RecoverySaleObservation.permission_sha256 == permission_sha256,
+    )))
+    linked = []
+    for observation in observations:
+        permission = (observation.data.get("input") or {}).get("permission_evidence")
+        if not isinstance(permission, dict) or permission.get("permission_sha256") != permission_sha256:
+            raise HTTPException(409, "Indexed permission digest differs from its stored claim")
+        linked.append((observation, permission))
+    if not linked:
+        raise HTTPException(404, "Permission history not found")
+
+    today = datetime.now(timezone.utc).date()
+    permission_grantors = {permission.get("grantor") for _, permission in linked}
+    reviews = list(await s.scalars(select(RecoveryObservationReview).where(
+        RecoveryObservationReview.observation_id.in_([row.id for row, _ in linked]),
+    )))
+    reviews_by_observation = defaultdict(list)
+    for review in reviews:
+        reviews_by_observation[review.observation_id].append(review)
+    dispositions = list(await s.scalars(select(RecoveryDisposition).where(
+        RecoveryDisposition.id.in_({row.disposition_id for row, _ in linked}),
+    )))
+    case_by_disposition = {row.id: row.case_id for row in dispositions}
+    revocations = list(await s.scalars(select(OraclePermissionRevocation).where(
+        OraclePermissionRevocation.permission_sha256 == permission_sha256,
+    )))
+    withdrawal_claims = []
+    for row in sorted(revocations, key=lambda item: (item.effective_on, item.revocation_reference)):
+        applicable_uses = sorted(
+            use for use in row.revoked_uses
+            if use in {"retain", "anonymize", "index", "credit_decision"}
+            and any(revocation_applies(
+                row.data,
+                grantor=grantor,
+                permission_sha256=permission_sha256,
+                use=use,
+                as_of=today,
+            ) for grantor in permission_grantors if isinstance(grantor, str))
+        )
+        withdrawal_claims.append({
+            "claim": row.data,
+            "recorded_grantor": row.grantor,
+            "reported_effective_on": row.effective_on.isoformat(),
+            "current_state": (
+                "GRANTOR_MISMATCHED_WITH_PERMISSION"
+                if row.grantor not in permission_grantors
+                else "FUTURE_SIGNED_WITHDRAWAL_CLAIM"
+                if row.effective_on > today
+                else "EFFECTIVE_SIGNED_WITHDRAWAL_CLAIM"
+            ),
+            "effective_uses_as_of_evaluation": applicable_uses,
+            "authority_and_legal_effect": "NOT_ESTABLISHED_BY_SIGNATURE",
+        })
+
+    claims = []
+    observation_ids = set()
+    for observation, permission in sorted(linked, key=lambda pair: pair[0].id):
+        observation_ids.add(observation.id)
+        expires_on = date.fromisoformat(permission["expires_on"])
+        effective_on = date.fromisoformat(permission["effective_on"])
+        verified = isinstance(observation.data.get("permission_attestation_verification"), dict)
+        effective_withdrawal = any(
+            item["current_state"] == "EFFECTIVE_SIGNED_WITHDRAWAL_CLAIM"
+            and any(use in item["effective_uses_as_of_evaluation"] for use in permission.get("allowed_uses", []))
+            for item in withdrawal_claims
+        )
+        if not verified:
+            state = "PERMISSION_SIGNATURE_NOT_VERIFIED"
+        elif effective_on > today:
+            state = "FUTURE_PERMISSION_CLAIM"
+        elif expires_on < today:
+            state = "EXPIRED_PERMISSION_CLAIM"
+        else:
+            state = "ACTIVE_PERMISSION_CLAIM_NO_EFFECTIVE_WITHDRAWAL"
+        claims.append({
+            "observation_id": observation.id,
+            "recovery_case_id": case_by_disposition.get(observation.disposition_id),
+            "sale_day": observation.sale_day.isoformat(),
+            "synthetic": observation.synthetic,
+            "permission_claim": permission,
+            "attestation_verification_at_intake": observation.data.get("permission_attestation_verification"),
+            "permission_state_as_of_evaluation": state,
+            "effective_withdrawal_claim_present": effective_withdrawal,
+            "review_state": (
+                "REJECTED" if any(item.decision == "reject" for item in reviews_by_observation[observation.id])
+                else "ACCEPTED" if len(reviews_by_observation[observation.id]) == 2 and all(
+                    item.decision == "accept" for item in reviews_by_observation[observation.id]
+                )
+                else "PENDING_REVIEW"
+            ) if not observation.synthetic else "SYNTHETIC_SCENARIO",
+        })
+
+    sealed_prints = []
+    linked_skus = {observation.sku for observation, _ in linked}
+    for row in await s.scalars(select(Print).where(
+        Print.family == "resale_ltv",
+        Print.sku.in_(linked_skus),
+    )):
+        if observation_ids.intersection(row.data.get("source_observation_ids", [])):
+            sealed_prints.append({
+                "family": row.family,
+                "sku": row.sku,
+                "day": row.day,
+                "tick_sha256": sha256(canonical({"day": row.day, **row.data})).hexdigest(),
+                "historical_bytes_rewritten": False,
+            })
+    link_request_resource(
+        s, request, action="read_oracle_permission_history",
+        resource_type="oracle_permission", resource_id=permission_sha256,
+    )
+    return {
+        "format": "computecredit-oracle-permission-history/1",
+        "permission_sha256": permission_sha256,
+        "evaluation_date": today.isoformat(),
+        "permission_claim_count": len(claims),
+        "claims": claims,
+        "withdrawal_claims": withdrawal_claims,
+        "sealed_prints": sorted(sealed_prints, key=lambda item: (item["family"], item["sku"], item["day"])),
+        "institutional_acceptance": False,
+        "scope": "STORED_SIGNED_CLAIMS_AND_SEALED_PRINT_LINKS_ONLY; KEY_CONTROL_DOES_NOT_ESTABLISH_AUTHORITY_OR_LEGAL_EFFECT",
+    }
 
 
 def permission_covers_sale_and_publication(
@@ -432,6 +685,12 @@ async def record_recovery_observation(
                 422,
                 "Observed-sale permission must cover the sale date and current evidence intake",
             )
+        if await active_permission_revocations(
+            s, permission.permission_sha256,
+            grantor=permission.grantor,
+            uses={"retain", "anonymize", "index", "credit_decision"}, as_of=today,
+        ):
+            raise HTTPException(409, "Permission has a signed withdrawal effective for oracle use")
     if permission is not None and not permission_covers_sale_evidence(
         permission, body.evidence_sha256
     ):
@@ -503,6 +762,7 @@ async def record_recovery_observation(
     observation = RecoverySaleObservation(
         deal_id=disposition.deal_id,
         disposition_id=body.disposition_id,
+        permission_sha256=(permission.permission_sha256 if permission is not None else None),
         sku=body.sku,
         participant=body.participant,
         sale_day=body.sale_day,
@@ -678,6 +938,15 @@ async def settle_recovery_observations(
                     raise HTTPException(
                         409,
                         "Stored oracle permission verification does not match the signed claim",
+                    )
+                if await active_permission_revocations(
+                    s, permission["permission_sha256"],
+                    grantor=permission["grantor"],
+                    uses={"retain", "anonymize", "index", "credit_decision"},
+                    as_of=datetime.now(timezone.utc).date(),
+                ):
+                    raise HTTPException(
+                        409, "Permission has a signed withdrawal effective for oracle use"
                     )
                 permission_attestation_verifications.append(verification)
             effective_on = date.fromisoformat(permission["effective_on"])

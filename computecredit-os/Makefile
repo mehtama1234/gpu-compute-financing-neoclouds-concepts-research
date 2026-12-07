@@ -7,7 +7,7 @@ test:
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build
 
-.PHONY: verify verify-python verify-postgres verify-review verify-api-access-audit-links verify-recovery-tabletop verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-identity-lifecycle verify-retention-disposition verify-retention-inventory verify-runtime-surfaces verify-runtime-deployment-review verify-runtime-retention-bundle verify-docs verify-web
+.PHONY: verify verify-python verify-postgres verify-postgres-docker verify-review verify-api-access-audit-links verify-recovery-tabletop verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-identity-lifecycle verify-retention-disposition verify-retention-inventory verify-runtime-surfaces verify-runtime-deployment-review verify-runtime-retention-bundle verify-docs verify-web
 
 verify: verify-python verify-review verify-api-access-audit-links verify-synthetic-restore verify-synthetic-tenant-isolation verify-pilot-measurement verify-pilot-cohort verify-north-star-evidence verify-identity-lifecycle verify-retention-disposition verify-retention-inventory verify-runtime-surfaces verify-runtime-deployment-review verify-runtime-retention-bundle verify-docs verify-web
 
@@ -17,6 +17,9 @@ verify-python:
 verify-postgres:
 	test -n "$$TEST_DATABASE_URL"
 	python -m pytest -q
+
+verify-postgres-docker:
+	python tools/run_postgres_verification.py
 
 verify-api-access-audit-links:
 	python tools/export_access_audit_link_inventory.py --check
@@ -29,6 +32,8 @@ verify-review:
 
 verify-recovery-tabletop:
 	python -m packages.reviewer.recovery_tabletop fixtures/synthetic-recovery-tabletop.json
+	python -m packages.reviewer.recovery_tabletop fixtures/synthetic-recovery-replay-tabletop.json
+	python -m packages.reviewer.recovery_tabletop fixtures/synthetic-recovery-api-custody-tabletop.json
 
 verify-synthetic-restore:
 	python -m tools.synthetic_restore_rehearsal

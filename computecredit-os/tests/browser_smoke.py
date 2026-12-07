@@ -649,7 +649,7 @@ with sync_playwright() as p:
         )
         payout_package.raise_for_status()
         payout_records = payout_package.json()["record"]
-        assert payout_records["format"] == "computecredit-abs-trustee/4"
+        assert payout_records["format"] == "computecredit-abs-trustee/8"
         assert payout_records["distribution_plans"]
         assert payout_records["distribution_receipt_reviews"]
         recorded_plan = payout_records["distribution_plans"][-1]

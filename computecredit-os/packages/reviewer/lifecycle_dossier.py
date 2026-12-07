@@ -7,7 +7,9 @@ institutional authority.
 """
 
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -22,7 +24,9 @@ from packages.reviewer.verify import (
     verify as verify_facility,
 )
 from packages.reviewer.verify_abs import (
+    build_cash_exception_ledger,
     cross_reconcile_cash_sources,
+    verify_cash_exception_ledger,
     verify_abs_package,
 )
 from packages.reviewer.verify_oracle import verify_oracle_bundle
@@ -42,6 +46,190 @@ SOURCE_PATH = re.compile(r"^sources/servicing-([0-9a-f]{64})\.csv$")
 DECISION_REPLAY_PATH = re.compile(r"^decision-replays/blind-draw-[0-9]{2}\.zip$")
 MAX_DECISION_REPLAYS = 20
 MAX_DECISION_REPLAY_BYTES = 16 * 1024 * 1024
+MAX_CASH_EXCEPTION_FOLLOWUP_EXPORTS = 50
+MAX_CASH_EXCEPTION_FOLLOWUP_EXPORT_BYTES = 16 * 1024 * 1024
+FOLLOWUP_EXPORT_PATH = re.compile(r"^cash-exception-followups/([0-9a-f]{64})\.json$")
+CORRECTION_SCENARIO_PATH = re.compile(r"^correction-scenarios/applied-[0-9]{2}\.json$")
+MAX_CORRECTION_SCENARIOS = 10
+RECOVERY_REPLAY_PATH = re.compile(r"^recovery-replays/oracle-witness-[0-9]{2}\.json$")
+RECOVERY_EVIDENCE_PATH = re.compile(r"^recovery-evidence/([0-9a-f]{64})\.bin$")
+MAX_RECOVERY_CASH_REPLAYS = 10
+MAX_RECOVERY_REPLAY_INPUTS = 100
+MAX_RECOVERY_REPLAY_INPUTS_TOTAL = 250
+
+
+def _servicing_draw_permission_lineage(abs_reports: list[dict]) -> dict:
+    """Summarize draw permission evidence carried by ABS servicing cash links."""
+    links = [
+        link
+        for report in abs_reports
+        for link in (report.get("cross_component_cash_links") or {}).get("links", [])
+        if link.get("source_type") == "servicing_repay"
+    ]
+    link_status_counts = {}
+    draw_status_counts = {}
+    funding_status_counts = {}
+    linked = []
+    for link in links:
+        lineage = link.get("draw_permission_lineage") or {}
+        link_status = lineage.get("status", "PERMISSION_LINEAGE_NOT_REPORTED")
+        link_status_counts[link_status] = link_status_counts.get(link_status, 0) + 1
+        draw_status = lineage.get("draw_permission_status", "PERMISSION_REPORT_NOT_RECORDED")
+        draw_status_counts[draw_status] = draw_status_counts.get(draw_status, 0) + 1
+        funding_instructions = lineage.get("funding_instructions", [])
+        for instruction in funding_instructions:
+            funding_status = instruction.get("permission_status", "PERMISSION_REPORT_NOT_RECORDED")
+            funding_status_counts[funding_status] = funding_status_counts.get(funding_status, 0) + 1
+        linked.append({
+            "deal_id": link.get("deal_id"),
+            "posting_reference": link.get("facility_event_reference"),
+            "receipt_reference": link.get("receipt_reference"),
+            "amount_cents": link.get("amount_cents"),
+            "cash_link_status": link.get("status"),
+            "draw_review_id": lineage.get("draw_review_id"),
+            "permission_link_status": link_status,
+            "draw_permission_status": draw_status,
+            "draw_permission_report_sha256": lineage.get("draw_permission_report_sha256"),
+            "funding_instructions": funding_instructions,
+        })
+    complete_count = sum(
+        item["permission_link_status"] == "DRAW_PERMISSION_REPORT_DIGEST_MATCHED"
+        and item["draw_permission_status"] in {
+            "PERMITTED_FOR_CREDIT_DECISION", "SYNTHETIC_NOT_APPLICABLE"
+        }
+        and bool(item["funding_instructions"])
+        and all(
+            entry.get("permission_report_sha256")
+            and entry.get("permission_status") in {
+                "PERMITTED_FOR_CREDIT_DECISION", "SYNTHETIC_NOT_APPLICABLE"
+            }
+            for entry in item["funding_instructions"]
+        )
+        for item in linked
+    )
+    return {
+        "status": (
+            "NO_SERVICING_REPAYMENT_CASH_LINKS"
+            if not linked
+            else "DRAW_PERMISSION_EVIDENCE_LINKED_TO_SERVICING_CASH"
+            if complete_count == len(linked)
+            else "DRAW_PERMISSION_LINEAGE_HAS_OPEN_OR_UNRECORDED_ITEMS"
+        ),
+        "servicing_repayment_cash_link_count": len(linked),
+        "complete_draw_permission_link_count": complete_count,
+        "permission_link_status_counts": link_status_counts,
+        "draw_permission_status_counts": draw_status_counts,
+        "funding_permission_status_counts": funding_status_counts,
+        "links": linked,
+        "scope": (
+            "DECISION-TIME_PERMISSION_REPORT_DIGESTS_REPLAYED_FROM_FACILITY_RECORDS_AND_LINKED_TO_ABS_SERVICING_CASH; "
+            "DOES_NOT_ESTABLISH_SOURCE_AUTHORITY_OR_PAYMENT_SETTLEMENT"
+        ),
+    }
+
+
+def _recovery_permission_cash_lineage(
+    abs_reports: list[dict], recovery_reports: list[dict]
+) -> dict:
+    """Join archived recovery permission-history replays to collected proceeds."""
+    cash_links = [
+        link
+        for report in abs_reports
+        for link in (report.get("cross_component_cash_links") or {}).get("links", [])
+        if link.get("source_type") == "recovery_proceeds"
+    ]
+    replay_links = []
+    for item in recovery_reports:
+        trace = (item.get("verification") or {}).get("recovery_to_cash_trace") or {}
+        recovery_link = trace.get("abs_cash_exception_recovery_trace") or {}
+        permission_link = trace.get("permission_history_link") or {}
+        replay_links.append({
+            "deal_id": recovery_link.get("deal_id"),
+            "case_id": recovery_link.get("case_id"),
+            "disposition_id": recovery_link.get("disposition_id"),
+            "permission_history_report_sha256": permission_link.get(
+                "permission_history_report_sha256"
+            ),
+            "permission_evaluation_date": permission_link.get("evaluation_date"),
+            "permission_history_status": (
+                (item.get("verification") or {}).get("permission_history_replay") or {}
+            ).get("withdrawal_coverage"),
+            "facility_case_link_status": permission_link.get("facility_case_link_status"),
+            "replay_report_sha256": item.get("replay_report_sha256"),
+        })
+    links = []
+    for cash_link in cash_links:
+        matches = [
+            replay for replay in replay_links
+            if replay.get("deal_id") == cash_link.get("deal_id")
+            and replay.get("case_id") == cash_link.get("recovery_case_id")
+            and replay.get("disposition_id") == cash_link.get("recovery_disposition_id")
+        ]
+        if len(matches) == 1:
+            replay = matches[0]
+            status = (
+                "RECOVERY_PERMISSION_HISTORY_CASH_LINKED"
+                if replay.get("permission_history_report_sha256")
+                and replay.get("facility_case_link_status")
+                else "RECOVERY_PERMISSION_HISTORY_NOT_RECORDED"
+            )
+        elif len(matches) > 1:
+            replay = None
+            status = "AMBIGUOUS_RECOVERY_PERMISSION_REPLAY"
+        else:
+            replay = None
+            status = "RECOVERY_PERMISSION_REPLAY_NOT_SUPPLIED"
+        links.append({
+            "deal_id": cash_link.get("deal_id"),
+            "case_id": cash_link.get("recovery_case_id"),
+            "disposition_id": cash_link.get("recovery_disposition_id"),
+            "receipt_reference": cash_link.get("receipt_reference"),
+            "facility_event_reference": cash_link.get("facility_event_reference"),
+            "amount_cents": cash_link.get("amount_cents"),
+            "cash_link_status": cash_link.get("status"),
+            "permission_lineage_status": status,
+            "permission_history_report_sha256": (
+                replay.get("permission_history_report_sha256") if replay else None
+            ),
+            "permission_evaluation_date": (
+                replay.get("permission_evaluation_date") if replay else None
+            ),
+            "permission_history_status": (
+                replay.get("permission_history_status") if replay else None
+            ),
+            "facility_case_link_status": (
+                replay.get("facility_case_link_status") if replay else None
+            ),
+            "replay_report_sha256": replay.get("replay_report_sha256") if replay else None,
+        })
+    counts = {}
+    for link in links:
+        status = link["permission_lineage_status"]
+        counts[status] = counts.get(status, 0) + 1
+    return {
+        "status": (
+            "NO_RECOVERY_PROCEEDS_CASH_LINKS"
+            if not links
+            else "RECOVERY_PERMISSION_HISTORY_LINKED_TO_CASH"
+            if counts == {"RECOVERY_PERMISSION_HISTORY_CASH_LINKED": len(links)}
+            else "RECOVERY_PERMISSION_LINEAGE_HAS_OPEN_ITEMS"
+        ),
+        "recovery_proceeds_cash_link_count": len(links),
+        "permission_lineage_status_counts": counts,
+        "links": links,
+        "scope": (
+            "ARCHIVED_PERMISSION_HISTORY_REPLAY_JOINED_TO_THE_EXACT_FACILITY_CASE_DISPOSITION_AND_ABS_CASH_LINK; "
+            "DOES_NOT_ESTABLISH_LEGAL_AUTHORITY_SALE_TRUTH_OR_PAYMENT_SETTLEMENT"
+        ),
+    }
+RECOVERY_REPLAY_ROLES = {
+    "bundle", "witness", "legacy_trusted_keys", "signer_trust_bundle",
+    "servicing_receipt_trust_bundle", "permission_trust_bundle", "abs_package",
+    "cash_exception_followups", "tabletop_packet", "facility_package",
+    "servicing_source", "receipt_record", "recovery_receipt", "permission_record",
+    "sale_record", "permission_revocation", "cash_receipt", "distribution_receipt",
+    "distribution_statement", "tabletop_evidence_artifact",
+}
 DECISION_SOURCE_FIELDS = (
     "rack",
     "order",
@@ -126,6 +314,10 @@ def _component_report(
     disbursement_authorization_trust_bundle_sha256: str | None = None,
     servicing_receipt_trust_bundle: dict | None = None,
     servicing_receipt_trust_bundle_sha256: str | None = None,
+    cash_exception_followups: list[dict] | None = None,
+    cash_correction_evidence_artifacts: dict[str, Path] | None = None,
+    cash_correction_authority_artifacts: dict[str, Path] | None = None,
+    preserve_open_cash_exceptions: bool = False,
 ) -> dict:
     if kind == "facility":
         record = value.get("record")
@@ -166,12 +358,40 @@ def _component_report(
             disbursement_authorization_trust_bundle_sha256=disbursement_authorization_trust_bundle_sha256,
             servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
             servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_sha256,
+            require_servicing_receipt_artifacts=not preserve_open_cash_exceptions,
         )
         if report.get("record_integrity_status") != "DIGEST_AND_REPLAY_VERIFIED":
             raise ValueError("Facility component did not pass offline replay")
         return report
     if kind == "abs":
         record = value.get("record") or {}
+        missing_cash_receipt_digests = value.get(
+            "missing_cash_receipt_artifact_digests", []
+        )
+        if not isinstance(missing_cash_receipt_digests, list) or any(
+            not isinstance(digest, str) or not SHA256.fullmatch(digest)
+            for digest in missing_cash_receipt_digests
+        ):
+            raise ValueError("Correction scenario missing receipt list is malformed")
+        if missing_cash_receipt_digests and not preserve_open_cash_exceptions:
+            raise ValueError("Only open-exception scenarios may declare missing cash bytes")
+        referenced_cash_receipts = {
+            source.get("evidence_sha256")
+            for remittance in record.get("remittances", [])
+            for source in (remittance.get("cash_sources") or [])
+        }
+        if not set(missing_cash_receipt_digests) <= referenced_cash_receipts:
+            raise ValueError("Open-exception scenario omits an unreferenced receipt digest")
+        if preserve_open_cash_exceptions and missing_cash_receipt_digests:
+            excluded = set(missing_cash_receipt_digests)
+            cash_receipt_artifacts = {
+                digest: path for digest, path in (cash_receipt_artifacts or {}).items()
+                if digest not in excluded
+            }
+            facility_receipt_artifacts = {
+                digest: path for digest, path in (facility_receipt_artifacts or {}).items()
+                if digest not in excluded
+            }
         referenced_cash_receipts = {
             source.get("evidence_sha256")
             for remittance in record.get("remittances", [])
@@ -181,6 +401,31 @@ def _component_report(
             digest: path
             for digest, path in (cash_receipt_artifacts or {}).items()
             if digest in referenced_cash_receipts
+        }
+        referenced_facility_recovery_receipts = {
+            digest
+            for facility_package in (facility_records or [])
+            for digest in referenced_recovery_receipt_artifact_digests(
+                ((facility_package.get("record") or facility_package).get("recovery") or [])
+            )
+        }
+        facility_recovery_receipts = {
+            digest: path
+            for digest, path in (facility_recovery_receipt_artifacts or {}).items()
+            if digest in referenced_facility_recovery_receipts
+        }
+        referenced_facility_receipts = {
+            digest
+            for facility_package in (facility_records or [])
+            for digest in referenced_servicing_receipt_artifact_digests(
+                (facility_package.get("record") or facility_package).get("statements", []),
+                (facility_package.get("record") or facility_package).get("servicing", []),
+            )
+        }
+        facility_receipts = {
+            digest: path
+            for digest, path in (facility_receipt_artifacts or {}).items()
+            if digest in referenced_facility_receipts
         }
         referenced_distribution_receipts = {
             review.get("evidence_sha256")
@@ -200,31 +445,145 @@ def _component_report(
             for digest, path in (distribution_statement_artifacts or {}).items()
             if digest in referenced_distribution_statements
         }
+        referenced_correction_evidence = {
+            (item.get("evidence_artifact") or {}).get("evidence_sha256")
+            for item in record.get("cash_corrections", [])
+        }
+        referenced_authority_evidence = {
+            (item.get("transaction_authority_artifact") or {}).get("evidence_sha256")
+            for item in record.get("cash_corrections", [])
+        }
+        correction_evidence = {
+            digest: path
+            for digest, path in (cash_correction_evidence_artifacts or {}).items()
+            if digest in referenced_correction_evidence
+        }
+        correction_authority = {
+            digest: path
+            for digest, path in (cash_correction_authority_artifacts or {}).items()
+            if digest in referenced_authority_evidence
+        }
         report = verify_abs_package(
             value,
+            facility_packages=facility_records,
             trusted_pubkeys=trusted_pubkeys,
             trust_bundle=trust_bundle,
             cash_receipt_artifacts=cash_receipts,
+            facility_receipt_artifacts=facility_receipts,
+            facility_recovery_receipt_artifacts=facility_recovery_receipts,
             distribution_receipt_artifacts=distribution_receipts,
             distribution_statement_artifacts=distribution_statements,
+            cash_correction_evidence_artifacts=correction_evidence,
+            cash_correction_authority_artifacts=correction_authority,
             servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
             servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_sha256,
+            cash_exception_followups=cash_exception_followups,
+            require_cash_receipt_artifacts=not preserve_open_cash_exceptions,
+            require_distribution_receipt_artifacts=not preserve_open_cash_exceptions,
+            require_distribution_statement_artifacts=not preserve_open_cash_exceptions,
         )
+        scenario_facilities = value.get("facility_packages", [])
+        if not isinstance(scenario_facilities, list):
+            raise ValueError("Correction scenario facility package list is malformed")
+        scenario_facility_reports = []
+        for facility_package in scenario_facilities:
+            scenario_facility_reports.append(_component_report(
+                "facility",
+                facility_package,
+                trusted_pubkeys,
+                servicing_sources,
+                trust_bundle,
+                facility_receipt_artifacts={
+                    **(facility_receipt_artifacts or {}),
+                    **(cash_receipt_artifacts or {}),
+                },
+                disbursement_authorization_trust_bundle=disbursement_authorization_trust_bundle,
+                disbursement_authorization_trust_bundle_sha256=disbursement_authorization_trust_bundle_sha256,
+                servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
+                servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_sha256,
+                preserve_open_cash_exceptions=preserve_open_cash_exceptions,
+            ))
+        if scenario_facility_reports:
+            report["scenario_facility_verifications"] = scenario_facility_reports
+            facility_records = [*(facility_records or []), *scenario_facilities]
         if facility_records is not None:
-            report["cross_component_cash_links"] = cross_reconcile_cash_sources(
-                record,
-                [
-                    package if "record" in package else {"record": package}
-                    for package in facility_records
-                ],
-            )
+            pool = record.get("pool") or {}
+            pool_deal_ids = {
+                member.get("deal_id")
+                for member in pool.get("members", [])
+                if isinstance(member, dict) and isinstance(member.get("deal_id"), str)
+            }
+            related_facilities = [
+                package if "record" in package else {"record": package}
+                for package in facility_records
+                if (
+                    ((package.get("record") or package).get("facility") or {}).get("id")
+                    in pool_deal_ids
+                )
+            ]
+            if related_facilities:
+                report["cross_component_cash_links"] = cross_reconcile_cash_sources(
+                    record,
+                    related_facilities,
+                )
+                cash_link_statuses = {
+                    (link.get("remittance_id"), link.get("receipt_reference")): link.get("status")
+                    for link in report["cross_component_cash_links"].get("links", [])
+                }
+                for payment in report.get("distribution_evidence_summary", {}).get("payments", []):
+                    for source in payment.get("remittance_cash_sources", []):
+                        source["facility_link_status"] = cash_link_statuses.get(
+                            (payment.get("remittance_id"), source.get("receipt_reference")),
+                            "FACILITY_LINK_NOT_REPLAYED",
+                        )
         if not report.get("integrity_verified"):
             raise ValueError("ABS component did not pass integrity verification")
         links = report.get("cross_component_cash_links")
-        if links and links.get("cash_source_count") and links.get("status_counts") != {
+        all_cash_links_match = not links or not links.get("cash_source_count") or links.get("status_counts") == {
             "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED": links.get("cash_source_count")
-        }:
+        }
+        pool_member_ids = {
+            member.get("deal_id")
+            for member in (record.get("pool") or {}).get("members", [])
+            if isinstance(member, dict) and isinstance(member.get("deal_id"), str)
+        }
+        included_member_ids = {
+            ((package.get("record") or package).get("facility") or {}).get("id")
+            for package in (facility_records or [])
+            if isinstance(package, dict)
+        }
+        complete_pool_facility_coverage = bool(pool_member_ids) and pool_member_ids <= included_member_ids
+        if links and not complete_pool_facility_coverage:
+            links["coverage_status"] = "POOL_MEMBER_FACILITY_EVIDENCE_INCOMPLETE"
+            links["missing_deal_ids"] = sorted(pool_member_ids - included_member_ids)
+        elif links:
+            links["coverage_status"] = "ALL_POOL_MEMBER_FACILITIES_INCLUDED"
+            links["missing_deal_ids"] = []
+        if (
+            not all_cash_links_match
+            and complete_pool_facility_coverage
+            and not preserve_open_cash_exceptions
+        ):
             raise ValueError("ABS cash sources do not all match included facility evidence")
+        if preserve_open_cash_exceptions:
+            record = value.get("record") or {}
+            ledger = build_cash_exception_ledger(
+                record,
+                package_sha256=value.get("sha256"),
+                cash_receipt_checks=report.get("cash_receipt_artifact_checks", []),
+                correction_evidence_checks=report.get("cash_correction_evidence", []),
+                authority_document_checks=report.get("cash_correction_authority_documents", []),
+                distribution_receipt_checks=report.get("distribution_receipt_artifact_checks", []),
+                distribution_statement_checks=report.get("distribution_statement_artifact_checks", []),
+                cross_component_cash_links=links,
+            )
+            report["cash_exception_ledger"] = ledger
+            report["cash_exception_ledger_replay"] = verify_cash_exception_ledger(ledger)
+            report["open_cash_exception_replay_status"] = (
+                "ALL_CASH_LINKS_MATCHED"
+                if all_cash_links_match
+                else "OPEN_CASH_LINK_EXCEPTIONS_PRESERVED"
+            )
         return report
     if kind == "oracle":
         report = verify_oracle_bundle(
@@ -550,6 +909,269 @@ def _decision_replay_analysis(
     return entries, reports, links, replay_bytes
 
 
+def _recovery_cash_replay_analysis(
+    record_paths: list[Path], input_values: list[str],
+    component_digests: dict[str, set[str]] | None = None,
+) -> tuple[list[dict], list[dict], list[dict], dict[str, bytes]]:
+    """Archive and independently rerun recovery-to-cash oracle replay records."""
+    if len(record_paths) > MAX_RECOVERY_CASH_REPLAYS:
+        raise ValueError("Dossier contains too many recovery-to-cash replay records")
+    if not record_paths and input_values:
+        raise ValueError("Recovery replay input bytes require a replay record")
+
+    supplied: dict[tuple[str, str], Path] = {}
+    input_bytes: dict[str, bytes] = {}
+    total_bytes = 0
+    for value in input_values:
+        role, separator, path_value = value.partition("=")
+        if not separator or role not in RECOVERY_REPLAY_ROLES or not path_value:
+            raise ValueError("Recovery replay inputs must use ROLE=PATH with a supported role")
+        path = Path(path_value)
+        raw = path.read_bytes()
+        if len(raw) > MAX_COMPONENT_BYTES:
+            raise ValueError("A recovery replay input exceeds the 32 MiB per-file limit")
+        digest = hashlib.sha256(raw).hexdigest()
+        key = (role, digest)
+        if key in supplied:
+            raise ValueError("A recovery replay input role/digest was supplied more than once")
+        supplied[key] = path
+        if digest not in input_bytes:
+            input_bytes[digest] = raw
+            total_bytes += len(raw)
+            if total_bytes > MAX_DOSSIER_BYTES:
+                raise ValueError("Recovery replay input bytes exceed the 64 MiB dossier limit")
+
+    if len(input_bytes) > MAX_RECOVERY_REPLAY_INPUTS_TOTAL:
+        raise ValueError("Dossier contains too many unique recovery replay input artifacts")
+
+    from packages.reviewer.recovery_replay_review import load_record
+    from packages.reviewer.verify_oracle_witness import main as replay_cli
+
+    entries = []
+    reports = []
+    links = []
+    replay_bytes = {}
+    expected_all_pairs = set()
+    for index, record_path in enumerate(record_paths, start=1):
+        record_raw = record_path.read_bytes()
+        if len(record_raw) > 16 * 1024 * 1024:
+            raise ValueError("Recovery replay record exceeds the 16 MiB limit")
+        record, record_sha256 = load_record(record_path)
+        if record.get("format") != "computecredit-recovery-oracle-replay-record/1":
+            raise ValueError("Dossier recovery replay record must use oracle replay format /1")
+        recorded_inputs = record.get("input_artifacts")
+        if not isinstance(recorded_inputs, list) or len(recorded_inputs) > MAX_RECOVERY_REPLAY_INPUTS:
+            raise ValueError("Recovery replay record input inventory is invalid")
+        pairs = []
+        for item in recorded_inputs:
+            if (
+                not isinstance(item, dict)
+                or set(item) != {"role", "sha256"}
+                or item.get("role") not in RECOVERY_REPLAY_ROLES
+                or not isinstance(item.get("sha256"), str)
+                or not SHA256.fullmatch(item["sha256"])
+            ):
+                raise ValueError("Recovery replay record contains an invalid input digest entry")
+            pairs.append((item["role"], item["sha256"]))
+        if pairs != sorted(pairs) or len(pairs) != len(set(pairs)):
+            raise ValueError("Recovery replay record inputs must be sorted and unique")
+        if not {"bundle", "witness", "signer_trust_bundle", "abs_package", "tabletop_packet"} <= {
+            role for role, _ in pairs
+        }:
+            raise ValueError("Recovery cash replay requires oracle, ABS, pinned signer trust, and tabletop inputs")
+        for role in ("bundle", "abs_package", "facility_package"):
+            expected = (component_digests or {}).get(role)
+            if expected is not None:
+                supplied_digests = {digest for input_role, digest in pairs if input_role == role}
+                if not supplied_digests <= expected:
+                    raise ValueError(
+                        f"Recovery replay {role} bytes differ from the dossier component archive"
+                    )
+        expected_all_pairs.update(pairs)
+        missing = [pair for pair in pairs if pair not in supplied]
+        if missing:
+            raise ValueError(f"Recovery replay input bytes are missing: {len(missing)} role/digest pair(s)")
+        if record.get("input_artifacts") != [
+            {"role": role, "sha256": digest} for role, digest in pairs
+        ]:
+            raise ValueError("Recovery replay record input inventory is not canonical")
+
+        archived_history = record.get("replay_report", {}).get("permission_history_replay")
+        evaluation_date = record.get("permission_evaluation_date")
+        if archived_history is not None:
+            if (
+                not isinstance(archived_history, dict)
+                or
+                not isinstance(evaluation_date, str)
+                or archived_history.get("evaluation_date") != evaluation_date
+                or not isinstance(archived_history.get("permission_trust_bundle_sha256"), str)
+            ):
+                raise ValueError("Permission-history replay requires its exact archived evaluation date and trust bundle")
+            role_digests = {}
+            for role, digest in pairs:
+                role_digests.setdefault(role, set()).add(digest)
+            if len(role_digests.get("permission_trust_bundle", set())) != 1:
+                raise ValueError("Permission-history replay requires exactly one pinned permission trust bundle")
+            if next(iter(role_digests["permission_trust_bundle"])) != archived_history["permission_trust_bundle_sha256"]:
+                raise ValueError("Permission-history replay trust bundle differs from its archived input")
+            if role_digests.get("permission_record", set()) != set(archived_history.get("permission_document_digests", [])):
+                raise ValueError("Permission-history replay source document bytes are missing or unreferenced")
+            if role_digests.get("permission_revocation", set()) != {
+                claim.get("artifact_sha256")
+                for claim in archived_history.get("withdrawal_claims", [])
+            }:
+                raise ValueError("Permission-history replay withdrawal bytes are missing or unreferenced")
+        elif evaluation_date is not None:
+            raise ValueError("Replay record has an evaluation date without a permission-history report")
+
+        pair_paths = {pair: supplied[pair] for pair in pairs}
+        role_paths: dict[str, list[tuple[str, Path]]] = {}
+        for (role, digest), input_path in pair_paths.items():
+            role_paths.setdefault(role, []).append((digest, input_path))
+        for role, values in role_paths.items():
+            values.sort(key=lambda item: item[0])
+        direct_single = {
+            "bundle": None,
+            "witness": None,
+            "legacy_trusted_keys": "--trusted-keys",
+            "signer_trust_bundle": "--trust-bundle",
+            "servicing_receipt_trust_bundle": "--servicing-receipt-trust-bundle",
+            "permission_trust_bundle": "--permission-trust-bundle",
+            "abs_package": "--abs-package",
+            "cash_exception_followups": "--cash-exception-followups",
+            "tabletop_packet": "--tabletop-packet",
+        }
+        cli_args = []
+        for role in ("bundle", "witness"):
+            role_values = role_paths.get(role, [])
+            if len(role_values) != 1:
+                raise ValueError(f"Recovery replay requires exactly one {role} input")
+            cli_args.append(str(role_values[0][1]))
+        for role, option in direct_single.items():
+            if role in {"bundle", "witness"}:
+                continue
+            role_values = role_paths.get(role, [])
+            if not role_values:
+                continue
+            if len(role_values) != 1:
+                raise ValueError(f"Recovery replay has multiple {role} inputs")
+            digest, input_path = role_values[0]
+            if option:
+                cli_args.extend((option, str(input_path)))
+            if role == "signer_trust_bundle":
+                cli_args.extend(("--trust-bundle-sha256", digest))
+            elif role == "servicing_receipt_trust_bundle":
+                cli_args.extend(("--servicing-receipt-trust-bundle-sha256", digest))
+            elif role == "permission_trust_bundle":
+                cli_args.extend(("--permission-trust-bundle-sha256", digest))
+        if archived_history is not None:
+            cli_args.extend(("--permission-history", "--permission-evaluated-on", evaluation_date))
+        repeat_options = {
+            "facility_package": "--facility-package",
+            "servicing_source": "--servicing-source",
+            "receipt_record": "--receipt-record",
+            "recovery_receipt": "--recovery-receipt",
+            "permission_record": "--permission-record",
+            "permission_revocation": "--permission-revocation",
+            "sale_record": "--sale-record",
+            "cash_receipt": "--cash-receipt",
+            "distribution_receipt": "--distribution-receipt",
+            "distribution_statement": "--distribution-statement",
+            "tabletop_evidence_artifact": "--tabletop-evidence-artifact",
+        }
+        for role, option in repeat_options.items():
+            for digest, input_path in role_paths.get(role, []):
+                cli_args.extend((option, f"{digest}={input_path}"))
+        # The flags affect only whether missing evidence is fatal; the report always
+        # carries the observed missing state, so replay this inspection-capable mode.
+        cli_args.extend((
+            "--allow-missing-source-artifacts",
+            "--allow-missing-facility-receipt-records",
+            "--allow-missing-abs-artifacts",
+        ))
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        try:
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                exit_code = replay_cli(cli_args)
+        except SystemExit as exc:
+            exit_code = exc.code if isinstance(exc.code, int) else 1
+        if exit_code != 0:
+            raise ValueError(f"Recovery-to-cash replay failed: {stderr.getvalue().strip()}")
+        try:
+            replayed_report = strict_json_loads(stdout.getvalue())
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Recovery-to-cash replay did not emit valid JSON") from exc
+        if replayed_report != record.get("replay_report"):
+            raise ValueError("Recovery replay record report differs from archived input replay")
+        report_sha256 = hashlib.sha256(canonical(replayed_report)).hexdigest()
+        if report_sha256 != record.get("replay_report_sha256"):
+            raise ValueError("Recovery replay report digest differs")
+        trace = replayed_report.get("recovery_to_cash_trace") or {}
+        custody = trace.get("tabletop_custody_verification") or {}
+        if (
+            custody.get("packet_format") != "computecredit-recovery-tabletop/4"
+            or custody.get("evidence_classification") != "SYNTHETIC_SCENARIO"
+        ):
+            raise ValueError("Recovery replay must bind a synthetic tabletop /4 custody report")
+        archive_path = f"recovery-replays/oracle-witness-{index:02d}.json"
+        entry_inputs = [
+            {
+                "role": role,
+                "sha256": digest,
+                "path": f"recovery-evidence/{digest}.bin",
+            }
+            for role, digest in pairs
+        ]
+        entry = {
+            "path": archive_path,
+            "sha256": hashlib.sha256(record_raw).hexdigest(),
+            "record_sha256": record_sha256,
+            "replay_report_sha256": report_sha256,
+            "status": custody.get("status"),
+            "trace_completeness": trace.get("trace_completeness"),
+            "cash_exception_outcome": trace.get("cash_exception_outcome"),
+            **({
+                "permission_evaluation_date": evaluation_date,
+                "permission_history_status": archived_history.get("withdrawal_coverage"),
+                "permission_history_report_sha256": hashlib.sha256(
+                    canonical(archived_history)
+                ).hexdigest(),
+            } if archived_history is not None else {}),
+            "input_artifacts": entry_inputs,
+            "evidence_status": EVIDENCE_STATUS,
+        }
+        entries.append(entry)
+        replay_bytes[record_sha256] = record_raw
+        report_item = {
+            "kind": "recovery_cash_replay",
+            "path": archive_path,
+            "record_sha256": record_sha256,
+            "replay_report_sha256": report_sha256,
+            "verification": replayed_report,
+        }
+        reports.append(report_item)
+        matched = trace.get("abs_cash_exception_recovery_trace") or {}
+        links.append({
+            "kind": "recovery_oracle_to_abs_cash_trace",
+            "deal_id": matched.get("deal_id"),
+            "case_id": matched.get("case_id"),
+            "disposition_id": matched.get("disposition_id"),
+            "exception_sha256": matched.get("exception_sha256"),
+            "record_sha256": record_sha256,
+            "replay_report_sha256": report_sha256,
+            "custody_status": custody.get("status"),
+            "cash_exception_outcome": trace.get("cash_exception_outcome"),
+            "trace_completeness": trace.get("trace_completeness"),
+        })
+
+    if set(supplied) != expected_all_pairs:
+        raise ValueError("Recovery replay input inventory contains unreferenced role/digest pairs")
+    if len(input_bytes) > MAX_RECOVERY_REPLAY_INPUTS_TOTAL:
+        raise ValueError("Dossier contains too many unique recovery replay input artifacts")
+    return entries, reports, links, input_bytes | replay_bytes
+
+
 def _analyze(
     facilities: list[dict],
     abs_packages: list[dict],
@@ -566,6 +1188,7 @@ def _analyze(
     disbursement_authorization_trust_bundle_sha256: str | None = None,
     servicing_receipt_trust_bundle: dict | None = None,
     servicing_receipt_trust_bundle_sha256: str | None = None,
+    cash_exception_followups: list[dict] | None = None,
 ) -> tuple[dict, list[dict]]:
     if not facilities or not abs_packages or not oracle_bundles:
         raise ValueError(
@@ -597,6 +1220,7 @@ def _analyze(
         )
 
     facility_by_deal: dict[str, dict] = {}
+    facility_packages_by_deal: dict[str, dict] = {}
     collateral_skus: dict[str, set[str]] = {}
     reports = []
     links = []
@@ -694,6 +1318,7 @@ def _analyze(
             if isinstance(asset.get("sku"), str) and asset.get("sku")
         }
         facility_by_deal[deal_id] = record
+        facility_packages_by_deal[deal_id] = package
         collateral_skus[deal_id] = skus
         links.append(
             {
@@ -715,8 +1340,9 @@ def _analyze(
             facility_receipt_artifacts=facility_receipt_artifacts,
             cash_receipt_artifacts=cash_receipt_artifacts,
             distribution_receipt_artifacts=distribution_receipt_artifacts,
-            facility_records=list(facility_by_deal.values()),
+            facility_records=list(facility_packages_by_deal.values()),
             distribution_statement_artifacts=distribution_statement_artifacts,
+            cash_exception_followups=cash_exception_followups,
         )
         record = package.get("record") or {}
         pool = record.get("pool") or {}
@@ -733,10 +1359,21 @@ def _analyze(
         member_ids = sorted(member["deal_id"] for member in members)
         if len(member_ids) != len(set(member_ids)):
             raise ValueError("ABS pool cannot include the same facility more than once")
-        if not set(member_ids).issubset(facility_by_deal):
-            raise ValueError(
-                "Every ABS member must have an included synthetic facility file"
-            )
+        included_member_ids = sorted(set(member_ids) & set(facility_by_deal))
+        missing_member_ids = sorted(set(member_ids) - set(facility_by_deal))
+        facility_member_coverage = {
+            "pool_member_count": len(member_ids),
+            "included_member_count": len(included_member_ids),
+            "missing_deal_ids": missing_member_ids,
+            "status": (
+                "ALL_POOL_MEMBER_FACILITIES_INCLUDED"
+                if not missing_member_ids
+                else "POOL_MEMBER_FACILITY_EVIDENCE_INCOMPLETE"
+            ),
+            "scope": "INCLUDED_SYNTHETIC_FACILITY_LINKS_ONLY; MISSING_MEMBER_EXPOSURES_REMAIN_UNVERIFIED",
+        }
+        if missing_member_ids:
+            report["facility_member_coverage"] = facility_member_coverage
         if any(
             source.get("deal_id") not in set(member_ids)
             for remittance in record.get("remittances", [])
@@ -744,6 +1381,8 @@ def _analyze(
         ):
             raise ValueError("Every ABS cash source must belong to an included pool member")
         for member in members:
+            if member["deal_id"] not in facility_by_deal:
+                continue
             deal_record = facility_by_deal[member["deal_id"]]
             opening = deal_record.get("opening")
             if opening is not None:
@@ -777,6 +1416,13 @@ def _analyze(
                 "kind": "abs_membership",
                 "pool_reference": pool.get("reference"),
                 "deal_ids": member_ids,
+                **(
+                    {
+                        "facility_evidence_status": facility_member_coverage["status"],
+                        "missing_deal_ids": missing_member_ids,
+                    }
+                    if missing_member_ids else {}
+                ),
             }
         )
         reports.append(
@@ -849,6 +1495,15 @@ def create_dossier(
     disbursement_authorization_trust_bundle_sha256: str | None = None,
     servicing_receipt_trust_bundle: dict | None = None,
     servicing_receipt_trust_bundle_sha256: str | None = None,
+    cash_exception_followup_paths: list[Path] | None = None,
+    cash_correction_scenario_paths: list[Path] | None = None,
+    cash_correction_scenario_cash_receipt_artifacts: dict[str, Path] | None = None,
+    cash_correction_scenario_distribution_receipt_artifacts: dict[str, Path] | None = None,
+    cash_correction_scenario_distribution_statement_artifacts: dict[str, Path] | None = None,
+    cash_correction_evidence_artifacts: dict[str, Path] | None = None,
+    cash_correction_authority_artifacts: dict[str, Path] | None = None,
+    recovery_cash_replay_record_paths: list[Path] | None = None,
+    recovery_cash_replay_input_values: list[str] | None = None,
 ) -> dict:
     inputs = []
     for kind, paths in (
@@ -874,6 +1529,49 @@ def create_dossier(
     facilities = [value for kind, _, value in inputs if kind == "facility"]
     abs_packages = [value for kind, _, value in inputs if kind == "abs"]
     oracle_bundles = [value for kind, _, value in inputs if kind == "oracle"]
+    abs_records_by_sha = {
+        hashlib.sha256(canonical(package.get("record") or {})).hexdigest(): package.get("record") or {}
+        for package in abs_packages
+    }
+    followup_export_entries = []
+    followup_export_bytes = {}
+    followup_exports = []
+    if len(cash_exception_followup_paths or []) > MAX_CASH_EXCEPTION_FOLLOWUP_EXPORTS:
+        raise ValueError("Dossier contains too many cash exception follow-up exports")
+    for source_path in cash_exception_followup_paths or []:
+        raw = source_path.read_bytes()
+        if len(raw) > MAX_CASH_EXCEPTION_FOLLOWUP_EXPORT_BYTES:
+            raise ValueError("Cash exception follow-up export exceeds the size limit")
+        try:
+            export = strict_json_loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Cash exception follow-up export is not UTF-8 JSON") from exc
+        package_sha256 = export.get("package_sha256") if isinstance(export, dict) else None
+        package_record = export.get("package_record") if isinstance(export, dict) else None
+        if (
+            not isinstance(export, dict)
+            or not isinstance(package_sha256, str)
+            or not SHA256.fullmatch(package_sha256)
+            or package_sha256 not in abs_records_by_sha
+            or package_record != abs_records_by_sha.get(package_sha256)
+        ):
+            raise ValueError("Cash exception follow-up export does not bind an included ABS component")
+        stored_export = {key: value for key, value in export.items() if key != "package_record"}
+        stored_raw = canonical(stored_export) + b"\n"
+        relative_path = f"cash-exception-followups/{package_sha256}.json"
+        if relative_path in followup_export_bytes:
+            raise ValueError("Duplicate cash exception follow-up export for one package")
+        followup_export_bytes[relative_path] = stored_raw
+        followup_export_entries.append({
+            "package_sha256": package_sha256,
+            "path": relative_path,
+            "sha256": hashlib.sha256(stored_raw).hexdigest(),
+            "evidence_status": EVIDENCE_STATUS,
+        })
+    followup_export_entries.sort(key=lambda item: item["package_sha256"])
+    for entry in followup_export_entries:
+        stored_export = strict_json_loads(followup_export_bytes[entry["path"]].decode("utf-8"))
+        followup_exports.append({**stored_export, "package_record": abs_records_by_sha[entry["package_sha256"]]})
     expected_facility_receipts = set()
     for facility_package in facilities:
         record = facility_package.get("record") or {}
@@ -948,7 +1646,87 @@ def create_dossier(
         disbursement_authorization_trust_bundle_sha256,
         servicing_receipt_trust_bundle,
         servicing_receipt_trust_bundle_sha256,
+        followup_exports,
     )
+    if len(cash_correction_scenario_paths or []) > MAX_CORRECTION_SCENARIOS:
+        raise ValueError("Dossier contains too many cash correction scenarios")
+    correction_scenario_data = []
+    correction_scenario_entries = []
+    origin_exports = [
+        origin
+        for export in followup_exports
+        for origin in export.get("origin_packages", [])
+    ]
+    for source_path in cash_correction_scenario_paths or []:
+        raw, value = _read_json(source_path)
+        record = value.get("record") or {}
+        if (
+            value.get("sha256") != hashlib.sha256(canonical(record)).hexdigest()
+            or record.get("format") != "computecredit-abs-trustee/8"
+            or not record.get("cash_corrections")
+            or not any(
+                correction.get("application_count", 0) > 0
+                for correction in record["cash_corrections"]
+            )
+        ):
+            raise ValueError("Cash correction scenario must be an integrity-bound v8 applied-correction package")
+        scenario_report = _component_report(
+            "abs",
+            value,
+            trusted_pubkeys,
+            servicing_sources,
+            trust_bundle,
+            cash_receipt_artifacts={
+                **(cash_receipt_artifacts or {}),
+                **(cash_correction_scenario_cash_receipt_artifacts or {}),
+            },
+            facility_receipt_artifacts={
+                **(facility_receipt_artifacts or {}),
+                **(cash_correction_scenario_cash_receipt_artifacts or {}),
+            },
+            distribution_receipt_artifacts={
+                **(distribution_receipt_artifacts or {}),
+                **(cash_correction_scenario_distribution_receipt_artifacts or {}),
+            },
+            distribution_statement_artifacts={
+                **(distribution_statement_artifacts or {}),
+                **(cash_correction_scenario_distribution_statement_artifacts or {}),
+            },
+            servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
+            servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_sha256,
+            cash_exception_followups=origin_exports,
+            cash_correction_evidence_artifacts=cash_correction_evidence_artifacts,
+            cash_correction_authority_artifacts=cash_correction_authority_artifacts,
+            preserve_open_cash_exceptions=(
+                value.get("open_exception_rehearsal") is True
+            ),
+        )
+        if not scenario_report.get("integrity_verified"):
+            raise ValueError("Cash correction scenario did not pass offline replay")
+        index = len(correction_scenario_entries) + 1
+        relative_path = f"correction-scenarios/applied-{index:02d}.json"
+        correction_scenario_entries.append({
+            "path": relative_path,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "package_sha256": value["sha256"],
+            "correction_count": len(record["cash_corrections"]),
+            "application_count": sum(
+                correction.get("application_count", 0)
+                for correction in record["cash_corrections"]
+            ),
+            "scenario_reference": value.get("scenario_reference"),
+            "evidence_status": EVIDENCE_STATUS,
+        })
+        correction_scenario_data.append((relative_path, raw, value, scenario_report))
+    reports.extend({
+        "kind": "cash_correction_scenario",
+        "path": entry["path"],
+        "package_sha256": entry["package_sha256"],
+        "scenario_reference": entry.get("scenario_reference"),
+        "verification": scenario_report,
+    } for entry, (_, _, _, scenario_report) in zip(
+        correction_scenario_entries, correction_scenario_data
+    ))
     decision_replay_entries, decision_replay_reports, decision_replay_links, replay_bytes = (
         _decision_replay_analysis(
             facilities,
@@ -962,10 +1740,27 @@ def create_dossier(
             [*core["links"], *decision_replay_links], key=lambda item: canonical(item)
         )
         reports.extend(decision_replay_reports)
+    recovery_replay_entries, recovery_replay_reports, recovery_replay_links, recovery_replay_bytes = (
+        _recovery_cash_replay_analysis(
+            recovery_cash_replay_record_paths or [], recovery_cash_replay_input_values or [],
+            {
+                "bundle": {hashlib.sha256(raw).hexdigest() for kind, raw, _ in inputs if kind == "oracle"},
+                "abs_package": {hashlib.sha256(raw).hexdigest() for kind, raw, _ in inputs if kind == "abs"},
+                "facility_package": {hashlib.sha256(raw).hexdigest() for kind, raw, _ in inputs if kind == "facility"},
+            },
+        )
+    )
+    if recovery_replay_entries:
+        core["recovery_cash_replays"] = recovery_replay_entries
+        core["links"] = sorted([*core["links"], *recovery_replay_links], key=lambda item: canonical(item))
+        reports.extend(recovery_replay_reports)
     total_input_bytes = (
         sum(len(raw) for _, raw, _ in inputs)
         + sum(len(raw) for raw, _ in source_data.values())
         + sum(len(raw) for raw in replay_bytes.values())
+        + sum(len(raw) for raw in followup_export_bytes.values())
+        + sum(len(raw) for _, raw, _, _ in correction_scenario_data)
+        + sum(len(raw) for raw in recovery_replay_bytes.values())
     )
     if total_input_bytes > MAX_DOSSIER_BYTES:
         raise ValueError(f"Dossier inputs exceed {MAX_DOSSIER_BYTES} bytes")
@@ -987,8 +1782,12 @@ def create_dossier(
             }
         )
     core["components"] = entries
+    if correction_scenario_entries:
+        core["cash_correction_scenarios"] = correction_scenario_entries
     source_entries = _servicing_source_entries(set(source_data))
     core["servicing_sources"] = source_entries
+    if followup_export_entries:
+        core["cash_exception_followup_exports"] = followup_export_entries
     manifest = {**core, "dossier_sha256": hashlib.sha256(canonical(core)).hexdigest()}
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -1007,6 +1806,19 @@ def create_dossier(
                 entry["path"],
                 replay_bytes[entry["sha256"]],
             )
+        for name, raw in followup_export_bytes.items():
+            _write_zip_entry(archive, name, raw)
+        for name, raw, _, _ in correction_scenario_data:
+            _write_zip_entry(archive, name, raw)
+        for entry in recovery_replay_entries:
+            _write_zip_entry(archive, entry["path"], recovery_replay_bytes[entry["record_sha256"]])
+        written_recovery_evidence = set()
+        for entry in recovery_replay_entries:
+            for artifact in entry["input_artifacts"]:
+                if artifact["path"] in written_recovery_evidence:
+                    continue
+                _write_zip_entry(archive, artifact["path"], recovery_replay_bytes[artifact["sha256"]])
+                written_recovery_evidence.add(artifact["path"])
     return {
         "format": FORMAT,
         "evidence_status": EVIDENCE_STATUS,
@@ -1015,6 +1827,8 @@ def create_dossier(
         "component_count": len(entries),
         "servicing_source_count": len(source_entries),
         "decision_replay_count": len(decision_replay_entries),
+        "cash_correction_scenario_count": len(correction_scenario_entries),
+        "recovery_cash_replay_count": len(recovery_replay_entries),
         "decision_replay_trust": (
             "PINNED_KEY_REFERENCE_ONLY" if decision_replay_entries else "NOT_INCLUDED"
         ),
@@ -1053,6 +1867,13 @@ def verify_dossier(
     disbursement_authorization_trust_bundle_sha256: str | None = None,
     servicing_receipt_trust_bundle: dict | None = None,
     servicing_receipt_trust_bundle_sha256: str | None = None,
+    cash_correction_evidence_artifacts: dict[str, Path] | None = None,
+    cash_correction_authority_artifacts: dict[str, Path] | None = None,
+    cash_correction_scenario_cash_receipt_artifacts: dict[str, Path] | None = None,
+    cash_correction_scenario_distribution_receipt_artifacts: dict[str, Path] | None = None,
+    cash_correction_scenario_distribution_statement_artifacts: dict[str, Path] | None = None,
+    recovery_cash_replay_record_paths: list[Path] | None = None,
+    recovery_cash_replay_input_values: list[str] | None = None,
 ) -> dict:
     if path.stat().st_size > MAX_DOSSIER_ARCHIVE_BYTES:
         raise ValueError("Dossier archive exceeds the 65 MiB compressed size limit")
@@ -1062,7 +1883,7 @@ def verify_dossier(
         if len(names) != len(set(names)):
             raise ValueError("Dossier contains duplicate archive paths")
         if (
-            len(infos) > MAX_COMPONENTS + MAX_SERVICING_SOURCES + MAX_DECISION_REPLAYS + 1
+            len(infos) > MAX_COMPONENTS + MAX_SERVICING_SOURCES + MAX_DECISION_REPLAYS + MAX_CASH_EXCEPTION_FOLLOWUP_EXPORTS + MAX_RECOVERY_CASH_REPLAYS + MAX_RECOVERY_REPLAY_INPUTS_TOTAL + 1
             or sum(info.file_size for info in infos) > MAX_DOSSIER_BYTES
         ):
             raise ValueError("Dossier exceeds component count or size limits")
@@ -1087,6 +1908,9 @@ def verify_dossier(
         components = manifest.get("components")
         servicing_source_entries = manifest.get("servicing_sources")
         decision_replay_entries = manifest.get("decision_replays", [])
+        followup_export_entries = manifest.get("cash_exception_followup_exports", [])
+        correction_scenario_entries = manifest.get("cash_correction_scenarios", [])
+        recovery_replay_entries = manifest.get("recovery_cash_replays", [])
         if (
             not isinstance(components, list)
             or not components
@@ -1102,6 +1926,12 @@ def verify_dossier(
         if (
             not isinstance(decision_replay_entries, list)
             or len(decision_replay_entries) > MAX_DECISION_REPLAYS
+            or not isinstance(followup_export_entries, list)
+            or len(followup_export_entries) > MAX_CASH_EXCEPTION_FOLLOWUP_EXPORTS
+            or not isinstance(correction_scenario_entries, list)
+            or len(correction_scenario_entries) > MAX_CORRECTION_SCENARIOS
+            or not isinstance(recovery_replay_entries, list)
+            or len(recovery_replay_entries) > MAX_RECOVERY_CASH_REPLAYS
         ):
             raise ValueError("Dossier decision replay list is invalid")
         if any(not isinstance(item, dict) for item in components):
@@ -1110,6 +1940,26 @@ def verify_dossier(
             raise ValueError("Dossier servicing source list contains an invalid entry")
         if any(not isinstance(item, dict) for item in decision_replay_entries):
             raise ValueError("Dossier decision replay list contains an invalid entry")
+        if any(not isinstance(item, dict) for item in followup_export_entries):
+            raise ValueError("Dossier cash exception follow-up list contains an invalid entry")
+        if any(not isinstance(item, dict) for item in correction_scenario_entries):
+            raise ValueError("Dossier cash correction scenario list contains an invalid entry")
+        if any(not isinstance(item, dict) for item in recovery_replay_entries):
+            raise ValueError("Dossier recovery replay list contains an invalid entry")
+        recovery_replay_paths = [item.get("path") for item in recovery_replay_entries]
+        if any(not isinstance(name, str) or not RECOVERY_REPLAY_PATH.fullmatch(name) for name in recovery_replay_paths):
+            raise ValueError("Dossier recovery replay path is invalid")
+        recovery_evidence_paths = set()
+        for item in recovery_replay_entries:
+            artifacts = item.get("input_artifacts")
+            if not isinstance(artifacts, list) or not artifacts:
+                raise ValueError("Dossier recovery replay input inventory is invalid")
+            for artifact in artifacts:
+                if (not isinstance(artifact, dict) or artifact.get("path") != f"recovery-evidence/{artifact.get('sha256')}.bin"
+                        or not isinstance(artifact.get("sha256"), str) or not SHA256.fullmatch(artifact["sha256"])
+                        or artifact.get("role") not in RECOVERY_REPLAY_ROLES):
+                    raise ValueError("Dossier recovery replay evidence entry is invalid")
+                recovery_evidence_paths.add(artifact["path"])
         component_paths = [item.get("path") for item in components]
         if any(not isinstance(name, str) for name in component_paths):
             raise ValueError("Dossier component path is invalid")
@@ -1119,19 +1969,37 @@ def verify_dossier(
         decision_replay_paths = [item.get("path") for item in decision_replay_entries]
         if any(not isinstance(name, str) for name in decision_replay_paths):
             raise ValueError("Dossier decision replay path is invalid")
+        followup_export_paths = [item.get("path") for item in followup_export_entries]
+        correction_scenario_paths = [item.get("path") for item in correction_scenario_entries]
+        if any(not isinstance(name, str) for name in followup_export_paths):
+            raise ValueError("Dossier cash exception follow-up path is invalid")
+        if any(not isinstance(name, str) for name in correction_scenario_paths):
+            raise ValueError("Dossier cash correction scenario path is invalid")
         expected_paths = {
             "manifest.json",
             *component_paths,
             *servicing_source_paths,
             *decision_replay_paths,
+            *followup_export_paths,
+            *correction_scenario_paths,
+            *recovery_replay_paths,
+            *recovery_evidence_paths,
         }
         if (
             len(component_paths) != len(set(component_paths))
             or len(servicing_source_paths) != len(set(servicing_source_paths))
             or len(decision_replay_paths) != len(set(decision_replay_paths))
+            or len(followup_export_paths) != len(set(followup_export_paths))
+            or len(correction_scenario_paths) != len(set(correction_scenario_paths))
             or set(component_paths) & set(servicing_source_paths)
             or set(component_paths) & set(decision_replay_paths)
             or set(servicing_source_paths) & set(decision_replay_paths)
+            or set(followup_export_paths) & (set(component_paths) | set(servicing_source_paths) | set(decision_replay_paths))
+            or set(correction_scenario_paths) & (
+                set(component_paths) | set(servicing_source_paths) | set(decision_replay_paths)
+                | set(followup_export_paths)
+            )
+            or set(recovery_replay_paths) & (set(component_paths) | set(servicing_source_paths) | set(decision_replay_paths) | set(followup_export_paths) | set(correction_scenario_paths))
             or set(names) != expected_paths
         ):
             raise ValueError("Dossier archive entries differ from its manifest")
@@ -1170,6 +2038,83 @@ def verify_dossier(
             ):
                 raise ValueError(f"Dossier component identity differs from its manifest: {name}")
             values[item["kind"]].append(value)
+
+        abs_records_by_sha = {
+            hashlib.sha256(canonical(value.get("record") or {})).hexdigest(): value.get("record") or {}
+            for value in values["abs"]
+        }
+        cash_exception_followups = []
+        for item in followup_export_entries:
+            name = item.get("path")
+            digest_value = item.get("sha256")
+            package_sha256 = item.get("package_sha256")
+            path_match = FOLLOWUP_EXPORT_PATH.fullmatch(name) if isinstance(name, str) else None
+            if (
+                path_match is None
+                or item.get("evidence_status") != EVIDENCE_STATUS
+                or not isinstance(digest_value, str)
+                or not SHA256.fullmatch(digest_value)
+                or path_match.group(1) != package_sha256
+                or package_sha256 not in abs_records_by_sha
+            ):
+                raise ValueError("Dossier cash exception follow-up entry is invalid")
+            info = archive.getinfo(name)
+            if info.file_size > MAX_CASH_EXCEPTION_FOLLOWUP_EXPORT_BYTES:
+                raise ValueError("Dossier cash exception follow-up export exceeds the size limit")
+            raw = archive.read(name)
+            if hashlib.sha256(raw).hexdigest() != digest_value:
+                raise ValueError(f"Dossier cash exception follow-up digest differs: {name}")
+            try:
+                export = strict_json_loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError(f"Dossier cash exception follow-up is not UTF-8 JSON: {name}") from exc
+            if not isinstance(export, dict) or export.get("package_sha256") != package_sha256:
+                raise ValueError("Dossier cash exception follow-up package binding differs")
+            export["package_record"] = abs_records_by_sha[package_sha256]
+            cash_exception_followups.append(export)
+
+        correction_scenario_values = []
+        for item in correction_scenario_entries:
+            name = item.get("path")
+            package_sha256 = item.get("package_sha256")
+            path_match = CORRECTION_SCENARIO_PATH.fullmatch(name) if isinstance(name, str) else None
+            if (
+                path_match is None
+                or item.get("evidence_status") != EVIDENCE_STATUS
+                or not isinstance(item.get("sha256"), str)
+                or not SHA256.fullmatch(item["sha256"])
+                or not isinstance(package_sha256, str)
+                or not SHA256.fullmatch(package_sha256)
+                or type(item.get("correction_count")) is not int
+                or item["correction_count"] <= 0
+                or type(item.get("application_count")) is not int
+                or item["application_count"] <= 0
+            ):
+                raise ValueError("Dossier cash correction scenario entry is invalid")
+            info = archive.getinfo(name)
+            if info.file_size > MAX_COMPONENT_BYTES:
+                raise ValueError("Dossier cash correction scenario exceeds the size limit")
+            raw = archive.read(name)
+            if hashlib.sha256(raw).hexdigest() != item["sha256"]:
+                raise ValueError(f"Dossier cash correction scenario digest differs: {name}")
+            try:
+                value = strict_json_loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("Dossier cash correction scenario is not UTF-8 JSON") from exc
+            record = value.get("record") if isinstance(value, dict) else None
+            if (
+                not isinstance(record, dict)
+                or value.get("sha256") != package_sha256
+                or hashlib.sha256(canonical(record)).hexdigest() != package_sha256
+                or record.get("format") != "computecredit-abs-trustee/8"
+                or len(record.get("cash_corrections", [])) != item["correction_count"]
+                or sum(
+                    correction.get("application_count", 0)
+                    for correction in record.get("cash_corrections", [])
+                ) != item["application_count"]
+            ):
+                raise ValueError("Dossier cash correction scenario package binding differs")
+            correction_scenario_values.append(value)
 
         source_paths = {}
         with tempfile.TemporaryDirectory(prefix="computecredit-dossier-") as temp_dir:
@@ -1217,7 +2162,56 @@ def verify_dossier(
                 disbursement_authorization_trust_bundle_sha256,
                 servicing_receipt_trust_bundle,
                 servicing_receipt_trust_bundle_sha256,
+                cash_exception_followups,
             )
+            origin_followup_exports = [
+                origin
+                for export in cash_exception_followups
+                for origin in export.get("origin_packages", [])
+            ]
+            correction_scenario_reports = []
+            for entry, value in zip(correction_scenario_entries, correction_scenario_values):
+                scenario_report = _component_report(
+                    "abs",
+                    value,
+                    trusted_pubkeys,
+                    {},
+                    trust_bundle,
+                    cash_receipt_artifacts={
+                        **(cash_receipt_artifacts or {}),
+                        **(cash_correction_scenario_cash_receipt_artifacts or {}),
+                    },
+                    facility_receipt_artifacts={
+                        **(facility_receipt_artifacts or {}),
+                        **(cash_correction_scenario_cash_receipt_artifacts or {}),
+                    },
+                    distribution_receipt_artifacts={
+                        **(distribution_receipt_artifacts or {}),
+                        **(cash_correction_scenario_distribution_receipt_artifacts or {}),
+                    },
+                    distribution_statement_artifacts={
+                        **(distribution_statement_artifacts or {}),
+                        **(cash_correction_scenario_distribution_statement_artifacts or {}),
+                    },
+                    servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
+                    servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_sha256,
+                    cash_exception_followups=origin_followup_exports,
+                    cash_correction_evidence_artifacts=cash_correction_evidence_artifacts,
+                    cash_correction_authority_artifacts=cash_correction_authority_artifacts,
+                    preserve_open_cash_exceptions=(
+                        value.get("open_exception_rehearsal") is True
+                    ),
+                )
+                if not scenario_report.get("integrity_verified"):
+                    raise ValueError("Dossier cash correction scenario did not pass offline replay")
+                correction_scenario_reports.append(scenario_report)
+                reports.append({
+                    "kind": "cash_correction_scenario",
+                    "path": entry["path"],
+                    "package_sha256": entry["package_sha256"],
+                    "scenario_reference": entry.get("scenario_reference"),
+                    "verification": scenario_report,
+                })
             stored_replay_paths = []
             for index, item in enumerate(decision_replay_entries, start=1):
                 replay_path = item.get("path")
@@ -1264,6 +2258,43 @@ def verify_dossier(
                 )
                 reports.extend(replay_reports)
 
+            if recovery_replay_entries:
+                input_values = []
+                replay_record_paths = []
+                seen_evidence = set()
+                for index, entry in enumerate(recovery_replay_entries, start=1):
+                    record_path = entry["path"]
+                    record_raw = archive.read(record_path)
+                    if hashlib.sha256(record_raw).hexdigest() != entry.get("sha256"):
+                        raise ValueError("Dossier recovery replay record digest differs")
+                    record_file = temp_root / f"recovery-replay-{index:02d}.json"
+                    record_file.write_bytes(record_raw)
+                    replay_record_paths.append(record_file)
+                    for artifact in entry["input_artifacts"]:
+                        artifact_path = artifact["path"]
+                        digest = artifact["sha256"]
+                        artifact_raw = archive.read(artifact_path)
+                        if hashlib.sha256(artifact_raw).hexdigest() != digest:
+                            raise ValueError(f"Dossier recovery evidence digest differs: {artifact_path}")
+                        artifact_file = temp_root / f"recovery-evidence-{digest}.bin"
+                        if digest not in seen_evidence:
+                            artifact_file.write_bytes(artifact_raw)
+                            seen_evidence.add(digest)
+                        input_values.append(f"{artifact['role']}={artifact_file}")
+                replay_entries, replay_reports, replay_links, _ = _recovery_cash_replay_analysis(
+                    replay_record_paths, input_values,
+                    {
+                        "bundle": {item["sha256"] for item in components if item.get("kind") == "oracle"},
+                        "abs_package": {item["sha256"] for item in components if item.get("kind") == "abs"},
+                        "facility_package": {item["sha256"] for item in components if item.get("kind") == "facility"},
+                    },
+                )
+                if replay_entries != recovery_replay_entries:
+                    raise ValueError("Dossier recovery replay manifest differs from independently rebuilt inputs")
+                rebuilt["recovery_cash_replays"] = replay_entries
+                rebuilt["links"] = sorted([*rebuilt["links"], *replay_links], key=lambda item: canonical(item))
+                reports.extend(replay_reports)
+
         if _servicing_source_entries(set(source_paths)) != servicing_source_entries:
             raise ValueError(
                 "Dossier servicing source manifest differs from verified snapshots"
@@ -1280,6 +2311,25 @@ def verify_dossier(
         facility_components = [item for item in reports if item.get("kind") == "facility"]
         facility_reports = [item["verification"] for item in facility_components]
         abs_reports = [item["verification"] for item in reports if item.get("kind") == "abs"]
+        recovery_cash_replay_reports = [
+            item for item in reports if item.get("kind") == "recovery_cash_replay"
+        ]
+        abs_correction_lifecycle_reports = [
+            report.get("cash_correction_lifecycle", {}) for report in abs_reports
+        ]
+        abs_correction_lifecycle_legacy_count = sum(
+            "LEGACY_PACKAGE_WITHOUT_CASH_CORRECTION_LIFECYCLE_MANIFEST"
+            in item.get("scope", "")
+            for item in abs_correction_lifecycle_reports
+        )
+        if abs_correction_lifecycle_reports and (
+            abs_correction_lifecycle_legacy_count == len(abs_correction_lifecycle_reports)
+        ):
+            abs_correction_lifecycle_status = "LEGACY_PACKAGES_WITHOUT_CASH_CORRECTION_LIFECYCLE_MANIFEST"
+        elif abs_correction_lifecycle_reports:
+            abs_correction_lifecycle_status = "CASH_CORRECTION_LIFECYCLE_MANIFESTS_REPLAYED"
+        else:
+            abs_correction_lifecycle_status = "NO_ABS_COMPONENTS"
         abs_cash_links = [
             report.get("cross_component_cash_links", {}) for report in abs_reports
         ]
@@ -1319,6 +2369,7 @@ def verify_dossier(
             "component_count": len(components),
             "servicing_source_count": len(servicing_source_entries),
             "decision_replay_count": len(decision_replay_entries),
+            "cash_correction_scenario_count": len(correction_scenario_entries),
             "decision_replay_trust": (
                 "PINNED_KEY_REFERENCE_ONLY"
                 if decision_replay_entries
@@ -1328,6 +2379,12 @@ def verify_dossier(
             "components": components,
             "verification": reports,
             "cash_evidence_summary": {
+                "draw_permission_to_servicing_cash": _servicing_draw_permission_lineage(
+                    abs_reports
+                ),
+                "recovery_permission_to_abs_cash": _recovery_permission_cash_lineage(
+                    abs_reports, recovery_cash_replay_reports
+                ),
                 "decision_servicing_lineage": _decision_servicing_lineage(
                     values["facility"], decision_replay_entries
                 ),
@@ -1472,6 +2529,24 @@ def verify_dossier(
                         for status in report.get("receipt_status_cents", {})
                     })
                 },
+                "abs_cash_correction_lifecycle": {
+                    "status": abs_correction_lifecycle_status,
+                    "correction_count": sum(
+                        item.get("corrections_verified", 0)
+                        for item in abs_correction_lifecycle_reports
+                    ),
+                    "application_count": sum(
+                        item.get("applications_verified", 0)
+                        for item in abs_correction_lifecycle_reports
+                    ),
+                    "payout_period_context_count": sum(
+                        item.get("payout_period_contexts_verified", 0)
+                        for item in abs_correction_lifecycle_reports
+                    ),
+                    "legacy_package_count": abs_correction_lifecycle_legacy_count,
+                    "reports": abs_correction_lifecycle_reports,
+                    "scope": "OFFLINE ABS CORRECTION ORIGIN/APPLICATION/PERIOD PAYOUT CONTEXT; HISTORICAL PACKAGES WITHOUT THE MANIFEST REMAIN EXPLICIT",
+                },
                 "abs_to_facility_cash_links": {
                     "source_count": cash_link_count,
                     "status_counts": cash_link_counts,
@@ -1545,6 +2620,9 @@ def main() -> None:
     create.add_argument("--servicing-receipt-trust-bundle-sha256")
     create.add_argument("--decision-replay", action="append", type=Path)
     create.add_argument("--decision-replay-trust-bundle-sha256")
+    create.add_argument("--recovery-cash-replay-record", action="append", default=[], type=Path)
+    create.add_argument("--recovery-cash-replay-input", action="append", default=[], metavar="ROLE=PATH")
+    create.add_argument("--cash-exception-followup", action="append", default=[], type=Path)
     create.add_argument(
         "--facility-receipt",
         action="append",
@@ -1681,6 +2759,9 @@ def main() -> None:
             disbursement_trust_digest,
             servicing_receipt_trust_bundle,
             servicing_receipt_trust_digest,
+            args.cash_exception_followup,
+            recovery_cash_replay_record_paths=args.recovery_cash_replay_record,
+            recovery_cash_replay_input_values=args.recovery_cash_replay_input,
         )
     else:
         result = verify_dossier(

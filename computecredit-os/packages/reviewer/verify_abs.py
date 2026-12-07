@@ -5,6 +5,7 @@ does not claim signer trust. Supply one with --trusted-public-keys to verify it.
 """
 
 import hashlib
+import base64
 import argparse
 import json
 import sys
@@ -494,6 +495,1230 @@ def check_distribution_statement_artifacts(
     return checks
 
 
+def build_cash_exception_ledger(
+    record: dict,
+    *,
+    package_sha256: str,
+    cash_receipt_checks: list[dict] | None = None,
+    correction_evidence_checks: list[dict] | None = None,
+    authority_document_checks: list[dict] | None = None,
+    distribution_receipt_checks: list[dict] | None = None,
+    distribution_statement_checks: list[dict] | None = None,
+    cross_component_cash_links: dict | None = None,
+) -> dict:
+    """Build a deterministic cent bridge and separately hashed unresolved exceptions."""
+    if not _is_sha256(package_sha256):
+        raise ValueError("Cash exception ledger requires the sealed package digest")
+    def by_digest(items):
+        return {item.get("sha256"): item for item in items or []}
+
+    cash_checks = by_digest(cash_receipt_checks)
+    basis_checks = by_digest(correction_evidence_checks)
+    authority_checks = by_digest(authority_document_checks)
+    payout_checks = by_digest(distribution_receipt_checks)
+    statement_checks = by_digest(distribution_statement_checks)
+    reviews = {(r.get("plan_id"), r.get("payment_reference")): r for r in record.get("distribution_receipt_reviews", [])}
+    plans = {p.get("id"): p for p in record.get("distribution_plans", [])}
+    statements_by_remit = {}
+    for statement in record.get("distribution_statements", []):
+        statements_by_remit.setdefault(statement.get("remittance_id"), []).append(statement)
+    entries = []
+
+    def add(kind, status, *, amount_cents=None, **fields):
+        row = {"kind": kind, "status": status, "amount_cents": amount_cents, **fields}
+        entries.append({**row, "exception_sha256": hashlib.sha256(canonical(row)).hexdigest()})
+
+    periods = []
+    for remit in record.get("remittances", []):
+        remit_id = remit.get("id")
+        period_index = remit.get("period_index")
+        collected = remit.get("collected_cash_cents", 0)
+        offset = remit.get("cash_correction_offset_cents", 0)
+        available = remit.get("cash_available_cents", collected)
+        waterfall = remit.get("waterfall") or {}
+        distributed = remit.get("total_distributed_cents", 0)
+        reserve = waterfall.get("trapped_reserve_cents", 0)
+        values = (collected, offset, available, distributed, reserve)
+        if any(type(value) is not int or value < 0 for value in values):
+            raise ValueError("Cash exception ledger encountered invalid cents")
+        if collected - offset != available or available != distributed + reserve:
+            raise ValueError("Cash exception ledger cents do not conserve")
+        applications = remit.get("cash_adjustments") or []
+        if sum((item.get("application") or {}).get("amount_cents", 0) for item in applications) != offset:
+            raise ValueError("Cash exception ledger offsets differ from applications")
+        remit_plans = [p for p in plans.values() if p.get("row_binding", {}).get("remittance_id") == remit_id]
+        planned = sum(pay.get("amount_cents", 0) for p in remit_plans for pay in p.get("payments", []))
+        reviewed = sum(
+            review.get("amount_cents", 0)
+            for p in remit_plans for pay in p.get("payments", [])
+            if (review := reviews.get((p.get("id"), pay.get("payment_reference")))) is not None
+        )
+        periods.append({
+            "remittance_id": remit_id, "period_index": period_index,
+            "period_ref": remit.get("period_ref"), "source_cash_cents": collected,
+            "correction_offset_cents": offset, "cash_available_to_waterfall_cents": available,
+            "waterfall_distributed_cents": distributed, "trapped_reserve_cents": reserve,
+            "payout_planned_cents": planned, "payout_reviewed_cents": reviewed,
+            "payout_awaiting_review_cents": planned - reviewed,
+            "cash_conservation_status": "RECONCILED_UNVERIFIED",
+        })
+        for item in remit.get("cash_source_exceptions") or []:
+            add("SOURCE_CASH_EXCEPTION", item.get("status", "UNCLASSIFIED"),
+                amount_cents=item.get("amount_cents"), remittance_id=remit_id,
+                period_index=period_index, deal_id=item.get("deal_id"),
+                source_reference=item.get("receipt_reference"),
+                facility_event_reference=item.get("posting_reference"),
+                evidence_sha256=item.get("review_event_sha256"),
+                prior_remittance_id=item.get("prior_remittance_id"),
+                prepared_by=item.get("prepared_by"),
+                evidence_custodian=item.get("evidence_custodian"),
+                reviewed_by=item.get("reviewed_by"))
+        for source in remit.get("cash_sources") or []:
+            digest = source.get("evidence_sha256")
+            status = cash_checks.get(digest, {}).get("status", "CASH_RECEIPT_ARTIFACT_NOT_SUPPLIED")
+            if status != "ARTIFACT_DIGEST_MATCHED_UNVERIFIED":
+                add("CASH_RECEIPT_ARTIFACT", status, amount_cents=source.get("amount_cents"),
+                    remittance_id=remit_id, period_index=period_index,
+                    deal_id=source.get("deal_id"), source_reference=source.get("reference"), evidence_sha256=digest,
+                    prepared_by=source.get("recorded_by"), evidence_custodian=source.get("verified_by"),
+                    reviewed_by=source.get("receipt_verified_by"))
+        for item in applications:
+            correction = item.get("correction") or {}
+            application = item.get("application") or {}
+            review = correction.get("review") or {}
+            add("CORRECTION_APPLICATION", "APPLIED_INTERNAL_OFFSET_UNVERIFIED",
+                amount_cents=application.get("amount_cents"), remittance_id=remit_id,
+                period_index=period_index, correction_id=correction.get("id"),
+                correction_sha256=correction.get("correction_sha256"),
+                application_sha256=application.get("application_sha256"),
+                origin_exception_binding=correction.get("origin_exception_binding"),
+                source_receipt_reference=correction.get("source_reference"),
+                basis_evidence_sha256=correction.get("basis_evidence_sha256"),
+                transaction_authority_evidence_sha256=review.get("transaction_authority_evidence_sha256"))
+        for plan in remit_plans:
+            for payment in plan.get("payments", []):
+                if (plan.get("id"), payment.get("payment_reference")) not in reviews:
+                    add("INVESTOR_PAYOUT_RECEIPT_REVIEW", "AWAITING_RECEIPT_REVIEW",
+                        amount_cents=payment.get("amount_cents"), remittance_id=remit_id,
+                        period_index=period_index, plan_id=plan.get("id"),
+                        payment_reference=payment.get("payment_reference"),
+                        plan_sha256=plan.get("plan_sha256"), prepared_by=plan.get("recorded_by"))
+        planned_by_component = {}
+        for plan in remit_plans:
+            for payment in plan.get("payments", []):
+                component = payment.get("component")
+                planned_by_component[component] = planned_by_component.get(component, 0) + payment.get("amount_cents", 0)
+        for component, field in DISTRIBUTION_COMPONENT_FIELDS.items():
+            payable = (remit.get("waterfall") or {}).get(field, 0)
+            if payable > planned_by_component.get(component, 0):
+                add("INVESTOR_PAYOUT_PLAN", "PAYABLE_COMPONENT_NOT_FULLY_PLANNED",
+                    amount_cents=payable - planned_by_component.get(component, 0),
+                    remittance_id=remit_id, period_index=period_index, component=component)
+        for statement in statements_by_remit.get(remit_id, []):
+            for line in (statement.get("reconciliation") or {}).get("lines", []):
+                if line.get("status") != "MATCHED_UNVERIFIED":
+                    add("PAYOUT_STATEMENT_EXCEPTION", line.get("status", "UNCLASSIFIED"),
+                        amount_cents=line.get("amount_cents"), remittance_id=remit_id,
+                        period_index=period_index, statement_id=statement.get("id"),
+                        statement_reference=statement.get("statement_reference"),
+                        statement_sha256=statement.get("source_sha256"),
+                        payment_reference=line.get("payment_reference"), line_reference=line.get("line_reference"),
+                        prepared_by=statement.get("recorded_by"), evidence_custodian=statement.get("recorded_by"))
+    for correction in record.get("cash_corrections", []) or []:
+        review = correction.get("review") or {}
+        if correction.get("outstanding_cents", 0):
+            add("CORRECTION_BALANCE", "APPROVED_CORRECTION_AWAITING_FUTURE_CASH" if review.get("decision") == "approve_future_offset" else "CORRECTION_NOT_APPROVED",
+                amount_cents=correction.get("outstanding_cents"), correction_id=correction.get("id"),
+                correction_sha256=correction.get("correction_sha256"),
+                origin_exception_binding=correction.get("origin_exception_binding"),
+                source_remittance_id=correction.get("source_remittance_id"), source_reference=correction.get("source_reference"),
+                prepared_by=correction.get("prepared_by"),
+                evidence_custodian=(correction.get("evidence_artifact") or {}).get("uploaded_by"),
+                reviewed_by=review.get("reviewed_by"))
+        for key, checks, kind in (("evidence_artifact", basis_checks, "CORRECTION_BASIS_ARTIFACT"), ("transaction_authority_artifact", authority_checks, "TRANSACTION_AUTHORITY_DOCUMENT")):
+            artifact = correction.get(key) or {}
+            digest = artifact.get("evidence_sha256")
+            status = checks.get(digest, {}).get("status", artifact.get("status", "ARTIFACT_NOT_RECORDED"))
+            if status != "ARTIFACT_BYTES_MATCHED_UNVERIFIED":
+                add(kind, status, correction_id=correction.get("id"), correction_sha256=correction.get("correction_sha256"), evidence_sha256=digest,
+                    legal_effect_status="UNVERIFIED" if kind == "TRANSACTION_AUTHORITY_DOCUMENT" else None,
+                    prepared_by=correction.get("prepared_by"),
+                    evidence_custodian=artifact.get("uploaded_by"),
+                    reviewed_by=review.get("reviewed_by"))
+        basis = correction.get("evidence_artifact") or {}
+        if basis.get("source_authorization_status") not in (None, "SOURCE_AUTHORIZATION_NOT_SUPPLIED"):
+            add("CORRECTION_SOURCE_AUTHORIZATION", basis.get("source_authorization_status"),
+                correction_id=correction.get("id"), correction_sha256=correction.get("correction_sha256"),
+                evidence_sha256=basis.get("evidence_sha256"), scope="SOURCE_SIGNATURE_DOES_NOT_ESTABLISH_TRANSACTION_AUTHORITY",
+                prepared_by=correction.get("prepared_by"), evidence_custodian=basis.get("uploaded_by"),
+                reviewed_by=review.get("reviewed_by"))
+        if review:
+            add("TRANSACTION_AUTHORITY_REVIEW", review.get("transaction_authority_status", "REVIEW_NOT_RECORDED"),
+                correction_id=correction.get("id"), correction_sha256=correction.get("correction_sha256"),
+                evidence_sha256=review.get("transaction_authority_evidence_sha256"),
+                reviewer_reference=review.get("transaction_authority_reference"), legal_effect_status="UNVERIFIED",
+                institutional_acceptance_status="UNVERIFIED", prepared_by=correction.get("prepared_by"),
+                evidence_custodian=(correction.get("transaction_authority_artifact") or {}).get("uploaded_by"),
+                reviewed_by=review.get("reviewed_by"))
+    for review in record.get("distribution_receipt_reviews", []):
+        digest = review.get("evidence_sha256")
+        status = payout_checks.get(digest, {}).get("status", "DISTRIBUTION_RECEIPT_ARTIFACT_NOT_SUPPLIED")
+        if status != "ARTIFACT_DIGEST_MATCHED_UNVERIFIED":
+            add("INVESTOR_PAYOUT_RECEIPT_ARTIFACT", status, amount_cents=review.get("amount_cents"),
+                plan_id=review.get("plan_id"), payment_reference=review.get("payment_reference"), evidence_sha256=digest,
+                prepared_by=review.get("plan_prepared_by"), evidence_custodian=review.get("recorded_by"),
+                reviewed_by=review.get("verified_by"))
+    for statement in record.get("distribution_statements", []):
+        digest = statement.get("source_sha256")
+        status = statement_checks.get(digest, {}).get("status", "DISTRIBUTION_STATEMENT_ARTIFACT_NOT_SUPPLIED")
+        if status != "ARTIFACT_DIGEST_AND_RECONCILIATION_MATCHED_UNVERIFIED":
+            add("PAYOUT_STATEMENT_ARTIFACT", status, remittance_id=statement.get("remittance_id"),
+                statement_id=statement.get("id"), statement_reference=statement.get("statement_reference"), evidence_sha256=digest,
+                prepared_by=statement.get("recorded_by"), evidence_custodian=statement.get("recorded_by"))
+    for link in (cross_component_cash_links or {}).get("links", []):
+        if link.get("status") != "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED":
+            add("FACILITY_TO_ABS_CASH_LINK", link.get("status", "UNCLASSIFIED"), amount_cents=link.get("amount_cents"),
+                deal_id=link.get("deal_id"), remittance_id=link.get("remittance_id"),
+                period_index=link.get("period_index"), period_ref=link.get("period_ref"),
+                source_reference=link.get("receipt_reference"), evidence_sha256=link.get("evidence_sha256"),
+                prepared_by=link.get("prepared_by"), evidence_custodian=link.get("evidence_custodian"),
+                reviewed_by=link.get("reviewed_by"))
+    entries.sort(key=lambda item: (item["kind"], item.get("period_index", 0), item.get("remittance_id") or "", item["exception_sha256"]))
+    core = {"format": "computecredit-abs-cash-exception-ledger/1", "package_sha256": package_sha256,
+            "periods": periods, "entries": entries, "entry_count": len(entries), "open_exception_count": len(entries),
+            "scope": "SEALED_PACKAGE_CASH_LINKAGE_AND_EXCEPTION_REPLAY; SOURCE_AUTHORITY_SETTLEMENT_LEGAL_EFFECT_AND_INSTITUTIONAL_ACCEPTANCE_UNVERIFIED"}
+    return {**core, "ledger_sha256": hashlib.sha256(canonical(core)).hexdigest()}
+
+
+def verify_cash_exception_ledger(ledger: dict) -> dict:
+    """Verify the row commitments, sealed summary digest, and cent-conservation bridge."""
+    if not isinstance(ledger, dict) or ledger.get("format") != "computecredit-abs-cash-exception-ledger/1":
+        raise ValueError("Unknown cash exception ledger format")
+    core = {key: value for key, value in ledger.items() if key != "ledger_sha256"}
+    if ledger.get("ledger_sha256") != hashlib.sha256(canonical(core)).hexdigest():
+        raise ValueError("Cash exception ledger digest differs")
+    entries = ledger.get("entries")
+    if not isinstance(entries, list) or ledger.get("entry_count") != len(entries) or ledger.get("open_exception_count") != len(entries):
+        raise ValueError("Cash exception ledger entry count differs")
+    for entry in entries:
+        row_core = {key: value for key, value in entry.items() if key != "exception_sha256"}
+        if entry.get("exception_sha256") != hashlib.sha256(canonical(row_core)).hexdigest():
+            raise ValueError("Cash exception ledger row digest differs")
+    for period in ledger.get("periods", []):
+        if period.get("source_cash_cents") - period.get("correction_offset_cents") != period.get("cash_available_to_waterfall_cents") or period.get("cash_available_to_waterfall_cents") != period.get("waterfall_distributed_cents") + period.get("trapped_reserve_cents"):
+            raise ValueError("Cash exception ledger period cents do not conserve")
+    return {"ledger_sha256": ledger["ledger_sha256"], "periods_verified": len(ledger.get("periods", [])), "exceptions_verified": len(entries)}
+
+
+def build_cash_correction_lifecycle(record: dict) -> dict:
+    """Link each correction through period applications to payout review context."""
+    remittances = {item.get("id"): item for item in record.get("remittances", [])}
+    plans = record.get("distribution_plans", []) or []
+    reviews = {
+        (item.get("plan_id"), item.get("payment_reference")): item
+        for item in record.get("distribution_receipt_reviews", []) or []
+    }
+    statements_by_remittance = {}
+    for statement in record.get("distribution_statements", []) or []:
+        statements_by_remittance.setdefault(statement.get("remittance_id"), []).append(statement)
+    payouts_by_remittance = {}
+    for plan in plans:
+        remit_id = (plan.get("row_binding") or {}).get("remittance_id")
+        statement_lines = []
+        for statement in statements_by_remittance.get(remit_id, []):
+            for line in (statement.get("reconciliation") or {}).get("lines", []):
+                statement_lines.append({
+                    "statement_id": statement.get("id"),
+                    "statement_reference": statement.get("statement_reference"),
+                    "statement_sha256": statement.get("source_sha256"),
+                    "payment_reference": line.get("payment_reference"),
+                    "line_reference": line.get("line_reference"),
+                    "status": line.get("status"),
+                    "amount_cents": line.get("amount_cents"),
+                })
+        for payment in plan.get("payments", []):
+            review = reviews.get((plan.get("id"), payment.get("payment_reference")))
+            match_lines = [line for line in statement_lines if line.get("payment_reference") == payment.get("payment_reference")]
+            payout = {
+                "plan_id": plan.get("id"),
+                "plan_sha256": plan.get("plan_sha256"),
+                "payment_reference": payment.get("payment_reference"),
+                "component": payment.get("component"),
+                "amount_cents": payment.get("amount_cents"),
+                "receipt_review_id": review.get("id") if review else None,
+                "receipt_review_status": review.get("status") if review else "AWAITING_RECEIPT_REVIEW",
+                "receipt_review_sha256": review.get("review_sha256") if review else None,
+                "receipt_evidence_sha256": review.get("evidence_sha256") if review else None,
+                "statement_lines": match_lines,
+            }
+            payouts_by_remittance.setdefault(remit_id, []).append(payout)
+    entries = []
+    for correction in sorted(record.get("cash_corrections", []) or [], key=lambda item: item.get("id", "")):
+        applications = []
+        for remit in record.get("remittances", []):
+            for adjustment in remit.get("cash_adjustments", []) or []:
+                linked = adjustment.get("correction") or {}
+                if linked.get("id") != correction.get("id"):
+                    continue
+                application = adjustment.get("application") or {}
+                applications.append({
+                    "remittance_id": remit.get("id"),
+                    "period_index": remit.get("period_index"),
+                    "period_ref": remit.get("period_ref"),
+                    "application_sha256": application.get("application_sha256"),
+                    "amount_cents": application.get("amount_cents"),
+                    "outstanding_after_cents": application.get("outstanding_after_cents"),
+                    "cash_available_cents": remit.get("cash_available_cents"),
+                    "waterfall_distributed_cents": remit.get("total_distributed_cents"),
+                    "trapped_reserve_cents": (remit.get("waterfall") or {}).get("trapped_reserve_cents"),
+                    "period_payout_context": payouts_by_remittance.get(remit.get("id"), []),
+                })
+        applications.sort(key=lambda item: (item.get("period_index", 0), item.get("application_sha256") or ""))
+        core = {
+            "correction_id": correction.get("id"),
+            "correction_sha256": correction.get("correction_sha256"),
+            "origin_exception_binding": correction.get("origin_exception_binding"),
+            "amount_cents": correction.get("amount_cents"),
+            "application_status": correction.get("application_status"),
+            "applied_cents": correction.get("applied_cents"),
+            "outstanding_cents": correction.get("outstanding_cents"),
+            "review_sha256": (correction.get("review") or {}).get("review_sha256"),
+            "applications": applications,
+            "trace_scope": "PERIOD_LEVEL_CASH_OFFSET_AND_PAYOUT_CONTEXT; DOES_NOT_ATTRIBUTE_CORRECTION_CENTS_TO_INDIVIDUAL_INVESTORS",
+        }
+        entries.append({**core, "entry_sha256": hashlib.sha256(canonical(core)).hexdigest()})
+    core = {
+        "format": "computecredit-abs-cash-correction-lifecycle/1",
+        "entries": entries,
+        "entry_count": len(entries),
+    }
+    return {**core, "manifest_sha256": hashlib.sha256(canonical(core)).hexdigest()}
+
+
+def verify_cash_correction_lifecycle(record: dict) -> dict:
+    sealed = record.get("cash_correction_lifecycle")
+    expected = build_cash_correction_lifecycle(record)
+    if sealed != expected:
+        raise ValueError("ABS cash correction lifecycle manifest differs from package records")
+    return {
+        "manifest_sha256": sealed["manifest_sha256"],
+        "corrections_verified": sealed["entry_count"],
+        "applications_verified": sum(len(item["applications"]) for item in sealed["entries"]),
+        "payout_period_contexts_verified": sum(len(item["applications"]) for item in sealed["entries"]),
+        "scope": "ORIGIN_EXCEPTION_TO_CORRECTION_APPLICATION_AND_PERIOD_PAYOUT_CONTEXT_REPLAYED; NO_ONE_TO_ONE_INVESTOR_ALLOCATION_INFERRED",
+    }
+
+
+def verify_cash_exception_followups(
+    record: dict, package_sha256: str, events: list[dict] | None
+) -> dict:
+    """Replay append-only operator follow-up events against exact sealed exception rows."""
+    ledger = record.get("cash_exception_ledger") or {}
+    evidence_custody = []
+    if isinstance(events, dict):
+        if events.get("package_sha256") != package_sha256 or not isinstance(events.get("events"), list):
+            raise ValueError("Cash exception follow-up export package binding differs")
+        evidence_custody = events.get("evidence_custody", [])
+        if not isinstance(evidence_custody, list):
+            raise ValueError("Cash exception evidence custody list is malformed")
+        package_record = events.get("package_record")
+        if package_record is not None and (
+            package_record != record
+            or hashlib.sha256(canonical(package_record)).hexdigest() != package_sha256
+        ):
+            raise ValueError("Cash exception follow-up package record differs")
+        events = events["events"]
+    events = events or []
+    rows = {row.get("exception_sha256"): row for row in ledger.get("entries", [])}
+    sequences = {}
+    current_status = {}
+    event_count = 0
+    custody_reviews = {}
+    for artifact in evidence_custody:
+        if not isinstance(artifact, dict):
+            raise ValueError("Cash exception evidence artifact is malformed")
+        row = rows.get(artifact.get("exception_sha256"))
+        digest = artifact.get("evidence_sha256")
+        if (
+            artifact.get("package_sha256") != package_sha256
+            or artifact.get("ledger_sha256") != ledger.get("ledger_sha256")
+            or row is None
+            or artifact.get("exception_kind") != row.get("kind")
+            or artifact.get("format") != "computecredit-abs-cash-exception-evidence/1"
+            or not _is_sha256(digest)
+        ):
+            raise ValueError("Cash exception evidence artifact binding differs")
+        artifact_core = {key: value for key, value in artifact.items() if key not in {"id", "artifact_manifest_sha256", "content_base64", "custody_review"}}
+        if (
+            not _is_sha256(artifact.get("artifact_manifest_sha256"))
+            or hashlib.sha256(canonical(artifact_core)).hexdigest() != artifact.get("artifact_manifest_sha256")
+        ):
+            raise ValueError("Cash exception evidence manifest digest differs")
+        try:
+            content = base64.b64decode(artifact.get("content_base64", ""), validate=True)
+        except Exception as exc:
+            raise ValueError("Cash exception evidence sidecar is malformed") from exc
+        if not content or len(content) != artifact.get("byte_count") or hashlib.sha256(content).hexdigest() != digest:
+            raise ValueError("Cash exception evidence bytes differ")
+        review = artifact.get("custody_review")
+        if review:
+            review_core = {key: value for key, value in review.items() if key not in {"id", "review_sha256"}}
+            if (
+                review.get("format") != "computecredit-abs-cash-exception-evidence-review/1"
+                or review.get("package_sha256") != package_sha256
+                or review.get("ledger_sha256") != ledger.get("ledger_sha256")
+                or review.get("exception_sha256") != artifact.get("exception_sha256")
+                or review.get("evidence_sha256") != digest
+                or review.get("artifact_manifest_sha256") != artifact.get("artifact_manifest_sha256")
+                or review.get("evidence_uploader") != artifact.get("uploaded_by")
+                or review.get("reviewer") in {artifact.get("uploaded_by"), row.get("prepared_by"), row.get("evidence_custodian"), row.get("reviewed_by")}
+                or review.get("decision") not in {"accept_for_internal_review", "reject"}
+                or review.get("status") != ("CUSTODY_REVIEW_ACCEPTED_INTERNAL" if review.get("decision") == "accept_for_internal_review" else "CUSTODY_REVIEW_REJECTED_INTERNAL")
+                or any(review.get(key) != "UNVERIFIED" for key in ("source_authority_status", "legal_effect_status", "institutional_acceptance_status"))
+                or not _is_sha256(review.get("review_sha256"))
+                or hashlib.sha256(canonical(review_core)).hexdigest() != review.get("review_sha256")
+            ):
+                raise ValueError("Cash exception evidence custody review binding differs")
+            custody_reviews[(artifact.get("exception_sha256"), digest)] = review
+    allowed = {
+        "acknowledge": "ACKNOWLEDGED_INTERNAL_UNVERIFIED",
+        "request_evidence": "EVIDENCE_REQUEST_RECORDED",
+        "reconciliation_finding": "RECONCILIATION_FINDING_RECORDED",
+    }
+    dispositions = {
+        "keep_open": "DISPOSITION_RETAINED_OPEN",
+        "internally_reconciled": "DISPOSITION_RECONCILED_INTERNAL",
+        "seek_correction": "DISPOSITION_CORRECTION_REQUESTED",
+        "reject_evidence": "DISPOSITION_EVIDENCE_REJECTED_INTERNAL",
+    }
+    for wrapper in events:
+        event = wrapper.get("event", wrapper)
+        if not isinstance(event, dict):
+            raise ValueError("Cash exception follow-up event is malformed")
+        row = rows.get(event.get("exception_sha256"))
+        if (
+            event.get("package_sha256") != package_sha256
+            or event.get("ledger_sha256") != ledger.get("ledger_sha256")
+            or row is None
+            or event.get("exception_kind") != row.get("kind")
+            or event.get("original_exception_status") != row.get("status")
+            or event.get("format") != "computecredit-abs-cash-exception-followup/1"
+            or event.get("action") not in allowed
+            or event.get("source_settlement_status") != "UNVERIFIED"
+            or event.get("legal_effect_status") != "UNVERIFIED"
+            or event.get("institutional_acceptance_status") != "UNVERIFIED"
+            or not _is_sha256(event.get("event_sha256"))
+            or not isinstance(event.get("decision_reference"), str)
+            or not event["decision_reference"]
+            or not isinstance(event.get("reviewer"), str)
+            or not event["reviewer"]
+        ):
+            raise ValueError("Cash exception follow-up binding or status differs")
+        disposition = event.get("disposition")
+        expected_status = (
+            dispositions.get(disposition)
+            if disposition is not None
+            else allowed.get(event.get("action"))
+        )
+        if (
+            (disposition is not None and event.get("action") != "reconciliation_finding")
+            or (disposition is not None and disposition not in dispositions)
+            or event.get("status") != expected_status
+            or (event.get("action") == "reconciliation_finding" and disposition is None
+                and event.get("status") != "RECONCILIATION_FINDING_RECORDED")
+        ):
+            raise ValueError("Cash exception follow-up disposition differs")
+        sequence = event.get("sequence")
+        if type(sequence) is not int or sequence <= 0:
+            raise ValueError("Cash exception follow-up sequence is invalid")
+        key = event["exception_sha256"]
+        prior_sequence, prior_digest = sequences.get(key, (0, None))
+        if sequence != prior_sequence + 1 or event.get("previous_event_sha256") != prior_digest:
+            raise ValueError("Cash exception follow-up event chain differs")
+        if event["reviewer"] in {
+            row.get("prepared_by"), row.get("evidence_custodian"), row.get("reviewed_by")
+        }:
+            raise ValueError("Cash exception follow-up reviewer is not independent")
+        if event.get("evidence_sha256") is not None and not _is_sha256(event["evidence_sha256"]):
+            raise ValueError("Cash exception follow-up evidence digest is invalid")
+        evidence_digest = event.get("evidence_sha256")
+        evidence_review = custody_reviews.get((event.get("exception_sha256"), evidence_digest)) if evidence_digest else None
+        expected_review_decision = "reject" if disposition == "reject_evidence" else "accept_for_internal_review"
+        expected_evidence_status = (
+            "CITED_BYTES_REJECTED_AT_CUSTODY" if evidence_digest and disposition == "reject_evidence"
+            else "CITED_BYTES_AND_CUSTODY_REVIEWED_INTERNAL" if evidence_digest
+            else "NO_EVIDENCE_CITED"
+        )
+        if (
+            event.get("evidence_status") != expected_evidence_status
+            or (evidence_digest and (
+                evidence_review is None
+                or evidence_review.get("decision") != expected_review_decision
+                or event.get("evidence_custody_review_sha256") != evidence_review.get("review_sha256")
+            ))
+            or (not evidence_digest and event.get("evidence_custody_review_sha256") is not None)
+            or (disposition in {"internally_reconciled", "seek_correction", "reject_evidence"} and not evidence_digest)
+        ):
+            raise ValueError("Cash exception follow-up evidence status differs")
+        evidence_artifact = next((item for item in evidence_custody if item.get("evidence_sha256") == evidence_digest and item.get("exception_sha256") == event.get("exception_sha256")), None) if evidence_digest else None
+        if evidence_digest and (
+            evidence_artifact is None
+            or event.get("reviewer") in {evidence_artifact.get("uploaded_by"), evidence_review.get("reviewer")}
+        ):
+            raise ValueError("Cash exception follow-up is not independent from evidence custody")
+        recovery_binding = event.get("recovery_case_binding")
+        if recovery_binding is not None and (
+            not isinstance(recovery_binding, dict)
+            or event.get("action") != "reconciliation_finding"
+            or not isinstance(recovery_binding.get("deal_id"), str)
+            or recovery_binding.get("deal_id") != row.get("deal_id")
+            or not isinstance(recovery_binding.get("case_id"), str)
+            or not recovery_binding.get("case_id")
+            or not _is_sha256(recovery_binding.get("facility_file_sha256"))
+            or not _is_sha256(recovery_binding.get("case_sha256"))
+            or not _is_sha256(recovery_binding.get("disposition_sha256"))
+            or not _is_sha256(recovery_binding.get("disposition_source_sha256"))
+            or not isinstance(recovery_binding.get("disposition_reference"), str)
+            or not recovery_binding.get("disposition_reference")
+            or type(recovery_binding.get("proceeds_cents")) is not int
+            or recovery_binding.get("proceeds_cents") < 0
+            or recovery_binding.get("proceeds_status") not in {"SYNTHETIC_SCENARIO", "REPORTED_UNVERIFIED"}
+        ):
+            raise ValueError("Cash exception recovery-case binding differs")
+        core = {key: value for key, value in event.items() if key not in {"id", "event_sha256"}}
+        if hashlib.sha256(canonical(core)).hexdigest() != event["event_sha256"]:
+            raise ValueError("Cash exception follow-up event digest differs")
+        sequences[key] = (sequence, event["event_sha256"])
+        current_status[key] = event["status"]
+        event_count += 1
+    return {"package_sha256": package_sha256, "events_verified": event_count,
+            "exceptions_with_followups": len(sequences), "evidence_artifacts_verified": len(evidence_custody),
+            "evidence_custody_reviews_verified": len(custody_reviews), "current_status_by_exception": current_status}
+
+
+def verify_cash_exception_followup_bundle(
+    record: dict, package_sha256: str, sidecars: dict | list | None,
+    facility_packages: list[dict] | None = None,
+) -> dict:
+    """Replay current follow-ups and any earlier packages anchoring corrections."""
+    if sidecars is None:
+        sidecar_list = []
+    elif isinstance(sidecars, list):
+        sidecar_list = sidecars
+    elif isinstance(sidecars, dict):
+        sidecar_list = [sidecars]
+    else:
+        raise ValueError("Cash exception follow-up sidecar bundle is malformed")
+    nested_sidecars = []
+    for sidecar in sidecar_list:
+        if not isinstance(sidecar, dict):
+            raise ValueError("Cash exception follow-up sidecar is malformed")
+        origins = sidecar.get("origin_packages", [])
+        if not isinstance(origins, list) or any(not isinstance(item, dict) for item in origins):
+            raise ValueError("Cash exception origin follow-up list is malformed")
+        nested_sidecars.extend(origins)
+    sidecar_list = [*sidecar_list, *nested_sidecars]
+    verified = {}
+    for sidecar in sidecar_list:
+        if not isinstance(sidecar, dict):
+            raise ValueError("Cash exception follow-up sidecar is malformed")
+        sidecar_sha = sidecar.get("package_sha256")
+        sidecar_record = sidecar.get("package_record")
+        if sidecar_record is None and sidecar_sha == package_sha256:
+            sidecar_record = record
+        if not _is_sha256(sidecar_sha) or not isinstance(sidecar_record, dict):
+            raise ValueError("Cash exception follow-up sidecar package record is missing")
+        if hashlib.sha256(canonical(sidecar_record)).hexdigest() != sidecar_sha:
+            raise ValueError("Cash exception follow-up sidecar package digest differs")
+        verified[sidecar_sha] = (sidecar_record, verify_cash_exception_followups(
+            sidecar_record, sidecar_sha, sidecar
+        ))
+    current = verified.get(package_sha256, (record, verify_cash_exception_followups(record, package_sha256, None)))[1]
+    origin_links = []
+    recovery_case_links = []
+    supplied_facilities = facility_packages or []
+    for sidecar in sidecar_list:
+        sidecar_record = sidecar.get("package_record")
+        if sidecar_record is None and sidecar.get("package_sha256") == package_sha256:
+            sidecar_record = record
+        if not isinstance(sidecar_record, dict):
+            continue
+        ledger_rows = {
+            row.get("exception_sha256"): row
+            for row in (sidecar_record.get("cash_exception_ledger") or {}).get("entries", [])
+        }
+        for wrapper in sidecar.get("events", []):
+            event = wrapper.get("event", wrapper)
+            binding = event.get("recovery_case_binding") if isinstance(event, dict) else None
+            if not binding:
+                continue
+            row = ledger_rows.get(event.get("exception_sha256"))
+            candidate = next((item for item in supplied_facilities
+                              if item.get("sha256") == binding.get("facility_file_sha256")
+                              or (
+                                  item.get("sha256") is None
+                                  and hashlib.sha256(canonical(item.get("record") or item)).hexdigest()
+                                  == binding.get("facility_file_sha256")
+                              )), None)
+            if candidate is None:
+                recovery_case_links.append({
+                    "exception_sha256": event.get("exception_sha256"),
+                    "case_id": binding.get("case_id"),
+                    "facility_file_sha256": binding.get("facility_file_sha256"),
+                    "status": "RECOVERY_FACILITY_FILE_NOT_SUPPLIED",
+                })
+                continue
+            facility_record = candidate.get("record") or candidate
+            if hashlib.sha256(canonical(facility_record)).hexdigest() != binding.get("facility_file_sha256"):
+                raise ValueError("Cash exception recovery facility-file digest differs")
+            case = next((item for item in facility_record.get("recovery", [])
+                         if item.get("case_id") == binding.get("case_id")), None)
+            disposition = (case or {}).get("disposition") or {}
+            disposition_core = {key: value for key, value in disposition.items() if key not in {"id", "reference"}}
+            breach_id = (case or {}).get("breach_id")
+            breach = next((item for item in (facility_record.get("facility") or {}).get("covenant_breaches", [])
+                           if item.get("id") == breach_id), None) if breach_id else None
+            notice_cure = None
+            if breach is not None:
+                notice_cure = {
+                    "breach_id": breach.get("id"),
+                    "reference": breach.get("reference"),
+                    "notice_status": "CURE_WINDOW_OPENED" if breach.get("opened_at") and breach.get("cure_deadline") else "NOTICE_TIMING_INCOMPLETE",
+                    "opened_at": breach.get("opened_at"),
+                    "cure_deadline": breach.get("cure_deadline"),
+                    "status": breach.get("status"),
+                    "cure_payment_count": len(breach.get("cure_payments", [])),
+                    "cured_amount_cents": breach.get("cured_amount_cents"),
+                    "remaining_shortfall_cents": breach.get("remaining_shortfall_cents"),
+                    "recovery_case_id": breach.get("recovery_case_id"),
+                }
+            receipt_events = [
+                item.get("receipt_review")
+                for item in (case or {}).get("history", [])
+                if item.get("action") == "recovery proceeds receipt reviewed"
+                and isinstance(item.get("receipt_review"), dict)
+            ]
+            receipt_review = next((item for item in receipt_events
+                                  if item.get("receipt_reference") == binding.get("receipt_reference")), None)
+            receipt_review_core = {
+                key: value for key, value in (receipt_review or {}).items()
+                if key != "access_audit"
+            }
+            audit = (receipt_review or {}).get("access_audit") or {}
+            audit_link = audit.get("resource_link") or {}
+            audit_attempt = audit.get("attempt") or {}
+            audit_outcome = audit.get("outcome") or {}
+            access_audit_linked = bool(
+                receipt_review
+                and audit_link.get("request_id") == receipt_review.get("access_request_id")
+                and audit_link.get("action") == "verify_proceeds_receipt"
+                and audit_link.get("resource_type") == "recovery_case"
+                and audit_link.get("resource_id") == binding.get("case_id")
+                and audit_attempt.get("request_id") == receipt_review.get("access_request_id")
+                and audit_outcome.get("request_id") == receipt_review.get("access_request_id")
+                and audit_outcome.get("response_status") == 201
+            )
+            receipt_access_audit_status = (
+                "RECOVERY_RECEIPT_ACCESS_AUDIT_LINKED"
+                if access_audit_linked
+                else "NO_PRODUCTION_ACCESS_REQUEST_CONTEXT"
+                if receipt_review and not receipt_review.get("access_request_id") and not audit
+                else "RECOVERY_RECEIPT_ACCESS_AUDIT_INCOMPLETE"
+            )
+            recovery_link_errors = []
+            sale_observations = (case or {}).get("sale_observations", [])
+            if not isinstance(sale_observations, list):
+                recovery_link_errors.append("recovery sale observation list is malformed")
+                sale_observations = []
+            if any(
+                not isinstance(item, dict)
+                or not isinstance(item.get("observation"), dict)
+                or item["observation"].get("disposition_id") != binding.get("disposition_id")
+                for item in sale_observations
+            ):
+                recovery_link_errors.append("recovery sale observation disposition ID differs")
+            if row is None:
+                recovery_link_errors.append("exception row missing")
+            elif (
+                row.get("deal_id") != binding.get("deal_id")
+                or row.get("kind") != "CASH_RECEIPT_ARTIFACT"
+                or row.get("source_reference") != binding.get("receipt_reference")
+                or row.get("evidence_sha256") != binding.get("receipt_evidence_sha256")
+                or row.get("amount_cents") != binding.get("receipt_amount_cents")
+            ):
+                recovery_link_errors.append("exception cash receipt tuple differs")
+            if receipt_access_audit_status == "RECOVERY_RECEIPT_ACCESS_AUDIT_INCOMPLETE":
+                recovery_link_errors.append("receipt access audit link is incomplete")
+            if receipt_review is None:
+                recovery_link_errors.append("receipt review missing")
+            elif (
+                receipt_review.get("receipt_reference") != row.get("source_reference")
+                or receipt_review.get("evidence_sha256") != row.get("evidence_sha256")
+                or receipt_review.get("amount_cents") != row.get("amount_cents")
+                or receipt_review.get("amount_cents") != binding.get("proceeds_cents")
+                or receipt_review.get("disposition_reference") != binding.get("disposition_reference")
+                or receipt_review.get("disposition_source_sha256") != binding.get("disposition_source_sha256")
+                or receipt_review.get("status") != binding.get("receipt_status")
+                or receipt_review.get("status") != "REVIEWER_ATTESTATION_RECORDED"
+                or hashlib.sha256(canonical(receipt_review_core)).hexdigest() != binding.get("receipt_review_sha256")
+            ):
+                recovery_link_errors.append("receipt review differs from exception or disposition")
+            if (
+                facility_record.get("facility", {}).get("id") != binding.get("deal_id")
+                or case is None
+                or hashlib.sha256(canonical(case)).hexdigest() != binding.get("case_sha256")
+                or disposition.get("reference") != binding.get("disposition_reference")
+                or disposition.get("id") != binding.get("disposition_id")
+                or disposition.get("source_sha256") != binding.get("disposition_source_sha256")
+                or hashlib.sha256(canonical(disposition_core)).hexdigest() != binding.get("disposition_sha256")
+                or disposition.get("command", {}).get("proceeds_cents") != binding.get("proceeds_cents")
+                or disposition.get("proceeds_status") != binding.get("proceeds_status")
+            ):
+                recovery_link_errors.append("case or disposition digest differs")
+            if breach_id and (
+                breach is None
+                or breach.get("recovery_case_id") != binding.get("case_id")
+                or breach.get("status") != "ESCALATED_TO_DEFAULT"
+                or not isinstance(breach.get("opened_at"), str)
+                or not isinstance(breach.get("cure_deadline"), str)
+                or not isinstance(breach.get("cure_payments"), list)
+                or type(breach.get("remaining_shortfall_cents")) is not int
+            ):
+                recovery_link_errors.append("covenant notice, cure, or default link differs")
+            if recovery_link_errors:
+                raise ValueError("Cash exception recovery link invalid: " + "; ".join(recovery_link_errors))
+            recovery_case_links.append({
+                "package_sha256": sidecar.get("package_sha256"),
+                "exception_sha256": event.get("exception_sha256"),
+                "followup_event_sha256": event.get("event_sha256"),
+                "case_id": binding.get("case_id"),
+                "deal_id": binding.get("deal_id"),
+                "facility_file_sha256": binding.get("facility_file_sha256"),
+                "case_sha256": binding.get("case_sha256"),
+                "disposition_sha256": binding.get("disposition_sha256"),
+                "disposition_id": binding.get("disposition_id"),
+                "disposition_reference": binding.get("disposition_reference"),
+                "receipt_reference": receipt_review.get("receipt_reference"),
+                "receipt_evidence_sha256": receipt_review.get("evidence_sha256"),
+                "receipt_amount_cents": receipt_review.get("amount_cents"),
+                "receipt_status": receipt_review.get("status"),
+                "receipt_review_sha256": binding.get("receipt_review_sha256"),
+                "receipt_reviewer": receipt_review.get("verified_by"),
+                "receipt_access_audit_status": receipt_access_audit_status,
+                "notice_cure_status": (
+                    "COVENANT_NOTICE_CURE_AND_DEFAULT_LINKED"
+                    if notice_cure is not None
+                    else "NO_COVENANT_NOTICE_CURE_LINKED"
+                ),
+                "notice_cure": notice_cure,
+                "recovery_step_count": case.get("step"),
+                "backup_operator_escrow_release_status": (
+                    "ESCROW_RELEASE_EVENT_PRESENT"
+                    if any(item.get("action") == "credential release" for item in case.get("history", []))
+                    else "ESCROW_RELEASE_EVENT_NOT_PRESENT"
+                ),
+                "sale_evidence_status": (
+                    "SALE_OBSERVATION_AND_REVIEW_METADATA_PRESENT; OFFLINE_ORACLE_WITNESS_NOT_BOUND"
+                    if sale_observations
+                    else "SALE_AUTHORITY_PROVENANCE_AND_REVIEW_NOT_BOUND_TO_THIS_REPLAY"
+                ),
+                "next_required_evidence": [
+                    "OFFLINE_PERMISSION_GRANTOR_TRUST_PIN_AND_SALE_BYTES",
+                    "ORACLE_RECOVERY_WITNESS_JOIN",
+                ],
+                "sale_observation_status": (
+                    "SALE_OBSERVATION_METADATA_PRESENT"
+                    if sale_observations
+                    else "SALE_OBSERVATION_NOT_SUPPLIED"
+                ),
+                "sale_observation_count": len(sale_observations),
+                "sale_observations": [
+                    {
+                        "observation_id": item["observation"].get("id"),
+                        "sku": item["observation"].get("sku"),
+                        "sale_day": item["observation"].get("sale_day"),
+                        "proceeds_cents": item["observation"].get("proceeds_cents"),
+                        "evidence_sha256": (item["observation"].get("data") or {}).get("evidence_sha256"),
+                        "review_count": len(item.get("reviews", [])),
+                        "review_decisions": [review.get("decision") for review in item.get("reviews", [])],
+                        "permission_status": (item["observation"].get("data") or {}).get("permission_status"),
+                        "source_artifact_status": "NOT_INCLUDED; VERIFY_WITH_ORACLE_RECOVERY_WITNESS",
+                    }
+                    for item in sale_observations
+                ],
+                "recovery_history_event_count": len(case.get("history", [])),
+                "access_review_event_count": sum(
+                    1 for event_item in case.get("history", [])
+                    if (event_item.get("receipt_review") or {}).get("access_audit")
+                ),
+                "status": "EXCEPTION_TO_RECOVERY_CASE_REPLAYED",
+            })
+    for correction in record.get("cash_corrections", []) or []:
+        origin = correction.get("origin_exception_binding")
+        if origin is None:
+            continue
+        candidate = verified.get(origin.get("package_sha256"))
+        if candidate is None:
+            origin_links.append({
+                "correction_id": correction.get("id"),
+                "origin_package_sha256": origin.get("package_sha256"),
+                "origin_exception_sha256": origin.get("exception_sha256"),
+                "origin_followup_event_sha256": origin.get("followup_event_sha256"),
+                "status": "ORIGIN_FOLLOWUP_SIDECAR_NOT_SUPPLIED",
+            })
+            continue
+        origin_record, _ = candidate
+        ledger = origin_record.get("cash_exception_ledger") or {}
+        row = next((item for item in ledger.get("entries", []) if item.get("exception_sha256") == origin.get("exception_sha256")), None)
+        events = []
+        for sidecar in sidecar_list:
+            if sidecar.get("package_sha256") == origin.get("package_sha256"):
+                events.extend(wrapper.get("event", wrapper) for wrapper in sidecar.get("events", []))
+        event = next((item for item in events if item.get("event_sha256") == origin.get("followup_event_sha256")), None)
+        if (
+            row is None or event is None
+            or event.get("package_sha256") != origin.get("package_sha256")
+            or event.get("ledger_sha256") != origin.get("ledger_sha256")
+            or event.get("exception_sha256") != origin.get("exception_sha256")
+            or event.get("action") != "reconciliation_finding"
+            or event.get("disposition") not in {None, "seek_correction"}
+            or event.get("sequence") != origin.get("followup_sequence")
+            or event.get("decision_reference") != origin.get("decision_reference")
+            or row.get("kind") != origin.get("exception_kind")
+            or row.get("status") != origin.get("exception_status")
+            or row.get("prior_remittance_id") != correction.get("source_remittance_id")
+            or row.get("facility_event_reference") != correction.get("posting_reference")
+            or row.get("amount_cents") != correction.get("amount_cents")
+        ):
+            raise ValueError("ABS correction origin follow-up chain differs")
+        origin_links.append({
+            "correction_id": correction.get("id"),
+            "origin_package_sha256": origin.get("package_sha256"),
+            "origin_exception_sha256": origin.get("exception_sha256"),
+            "origin_followup_event_sha256": origin.get("followup_event_sha256"),
+            "origin_exception_row": row,
+            "origin_followup_event": event,
+            "origin_evidence_custody": [
+                {
+                    "evidence_sha256": artifact.get("evidence_sha256"),
+                    "artifact_manifest_sha256": artifact.get("artifact_manifest_sha256"),
+                    "uploaded_by": artifact.get("uploaded_by"),
+                    "custody_review_sha256": (artifact.get("custody_review") or {}).get("review_sha256"),
+                    "custody_review_status": (artifact.get("custody_review") or {}).get("status", "NOT_REVIEWED"),
+                    "custody_reviewer": (artifact.get("custody_review") or {}).get("reviewer"),
+                }
+                for artifact in next(
+                    (item.get("evidence_custody", []) for item in sidecar_list
+                     if item.get("package_sha256") == origin.get("package_sha256")), []
+                )
+                if artifact.get("exception_sha256") == origin.get("exception_sha256")
+            ],
+            "status": "ORIGIN_EXCEPTION_AND_FOLLOWUP_REPLAYED",
+        })
+    return {**current, "origin_followup_links": origin_links, "recovery_case_links": recovery_case_links}
+
+
+def build_cash_exception_lifecycle_trace(
+    record: dict, package_sha256: str, followup_replay: dict
+) -> dict:
+    """Compose origin custody, independent follow-up, correction and payout context."""
+    lifecycle = record.get("cash_correction_lifecycle") or {}
+    lifecycle_by_id = {
+        item.get("correction_id"): item for item in lifecycle.get("entries", [])
+    }
+    links_by_id = {
+        item.get("correction_id"): item
+        for item in followup_replay.get("origin_followup_links", [])
+    }
+    traces = []
+    for correction in sorted(record.get("cash_corrections", []) or [], key=lambda item: item.get("id", "")):
+        origin = correction.get("origin_exception_binding")
+        if not origin:
+            continue
+        link = links_by_id.get(correction.get("id"), {})
+        lifecycle_entry = lifecycle_by_id.get(correction.get("id"), {})
+        applications = lifecycle_entry.get("applications", [])
+        trace_status = (
+            "COMPLETE_INTERNAL_TRACE"
+            if link.get("status") == "ORIGIN_EXCEPTION_AND_FOLLOWUP_REPLAYED"
+            and (link.get("origin_followup_event") or {}).get("disposition") == "seek_correction"
+            and lifecycle_entry.get("entry_sha256")
+            and applications
+            and any(application.get("period_payout_context") for application in applications)
+            else "INCOMPLETE_INTERNAL_TRACE"
+        )
+        core = {
+            "format": "computecredit-abs-cash-exception-lifecycle-trace/1",
+            "current_package_sha256": package_sha256,
+            "origin_package_sha256": origin.get("package_sha256"),
+            "origin_ledger_sha256": origin.get("ledger_sha256"),
+            "origin_exception_sha256": origin.get("exception_sha256"),
+            "origin_exception_row": link.get("origin_exception_row"),
+            "evidence_custody": link.get("origin_evidence_custody", []),
+            "followup_event": link.get("origin_followup_event"),
+            "exception_disposition": (link.get("origin_followup_event") or {}).get("disposition"),
+            "origin_replay_status": link.get("status", "ORIGIN_FOLLOWUP_SIDECAR_NOT_SUPPLIED"),
+            "correction_id": correction.get("id"),
+            "correction_sha256": correction.get("correction_sha256"),
+            "correction_review_sha256": (correction.get("review") or {}).get("review_sha256"),
+            "application_status": correction.get("application_status"),
+            "applied_cents": correction.get("applied_cents"),
+            "outstanding_cents": correction.get("outstanding_cents"),
+            "applications": applications,
+            "correction_lifecycle_entry_sha256": lifecycle_entry.get("entry_sha256"),
+            "trace_status": trace_status,
+            "trace_scope": "ORIGIN_EXCEPTION_TO_CUSTODY_FOLLOWUP_CORRECTION_AND_PERIOD_PAYOUT_CONTEXT; NO_INVESTOR_LEVEL_CORRECTION_ALLOCATION_OR_EXTERNAL_SETTLEMENT_INFERRED",
+        }
+        traces.append({**core, "trace_sha256": hashlib.sha256(canonical(core)).hexdigest()})
+    trace_core = {
+        "format": "computecredit-abs-cash-exception-lifecycle-traces/1",
+        "current_package_sha256": package_sha256,
+        "traces": traces,
+        "trace_count": len(traces),
+        "replayed_count": sum(
+            trace.get("trace_status") == "COMPLETE_INTERNAL_TRACE"
+            for trace in traces
+        ),
+    }
+    return {**trace_core, "manifest_sha256": hashlib.sha256(canonical(trace_core)).hexdigest()}
+
+
+def verify_cash_correction_evidence(
+    record: dict,
+    supplied_artifacts: dict[str, object] | None = None,
+    authorization_trust_bundle: dict | None = None,
+    authorization_trust_bundle_sha256: str | None = None,
+) -> list[dict]:
+    """Match separately held correction basis bytes to package commitments."""
+    supplied = supplied_artifacts or {}
+    known: dict[str, dict] = {}
+    for correction in record.get("cash_corrections", []) or []:
+        evidence = correction.get("evidence_artifact") or {}
+        if evidence.get("status") == "ARTIFACT_BYTES_NOT_SUPPLIED":
+            continue
+        digest = evidence.get("evidence_sha256")
+        if not _is_sha256(digest) or digest != correction.get("basis_evidence_sha256"):
+            raise ValueError("Cash correction evidence commitment differs")
+        if evidence.get("status") != "BYTES_RETAINED_AUTHORITY_UNVERIFIED":
+            raise ValueError("Cash correction evidence status is not admissible")
+        if evidence.get("evidence_classification") != correction.get("evidence_classification"):
+            raise ValueError("Cash correction evidence classification differs")
+        if type(evidence.get("byte_count")) is not int or evidence["byte_count"] <= 0:
+            raise ValueError("Cash correction evidence byte count is invalid")
+        known[digest] = evidence
+    for remittance in record.get("remittances", []):
+        for item in remittance.get("cash_adjustments", []) or []:
+            correction = item.get("correction") or {}
+            evidence = correction.get("evidence_artifact")
+            if evidence is None:
+                continue
+            digest = evidence.get("evidence_sha256")
+            if not _is_sha256(digest) or digest != correction.get("basis_evidence_sha256"):
+                raise ValueError("Cash correction evidence commitment differs")
+            if evidence.get("status") != "BYTES_RETAINED_AUTHORITY_UNVERIFIED":
+                raise ValueError("Cash correction evidence status is not admissible")
+            if evidence.get("evidence_classification") != correction.get("evidence_classification"):
+                raise ValueError("Cash correction evidence classification differs")
+            if type(evidence.get("byte_count")) is not int or evidence["byte_count"] <= 0:
+                raise ValueError("Cash correction evidence byte count is invalid")
+            previous = known.get(digest)
+            if previous is not None and previous != evidence:
+                raise ValueError("Cash correction evidence metadata differs across periods")
+            known[digest] = evidence
+    if set(supplied) - set(known):
+        raise ValueError("A supplied cash correction evidence artifact is not referenced by this package")
+    checks = []
+    for digest, evidence in sorted(known.items()):
+        value = supplied.get(digest)
+        status = "ARTIFACT_BYTES_NOT_SUPPLIED"
+        if value is not None:
+            try:
+                content = value if isinstance(value, bytes) else Path(value).read_bytes()
+            except OSError as exc:
+                raise ValueError(f"Cash correction evidence artifact cannot be read: {exc}") from exc
+            if hashlib.sha256(content).hexdigest() != digest:
+                raise ValueError("Cash correction evidence artifact digest differs")
+            if len(content) != evidence["byte_count"]:
+                raise ValueError("Cash correction evidence artifact byte count differs")
+            status = "ARTIFACT_BYTES_MATCHED_UNVERIFIED"
+        auth_manifest = evidence.get("authorization_manifest")
+        auth_verification = None
+        auth_status = evidence.get(
+            "source_authorization_status", "SOURCE_AUTHORIZATION_NOT_SUPPLIED"
+        )
+        if auth_manifest is not None:
+            from packages.servicing.abs_correction_authorization import (
+                validate_manifest_binding,
+                canonical_json as correction_authorization_canonical,
+                verify_attestation,
+            )
+
+            correction = next(
+                correction for correction in record.get("cash_corrections", [])
+                if correction.get("basis_evidence_sha256") == digest
+            )
+            try:
+                authorization_statement = validate_manifest_binding(
+                    auth_manifest,
+                    pool_id=correction["pool_id"],
+                    correction_id=correction["id"],
+                    evidence_classification=correction["evidence_classification"],
+                    evidence_sha256=digest,
+                )
+            except (KeyError, ValueError) as exc:
+                raise ValueError("ABS correction authorization manifest binding differs") from exc
+            expected_statement_digest = hashlib.sha256(
+                correction_authorization_canonical(authorization_statement)
+            ).hexdigest()
+            if (
+                evidence.get("source_authorization_status")
+                != "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
+                or evidence.get("authorization_statement_sha256") != expected_statement_digest
+            ):
+                raise ValueError("ABS correction authorization statement commitment differs")
+            auth_status = "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
+            if authorization_trust_bundle is not None:
+                if not _is_sha256(authorization_trust_bundle_sha256):
+                    raise ValueError("Pinned ABS correction authorization trust bundle digest is required")
+                try:
+                    auth_verification = verify_attestation(
+                        auth_manifest,
+                        authorization_trust_bundle,
+                        expected_bundle_sha256=authorization_trust_bundle_sha256,
+                        pool_id=correction["pool_id"],
+                        correction_id=correction["id"],
+                        evidence_classification=correction["evidence_classification"],
+                        evidence_sha256=digest,
+                    )
+                except ValueError as exc:
+                    raise ValueError("ABS correction authorization signature is invalid") from exc
+                auth_status = auth_verification["status"]
+        elif (
+            auth_status != "SOURCE_AUTHORIZATION_NOT_SUPPLIED"
+            or evidence.get("authorization_statement_sha256") is not None
+        ):
+            raise ValueError("ABS correction source authorization status has no manifest")
+        checks.append({
+            "sha256": digest,
+            "byte_count": evidence["byte_count"],
+            "evidence_classification": evidence.get("evidence_classification"),
+            "status": status,
+            "source_authorization_status": auth_status,
+            "source_authorization_verification": auth_verification,
+            "scope": "BYTE_INTEGRITY_ONLY; SOURCE_AUTHORITY_AND_CONFIDENTIALITY_CLASSIFICATION_NOT_ESTABLISHED",
+        })
+    return checks
+
+
+def verify_cash_correction_authority_evidence(
+    record: dict, supplied_artifacts: dict[str, object] | None = None
+) -> list[dict]:
+    """Match transaction-authority document bytes separately from correction basis bytes."""
+    supplied = supplied_artifacts or {}
+    known: dict[str, dict] = {}
+    for correction in record.get("cash_corrections", []) or []:
+        artifact = correction.get("transaction_authority_artifact") or {}
+        review = correction.get("review") or {}
+        if not artifact:
+            # Historical /6 records predate separate transaction-authority custody.
+            continue
+        if artifact.get("status") == "AUTHORITY_DOCUMENT_BYTES_NOT_SUPPLIED":
+            if review.get("transaction_authority_evidence_sha256") not in (None, artifact.get("evidence_sha256")):
+                raise ValueError("Transaction-authority review commitment differs from document metadata")
+            continue
+        digest = artifact.get("evidence_sha256")
+        if (
+            not _is_sha256(digest)
+            or artifact.get("status") != "BYTES_RETAINED_TRANSACTION_AUTHORITY_UNVERIFIED"
+            or artifact.get("evidence_classification") != correction.get("evidence_classification")
+            or type(artifact.get("byte_count")) is not int
+            or artifact["byte_count"] <= 0
+            or review.get("decision") != "approve_future_offset"
+            or review.get("transaction_authority_decision") != "permitted_for_future_offset"
+            or review.get("transaction_authority_status") != "REVIEWER_ASSERTED_UNVERIFIED"
+            or review.get("transaction_authority_document_status") != artifact.get("status")
+            or review.get("transaction_authority_evidence_sha256") != digest
+            or not isinstance(review.get("transaction_authority_reference"), str)
+            or not review["transaction_authority_reference"].strip()
+            or artifact.get("uploaded_by") == review.get("reviewed_by")
+        ):
+            raise ValueError("Transaction-authority document is not bound to an independent review")
+        known[digest] = artifact
+    for remittance in record.get("remittances", []):
+        for item in remittance.get("cash_adjustments") or []:
+            correction = item.get("correction") or {}
+            artifact = correction.get("transaction_authority_artifact")
+            if artifact is None:
+                continue
+            digest = artifact.get("evidence_sha256")
+            if not _is_sha256(digest):
+                raise ValueError("Applied correction has no transaction-authority document commitment")
+            previous = known.get(digest)
+            if previous is not None and previous != artifact:
+                raise ValueError("Transaction-authority document metadata differs across periods")
+            known[digest] = artifact
+    if set(supplied) - set(known):
+        raise ValueError("A supplied transaction-authority document is not referenced by this package")
+    checks = []
+    for digest, artifact in sorted(known.items()):
+        status = "AUTHORITY_DOCUMENT_BYTES_NOT_SUPPLIED"
+        if digest in supplied:
+            value = supplied[digest]
+            try:
+                content = value if isinstance(value, bytes) else Path(value).read_bytes()
+            except OSError as exc:
+                raise ValueError(f"Transaction-authority document cannot be read: {exc}") from exc
+            if hashlib.sha256(content).hexdigest() != digest:
+                raise ValueError("Transaction-authority document digest differs")
+            if len(content) != artifact["byte_count"]:
+                raise ValueError("Transaction-authority document byte count differs")
+            status = "ARTIFACT_BYTES_MATCHED_UNVERIFIED"
+        checks.append({
+            "sha256": digest,
+            "byte_count": artifact["byte_count"],
+            "evidence_classification": artifact.get("evidence_classification"),
+            "review_reference": next(
+                (correction.get("review", {}).get("transaction_authority_reference")
+                 for correction in record.get("cash_corrections", [])
+                 if correction.get("transaction_authority_artifact", {}).get("evidence_sha256") == digest),
+                None,
+            ),
+            "status": status,
+            "scope": "DOCUMENT_BYTE_INTEGRITY_ONLY; LEGAL_EFFECT_AND_INSTITUTIONAL_ACCEPTANCE_UNVERIFIED",
+        })
+    return checks
+
+
+def verify_cash_correction_manifest(record: dict) -> dict:
+    """Verify every correction proposal/review, including corrections with no current offset."""
+    corrections = record.get("cash_corrections", [])
+    if not isinstance(corrections, list):
+        raise ValueError("ABS cash correction manifest is malformed")
+    applications_by_correction: dict[str, list[dict]] = {}
+    embedded_by_correction: dict[str, dict] = {}
+    for remittance in record.get("remittances", []):
+        for item in remittance.get("cash_adjustments", []) or []:
+            correction = item.get("correction") or {}
+            application = item.get("application") or {}
+            correction_id = correction.get("id")
+            applications_by_correction.setdefault(correction_id, []).append(application)
+            embedded_by_correction[correction_id] = correction
+    manifest_ids = set()
+    total_outstanding = 0
+    for correction in corrections:
+        correction_id = correction.get("id")
+        row_binding = correction.get("row_binding") or {}
+        core = {
+            key: value for key, value in correction.items()
+            if key not in {
+                "id", "row_binding", "review", "application_status", "applied_cents",
+                "outstanding_cents", "application_count", "correction_sha256",
+                "evidence_artifact", "transaction_authority_artifact",
+            }
+        }
+        digest = correction.get("correction_sha256")
+        if (
+            not isinstance(correction_id, str)
+            or correction_id in manifest_ids
+            or correction.get("format") != "computecredit-abs-cash-correction/1"
+            or not _is_sha256(digest)
+            or hashlib.sha256(canonical(core)).hexdigest() != digest
+            or row_binding.get("pool_id") != correction.get("pool_id")
+            or row_binding.get("source_remittance_id") != correction.get("source_remittance_id")
+            or row_binding.get("deal_id") != correction.get("deal_id")
+            or row_binding.get("source_type") != correction.get("source_type")
+            or row_binding.get("source_reference") != correction.get("source_reference")
+            or row_binding.get("amount_cents") != correction.get("amount_cents")
+        ):
+            raise ValueError("ABS cash correction proposal binding or digest differs")
+        origin = correction.get("origin_exception_binding")
+        if origin is not None and (
+            not _is_sha256(origin.get("package_sha256"))
+            or not _is_sha256(origin.get("ledger_sha256"))
+            or not _is_sha256(origin.get("exception_sha256"))
+            or not _is_sha256(origin.get("followup_event_sha256"))
+            or origin.get("exception_kind") != "SOURCE_CASH_EXCEPTION"
+            or origin.get("exception_status") != "RECEIPT_DISPUTED_AFTER_ALLOCATION"
+            or type(origin.get("followup_sequence")) is not int
+            or origin.get("followup_sequence") < 1
+            or not isinstance(origin.get("decision_reference"), str)
+            or not origin.get("decision_reference")
+        ):
+            raise ValueError("ABS cash correction origin exception binding differs")
+        manifest_ids.add(correction_id)
+        review = correction.get("review")
+        if review is not None:
+            review_core = {
+                key: value for key, value in review.items()
+                if key not in {"id", "review_sha256"}
+            }
+            if (
+                review.get("correction_id") != correction_id
+                or review.get("correction_sha256") != digest
+                or review.get("decision") not in {"approve_future_offset", "reject"}
+                or not _is_sha256(review.get("review_sha256"))
+                or hashlib.sha256(canonical(review_core)).hexdigest() != review.get("review_sha256")
+                or review.get("transaction_authority_status") != "REVIEWER_ASSERTED_UNVERIFIED"
+                or (
+                    review.get("decision") == "approve_future_offset"
+                    and review.get("transaction_authority_evidence_sha256")
+                    != (correction.get("transaction_authority_artifact") or {}).get("evidence_sha256")
+                )
+                or review.get("source_authorization_status") != (
+                    (correction.get("evidence_artifact") or {}).get(
+                        "source_authorization_status", "SOURCE_AUTHORIZATION_NOT_SUPPLIED"
+                    )
+                )
+                or review.get("reviewed_by") in {
+                    correction.get("prepared_by"),
+                    correction.get("source_receipt_verified_by"),
+                    correction.get("dispute_reviewed_by"),
+                    (correction.get("evidence_artifact") or {}).get("uploaded_by"),
+                    (correction.get("transaction_authority_artifact") or {}).get("uploaded_by"),
+                }
+            ):
+                raise ValueError("ABS cash correction independent review binding differs")
+            if review.get("decision") == "approve_future_offset" and (
+                (correction.get("evidence_artifact") or {}).get("status")
+                != "BYTES_RETAINED_AUTHORITY_UNVERIFIED"
+                or review.get("evidence_sha256") != correction.get("basis_evidence_sha256")
+                or review.get("transaction_authority_decision") != "permitted_for_future_offset"
+                or (correction.get("transaction_authority_artifact") or {}).get("status")
+                != "BYTES_RETAINED_TRANSACTION_AUTHORITY_UNVERIFIED"
+                or review.get("transaction_authority_document_status")
+                != "BYTES_RETAINED_TRANSACTION_AUTHORITY_UNVERIFIED"
+            ):
+                raise ValueError("Approved cash correction is missing its evidence commitment")
+        embedded = embedded_by_correction.get(correction_id)
+        if embedded is not None and any(
+            embedded.get(key) != correction.get(key)
+            for key in ("correction_sha256", "review", "evidence_artifact", "transaction_authority_artifact")
+        ):
+            raise ValueError("ABS cash correction application differs from its manifest")
+        applications = applications_by_correction.get(correction_id, [])
+        if len(applications) != correction.get("application_count"):
+            raise ValueError("ABS cash correction application count differs from its manifest")
+        applied = sum(
+            item.get("amount_cents", 0) for item in applications
+            if type(item.get("amount_cents")) is int
+        )
+        outstanding = max(0, correction.get("amount_cents", 0) - applied)
+        if (
+            applied != correction.get("applied_cents")
+            or outstanding != correction.get("outstanding_cents")
+        ):
+            raise ValueError("ABS cash correction balance differs from its period applications")
+        total_outstanding += outstanding
+    if set(applications_by_correction) - manifest_ids:
+        raise ValueError("ABS correction application is missing its manifest proposal")
+    return {
+        "corrections_verified": len(corrections),
+        "corrections_with_applications": len(applications_by_correction),
+        "outstanding_cents": total_outstanding,
+        "scope": "PROPOSAL_REVIEW_APPLICATION_AND_EVIDENCE_COMMITMENTS_REPLAYED; SOURCE_AUTHORITY_AND_ACCEPTANCE_UNVERIFIED",
+    }
+
+
 def cross_reconcile_cash_sources(
     abs_record: dict, facility_packages: list[dict]
 ) -> dict:
@@ -564,6 +1789,8 @@ def cross_reconcile_cash_sources(
                         [
                             {
                                 **case["disposition"],
+                                "_case_id": case.get("case_id"),
+                                "_disposition_id": case["disposition"].get("id"),
                                 "_receipt_evidence_sha256": next(
                                     (
                                         (event.get("receipt_review") or {}).get(
@@ -699,6 +1926,97 @@ def cross_reconcile_cash_sources(
                                     status = (
                                         "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED"
                                     )
+            draw_permission_lineage = {
+                "status": "NOT_LINKED_TO_DRAW_AUTHORIZATION",
+                "draw_review_id": None,
+                "draw_permission_status": None,
+                "draw_permission_report_sha256": None,
+                "funding_instructions": [],
+                "scope": "NO_DIRECT_DRAW_REVIEW_REFERENCE_ON_THIS_CASH_SOURCE",
+            }
+            if source_type == "servicing_repay" and match is not None:
+                draw_review_id = match.get("review_id")
+                authorization = next(
+                    (
+                        item for item in facilities[deal_id].get("authorizations", [])
+                        if item.get("review_id") == draw_review_id
+                    ),
+                    None,
+                )
+                if authorization is None:
+                    draw_permission_lineage.update(
+                        status="DRAW_AUTHORIZATION_NOT_FOUND",
+                        draw_review_id=draw_review_id,
+                        scope="SERVICING_EVENT_REFERENCES_A_DRAW_REVIEW_WITHOUT_EXPORTED_AUTHORIZATION",
+                    )
+                else:
+                    permission_report = authorization.get("oracle_permission_decision")
+                    permission_status = (
+                        permission_report.get("status")
+                        if isinstance(permission_report, dict)
+                        else None
+                    )
+                    permission_digest = (
+                        permission_report.get("sha256")
+                        if isinstance(permission_report, dict)
+                        else None
+                    )
+                    if isinstance(permission_report, dict):
+                        report_body = dict(permission_report)
+                        claimed_digest = report_body.pop("sha256", None)
+                        if not _is_sha256(claimed_digest) or hashlib.sha256(
+                            canonical(report_body)
+                        ).hexdigest() != claimed_digest:
+                            raise ValueError(
+                                "Servicing cash source draw permission report digest differs"
+                            )
+                        permission_link_status = "DRAW_PERMISSION_REPORT_DIGEST_MATCHED"
+                    else:
+                        permission_link_status = "DRAW_PERMISSION_REPORT_NOT_RECORDED"
+                    funding_instruction_links = []
+                    for instruction in facilities[deal_id].get("draw_funding_instructions", []):
+                        if instruction.get("review_id") != draw_review_id:
+                            continue
+                        funding_report = instruction.get("oracle_permission_decision")
+                        funding_report_digest = (
+                            funding_report.get("sha256")
+                            if isinstance(funding_report, dict)
+                            else None
+                        )
+                        if isinstance(funding_report, dict):
+                            funding_report_body = dict(funding_report)
+                            funding_claimed_digest = funding_report_body.pop("sha256", None)
+                            if (
+                                not _is_sha256(funding_claimed_digest)
+                                or hashlib.sha256(canonical(funding_report_body)).hexdigest()
+                                != funding_claimed_digest
+                                or instruction.get("oracle_permission_decision_sha256")
+                                != funding_claimed_digest
+                            ):
+                                raise ValueError(
+                                    "Servicing cash source funding permission report digest differs"
+                                )
+                        funding_instruction_links.append({
+                            "instruction_reference": instruction.get("instruction_reference"),
+                            "instruction_sha256": instruction.get("instruction_sha256"),
+                            "permission_status": (
+                                funding_report.get("status")
+                                if isinstance(funding_report, dict)
+                                else "PERMISSION_REPORT_NOT_RECORDED"
+                            ),
+                            "permission_report_sha256": funding_report_digest,
+                        })
+                    draw_permission_lineage.update(
+                        status=permission_link_status,
+                        draw_review_id=draw_review_id,
+                        draw_permission_status=permission_status or "PERMISSION_REPORT_NOT_RECORDED",
+                        draw_permission_report_sha256=permission_digest,
+                        funding_instructions=funding_instruction_links,
+                        scope=(
+                            "DRAW_AUTHORIZATION_AND_FUNDING_PERMISSION_REPORT_DIGESTS_LINKED_BY_SERVICING_REVIEW_ID; "
+                            "SOURCE_AUTHORITY_AND_PAYMENT_SETTLEMENT_NOT_ESTABLISHED"
+                        ),
+                    )
             links.append(
                 {
                     "remittance_id": remittance.get("id"),
@@ -719,8 +2037,21 @@ def cross_reconcile_cash_sources(
                         ),
                         None,
                     ),
+                    "recovery_case_id": (
+                        match.get("_case_id")
+                        if source_type == "recovery_proceeds" and match is not None
+                        else None
+                    ),
+                    "recovery_disposition_id": (
+                        match.get("_disposition_id")
+                        if source_type == "recovery_proceeds" and match is not None
+                        else None
+                    ),
                     "amount_cents": source.get("amount_cents"),
                     "evidence_sha256": source.get("evidence_sha256"),
+                    "prepared_by": source.get("recorded_by"),
+                    "evidence_custodian": source.get("verified_by"),
+                    "reviewed_by": source.get("receipt_verified_by"),
                     "facility_evidence_sha256": (
                         _facility_receipt_digest(source_type, match)
                         if match is not None
@@ -743,6 +2074,7 @@ def cross_reconcile_cash_sources(
                         if match is not None
                         else None
                     ),
+                    "draw_permission_lineage": draw_permission_lineage,
                     "status": status,
                 }
             )
@@ -856,6 +2188,11 @@ def verify_abs_package(
     require_facility_recovery_receipt_artifacts: bool = True,
     servicing_receipt_trust_bundle: dict | None = None,
     servicing_receipt_trust_bundle_sha256: str | None = None,
+    cash_correction_evidence_artifacts: dict[str, object] | None = None,
+    cash_correction_authority_artifacts: dict[str, object] | None = None,
+    correction_authorization_trust_bundle: dict | None = None,
+    correction_authorization_trust_bundle_sha256: str | None = None,
+    cash_exception_followups: dict | list | None = None,
 ) -> dict:
     if (
         require_quorum or pkg.get("quorum_status") == "ATTESTED_FINAL"
@@ -870,6 +2207,10 @@ def verify_abs_package(
         "computecredit-abs-trustee/2",
         "computecredit-abs-trustee/3",
         "computecredit-abs-trustee/4",
+        "computecredit-abs-trustee/5",
+        "computecredit-abs-trustee/6",
+        "computecredit-abs-trustee/7",
+        "computecredit-abs-trustee/8",
     }:
         raise ValueError("Unknown ABS investor package format")
     if package_format == "computecredit-abs-trustee/3" and any(
@@ -877,19 +2218,25 @@ def verify_abs_package(
         for field in ("distribution_plans", "distribution_receipt_reviews")
     ):
         raise ValueError("ABS v3 package is missing distribution settlement manifests")
-    if package_format == "computecredit-abs-trustee/4" and any(
+    if package_format in {"computecredit-abs-trustee/4", "computecredit-abs-trustee/5", "computecredit-abs-trustee/6", "computecredit-abs-trustee/7", "computecredit-abs-trustee/8"} and any(
         field not in record
         for field in ("distribution_plans", "distribution_receipt_reviews", "distribution_statements")
     ):
         raise ValueError("ABS v4 package is missing payout statement manifests")
+    if package_format in {"computecredit-abs-trustee/6", "computecredit-abs-trustee/7", "computecredit-abs-trustee/8"} and "cash_corrections" not in record:
+        raise ValueError("ABS correction package is missing its cash correction manifest")
+    if package_format in {"computecredit-abs-trustee/7", "computecredit-abs-trustee/8"}:
+        sealed_ledger = record.get("cash_exception_ledger")
+        if not isinstance(sealed_ledger, dict):
+            raise ValueError("ABS v7 package is missing its sealed cash exception ledger")
     allocation_witness = (
         verify_cash_allocation_witness(record)
-        if package_format in {"computecredit-abs-trustee/2", "computecredit-abs-trustee/3", "computecredit-abs-trustee/4"}
+        if package_format in {"computecredit-abs-trustee/2", "computecredit-abs-trustee/3", "computecredit-abs-trustee/4", "computecredit-abs-trustee/5", "computecredit-abs-trustee/6", "computecredit-abs-trustee/7", "computecredit-abs-trustee/8"}
         else None
     )
     distribution_summary = (
         verify_distribution_plans(record)
-        if package_format in {"computecredit-abs-trustee/3", "computecredit-abs-trustee/4"}
+        if package_format in {"computecredit-abs-trustee/3", "computecredit-abs-trustee/4", "computecredit-abs-trustee/5", "computecredit-abs-trustee/6", "computecredit-abs-trustee/7", "computecredit-abs-trustee/8"}
         else {
             "plans_verified": 0,
             "payments_planned": 0,
@@ -903,7 +2250,7 @@ def verify_abs_package(
     )
     distribution_statement_summary = (
         verify_distribution_statements(record)
-        if package_format == "computecredit-abs-trustee/4"
+        if package_format in {"computecredit-abs-trustee/4", "computecredit-abs-trustee/5", "computecredit-abs-trustee/6", "computecredit-abs-trustee/7", "computecredit-abs-trustee/8"}
         else {
             "statements_verified": 0,
             "matched_statement_cents": 0,
@@ -922,7 +2269,7 @@ def verify_abs_package(
         sources = remit.get("cash_sources")
         if (
             remit.get("collected_cash_cents", 0) > 0 or sources
-        ) and remit.get("cash_source_binding_version") != 1:
+        ) and remit.get("cash_source_binding_version") not in {1, 2}:
             raise ValueError(
                 f"Remittance period {remit['period_index']} has cash sources not bound by its hash chain"
             )
@@ -950,6 +2297,40 @@ def verify_abs_package(
         collected_cash_cents += remit["collected_cash_cents"]
 
     chain_check = verify_remittance_chain(record["pool"], record["remittances"])
+    cash_correction_manifest = (
+        verify_cash_correction_manifest(record)
+        if package_format in {"computecredit-abs-trustee/6", "computecredit-abs-trustee/7", "computecredit-abs-trustee/8"}
+        else {
+            "corrections_verified": 0,
+            "corrections_with_applications": chain_check["cash_correction_applications_verified"],
+            "outstanding_cents": chain_check["cash_correction_outstanding_cents"],
+            "scope": "LEGACY_PACKAGE_WITHOUT_CORRECTION_MANIFEST",
+        }
+    )
+    cash_correction_lifecycle = (
+        verify_cash_correction_lifecycle(record)
+        if package_format == "computecredit-abs-trustee/8"
+        else {
+            "corrections_verified": 0,
+            "applications_verified": 0,
+            "scope": "LEGACY_PACKAGE_WITHOUT_CASH_CORRECTION_LIFECYCLE_MANIFEST",
+        }
+    )
+    cash_correction_evidence_checks = verify_cash_correction_evidence(
+        record,
+        cash_correction_evidence_artifacts,
+        correction_authorization_trust_bundle,
+        correction_authorization_trust_bundle_sha256,
+    )
+    cash_correction_authority_checks = verify_cash_correction_authority_evidence(
+        record, cash_correction_authority_artifacts
+    )
+    if package_format in {"computecredit-abs-trustee/6", "computecredit-abs-trustee/7", "computecredit-abs-trustee/8"} and any(
+        not (item.get("correction") or {}).get("evidence_artifact")
+        for remit in record.get("remittances", [])
+        for item in remit.get("cash_adjustments", []) or []
+    ):
+        raise ValueError("ABS v6 correction applications must bind retained evidence metadata")
     receipt_artifact_checks = check_cash_receipt_artifacts(
         pkg, cash_receipt_artifacts
     )
@@ -1043,6 +2424,19 @@ def verify_abs_package(
             trust_bundle=trust_bundle,
         )
 
+    if package_format in {"computecredit-abs-trustee/7", "computecredit-abs-trustee/8"}:
+        verify_cash_exception_ledger(sealed_ledger)
+        ledger_input_record = {key: value for key, value in record.items() if key != "cash_exception_ledger"}
+        expected_sealed_ledger = build_cash_exception_ledger(
+            ledger_input_record,
+            package_sha256=hashlib.sha256(canonical(ledger_input_record)).hexdigest(),
+        )
+        if sealed_ledger != expected_sealed_ledger:
+            raise ValueError("ABS v7 sealed cash exception ledger differs from its package inputs")
+    cash_exception_followup_replay = verify_cash_exception_followup_bundle(
+        record, pkg["sha256"], cash_exception_followups, facility_packages
+    )
+
     result = dict(
         verified=verification_complete,
         integrity_verified=integrity_verified,
@@ -1081,6 +2475,15 @@ def verify_abs_package(
         receipt_status_counts=receipt_status_counts,
         receipt_status_cents=receipt_status_cents,
         collected_cash_cents=collected_cash_cents,
+        cash_correction_summary={
+            "applications_verified": chain_check["cash_correction_applications_verified"],
+            "offset_cents": chain_check["cash_correction_offset_cents"],
+            "outstanding_cents": chain_check["cash_correction_outstanding_cents"],
+        },
+        cash_correction_manifest=cash_correction_manifest,
+        cash_correction_lifecycle=cash_correction_lifecycle,
+        cash_correction_evidence=cash_correction_evidence_checks,
+        cash_correction_authority_documents=cash_correction_authority_checks,
         cash_source_manifests_bound=chain_check["cash_source_manifests_bound"],
         legacy_unbound_source_manifests=chain_check[
             "legacy_unbound_source_manifests"
@@ -1231,6 +2634,64 @@ def verify_abs_package(
             result["cross_component_cash_links"].get("links", []),
         )
         result["facility_package_verifications"] = facility_verifications
+    exception_ledger = build_cash_exception_ledger(
+        record,
+        package_sha256=pkg["sha256"],
+        cash_receipt_checks=receipt_artifact_checks,
+        correction_evidence_checks=cash_correction_evidence_checks,
+        authority_document_checks=cash_correction_authority_checks,
+        distribution_receipt_checks=distribution_receipt_checks,
+        distribution_statement_checks=distribution_statement_checks,
+        cross_component_cash_links=result.get("cross_component_cash_links"),
+    )
+    result["cash_exception_ledger"] = exception_ledger
+    result["cash_exception_ledger_replay"] = verify_cash_exception_ledger(exception_ledger)
+    result["cash_exception_followup_replay"] = cash_exception_followup_replay
+    remittances_by_id = {
+        item.get("id"): item for item in record.get("remittances", [])
+    }
+    payout_payments = result.get("distribution_evidence_summary", {}).get("payments", [])
+    cash_links = result.get("cross_component_cash_links", {}).get("links", [])
+    exception_rows = {
+        item.get("exception_sha256"): item
+        for item in (record.get("cash_exception_ledger") or exception_ledger).get("entries", [])
+    }
+    for recovery_link in cash_exception_followup_replay.get("recovery_case_links", []):
+        exception_row = exception_rows.get(recovery_link.get("exception_sha256"))
+        if recovery_link.get("status") != "EXCEPTION_TO_RECOVERY_CASE_REPLAYED" or exception_row is None:
+            continue
+        remittance = remittances_by_id.get(exception_row.get("remittance_id"))
+        matching_cash_link = next((item for item in cash_links if (
+            item.get("deal_id") == exception_row.get("deal_id")
+            and item.get("receipt_reference") == recovery_link.get("receipt_reference")
+            and item.get("amount_cents") == recovery_link.get("receipt_amount_cents")
+            and item.get("evidence_sha256") == recovery_link.get("receipt_evidence_sha256")
+        )), None)
+        period_payments = [
+            item for item in payout_payments
+            if remittance and item.get("remittance_id") == remittance.get("id")
+        ]
+        recovery_link["facility_cash_link_status"] = (
+            matching_cash_link.get("status") if matching_cash_link else "FACILITY_CASH_LINK_NOT_REPLAYED"
+        )
+        recovery_link["period_payout_context"] = (
+            {
+                "remittance_id": remittance.get("id"),
+                "period_index": remittance.get("period_index"),
+                "period_ref": remittance.get("period_ref"),
+                "collected_cash_cents": remittance.get("collected_cash_cents"),
+                "waterfall": remittance.get("waterfall"),
+                "payments": period_payments,
+                "scope": "PERIOD_LEVEL_CASH_AND_PAYOUT_CONTEXT; NO_ONE_TO_ONE_RECOVERY_PROCEEDS_TO_INVESTOR_ALLOCATION_INFERRED",
+            }
+            if remittance else {
+                "status": "ABS_REMITTANCE_NOT_FOUND",
+                "scope": "PERIOD_LEVEL_CASH_AND_PAYOUT_CONTEXT_UNAVAILABLE",
+            }
+        )
+    result["cash_exception_lifecycle_trace"] = build_cash_exception_lifecycle_trace(
+        record, pkg["sha256"], cash_exception_followup_replay
+    )
     return result
 
 
@@ -1255,6 +2716,31 @@ def main(argv=None):
         default=[],
         metavar="SHA256=PATH",
         help="Compare private cash receipt bytes with receipt digests in the package; required by default when cash receipts are referenced",
+    )
+    parser.add_argument(
+        "--cash-correction-evidence",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply separately held correction basis bytes for offline digest and size verification; repeat as needed",
+    )
+    parser.add_argument(
+        "--cash-correction-authority-document",
+        action="append",
+        default=[],
+        metavar="SHA256=PATH",
+        help="Supply separately held transaction-authority document bytes for independent digest and size verification; repeat as needed",
+    )
+    parser.add_argument(
+        "--abs-correction-authorization-trust-bundle",
+        type=Path,
+        help="Supply the separately pinned trust bundle for correction evidence source signatures",
+    )
+    parser.add_argument("--abs-correction-authorization-trust-bundle-sha256")
+    parser.add_argument(
+        "--cash-exception-followups",
+        type=Path,
+        help="Replay append-only follow-up events exported for this exact package digest",
     )
     parser.add_argument(
         "--allow-missing-cash-receipts",
@@ -1328,6 +2814,29 @@ def main(argv=None):
         trust_bundle, trust_bundle_digest = load_pinned_bundle(
             args.trust_bundle, args.trust_bundle_sha256
         )
+    correction_authorization_trust_bundle = None
+    correction_authorization_trust_bundle_digest = None
+    if bool(args.abs_correction_authorization_trust_bundle) != bool(
+        args.abs_correction_authorization_trust_bundle_sha256
+    ):
+        parser.error(
+            "--abs-correction-authorization-trust-bundle and its SHA-256 pin must be supplied together"
+        )
+    if args.abs_correction_authorization_trust_bundle:
+        bundle_path = args.abs_correction_authorization_trust_bundle
+        raw_bundle = bundle_path.read_bytes()
+        if (
+            len(raw_bundle) > 1024 * 1024
+            or hashlib.sha256(raw_bundle).hexdigest()
+            != args.abs_correction_authorization_trust_bundle_sha256
+        ):
+            parser.error("ABS correction authorization trust bundle pin mismatch")
+        from packages.servicing.abs_correction_authorization import validate_trust_bundle
+
+        correction_authorization_trust_bundle = validate_trust_bundle(
+            strict_json_loads(raw_bundle.decode("utf-8"))
+        )
+        correction_authorization_trust_bundle_digest = args.abs_correction_authorization_trust_bundle_sha256
     if bool(args.servicing_receipt_trust_bundle) != bool(args.servicing_receipt_trust_bundle_sha256):
         parser.error("--servicing-receipt-trust-bundle and --servicing-receipt-trust-bundle-sha256 must be supplied together")
     servicing_receipt_trust_bundle = None
@@ -1363,6 +2872,22 @@ def main(argv=None):
         if digest in cash_receipt_artifacts:
             parser.error("Each cash-receipt digest may be supplied only once")
         cash_receipt_artifacts[digest] = Path(path)
+    cash_correction_evidence_artifacts = {}
+    for value in args.cash_correction_evidence:
+        digest, separator, path = value.partition("=")
+        if not separator or len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest) or not path:
+            parser.error("--cash-correction-evidence must use SHA256=PATH")
+        if digest in cash_correction_evidence_artifacts:
+            parser.error("Each cash-correction-evidence digest may be supplied only once")
+        cash_correction_evidence_artifacts[digest] = Path(path)
+    cash_correction_authority_artifacts = {}
+    for value in args.cash_correction_authority_document:
+        digest, separator, path = value.partition("=")
+        if not separator or len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest) or not path:
+            parser.error("--cash-correction-authority-document must use SHA256=PATH")
+        if digest in cash_correction_authority_artifacts:
+            parser.error("Each cash-correction-authority-document digest may be supplied only once")
+        cash_correction_authority_artifacts[digest] = Path(path)
     distribution_receipt_artifacts = {}
     for value in args.distribution_receipt:
         digest, separator, path = value.partition("=")
@@ -1432,11 +2957,22 @@ def main(argv=None):
             ),
             servicing_receipt_trust_bundle=servicing_receipt_trust_bundle,
             servicing_receipt_trust_bundle_sha256=servicing_receipt_trust_bundle_digest,
+            cash_correction_evidence_artifacts=cash_correction_evidence_artifacts,
+            cash_correction_authority_artifacts=cash_correction_authority_artifacts,
+            correction_authorization_trust_bundle=correction_authorization_trust_bundle,
+            correction_authorization_trust_bundle_sha256=correction_authorization_trust_bundle_digest,
+            cash_exception_followups=(
+                strict_json_loads(args.cash_exception_followups.read_text(encoding="utf-8"))
+                if args.cash_exception_followups
+                else None
+            ),
         )
         if trust_bundle_digest:
             result["trust_bundle_sha256"] = trust_bundle_digest
         if servicing_receipt_trust_bundle_digest:
             result["servicing_receipt_trust_bundle_sha256"] = servicing_receipt_trust_bundle_digest
+        if correction_authorization_trust_bundle_digest:
+            result["correction_authorization_trust_bundle_sha256"] = correction_authorization_trust_bundle_digest
         print(json.dumps(result, indent=2))
         return 0
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:

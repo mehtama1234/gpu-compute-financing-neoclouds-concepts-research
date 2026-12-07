@@ -752,7 +752,10 @@ export function Oracle({ d }: { d: Deal }) {
     [product, select] = useState("RVI"),
     [limit, setLimit] = useState(d.principal),
     [tria, setTria] = useState(false),
-    [quote, setQuote] = useState("");
+    [quote, setQuote] = useState(""),
+    [permissionDigest, setPermissionDigest] = useState(""),
+    [permissionHistory, setPermissionHistory] = useState<any>(),
+    [permissionHistoryError, setPermissionHistoryError] = useState("");
   const { run, error, retryPath, allowNewAttempt } = useError();
   useEffect(() => {
     void run(async () => {
@@ -866,6 +869,85 @@ export function Oracle({ d }: { d: Deal }) {
             Build submission
           </Button>
           {quote && <pre className="scroll">{quote}</pre>}
+        </section>
+        <section className="panel">
+          <h2>Permission history</h2>
+          <p>
+            Inspect the stored permission and withdrawal claims for one exact digest.
+            Access requires a matching oracle-permission read grant; the report does
+            not determine legal authority or effect.
+          </p>
+          <label>
+            Permission SHA-256{" "}
+            <input
+              value={permissionDigest}
+              maxLength={64}
+              spellCheck={false}
+              onChange={(event) => setPermissionDigest(event.target.value)}
+              placeholder="64 lowercase hexadecimal characters"
+            />
+          </label>
+          <Button
+            onClick={() =>
+              void (async () => {
+                setPermissionHistoryError("");
+                setPermissionHistory(undefined);
+                if (!/^[0-9a-f]{64}$/.test(permissionDigest)) {
+                  setPermissionHistoryError("Enter a 64-character lowercase SHA-256 digest.");
+                  return;
+                }
+                try {
+                  setPermissionHistory(
+                    await api("/oracle/permission-history/" + permissionDigest),
+                  );
+                } catch (error) {
+                  setPermissionHistoryError(
+                    error instanceof Error ? error.message : String(error),
+                  );
+                }
+              })()
+            }
+          >
+            Inspect history
+          </Button>
+          {permissionHistoryError && <p role="alert">{permissionHistoryError}</p>}
+          {permissionHistory && (
+            <div className="stack">
+              <p>
+                Evaluated {permissionHistory.evaluation_date} · {permissionHistory.permission_claim_count} claim(s)
+              </p>
+              {permissionHistory.claims.map((claim: any) => (
+                <div className="metric" key={claim.observation_id}>
+                  <span>{claim.permission_claim.permission_reference}</span>
+                  <strong>{claim.permission_state_as_of_evaluation}</strong>
+                  <small>
+                    Sale {claim.sale_day} · {claim.synthetic ? "synthetic" : "reported"} · review {claim.review_state} · withdrawal claim {claim.effective_withdrawal_claim_present ? "effective" : "none effective"}
+                  </small>
+                  <small>
+                    Intake trust bundle: {claim.attestation_verification_at_intake?.trust_bundle_sha256 || "not verified"}
+                  </small>
+                </div>
+              ))}
+              {permissionHistory.withdrawal_claims.map((withdrawal: any) => (
+                <div className="metric" key={withdrawal.claim.revocation_reference}>
+                  <span>{withdrawal.claim.revocation_reference}</span>
+                  <strong>{withdrawal.current_state}</strong>
+                  <small>
+                    Effective {withdrawal.reported_effective_on} · uses {withdrawal.claim.revoked_uses.join(", ")}
+                  </small>
+                  <small>
+                    Withdrawal trust bundle: {withdrawal.claim.attestation_verification?.trust_bundle_sha256 || "not reported"}
+                  </small>
+                </div>
+              ))}
+              <p>Sealed print links · historical bytes rewritten: no.</p>
+              {permissionHistory.sealed_prints.map((print: any) => (
+                <small key={`${print.family}/${print.sku}/${print.day}`}>
+                  {print.family}/{print.sku} · {print.day} · SHA-256 {print.tick_sha256}
+                </small>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </>

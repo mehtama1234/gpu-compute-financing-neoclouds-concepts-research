@@ -35,6 +35,177 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def verify_recovery_sale_observation_exports(recovery_cases, trusted_pubkeys, trust_bundle):
+    """Check sale observation and reviewer packet integrity in a sealed facility file.
+
+    This verifies the declared observation/review chain only. Sale bytes and the
+    permission grant remain separate evidence inputs and are verified by an oracle
+    recovery witness.
+    """
+    from packages.oracle.recovery import (
+        observation_packet_sha256,
+        recovery_review_statement_sha256,
+    )
+    from apps.api.security.attestation import verify_attestation as verify_review_attestation
+
+    summaries = []
+    all_observation_ids = set()
+    for case in recovery_cases:
+        disposition = case.get("disposition") or {}
+        disposition_id = disposition.get("id")
+        exports = case.get("sale_observations", [])
+        require(isinstance(exports, list), "Recovery sale observation export is malformed")
+        observations = []
+        sale_serials = set()
+        sale_proceeds = 0
+        for export in exports:
+            require(isinstance(export, dict), "Recovery sale observation export is malformed")
+            observation = export.get("observation")
+            reviews = export.get("reviews", [])
+            require(isinstance(observation, dict) and isinstance(reviews, list), "Recovery sale observation packet is malformed")
+            observation_id = observation.get("id")
+            require(
+                isinstance(observation_id, str)
+                and observation_id not in all_observation_ids
+                and observation.get("disposition_id") == disposition_id
+                and isinstance(disposition_id, str),
+                "Recovery sale observation disposition binding differs",
+            )
+            all_observation_ids.add(observation_id)
+            serials = observation.get("serials")
+            require(
+                isinstance(serials, list)
+                and serials
+                and len(serials) == len(set(serials))
+                and isinstance(observation.get("quantity"), int)
+                and observation["quantity"] == len(serials)
+                and isinstance(observation.get("proceeds_cents"), int)
+                and observation["proceeds_cents"] > 0
+                and isinstance(observation.get("synthetic"), bool)
+                and observation.get("synthetic") is disposition.get("synthetic"),
+                "Recovery sale observation fields or classification differ",
+            )
+            digest = observation.get("data", {}).get("evidence_sha256")
+            input_digest = (observation.get("data", {}).get("input") or {}).get("evidence_sha256")
+            require(
+                isinstance(digest, str)
+                and SOURCE_SHA256.fullmatch(digest)
+                and digest == input_digest,
+                "Recovery sale evidence digest differs from its input",
+            )
+            packet_sha256 = observation_packet_sha256(observation)
+            reviewers = set()
+            decisions = []
+            review_signature_statuses = []
+            require(len(reviews) <= 2, "Recovery sale observation has too many reviews")
+            for review in reviews:
+                require(isinstance(review, dict), "Recovery sale observation review is malformed")
+                reviewer = review.get("reviewer")
+                data = review.get("data") or {}
+                require(
+                    isinstance(reviewer, str)
+                    and reviewer
+                    and reviewer not in reviewers
+                    and reviewer != observation.get("data", {}).get("recorded_by")
+                    and review.get("observation_id") == observation_id
+                    and review.get("decision") in {"accept", "reject"}
+                    and data.get("reviewer") == reviewer
+                    and data.get("decision") == review.get("decision")
+                    and data.get("observation_sha256") == packet_sha256,
+                    "Recovery sale review binding or reviewer separation differs",
+                )
+                reviewers.add(reviewer)
+                decisions.append(review["decision"])
+                attestation = data.get("attestation")
+                if attestation is None:
+                    require(
+                        data.get("statement_sha256") is None,
+                        "Unsigned recovery review contains a statement digest",
+                    )
+                    review_signature_statuses.append("LEGACY_UNSIGNED_REVIEW")
+                else:
+                    statement_sha256 = recovery_review_statement_sha256(
+                        review_id=review.get("id"),
+                        observation_id=observation_id,
+                        reviewer=reviewer,
+                        decision=review.get("decision"),
+                        evidence_reference=data.get("evidence_reference"),
+                        observation_sha256=packet_sha256,
+                    )
+                    require(
+                        data.get("statement_sha256") == statement_sha256
+                        and attestation.get("signer_role") == "credit_officer"
+                        and attestation.get("signer_subject_hash") == hashlib.sha256(reviewer.encode()).hexdigest(),
+                        "Recovery sale review signature binding differs",
+                    )
+                    try:
+                        verify_review_attestation(
+                            statement_sha256,
+                            attestation,
+                            trusted_pubkeys=trusted_pubkeys,
+                            trust_bundle=trust_bundle,
+                        )
+                    except (KeyError, TypeError, ValueError) as exc:
+                        raise ValueError("Recovery sale review signature is invalid") from exc
+                    review_signature_statuses.append("REVIEW_SIGNATURE_VERIFIED_OR_TRUST_UNCHECKED")
+            if observation.get("synthetic"):
+                require(not reviews, "Synthetic recovery sale observations cannot carry review claims")
+                observation_status = "SYNTHETIC_SCENARIO"
+            elif "reject" in decisions:
+                observation_status = "REJECTED"
+            elif len(decisions) == 2 and set(decisions) == {"accept"}:
+                observation_status = "ACCEPTED_TWO_REVIEWERS"
+            elif decisions:
+                observation_status = "PENDING_SECOND_REVIEW"
+            else:
+                observation_status = "PENDING_REVIEW"
+            observations.append({
+                "observation_id": observation_id,
+                "disposition_id": disposition_id,
+                "sku": observation.get("sku"),
+                "sale_day": observation.get("sale_day"),
+                "participant": observation.get("participant"),
+                "serials": serials,
+                "proceeds_cents": observation.get("proceeds_cents"),
+                "evidence_sha256": digest,
+                "observation_sha256": packet_sha256,
+                "review_count": len(reviews),
+                "review_decisions": decisions,
+                "review_signature_statuses": review_signature_statuses,
+                "permission_status": (
+                    "SYNTHETIC_NOT_APPLICABLE"
+                    if observation.get("synthetic")
+                    else "PERMISSION_CLAIM_PRESENT_UNVERIFIED"
+                    if (observation.get("data", {}).get("input") or {}).get("permission_evidence")
+                    else "PERMISSION_EVIDENCE_MISSING"
+                ),
+                "sale_evidence_artifact_status": "NOT_INCLUDED; VERIFY_WITH_ORACLE_RECOVERY_WITNESS",
+                "status": observation_status,
+            })
+            sale_serials.update(serials)
+            sale_proceeds += observation["proceeds_cents"]
+        if disposition_id:
+            require(
+                sale_proceeds <= (disposition.get("command") or {}).get("proceeds_cents", -1)
+                and sale_serials.issubset(set((disposition.get("command") or {}).get("serials", []))),
+                "Recovery sale observations exceed or mismatch their disposition",
+            )
+        summaries.append({
+            "case_id": case.get("case_id"),
+            "disposition_id": disposition_id,
+            "observation_count": len(observations),
+            "observations": observations,
+            "allocated_sale_proceeds_cents": sale_proceeds,
+            "unallocated_disposition_proceeds_cents": (
+                (disposition.get("command") or {}).get("proceeds_cents", 0) - sale_proceeds
+                if disposition_id else 0
+            ),
+            "status": "SALE_OBSERVATIONS_REPLAYED" if observations else "SALE_OBSERVATIONS_NOT_SUPPLIED",
+            "scope": "OBSERVATION_AND_REVIEW_METADATA_ONLY; SOURCE_BYTES_AND_PERMISSION_AUTHORITY_REQUIRE_ORACLE_WITNESS_REPLAY",
+        })
+    return summaries
+
+
 def verify_signed_receipt_review_attestation(
     review, workspace_id, trust_bundle, route
 ):
@@ -93,6 +264,123 @@ def verify_recovery_receipt_review_attestation(review, workspace_id, trust_bundl
         trust_bundle,
         "/api/v1/recovery/{key}/verify-proceeds-receipt",
     )
+
+
+def verify_recovery_replay_reviews(recovery_cases, workspace_id, trust_bundle):
+    """Verify API review claims and their case/disposition/access-audit bindings."""
+    summaries = []
+    seen = set()
+
+    def timestamp(value):
+        if not isinstance(value, str):
+            raise ValueError("Recovery replay access-audit timestamp is invalid")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+
+    for case in recovery_cases:
+        events = [
+            event for event in case.get("history", [])
+            if event.get("action") == "offline recovery replay review registered"
+        ]
+        disposition = case.get("disposition")
+        require(disposition is not None or not events, "Recovery replay review exists without a disposition")
+        disposition_core = {
+            key: value for key, value in (disposition or {}).items()
+            if key not in {"id", "reference"}
+        }
+        disposition_digest = hashlib.sha256(canonical(disposition_core)).hexdigest() if disposition else None
+        for event in events:
+            review = event.get("replay_review")
+            require(isinstance(review, dict), "Recovery replay review event is malformed")
+            record_digest = review.get("replay_record_sha256")
+            reviewer = review.get("reviewer_reference")
+            identity = (case["case_id"], record_digest, reviewer)
+            require(identity not in seen, "Recovery replay review is duplicated for this operator record and reviewer")
+            seen.add(identity)
+            require(
+                review.get("status") == "OFFLINE_REPLAY_REVIEW_REGISTERED"
+                and review.get("case_id") == case["case_id"]
+                and review.get("deal_id") == case.get("deal_id")
+                and review.get("disposition_id") == disposition.get("id")
+                and review.get("disposition_sha256") == disposition_digest
+                and isinstance(record_digest, str) and SOURCE_SHA256.fullmatch(record_digest)
+                and isinstance(review.get("replay_report_sha256"), str)
+                and SOURCE_SHA256.fullmatch(review["replay_report_sha256"])
+                and isinstance(review.get("review_attestation_sha256"), str)
+                and SOURCE_SHA256.fullmatch(review["review_attestation_sha256"])
+                and isinstance(review.get("reviewer_trust_bundle_sha256"), str)
+                and SOURCE_SHA256.fullmatch(review["reviewer_trust_bundle_sha256"])
+                and isinstance(review.get("operator_reference"), str)
+                and review.get("operator_reference")
+                and reviewer != review.get("operator_reference")
+                and review.get("verified_by") == reviewer
+                and review.get("decision") in {"confirmed", "disputed"}
+                and isinstance(review.get("rationale"), str)
+                and review["rationale"].strip()
+                and review.get("evidence_classification") == (
+                    "SYNTHETIC_SCENARIO"
+                    if disposition.get("synthetic") is True
+                    else "REPORTED_UNVERIFIED"
+                )
+                and review.get("offline_signature_status")
+                == "CALLER_SUPPLIED_DIGEST; API_DID_NOT_REVERIFY_OFFLINE_ATTESTATION",
+                "Recovery replay review differs from its sealed disposition or claim contract",
+            )
+            signature_status = "UNSIGNED_REVIEWER_CLAIM"
+            if review.get("review_version") is not None:
+                signature_status = verify_signed_receipt_review_attestation(
+                    review,
+                    workspace_id,
+                    trust_bundle,
+                    "/api/v1/recovery/{key}/replay-review",
+                )
+            access_request_id = event.get("access_request_id")
+            access_audit_status = "NO_PRODUCTION_REQUEST_ID" if access_request_id is None else "LINKED_TO_PRODUCTION_ACCESS_JOURNAL"
+            if access_request_id is not None:
+                audit = event.get("access_audit") or {}
+                link = audit.get("resource_link") or {}
+                attempt = audit.get("attempt") or {}
+                outcome = audit.get("outcome") or {}
+                require(
+                    isinstance(access_request_id, str) and access_request_id
+                    and link.get("request_id") == access_request_id
+                    and link.get("workspace_id")
+                    and (workspace_id is None or link.get("workspace_id") == workspace_id)
+                    and link.get("principal") == reviewer
+                    and link.get("action") == "record_replay_review"
+                    and link.get("resource_type") == "recovery_case"
+                    and link.get("resource_id") == case["case_id"]
+                    and attempt.get("request_id") == access_request_id
+                    and attempt.get("principal") == reviewer
+                    and attempt.get("workspace_id") == link.get("workspace_id")
+                    and attempt.get("method") == "POST"
+                    and attempt.get("resource") == "/api/v1/recovery/{key}/replay-review"
+                    and attempt.get("decision") == "ALLOW"
+                    and attempt.get("policy_version") == "workspace-access/1"
+                    and outcome.get("request_id") == access_request_id
+                    and outcome.get("principal") == reviewer
+                    and outcome.get("workspace_id") == link.get("workspace_id")
+                    and outcome.get("method") == "POST"
+                    and outcome.get("resource") == "/api/v1/recovery/{key}/replay-review"
+                    and outcome.get("decision") == "ALLOW"
+                    and outcome.get("response_status") == 201
+                    and outcome.get("policy_version") == "workspace-access/1"
+                    and timestamp(link["occurred_at"]) >= timestamp(attempt["occurred_at"])
+                    and timestamp(outcome["occurred_at"]) >= timestamp(link["occurred_at"]),
+                    "Recovery replay review access audit attribution differs",
+                )
+            summaries.append({
+                "case_id": case["case_id"],
+                "record_sha256": record_digest,
+                "report_sha256": review["replay_report_sha256"],
+                "reviewer_reference": reviewer,
+                "decision": review["decision"],
+                "reviewer_signature_status": signature_status,
+                "access_audit_status": access_audit_status,
+                "evidence_classification": review.get("evidence_classification"),
+                "scope": review.get("scope"),
+            })
+    return summaries
 
 
 def verify_servicing_receipt_review_history(
@@ -1179,6 +1467,27 @@ def verify(
             )
     reviews = {d["id"]: d for d in r["draws"]}
     auths = {a["review_id"]: a for a in r["authorizations"]}
+    from packages.oracle.decision_permission import verify_draw_permission_decision_report
+
+    for authorization in auths.values():
+        permission_decision = authorization.get("oracle_permission_decision")
+        if permission_decision is None:
+            continue
+        try:
+            checked_permission_decision = verify_draw_permission_decision_report(
+                permission_decision, r.get("collateral_remarks", [])
+            )
+        except ValueError as exc:
+            raise ValueError("Draw authorization permission decision is invalid") from exc
+        if checked_permission_decision["status"] in {
+            "HOLD_PERMISSION_NOT_ESTABLISHED",
+            "HOLD_MIXED_EVIDENCE_CLASS",
+        }:
+            require(
+                authorization.get("approved_cents") == 0
+                and all(line.get("approved_cents") == 0 for line in authorization.get("racks", [])),
+                "Draw approval bypasses a collateral permission hold",
+            )
     plans = {p["parent_review_id"]: p for p in r.get("hold_plans", [])}
     independent_replay_attestation_statuses = []
     for parent, plan in plans.items():
@@ -1307,6 +1616,28 @@ def verify(
         expected_racks = {row["rack"]: row["approved_cents"] for row in authorization.get("racks", []) if row.get("approved_cents", 0) > 0}
         declared_racks = {row["rack"]: row["amount_cents"] for row in statement["allocations"]}
         require(expected_racks == declared_racks and statement["amount_cents"] == authorization.get("approved_cents"), "Funding instruction allocations differ from the draw authorization")
+        funding_permission = record.get("oracle_permission_decision")
+        if authorization.get("oracle_permission_decision") is not None:
+            require(
+                isinstance(funding_permission, dict),
+                "Funding instruction omits its current oracle permission decision",
+            )
+        if funding_permission is not None:
+            try:
+                checked_funding_permission = verify_draw_permission_decision_report(
+                    funding_permission, r.get("collateral_remarks", [])
+                )
+            except ValueError as exc:
+                raise ValueError("Funding instruction permission decision is invalid") from exc
+            require(
+                checked_funding_permission["status"] not in {
+                    "HOLD_PERMISSION_NOT_ESTABLISHED",
+                    "HOLD_MIXED_EVIDENCE_CLASS",
+                }
+                and record.get("oracle_permission_decision_sha256")
+                == checked_funding_permission["sha256"],
+                "Funding instruction bypasses or misbinds the oracle permission gate",
+            )
         status = "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED"
         if disbursement_authorization_trust_bundle is not None:
             try:
@@ -1925,6 +2256,9 @@ def verify(
                     "Recovery link differs",
                 )
     repayment_statement_links = repayment_statement_lineage(r, source_snapshot_checks)
+    recovery_sale_observation_reports = verify_recovery_sale_observation_exports(
+        r.get("recovery", []), trusted_pubkeys, trust_bundle
+    )
     recovery_receipt_reviews = []
     seen_recovery_receipt_references = set()
     for case in r["recovery"]:
@@ -2111,6 +2445,9 @@ def verify(
                 else "REVIEWER_ATTESTED; APPLICATION_AUDIT_TRACE_NOT_REVIEWER_SIGNATURE; UNDERLYING_ARTIFACT_NOT_INCLUDED_OR_AUTHENTICATED_BY_THIS_TOOL"
             ),
         })
+    recovery_replay_review_reports = verify_recovery_replay_reviews(
+        r.get("recovery", []), r.get("workspace_id"), trust_bundle
+    )
     require(
         linked == {e["reference"] for e in r["servicing"] if e.get("correction")},
         "Unlinked repayment correction",
@@ -2132,7 +2469,21 @@ def verify(
             rvi_premium_cents=rvi.get("rvi_premium_cents", 0),
             oem_warranty_active=rvi.get("oem_warranty_active", True),
             has_index_lapse_exclusion=rvi.get("has_index_lapse_exclusion", False),
+            decision_permission_evidence=rm.get("decision_permission_evidence"),
         )
+        if rm.get("decision_permission_evidence") is not None:
+            from packages.oracle.decision_permission import verify_credit_decision_permission_report
+
+            permission_report = verify_credit_decision_permission_report(
+                rm["decision_permission_evidence"]
+            )
+            require(
+                permission_report["status"] in {
+                    "SYNTHETIC_NOT_APPLICABLE",
+                    "PERMITTED_FOR_CREDIT_DECISION",
+                },
+                "Collateral re-mark carries a held oracle permission decision",
+            )
         core = dict(
             deal_id=rm["deal_id"],
             reference=rm["reference"],
@@ -2625,6 +2976,11 @@ def verify(
             if remark.get("rvi_claim")
         ],
         recovery_proceeds_receipt_reviews=recovery_receipt_reviews,
+        **(
+            {"recovery_replay_reviews": recovery_replay_review_reports}
+            if recovery_replay_review_reports
+            else {}
+        ),
         draw_gates=len(r.get("draw_gates", [])),
         telemetry_source_verifications=list(telemetry_source_verifications.values()),
         attestation=attestation_info,
@@ -2669,6 +3025,8 @@ def verify(
         result["statement_receipt_artifact_checks"] = servicing_receipt_artifact_checks
     if recovery_receipt_artifact_checks:
         result["recovery_receipt_artifact_checks"] = recovery_receipt_artifact_checks
+    if recovery_sale_observation_reports:
+        result["recovery_sale_observation_reports"] = recovery_sale_observation_reports
     return result
 
 

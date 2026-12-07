@@ -1,5 +1,6 @@
 """Goal 1: Oracle-pinned collateral re-marks, mid-life LTV breach detection, and RVI shortfall claims."""
 
+from datetime import datetime, timezone
 from hashlib import sha256
 from typing import Annotated, Literal
 from uuid import NAMESPACE_URL, uuid5
@@ -13,7 +14,9 @@ from .db import (
     CollateralRemark,
     Deal,
     FacilityOpening,
+    OraclePermissionRevocation,
     Print,
+    RecoverySaleObservation,
     RviReceiptReview,
     db,
     utc,
@@ -68,6 +71,7 @@ def evaluate_remark(
     rvi_premium_cents: int = 0,
     oem_warranty_active: bool = True,
     has_index_lapse_exclusion: bool = False,
+    decision_permission_evidence: dict | None = None,
 ) -> dict:
     """Pure deterministic collateral re-mark & RVI shortfall kernel (replayable in verify.py)."""
     collateral_value_cents = int(round(oracle_value_usd * unit_count * 100))
@@ -113,7 +117,7 @@ def evaluate_remark(
             rvi_protected_lender_loss_cents=rvi_protected_loss_cents,
         )
 
-    return dict(
+    result = dict(
         oracle_value_usd=oracle_value_usd,
         oracle_manifest=oracle_manifest,
         unit_count=unit_count,
@@ -125,6 +129,68 @@ def evaluate_remark(
         cure_shortfall_cents=cure_shortfall_cents,
         rvi_claim=rvi_claim,
     )
+    if decision_permission_evidence is not None:
+        result["decision_permission_evidence"] = decision_permission_evidence
+    return result
+
+
+async def _decision_permission_evidence(session: AsyncSession, tick: Print) -> dict:
+    """Re-evaluate a locked print's declared credit-decision permissions."""
+    from packages.oracle.decision_permission import evaluate_credit_decision_permission
+
+    decision_date = datetime.now(timezone.utc).date()
+    observation_ids = tick.data.get("source_observation_ids", [])
+    if tick.data.get("synthetic") is True:
+        source_refs = observation_ids or [f"synthetic-print:{tick.id}"]
+        sources = [{"id": item, "synthetic": True} for item in source_refs]
+        report = evaluate_credit_decision_permission(sources, [], decision_date)
+        if report["status"] != "SYNTHETIC_NOT_APPLICABLE":
+            raise HTTPException(409, "Synthetic oracle permission state is inconsistent")
+        return report
+    if not has_permissioned_review_provenance({"day": tick.day, **tick.data}):
+        raise HTTPException(
+            409,
+            "Real oracle print lacks complete permissioned review provenance for credit-decision use",
+        )
+    if not isinstance(observation_ids, list) or not observation_ids:
+        raise HTTPException(409, "Oracle print lacks source observations for permission replay")
+    observations = list(await session.scalars(select(RecoverySaleObservation).where(
+        RecoverySaleObservation.id.in_(observation_ids)
+    )))
+    if len(observations) != len(set(observation_ids)):
+        raise HTTPException(409, "Oracle print source observations are incomplete")
+    permission_digests = {
+        item.permission_sha256 for item in observations if item.permission_sha256
+    }
+    withdrawal_rows = list(await session.scalars(select(OraclePermissionRevocation).where(
+        OraclePermissionRevocation.permission_sha256.in_(permission_digests)
+    ))) if permission_digests else []
+    all_withdrawals = [
+        {
+            "claim": row.data,
+            "attestation_verification": (row.data or {}).get("attestation_verification"),
+        }
+        for row in withdrawal_rows
+    ]
+    sources = []
+    for observation in observations:
+        data = observation.data if isinstance(observation.data, dict) else {}
+        source_input = data.get("input") if isinstance(data.get("input"), dict) else {}
+        sources.append({
+            "id": observation.id,
+            "synthetic": observation.synthetic,
+            "permission_sha256": observation.permission_sha256,
+            "permission": source_input.get("permission_evidence"),
+            "permission_verification": data.get("permission_attestation_verification"),
+            "evidence_sha256": data.get("evidence_sha256"),
+        })
+    report = evaluate_credit_decision_permission(sources, all_withdrawals, decision_date)
+    if report["status"] != "PERMITTED_FOR_CREDIT_DECISION":
+        raise HTTPException(
+            409,
+            "Oracle permission history holds this credit decision: " + ", ".join(report["blockers"]),
+        )
+    return report
 
 
 @router.post("/collateral-remarks", status_code=201)
@@ -169,6 +235,12 @@ async def create_remark(
             CollateralRemark.reference == body.reference,
         )
     )
+    decision_permission = (
+        existing.data.get("decision_permission_evidence")
+        if existing is not None
+        else await _decision_permission_evidence(s, tick)
+    )
+
     opening = await s.get(FacilityOpening, deal_id)
     if opening:
         _, _, balance, _ = await ledger(s, deal_id, opening.data)
@@ -187,6 +259,7 @@ async def create_remark(
         rvi_premium_cents=body.rvi_premium_cents,
         oem_warranty_active=body.oem_warranty_active,
         has_index_lapse_exclusion=body.has_index_lapse_exclusion,
+        decision_permission_evidence=decision_permission,
     )
     core = dict(
         deal_id=deal_id,

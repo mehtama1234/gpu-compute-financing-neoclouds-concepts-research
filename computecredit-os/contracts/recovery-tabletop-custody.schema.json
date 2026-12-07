@@ -1,0 +1,133 @@
+{
+  "$defs": {
+    "EvidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "sha256"
+      ],
+      "title": "EvidenceReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "computecredit-recovery-tabletop-custody/1",
+      "title": "Format",
+      "type": "string"
+    },
+    "evidence_classification": {
+      "enum": [
+        "SYNTHETIC_SCENARIO",
+        "PARTNER_AUTHORIZED"
+      ],
+      "title": "Evidence Classification",
+      "type": "string"
+    },
+    "replay_record": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "tabletop_packet": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "supporting_artifacts": {
+      "items": {
+        "$ref": "#/$defs/EvidenceReference"
+      },
+      "maxItems": 500,
+      "title": "Supporting Artifacts",
+      "type": "array"
+    },
+    "review_attestation": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "reviewer_trust_bundle": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "api_registration_claim": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "api_signer_trust_bundle": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "access_audit_export": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "runtime_manifest": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "retention_manifest": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "retained_replay_copy": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "operator_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Operator Reference",
+      "type": "string"
+    },
+    "reviewer_reference": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Reviewer Reference",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "confirmed",
+        "disputed"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "access_request_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Access Request Id",
+      "type": "string"
+    },
+    "retention_copy_reference": {
+      "maxLength": 220,
+      "minLength": 1,
+      "title": "Retention Copy Reference",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "evidence_classification",
+    "replay_record",
+    "tabletop_packet",
+    "review_attestation",
+    "reviewer_trust_bundle",
+    "api_registration_claim",
+    "api_signer_trust_bundle",
+    "access_audit_export",
+    "runtime_manifest",
+    "retention_manifest",
+    "retained_replay_copy",
+    "operator_reference",
+    "reviewer_reference",
+    "decision",
+    "access_request_id",
+    "retention_copy_reference"
+  ],
+  "title": "TabletopReplayCustody",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

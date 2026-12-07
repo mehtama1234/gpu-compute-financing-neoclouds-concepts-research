@@ -157,7 +157,8 @@ def test_offline_oracle_binds_evidence_identity_and_eligibility_claims():
     )
 
 
-def test_recovery_witness_links_sale_observations_to_facility_disposition():
+@pytest.mark.parametrize("witness_version", [1, 2])
+def test_recovery_witness_links_sale_observations_to_facility_disposition(witness_version):
     case_id = "case-001"
     deal_id = "deal-001"
     disposition_id = str(uuid5(NAMESPACE_URL, "recovery-disposition/" + case_id))
@@ -173,12 +174,29 @@ def test_recovery_witness_links_sale_observations_to_facility_disposition():
             "proceeds_cents": 500,
         },
     }
+    observation = {
+        "id": "observation-001",
+        "disposition_id": disposition_id,
+        "sku": "H100",
+        "sale_day": "2026-11-30",
+        "serials": ["gpu-001"],
+        "quantity": 1,
+        "proceeds_cents": 500,
+        "participant": "synthetic-participant-0001",
+        "data": {"evidence_sha256": "b" * 64, "input": {"evidence_sha256": "b" * 64}},
+        "synthetic": False,
+    }
     record = {
         "format": "computecredit-facility/1",
         "facility": {"id": deal_id},
         "collateral": [{"serial": "gpu-001", "sku": "H100"}],
         "recovery": [
-            {"case_id": case_id, "deal_id": deal_id, "disposition": disposition_data}
+            {
+                "case_id": case_id,
+                "deal_id": deal_id,
+                "disposition": {**disposition_data, "id": disposition_id},
+                "sale_observations": [{"observation": observation, "reviews": []}],
+            }
         ],
     }
     facility_package = {
@@ -186,7 +204,7 @@ def test_recovery_witness_links_sale_observations_to_facility_disposition():
         "sha256": sha256(canonical(record)).hexdigest(),
     }
     witness = {
-        "format": "computecredit-recovery-witness/1",
+        "format": f"computecredit-recovery-witness/{witness_version}",
         "source_observation_ids": ["observation-001"],
         "reconciliation": {
             "dispositions": [
@@ -198,11 +216,7 @@ def test_recovery_witness_links_sale_observations_to_facility_disposition():
             ],
             "observations": [
                 {
-                    "id": "observation-001",
-                    "disposition_id": disposition_id,
-                    "sku": "H100",
-                    "serials": ["gpu-001"],
-                    "synthetic": False,
+                    **observation,
                 }
             ],
         },
@@ -221,7 +235,8 @@ def test_recovery_witness_links_sale_observations_to_facility_disposition():
         {
             "case_id": case_id,
             "deal_id": deal_id,
-            "disposition": dict(disposition_data, source_sha256="b" * 64),
+            "disposition": dict(disposition_data, id=disposition_id, source_sha256="b" * 64),
+            "sale_observations": [{"observation": observation, "reviews": []}],
         }
     ]
     tampered_package = {
@@ -233,8 +248,278 @@ def test_recovery_witness_links_sale_observations_to_facility_disposition():
 
     wrong_sku = deepcopy(witness)
     wrong_sku["reconciliation"]["observations"][0]["sku"] = "H200"
-    with pytest.raises(ValueError, match="serials do not match facility collateral SKU"):
+    with pytest.raises(ValueError, match="observation differs from facility sale observation"):
         cross_reconcile_recovery_witness_facilities(wrong_sku, [facility_package])
+
+
+def test_recovery_witness_to_cash_trace_requires_exact_abs_disposition_and_sales():
+    from packages.reviewer.verify_oracle_witness import join_recovery_witness_to_abs_cash
+
+    witness = {
+        "source_observation_ids": ["obs-1", "obs-2"],
+        "reconciliation": {"dispositions": [{"id": "disposition-1"}]},
+    }
+    facility_links = {"links": [{
+        "deal_id": "facility-1",
+        "case_id": "case-1",
+        "disposition_id": "disposition-1",
+        "observation_ids": ["obs-1", "obs-2"],
+    }]}
+    recovery_link = {
+        "deal_id": "facility-1",
+        "case_id": "case-1",
+        "disposition_id": "disposition-1",
+        "exception_sha256": "a" * 64,
+        "receipt_reference": "receipt-1",
+        "receipt_evidence_sha256": "b" * 64,
+        "receipt_amount_cents": 1000,
+        "facility_cash_link_status": "REFERENCE_AMOUNT_DIGEST_AND_STATUS_MATCHED",
+        "period_payout_context": {"remittance_id": "remit-1"},
+        "sale_observations": [
+            {"observation_id": "obs-1"}, {"observation_id": "obs-2"}
+        ],
+        "status": "EXCEPTION_TO_RECOVERY_CASE_REPLAYED",
+    }
+    abs_report = {
+        "integrity_verified": True,
+        "cash_exception_ledger": {"entries": [{
+            "exception_sha256": "a" * 64,
+            "kind": "CASH_RECEIPT_ARTIFACT",
+            "status": "ARTIFACT_DIGEST_MATCHED_UNVERIFIED",
+        }]},
+        "cash_receipt_artifact_checks": [{
+            "period_index": 4,
+            "deal_id": "facility-1",
+            "source_type": "recovery_proceeds",
+            "reference": "receipt-1",
+            "sha256": "b" * 64,
+            "status": "ARTIFACT_DIGEST_MATCHED_UNVERIFIED",
+        }],
+        "cash_exception_followup_replay": {"recovery_case_links": [recovery_link]},
+        "cash_correction_lifecycle": {"entries": [
+            {
+                "correction_id": "correction-same-period",
+                "correction_sha256": "e" * 64,
+                "entry_sha256": "f" * 64,
+                "origin_exception_binding": {"exception_sha256": "g" * 64},
+                "applications": [{
+                    "remittance_id": "remit-1",
+                    "period_index": 4,
+                    "period_ref": "SYNTHETIC-2027-03",
+                    "amount_cents": 250,
+                    "application_sha256": "h" * 64,
+                    "period_payout_context": [{"payment_reference": "synthetic-payment"}],
+                }],
+            },
+            {
+                "correction_id": "correction-other-period",
+                "applications": [{"remittance_id": "remit-2", "amount_cents": 100}],
+            },
+        ]},
+    }
+    witness_report = {
+        "recovery_witness_verified": True,
+        "sha256": "c" * 64,
+        "observation_count": 2,
+        "source_artifact_bytes_status": "ALL_REQUIRED_BYTES_MATCHED_UNVERIFIED",
+        "permission_status": "REVIEWED_PERMISSION_CLAIM",
+        "permission_attestation_status": "VERIFIED_FOR_ALL_SOURCES",
+        "review_signature_status": "TWO_DISTINCT_SUBJECT_BOUND_SIGNATURES_VERIFIED_PER_OBSERVATION",
+    }
+    trace = join_recovery_witness_to_abs_cash(
+        witness, witness_report, facility_links, abs_report, "d" * 64
+    )
+    assert trace["abs_cash_exception_recovery_trace"]["receipt_amount_cents"] == 1000
+    assert trace["cash_receipt_artifact_check"]["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
+    assert trace["institutional_acceptance"] is False
+    assert trace["cash_exception_outcome"] == "MATCHED_UNVERIFIED"
+    assert trace["trace_completeness"] == "COMPLETE_UNVERIFIED_BYTES"
+    period_corrections = trace["cash_correction_period_context"]
+    assert period_corrections["status"] == "CORRECTION_APPLICATIONS_IN_SAME_COLLECTION_PERIOD"
+    assert period_corrections["correction_count"] == 1
+    assert period_corrections["corrections"][0]["same_origin_exception_as_recovery_receipt"] is False
+    assert "NO_CORRECTION_CENTS_ATTRIBUTED_TO_AN_INVESTOR" in period_corrections["scope"]
+    assert trace["report_sha256"] == sha256(
+        canonical({key: value for key, value in trace.items() if key != "report_sha256"})
+    ).hexdigest()
+
+    for row_status, expected_outcome, expected_readiness in (
+        ("CASH_RECEIPT_ARTIFACT_NOT_SUPPLIED", "MISSING", "INCOMPLETE"),
+        ("RECEIPT_DISPUTED_AFTER_ALLOCATION", "DISPUTED", "INCOMPLETE"),
+        ("EVIDENCE_REJECTED_INTERNAL", "REJECTED", "INCOMPLETE"),
+    ):
+        scenario_report = deepcopy(abs_report)
+        scenario_report["cash_exception_ledger"]["entries"][0]["status"] = row_status
+        scenario_witness_report = dict(witness_report)
+        if expected_outcome == "MISSING":
+            scenario_witness_report["source_artifact_bytes_status"] = "NOT_SUPPLIED_OR_INCOMPLETE"
+            scenario_report["cash_receipt_artifact_bytes_status"] = "NOT_SUPPLIED_OR_INCOMPLETE"
+        scenario_trace = join_recovery_witness_to_abs_cash(
+            witness, scenario_witness_report, facility_links, scenario_report, "d" * 64
+        )
+        assert scenario_trace["cash_exception_outcome"] == expected_outcome
+        assert scenario_trace["trace_completeness"] == expected_readiness
+        assert "NOT_EVIDENCE_READY" in scenario_trace["status"] or "INSPECTION_ONLY" in scenario_trace["status"]
+
+    abs_report["cash_exception_followup_replay"]["recovery_case_links"][0]["disposition_id"] = "other"
+    with pytest.raises(ValueError, match="match exactly one verified ABS cash-exception"):
+        join_recovery_witness_to_abs_cash(
+            witness, witness_report, facility_links, abs_report, "d" * 64
+        )
+
+
+def test_recovery_cash_trace_requires_exact_v4_tabletop_custody_tuple(monkeypatch):
+    from packages.reviewer import recovery_tabletop
+    from packages.reviewer.verify_oracle_witness import bind_tabletop_custody_to_recovery_cash
+
+    monkeypatch.setattr(
+        recovery_tabletop,
+        "verify",
+        lambda packet, artifacts: {
+            "format": "computecredit-recovery-tabletop/4",
+            "evidence_classification": "SYNTHETIC_SCENARIO",
+            "status": "SYNTHETIC_ONLY",
+            "replay_custody_status": "REPLAY_CUSTODY_BYTES_MATCHED",
+            "replay_record_review_verification": {
+                "status": "REPLAY_RECORD_AND_REVIEW_SIGNATURE_VERIFIED"
+            },
+            "facility_access_verification": {
+                "status": "FACILITY_DISPOSITION_AND_ACCESS_AUDIT_LINK_VERIFIED",
+                "facility_id": "facility-1",
+                "case_id": "case-1",
+                "disposition_id": "disposition-1",
+                "disposition_sha256": "a" * 64,
+            },
+            "runtime_retention_reconciliation": {"replay_copy_reference_matched": True},
+            "api_registration_verification": {
+                "status": "API_REGISTRATION_SIGNATURE_AND_AUDIT_LINK_VERIFIED"
+            },
+        },
+    )
+    trace = {
+        "report_sha256": "b" * 64,
+        "status": "RECOVERY_ORACLE_TO_ABS_CASH_TRACE_REPLAYED; INSTITUTIONAL_USE_NOT_ESTABLISHED",
+        "trace_completeness": "COMPLETE_UNVERIFIED_BYTES",
+        "scope": "INTERNAL_TEST_TRACE",
+        "institutional_acceptance": False,
+        "abs_cash_exception_recovery_trace": {
+            "deal_id": "facility-1",
+            "case_id": "case-1",
+            "disposition_id": "disposition-1",
+        },
+    }
+    tabletop_packet = {
+        "format": "computecredit-recovery-tabletop/4",
+        "replay_custody": {"disposition_sha256": "a" * 64},
+    }
+    bound = bind_tabletop_custody_to_recovery_cash(trace, tabletop_packet, [])
+    assert bound["tabletop_custody_verification"]["status"] == (
+        "TABLETOP_CUSTODY_BOUND_TO_RECOVERY_ABS_CASH_TRACE"
+    )
+    assert bound["report_sha256"] != "b" * 64
+    assert bound["institutional_acceptance"] is False
+    tabletop_packet["replay_custody"]["disposition_sha256"] = "c" * 64
+    mismatched = bind_tabletop_custody_to_recovery_cash(trace, tabletop_packet, [])
+    assert mismatched["tabletop_custody_verification"]["status"] == (
+        "TABLETOP_DISPOSITION_DIFFERS_FROM_CASH_TRACE"
+    )
+    assert mismatched["trace_completeness"] == "INCOMPLETE"
+
+
+def test_recovery_replay_review_requires_distinct_pinned_reviewer(tmp_path):
+    from cryptography.hazmat.primitives.serialization import (
+        Encoding, NoEncryption, PrivateFormat, PublicFormat,
+    )
+    from packages.reviewer.recovery_replay_review import (
+        TRUST_FORMAT,
+        sign_record,
+        verify_review,
+    )
+
+    report = {"status": "REPLAYED", "institutional_acceptance": False}
+    record = {
+        "format": "computecredit-recovery-oracle-replay-record/1",
+        "input_artifacts": [{"role": "witness", "sha256": "a" * 64}],
+        "replay_report": report,
+        "replay_report_sha256": sha256(canonical(report)).hexdigest(),
+        "operator_reference": "operator-one",
+        "scope": "offline only",
+        "independent_reproduction": "PENDING",
+        "retention_status": "INSTITUTION_POLICY_AND_STORAGE_CONTROLS_REQUIRED",
+    }
+    record["record_sha256"] = sha256(canonical(record)).hexdigest()
+    record_path = tmp_path / "record.json"
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+
+    private_key = Ed25519PrivateKey.from_private_bytes(b"\x51" * 32)
+    private_path = tmp_path / "reviewer.key"
+    private_path.write_text(
+        private_key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex(),
+        encoding="ascii",
+    )
+    private_path.chmod(0o600)
+    public_bytes = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    key_id = sha256(public_bytes).hexdigest()[:16]
+    trust = {
+        "format": TRUST_FORMAT,
+        "keys": [{
+            "reviewer_reference": "reviewer-two",
+            "key_id": key_id,
+            "public_key_hex": public_bytes.hex(),
+            "status": "active",
+        }],
+    }
+    trust_raw = (json.dumps(trust, sort_keys=True) + "\n").encode()
+    trust_path = tmp_path / "trust.json"
+    trust_path.write_bytes(trust_raw)
+    review_path = tmp_path / "review.json"
+    signed = sign_record(
+        record_path, "reviewer-two", private_path, review_path,
+        rationale="Second officer reproduced the report digest.",
+    )
+    assert signed["scope"].startswith("PINNED_KEY_SIGNATURE_ONLY")
+    assert verify_review(record_path, review_path, trust_path, sha256(trust_raw).hexdigest())["verified"]
+    duplicated_trust = deepcopy(trust)
+    duplicated_trust["keys"].append({
+        **duplicated_trust["keys"][0],
+        "reviewer_reference": "reviewer-three",
+    })
+    duplicated_raw = (json.dumps(duplicated_trust, sort_keys=True) + "\n").encode()
+    trust_path.write_bytes(duplicated_raw)
+    with pytest.raises(ValueError, match="distinct keys"):
+        verify_review(record_path, review_path, trust_path, sha256(duplicated_raw).hexdigest())
+    trust_path.write_bytes(trust_raw)
+    tampered_review = json.loads(review_path.read_text(encoding="utf-8"))
+    tampered_review["rationale"] = "Changed after signing."
+    tampered_review_path = tmp_path / "tampered-review.json"
+    tampered_review_path.write_text(json.dumps(tampered_review), encoding="utf-8")
+    with pytest.raises(ValueError, match="signature is invalid"):
+        verify_review(record_path, tampered_review_path, trust_path, sha256(trust_raw).hexdigest())
+
+    disputed_path = tmp_path / "disputed-review.json"
+    sign_record(
+        record_path, "reviewer-two", private_path, disputed_path,
+        decision="disputed", rationale="Input byte digest list differs.",
+    )
+    assert verify_review(record_path, disputed_path, trust_path, sha256(trust_raw).hexdigest())["decision"] == "disputed"
+    with pytest.raises(ValueError, match="must differ"):
+        sign_record(
+            record_path, "operator-one", private_path, tmp_path / "same-person.json",
+            rationale="Not independent.",
+        )
+    revoked = deepcopy(trust)
+    revoked["keys"][0]["status"] = "revoked"
+    revoked_raw = (json.dumps(revoked, sort_keys=True) + "\n").encode()
+    trust_path.write_bytes(revoked_raw)
+    with pytest.raises(ValueError, match="not uniquely active"):
+        verify_review(record_path, review_path, trust_path, sha256(revoked_raw).hexdigest())
+    altered_record = deepcopy(record)
+    altered_record["operator_reference"] = "operator-two"
+    altered_path = tmp_path / "altered-record.json"
+    altered_path.write_text(json.dumps(altered_record), encoding="utf-8")
+    with pytest.raises(ValueError, match="record digest is invalid"):
+        from packages.reviewer.recovery_replay_review import load_record
+        load_record(altered_path)
 
 
 def test_recovery_receipt_bytes_are_checked_without_claiming_settlement(tmp_path):
@@ -779,6 +1064,211 @@ def test_recovery_sale_observations_build_resale_print(
             headers={"Authorization": "Bearer review-token-one"},
         )
         assert witness_response.status_code == 200, witness_response.text
+        history_url = f"/api/v1/oracle/permission-history/{permission_digest}"
+        before_withdrawal = client.get(history_url)
+        assert before_withdrawal.status_code == 200, before_withdrawal.text
+        history_before = before_withdrawal.json()
+        assert history_before["permission_claim_count"] == 20
+        assert all(
+            item["permission_state_as_of_evaluation"] == "ACTIVE_PERMISSION_CLAIM_NO_EFFECTIVE_WITHDRAWAL"
+            for item in history_before["claims"]
+        )
+        assert any(
+            item["day"] == str(settlement_day)
+            and item["historical_bytes_rewritten"] is False
+            for item in history_before["sealed_prints"]
+        )
+        async def source_deal_id():
+            from apps.api.db import RecoverySaleObservation, Session
+
+            async with Session() as session:
+                observation = await session.get(
+                    RecoverySaleObservation, observation_ids["H100"][0]
+                )
+                return observation.deal_id
+
+        deal_id = client.portal.call(source_deal_id)
+        permitted_remark = client.post(
+            f"/api/v1/deals/{deal_id}/collateral-remarks",
+            json={
+                "reference": "permissioned-credit-mark-before-withdrawal",
+                "sku": "H100",
+                "oracle_day": str(settlement_day),
+                "unit_count": 1,
+            },
+        )
+        assert permitted_remark.status_code == 201, permitted_remark.text
+        decision_permission = permitted_remark.json()["decision_permission_evidence"]
+        assert decision_permission["status"] == "PERMITTED_FOR_CREDIT_DECISION"
+        assert decision_permission["intended_use"] == "credit_decision"
+        assert decision_permission["source_count"] == 10
+        from packages.oracle.decision_permission import verify_credit_decision_permission_report
+
+        assert verify_credit_decision_permission_report(decision_permission) == decision_permission
+        sealed_decision = client.post(f"/api/v1/deals/{deal_id}/facility-files", json={})
+        assert sealed_decision.status_code == 201, sealed_decision.text
+        decision_packet = client.get(
+            f"/api/v1/deals/{deal_id}/facility-files/{sealed_decision.json()['id']}"
+        ).json()
+        assert decision_packet["record"]["collateral_remarks"][0][
+            "decision_permission_evidence"
+        ] == decision_permission
+        facility_base = f"/api/v1/deals/{deal_id}"
+        opening = client.post(
+            facility_base + "/facility-opening",
+            json={
+                "as_of": "2026-01-01",
+                "commitment_cents": 100000,
+                "outstanding_cents": 0,
+                "external_reserved_cents": 0,
+                "encumbered_racks": [],
+                "source": "synthetic draw gate integration fixture",
+            },
+        )
+        assert opening.status_code == 201, opening.text
+        from test_facility import draw as create_draw, instruction as draw_instruction
+
+        funding_draw_url = create_draw(
+            client, facility_base, "before-withdrawal", [("R", 1000)]
+        )
+        funding_preview = client.get(funding_draw_url).json()
+        assert funding_preview["oracle_permission_decision"]["status"] == (
+            "PERMITTED_FOR_CREDIT_DECISION"
+        )
+        assert funding_preview["approved_cents"] == 1000
+        funding_decision = client.post(
+            funding_draw_url, json=draw_instruction(funding_preview)
+        )
+        assert funding_decision.status_code == 200, funding_decision.text
+        authorized_draw = funding_decision.json()
+        funding_review_id = funding_draw_url.split("/draws/")[1].split("/")[0]
+        from packages.oracle.permission_revocation import (
+            FORMAT as REVOCATION_FORMAT,
+            canonical_revocation_bytes,
+        )
+
+        withdrawal = {
+            "format": REVOCATION_FORMAT,
+            "grantor": "fictional-grantor",
+            "permission_sha256": permission_digest,
+            "revocation_reference": "synthetic-withdrawal-001",
+            "revoked_uses": ["index", "credit_decision"],
+            "effective_on": "2025-01-04",
+            "reported_signed_on": "2025-01-03",
+        }
+        withdrawal["attestation"] = {
+            "key_id": permission_key_id,
+            "signer_reference": "fictional-grantor",
+            "signature": permission_private.sign(
+                canonical_revocation_bytes(withdrawal)
+            ).hex(),
+        }
+        withdrawal.pop("format")
+        registered_withdrawal = client.post(
+            "/api/v1/oracle/permission-revocations", json=withdrawal,
+        )
+        assert registered_withdrawal.status_code == 201, registered_withdrawal.text
+        after_withdrawal = client.get(history_url)
+        assert after_withdrawal.status_code == 200, after_withdrawal.text
+        history_after = after_withdrawal.json()
+        assert history_after["withdrawal_claims"][0]["current_state"] == (
+            "EFFECTIVE_SIGNED_WITHDRAWAL_CLAIM"
+        )
+        assert all(item["effective_withdrawal_claim_present"] for item in history_after["claims"])
+        assert history_after["sealed_prints"] == history_before["sealed_prints"]
+        from datetime import datetime, timezone
+        funding_instruction = {
+            "format": "computecredit-lender-funding-instruction/1",
+            "evidence_classification": "SYNTHETIC_SCENARIO",
+            "facility_reference": deal_id,
+            "review_reference": funding_review_id,
+            "source_system": "synthetic-bank",
+            "instruction_reference": "funding-after-permission-withdrawal",
+            "issued_at": datetime.now(timezone.utc).isoformat(),
+            "currency": "USD",
+            "amount_cents": authorized_draw["approved_cents"],
+            "authorization_sha256": sha256(canonical(authorized_draw)).hexdigest(),
+            "allocations": [
+                {"rack": row["rack"], "amount_cents": row["approved_cents"]}
+                for row in authorized_draw["racks"]
+                if row["approved_cents"] > 0
+            ],
+            "attestation": {
+                "key_id": "0" * 16,
+                "signer_reference": "synthetic-bank",
+                "signature": "0" * 128,
+            },
+        }
+        funding_attempt = client.post(
+            f"{facility_base}/draws/{funding_review_id}/funding-instructions",
+            headers={"Authorization": "Bearer review-token-one"},
+            json={"instruction": funding_instruction},
+        )
+        assert funding_attempt.status_code == 409
+        assert "holds this funding instruction" in funding_attempt.text
+        withdrawn_remark = client.post(
+            f"/api/v1/deals/{deal_id}/collateral-remarks",
+            json={
+                "reference": "permissioned-credit-mark-after-withdrawal",
+                "sku": "H100",
+                "oracle_day": str(settlement_day),
+                "unit_count": 1,
+            },
+        )
+        assert withdrawn_remark.status_code == 409
+        assert "CREDIT_DECISION_USE_WITHDRAWN" in withdrawn_remark.text
+        draw_url = create_draw(client, facility_base, "after-withdrawal", [("R", 1000)])
+        draw_preview = client.get(draw_url).json()
+        assert draw_preview["oracle_permission_decision"]["status"] == (
+            "HOLD_PERMISSION_NOT_ESTABLISHED"
+        )
+        assert draw_preview["approved_cents"] == 0
+        assert any("CREDIT_DECISION_USE_WITHDRAWN" in reason for reason in draw_preview[
+            "oracle_permission_decision"
+        ]["blockers"])
+        async def latest_mark():
+            from apps.api.db import CollateralRemark, Session
+
+            async with Session() as session:
+                row = await session.get(CollateralRemark, permitted_remark.json()["id"])
+                return {"id": row.id, **row.data}
+
+        from packages.oracle.decision_permission import verify_draw_permission_decision_report
+
+        assert verify_draw_permission_decision_report(
+            draw_preview["oracle_permission_decision"],
+            [client.portal.call(latest_mark)],
+        )["status"] == "HOLD_PERMISSION_NOT_ESTABLISHED"
+        draw_decision = client.post(
+            draw_url, json=draw_instruction(draw_preview)
+        )
+        assert draw_decision.status_code == 200, draw_decision.text
+        assert draw_decision.json()["approved_cents"] == 0
+        # The sealed facility export must carry both the original permitted draw
+        # decision and the later held decision so offline review can replay the
+        # permission state transition without relying on live Oracle state.
+        latest_file = client.post(f"{facility_base}/facility-files", json={})
+        assert latest_file.status_code == 201, latest_file.text
+        latest_envelope = client.get(
+            f"{facility_base}/facility-files/{latest_file.json()['id']}"
+        ).json()
+        latest_packet = latest_envelope["record"]
+        from packages.oracle.decision_permission import (
+            verify_draw_permission_decision_report as verify_draw_permission_report,
+        )
+
+        assert len(latest_packet["authorizations"]) == 2
+        auth_reports = [
+            row["oracle_permission_decision"] for row in latest_packet["authorizations"]
+        ]
+        assert sorted(report["status"] for report in auth_reports) == sorted([
+            "PERMITTED_FOR_CREDIT_DECISION", "HOLD_PERMISSION_NOT_ESTABLISHED"
+        ])
+        for authorization in latest_packet["authorizations"]:
+            assert verify_draw_permission_report(
+                authorization["oracle_permission_decision"],
+                latest_packet["collateral_remarks"],
+            ) == authorization["oracle_permission_decision"]
         witness = witness_response.json()
         with pytest.raises(ValueError, match="pinned signing trust bundle is required"):
             verify_recovery_witness(
@@ -855,6 +1345,20 @@ def test_recovery_sale_observations_build_resale_print(
             item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
             for item in verified_with_artifacts["sale_evidence_artifact_checks"]
         )
+        rejected_witness = deepcopy(witness)
+        rejected_witness["reviews"][0]["decision"] = "reject"
+        rejected_witness["reviews"][0]["data"]["decision"] = "reject"
+        with pytest.raises(ValueError, match="review does not match its observation"):
+            verify_recovery_witness(
+                bundle,
+                rejected_witness,
+                trusted_pubkeys=trusted,
+                trust_bundle=review_trust_bundle,
+                permission_artifacts={permission_digest: permission_path},
+                sale_artifacts=sale_evidence_artifacts,
+                permission_trust_bundle=permission_trust_bundle,
+                permission_trust_bundle_sha256=sha256(permission_trust_raw).hexdigest(),
+            )
         from packages.reviewer.verify_oracle_witness import main as verify_witness_cli
 
         bundle_path = tmp_path / "signed-bundle.json"
@@ -903,6 +1407,50 @@ def test_recovery_sale_observations_build_resale_print(
             item["status"] == "ARTIFACT_DIGEST_MATCHED_UNVERIFIED"
             for item in cli_report["sale_evidence_artifact_checks"]
         )
+        replay_record_path = tmp_path / "recovery-replay-record.json"
+        assert verify_witness_cli(cli_args + [
+            "--report-output", str(replay_record_path),
+            "--operator-reference", "synthetic-operator-1",
+        ]) == 0
+        recorded_cli_report = json.loads(capsys.readouterr().out)
+        replay_record = json.loads(replay_record_path.read_text(encoding="utf-8"))
+        assert replay_record["format"] == "computecredit-recovery-oracle-replay-record/1"
+        assert replay_record["independent_reproduction"] == "PENDING"
+        assert replay_record["retention_status"] == "INSTITUTION_POLICY_AND_STORAGE_CONTROLS_REQUIRED"
+        assert replay_record["replay_report_sha256"] == recorded_cli_report["replay_record"]["replay_report_sha256"]
+        assert replay_record["record_sha256"] == sha256(
+            canonical({key: value for key, value in replay_record.items() if key != "record_sha256"})
+        ).hexdigest()
+        assert all(
+            set(item) == {"role", "sha256"}
+            for item in replay_record["input_artifacts"]
+        )
+        assert replay_record_path.stat().st_mode & 0o777 == 0o600
+        second_record_path = tmp_path / "recovery-replay-record-second-review.json"
+        assert verify_witness_cli(
+            cli_args + [
+                "--report-output", str(second_record_path),
+                "--operator-reference", "synthetic-operator-2",
+                "--expect-report-sha256", replay_record["replay_report_sha256"],
+            ]
+        ) == 0
+        capsys.readouterr()
+        assert json.loads(second_record_path.read_text(encoding="utf-8"))["replay_report_sha256"] == (
+            replay_record["replay_report_sha256"]
+        )
+        assert verify_witness_cli(
+            cli_args + [
+                "--report-output", str(tmp_path / "recovery-replay-record-mismatch.json"),
+                "--operator-reference", "synthetic-operator-2",
+                "--expect-report-sha256", "0" * 64,
+            ]
+        ) == 1
+        assert "report digest differs" in capsys.readouterr().err
+        assert verify_witness_cli(cli_args + [
+            "--report-output", str(replay_record_path),
+            "--operator-reference", "synthetic-operator-1",
+        ]) == 1
+        assert "File exists" in capsys.readouterr().err
         forged_witness = deepcopy(witness)
         forged_witness["reconciliation"]["observations"][0]["quantity"] += 1
         with pytest.raises(ValueError, match="reconciliation digest mismatch"):

@@ -49,6 +49,7 @@ class StrictModel(BaseModel):
 class CopyDisposition(StrictModel):
     copy_class: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9._-]*$")
     inventory_ref: str
+    artifact_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     decision: Literal["retain", "delete", "minimize", "legal_hold", "not_present"]
     decision_ref: str
     disposition_on: date

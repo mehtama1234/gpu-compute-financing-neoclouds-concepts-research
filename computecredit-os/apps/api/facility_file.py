@@ -25,6 +25,8 @@ from .db import (
     HoldPlan,
     OpeningRelease,
     RecoveryDisposition,
+    RecoverySaleObservation,
+    RecoveryObservationReview,
     FacilityOpening,
     Print,
     RviReceiptReview,
@@ -125,13 +127,63 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
             for posting in postings
         ]
     cases = []
+    disposition_rows = await records(RecoveryDisposition)
     dispositions = {
         d.case_id: {**d.data, "reference": d.reference}
-        for d in await records(RecoveryDisposition)
+        for d in disposition_rows
     }
+    disposition_ids = {d.case_id: d.id for d in disposition_rows}
     for case in await records(Case):
         c = await recovery_details(case.id, s)
         c["disposition"] = dispositions.get(case.id)
+        disposition_id = disposition_ids.get(case.id)
+        sale_rows = list(await s.scalars(
+            select(RecoverySaleObservation)
+            .where(RecoverySaleObservation.disposition_id == disposition_id)
+            .order_by(RecoverySaleObservation.sku, RecoverySaleObservation.id)
+        )) if disposition_id else []
+        sale_reviews = {}
+        if sale_rows:
+            review_rows = await s.scalars(
+                select(RecoveryObservationReview)
+                .where(RecoveryObservationReview.observation_id.in_({row.id for row in sale_rows}))
+                .order_by(RecoveryObservationReview.observation_id, RecoveryObservationReview.reviewer)
+            )
+            for review_row in review_rows:
+                sale_reviews.setdefault(review_row.observation_id, []).append({
+                    "id": review_row.id,
+                    "observation_id": review_row.observation_id,
+                    "reviewer": review_row.reviewer,
+                    "decision": review_row.decision,
+                    "ts": review_row.ts.isoformat(),
+                    "data": review_row.data,
+                })
+        exported_sale_observations = [
+            {
+                "observation": {
+                    "id": row.id,
+                    "disposition_id": row.disposition_id,
+                    "sku": row.sku,
+                    "sale_day": row.sale_day.isoformat(),
+                    "serials": row.data["serials"],
+                    "quantity": row.quantity,
+                    "proceeds_cents": row.proceeds_cents,
+                    "participant": row.participant,
+                    "data": row.data,
+                    "synthetic": row.synthetic,
+                },
+                "reviews": sale_reviews.get(row.id, []),
+            }
+            for row in sale_rows
+        ]
+        # Keep historic sealed facility bytes stable when no sale observations
+        # exist; the optional section appears only once it has real records.
+        if exported_sale_observations or c.get("replay_reviews"):
+            # The stable row ID is needed to join real sale observations to
+            # this disposition. Keep legacy facility exports byte-identical
+            # when there are no observations to bind.
+            c["disposition"]["id"] = disposition_id
+            c["sale_observations"] = exported_sale_observations
         c["deadline"] = c["deadline"].isoformat()
         events = list(
             await s.scalars(
@@ -210,6 +262,69 @@ async def seal(deal_id: str, request: Request, s: AsyncSession = Depends(db)):
                     ),
                 }
                 event_data["receipt_review"] = review
+            if (
+                event_data.get("action") == "offline recovery replay review registered"
+                and event_data.get("access_request_id")
+            ):
+                request_id = event_data["access_request_id"]
+                audit_link = await s.scalar(
+                    select(AccessAuditResourceLink).where(
+                        AccessAuditResourceLink.request_id == request_id,
+                        AccessAuditResourceLink.action == "record_replay_review",
+                        AccessAuditResourceLink.resource_type == "recovery_case",
+                        AccessAuditResourceLink.resource_id == case.id,
+                    )
+                )
+                attempt = await s.get(AccessAuditAttempt, request_id)
+                outcome = await s.scalar(
+                    select(AccessAuditEvent).where(
+                        AccessAuditEvent.request_id == request_id
+                    )
+                )
+                event_data["access_audit"] = {
+                    "resource_link": (
+                        {
+                            "request_id": audit_link.request_id,
+                            "workspace_id": audit_link.workspace_id,
+                            "principal": audit_link.principal,
+                            "action": audit_link.action,
+                            "resource_type": audit_link.resource_type,
+                            "resource_id": audit_link.resource_id,
+                            "occurred_at": audit_link.occurred_at.isoformat(),
+                        }
+                        if audit_link
+                        else None
+                    ),
+                    "attempt": (
+                        {
+                            "request_id": attempt.request_id,
+                            "workspace_id": attempt.workspace_id,
+                            "principal": attempt.principal,
+                            "method": attempt.method,
+                            "resource": attempt.resource,
+                            "decision": attempt.decision,
+                            "policy_version": attempt.policy_version,
+                            "occurred_at": attempt.occurred_at.isoformat(),
+                        }
+                        if attempt
+                        else None
+                    ),
+                    "outcome": (
+                        {
+                            "request_id": outcome.request_id,
+                            "workspace_id": outcome.workspace_id,
+                            "principal": outcome.principal,
+                            "method": outcome.method,
+                            "resource": outcome.resource,
+                            "decision": outcome.decision,
+                            "response_status": outcome.response_status,
+                            "policy_version": outcome.policy_version,
+                            "occurred_at": outcome.occurred_at.isoformat(),
+                        }
+                        if outcome
+                        else None
+                    ),
+                }
             c["history"].append(
                 {"recorded_at": event.ts.isoformat(), **event_data}
             )

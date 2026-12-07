@@ -264,6 +264,7 @@ class RecoveryDisposition(Linked):
 
 class RecoverySaleObservation(Linked):
     __tablename__ = "recovery_sale_observations"
+    permission_sha256 = Column(String(64), nullable=True, index=True)
     disposition_id = Column(
         ForeignKey("recovery_dispositions.id"), nullable=False
     )
@@ -285,6 +286,25 @@ class RecoveryObservationReview(Record):
     decision = Column(String(16), nullable=False)
     ts = Column(DateTime(timezone=True), nullable=False, default=utc)
     __table_args__ = (UniqueConstraint("observation_id", "reviewer"),)
+
+
+class OraclePermissionRevocation(Record):
+    """Append-only grantor-signed withdrawal claim for an exact permission."""
+
+    __tablename__ = "oracle_permission_revocations"
+    grantor = Column(String(128), nullable=False)
+    permission_sha256 = Column(String(64), nullable=False, index=True)
+    revocation_reference = Column(String(500), nullable=False)
+    effective_on = Column(Date, nullable=False)
+    reported_signed_on = Column(Date, nullable=False)
+    revoked_uses = Column(JSON, nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "permission_sha256", "revocation_reference",
+            name="uq_oracle_permission_revocation_reference",
+        ),
+        CheckConstraint("length(permission_sha256) = 64", name="ck_oracle_permission_revocation_digest"),
+    )
 
 
 class CustodianAssertionUse(Base):
@@ -513,6 +533,92 @@ class AbsCashSourceAllocation(Base):
     )
 
 
+class AbsCashCorrection(Record):
+    """Immutable proposal to offset a disputed receipt against future pool cash."""
+
+    __tablename__ = "abs_cash_corrections"
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    source_remittance_id = Column(ForeignKey("abs_remittances.id"), nullable=False)
+    deal_id = Column(ForeignKey("deals.id"), nullable=False)
+    source_type = Column(String(32), nullable=False)
+    source_reference = Column(String(512), nullable=False)
+    amount_cents = Column(BigInteger, nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "pool_id", "deal_id", "source_type", "source_reference",
+            name="uq_abs_cash_correction_source",
+        ),
+        CheckConstraint("amount_cents > 0", name="ck_abs_cash_correction_amount"),
+        Index("ix_abs_cash_corrections_source_remittance_id", "source_remittance_id"),
+    )
+
+
+class AbsCashCorrectionReview(Record):
+    """Independent immutable decision on a proposed future-cash correction."""
+
+    __tablename__ = "abs_cash_correction_reviews"
+    correction_id = Column(ForeignKey("abs_cash_corrections.id"), index=True, nullable=False)
+    reviewer = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("correction_id", name="uq_abs_cash_correction_review"),
+    )
+
+
+class AbsCashCorrectionEvidence(Record):
+    """Append-only source bytes referenced by a correction proposal."""
+
+    __tablename__ = "abs_cash_correction_evidence"
+    correction_id = Column(ForeignKey("abs_cash_corrections.id"), index=True, nullable=False)
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    evidence_sha256 = Column(String(64), nullable=False)
+    evidence_classification = Column(String(32), nullable=False)
+    media_type = Column(String(160), nullable=False)
+    label = Column(String(160), nullable=False)
+    content_bytes = Column(LargeBinary, nullable=False)
+    uploaded_by = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("correction_id", name="uq_abs_cash_correction_evidence"),
+        CheckConstraint("length(evidence_sha256) = 64", name="ck_abs_cash_correction_evidence_sha256"),
+        CheckConstraint("length(content_bytes) > 0", name="ck_abs_cash_correction_evidence_bytes"),
+    )
+
+
+class AbsCashCorrectionAuthorityEvidence(Record):
+    """Append-only transaction-authority document bytes cited by an officer."""
+
+    __tablename__ = "abs_cash_correction_authority_evidence"
+    correction_id = Column(ForeignKey("abs_cash_corrections.id"), index=True, nullable=False)
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    evidence_sha256 = Column(String(64), nullable=False)
+    evidence_classification = Column(String(32), nullable=False)
+    media_type = Column(String(160), nullable=False)
+    label = Column(String(160), nullable=False)
+    content_bytes = Column(LargeBinary, nullable=False)
+    uploaded_by = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("correction_id", name="uq_abs_cash_correction_authority_evidence"),
+        CheckConstraint("length(evidence_sha256) = 64", name="ck_abs_cash_correction_authority_evidence_sha256"),
+        CheckConstraint("length(content_bytes) > 0", name="ck_abs_cash_correction_authority_evidence_bytes"),
+    )
+
+
+class AbsCashCorrectionApplication(Record):
+    """Immutable partial or full application of an approved correction."""
+
+    __tablename__ = "abs_cash_correction_applications"
+    correction_id = Column(ForeignKey("abs_cash_corrections.id"), index=True, nullable=False)
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    remittance_id = Column(ForeignKey("abs_remittances.id"), index=True, nullable=False)
+    amount_cents = Column(BigInteger, nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "correction_id", "remittance_id",
+            name="uq_abs_cash_correction_application_period",
+        ),
+        CheckConstraint("amount_cents > 0", name="ck_abs_cash_correction_application_amount"),
+    )
+
+
 class AbsDistributionPlan(Record):
     """Immutable, one-per-remittance plan for allocating waterfall obligations."""
 
@@ -556,6 +662,78 @@ class AbsDistributionStatement(Record):
         UniqueConstraint(
             "remittance_id", "statement_reference", name="uq_abs_distribution_statement_reference"
         ),
+    )
+
+
+class AbsInvestorPackageSnapshot(Record):
+    """Immutable package snapshot anchoring operator follow-up to an exact export."""
+
+    __tablename__ = "abs_investor_package_snapshots"
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    package_sha256 = Column(String(64), nullable=False)
+    recorded_by = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("pool_id", "package_sha256", name="uq_abs_investor_package_snapshot"),
+        CheckConstraint("length(package_sha256) = 64", name="ck_abs_investor_package_snapshot_sha256"),
+    )
+
+
+class AbsCashExceptionFollowup(Record):
+    """Append-only reviewer event linked to one sealed package exception row."""
+
+    __tablename__ = "abs_cash_exception_followups"
+    snapshot_id = Column(ForeignKey("abs_investor_package_snapshots.id"), index=True, nullable=False)
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    exception_sha256 = Column(String(64), nullable=False)
+    sequence = Column(Integer, nullable=False)
+    decision_reference = Column(String(200), nullable=False)
+    previous_event_sha256 = Column(String(64), nullable=True)
+    event_sha256 = Column(String(64), nullable=False)
+    action = Column(String(40), nullable=False)
+    reviewer = Column(String(160), nullable=False)
+    evidence_sha256 = Column(String(64), nullable=True)
+    __table_args__ = (
+        UniqueConstraint("snapshot_id", "exception_sha256", "sequence", name="uq_abs_cash_exception_followup_sequence"),
+        UniqueConstraint("snapshot_id", "exception_sha256", "decision_reference", name="uq_abs_cash_exception_followup_reference"),
+        CheckConstraint("length(exception_sha256) = 64", name="ck_abs_cash_exception_followup_exception_sha256"),
+        CheckConstraint("length(event_sha256) = 64", name="ck_abs_cash_exception_followup_event_sha256"),
+        CheckConstraint("evidence_sha256 IS NULL OR length(evidence_sha256) = 64", name="ck_abs_cash_exception_followup_evidence_sha256"),
+        CheckConstraint("sequence > 0", name="ck_abs_cash_exception_followup_sequence"),
+    )
+
+
+class AbsCashExceptionEvidence(Record):
+    """Immutable evidence bytes retained against one sealed cash exception."""
+
+    __tablename__ = "abs_cash_exception_evidence"
+    snapshot_id = Column(ForeignKey("abs_investor_package_snapshots.id"), index=True, nullable=False)
+    pool_id = Column(ForeignKey("abs_pools.id"), index=True, nullable=False)
+    exception_sha256 = Column(String(64), nullable=False)
+    evidence_sha256 = Column(String(64), nullable=False)
+    evidence_classification = Column(String(32), nullable=False)
+    media_type = Column(String(160), nullable=False)
+    label = Column(String(160), nullable=False)
+    content_bytes = Column(LargeBinary, nullable=False)
+    uploaded_by = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("snapshot_id", "exception_sha256", "evidence_sha256", name="uq_abs_cash_exception_evidence"),
+        CheckConstraint("length(exception_sha256) = 64", name="ck_abs_cash_exception_evidence_exception_sha256"),
+        CheckConstraint("length(evidence_sha256) = 64", name="ck_abs_cash_exception_evidence_sha256"),
+        CheckConstraint("length(content_bytes) > 0", name="ck_abs_cash_exception_evidence_bytes"),
+    )
+
+
+class AbsCashExceptionEvidenceReview(Record):
+    """Immutable independent custody decision for exception evidence bytes."""
+
+    __tablename__ = "abs_cash_exception_evidence_reviews"
+    evidence_id = Column(ForeignKey("abs_cash_exception_evidence.id"), index=True, nullable=False)
+    snapshot_id = Column(ForeignKey("abs_investor_package_snapshots.id"), nullable=False)
+    exception_sha256 = Column(String(64), nullable=False)
+    reviewer = Column(String(160), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("evidence_id", name="uq_abs_cash_exception_evidence_review"),
+        CheckConstraint("length(exception_sha256) = 64", name="ck_abs_cash_exception_evidence_review_exception_sha256"),
     )
 
 

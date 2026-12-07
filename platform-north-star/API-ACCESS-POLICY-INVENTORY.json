@@ -1167,6 +1167,53 @@
     "scope_kind": "PATH_RESOURCE_GRANT"
   },
   {
+    "action": "read_history",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/permission-history/{permission_sha256}",
+    "resource_id_template": "{permission_sha256}",
+    "resource_type": "oracle_permission",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_history",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/permission-history/{permission_sha256}",
+    "resource_id_template": "{permission_sha256}",
+    "resource_type": "oracle_permission",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_ORACLE_PERMISSION_REVOCATION_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/permission-revocations",
+    "resource_requirements": [
+      {
+        "action": "revoke",
+        "resource_id_source": "body.permission_sha256",
+        "resource_type": "oracle_permission"
+      }
+    ],
+    "roles": [
+      "credit_officer"
+    ],
+    "scope": "BODY_ORACLE_PERMISSION_REVOCATION_GRANT",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
     "classification": "BODY_RECOVERY_CASE_GRANT",
     "method": "POST",
     "path": "/api/v1/oracle/recovery-observations",
@@ -1416,6 +1463,235 @@
       "officer",
       "settlement",
       "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_cash_correction",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_cash_correction_authority_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_cash_correction_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review_cash_correction",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/review",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_cash_exception_followup",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "upload_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}/review",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
     ],
     "scope_kind": "PATH_RESOURCE_GRANT"
   },
@@ -1862,6 +2138,18 @@
     "scope_kind": "PATH_RESOURCE_GRANT"
   },
   {
+    "classification": "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
+    "method": "POST",
+    "path": "/api/v1/recovery/tabletop-replay-reviews",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
+    "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
+  },
+  {
     "action": "provision_vault",
     "classification": "EXACT_PATH_RESOURCE_GRANT",
     "method": "POST",
@@ -1950,6 +2238,20 @@
     "classification": "EXACT_PATH_RESOURCE_GRANT",
     "method": "POST",
     "path": "/api/v1/recovery/{key}/release/{vault_id}",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_replay_review",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/replay-review",
     "resource_id_template": "{key}",
     "resource_type": "recovery_case",
     "roles": [
