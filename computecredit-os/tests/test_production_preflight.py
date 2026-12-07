@@ -320,6 +320,18 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert retention_observation_trust_schema == json.loads(
         (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "retention-action-observation-trust.schema.json").read_text()
     )
+    lifecycle_custody_bundle_schema = json.loads(
+        (output / "lifecycle-dossier-custody-evidence-bundle.schema.json").read_text()
+    )
+    assert lifecycle_custody_bundle_schema == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-dossier-custody-evidence-bundle.schema.json").read_text()
+    )
+    lifecycle_custody_bundle_input_schema = json.loads(
+        (output / "lifecycle-dossier-custody-evidence-bundle-input.schema.json").read_text()
+    )
+    assert lifecycle_custody_bundle_input_schema == json.loads(
+        (REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-dossier-custody-evidence-bundle-input.schema.json").read_text()
+    )
     runtime_deployment_schema = json.loads(
         (output / "runtime-data-surface-deployment-review.schema.json").read_text()
     )
@@ -424,6 +436,8 @@ def test_review_packet_is_secret_free_digest_pinned_and_open_by_default(tmp_path
     assert "retention-action-trust.schema.json" in manifest["files"]
     assert "retention-action-observation.schema.json" in manifest["files"]
     assert "retention-action-observation-trust.schema.json" in manifest["files"]
+    assert "lifecycle-dossier-custody-evidence-bundle.schema.json" in manifest["files"]
+    assert "lifecycle-dossier-custody-evidence-bundle-input.schema.json" in manifest["files"]
     assert "runtime-data-surface-deployment-review.schema.json" in manifest["files"]
     assert "identity-lifecycle-review.schema.json" in manifest["files"]
     assert "workspace-revocation-approvers.schema.json" in manifest["files"]

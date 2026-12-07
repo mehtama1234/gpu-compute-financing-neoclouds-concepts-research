@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import zipfile
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -10,6 +11,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from apps.api.draws import canonical
 from packages.reviewer.lifecycle_dossier_custody import evaluate, main
+from packages.reviewer.lifecycle_dossier_custody_bundle import (
+    INPUT_FORMAT as BUNDLE_INPUT_FORMAT,
+    create_bundle,
+    main as custody_bundle_main,
+    verify_bundle,
+)
 from packages.reviewer.retention_action_attestation import (
     TRUST_FORMAT,
     canonical_json as action_canonical_json,
@@ -521,6 +528,150 @@ def test_institution_observation_preserves_nonconfirmation_and_rejects_early_obs
             institution_observation_trust_bundle_sha256=hashlib.sha256(early_trust).hexdigest(),
             institution_observation_evidence_raw=evidence,
         )
+
+
+def test_portable_bundle_replays_archive_manifests_and_both_signed_custody_statements(tmp_path, capsys):
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    provider_statement, provider_raw, provider_trust = _signed_action(retention, digest)
+    _, observation_raw, observation_trust, observation_evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw
+    )
+    provider_path = tmp_path / "provider.json"
+    provider_path.write_bytes(provider_raw)
+    provider_trust_path = tmp_path / "provider-trust.json"
+    provider_trust_path.write_bytes(provider_trust)
+    observation_path = tmp_path / "institution.json"
+    observation_path.write_bytes(observation_raw)
+    observation_trust_path = tmp_path / "institution-trust.json"
+    observation_trust_path.write_bytes(observation_trust)
+    observation_evidence_path = tmp_path / "observation.bin"
+    observation_evidence_path.write_bytes(observation_evidence)
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    retention_path = tmp_path / "retention.json"
+    retention_path.write_text(json.dumps(retention), encoding="utf-8")
+
+    source_trust_sha = (ROOT / "fixtures" / "synthetic-stage0-disbursement-trust.sha256").read_text().strip()
+    receipt_trust_sha = (ROOT / "fixtures" / "synthetic-stage0-receipt-trust.sha256").read_text().strip()
+    replay_trust_sha = (ROOT / "fixtures" / "synthetic-lifecycle-dossier-stage0-v8-replay-trust.sha256").read_text().strip()
+    verification = _verification_inputs()
+    option_by_input = {
+        "facility_receipt_artifacts": "--facility-receipt",
+        "cash_receipt_artifacts": "--cash-receipt",
+        "facility_recovery_receipt_artifacts": "--facility-recovery-receipt",
+        "distribution_receipt_artifacts": "--distribution-receipt",
+        "distribution_statement_artifacts": "--distribution-statement",
+        "cash_correction_evidence_artifacts": "--cash-correction-evidence",
+        "cash_correction_authority_artifacts": "--cash-correction-authority-document",
+        "cash_correction_scenario_cash_receipt_artifacts": "--correction-scenario-cash-receipt",
+        "cash_correction_scenario_distribution_receipt_artifacts": "--correction-scenario-distribution-receipt",
+        "cash_correction_scenario_distribution_statement_artifacts": "--correction-scenario-distribution-statement",
+    }
+    artifact_inputs = [
+        {"option": option, "reference": f"{artifact_digest}={artifact_path}"}
+        for input_name, option in option_by_input.items()
+        for artifact_digest, artifact_path in verification.get(input_name, {}).items()
+    ]
+    spec = {
+        "format": BUNDLE_INPUT_FORMAT,
+        "custody_inputs": {
+            "dossier": str(DOSSIER),
+            "runtime_manifest": runtime_path.name,
+            "retention_manifest": retention_path.name,
+            "external_action_attestation": provider_path.name,
+            "external_action_trust_bundle": provider_trust_path.name,
+            "institution_observation_attestation": observation_path.name,
+            "institution_observation_trust_bundle": observation_trust_path.name,
+            "institution_observation_evidence": observation_evidence_path.name,
+        },
+        "verification_inputs": {
+            "pins": {
+                "decision_replay_trust_bundle_sha256": replay_trust_sha,
+                "disbursement_authorization_trust_bundle_sha256": source_trust_sha,
+                "servicing_receipt_trust_bundle_sha256": receipt_trust_sha,
+                "external_action_trust_bundle_sha256": hashlib.sha256(provider_trust).hexdigest(),
+                "institution_observation_trust_bundle_sha256": hashlib.sha256(observation_trust).hexdigest(),
+            },
+            "disbursement_authorization_trust_bundle": str(SOURCE_TRUST),
+            "servicing_receipt_trust_bundle": str(RECEIPT_TRUST),
+            "artifact_inputs": artifact_inputs,
+            "recovery_cash_replay_records": [],
+            "recovery_cash_replay_inputs": [],
+        },
+    }
+    spec_path = tmp_path / "bundle-input.json"
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    bundle_path = tmp_path / "portable-custody.zip"
+
+    assert custody_bundle_main(["create", str(spec_path), str(bundle_path)]) == 0
+    created = json.loads(capsys.readouterr().out)
+    report = verify_bundle(bundle_path)
+    assert custody_bundle_main(["verify", str(bundle_path)]) == 0
+    cli_report = json.loads(capsys.readouterr().out)
+
+    assert created["status"] == "PORTABLE_BUNDLE_CREATED_REPLAY_NOT_YET_PERFORMED"
+    assert report["status"] == "BUNDLE_BYTES_VERIFIED_AND_CUSTODY_REPLAYED"
+    assert report["custody_report"]["dossier_archive_sha256"] == digest
+    assert report["custody_report"]["external_action_evidence"]["status"] == (
+        "SYNTHETIC_PROVIDER_STATEMENT_SIGNATURE_VERIFIED"
+    )
+    assert report["custody_report"]["institution_observation_evidence"]["status"] == (
+        "SYNTHETIC_INSTITUTION_SIGNED_OBSERVATION_CONFIRMED"
+    )
+    assert cli_report["bundle_sha256"] == report["bundle_sha256"]
+    body = dict(report)
+    report_digest = body.pop("sha256")
+    assert report_digest == hashlib.sha256(canonical(body)).hexdigest()
+
+
+def test_portable_bundle_rejects_tampered_evidence_and_unreferenced_members(tmp_path):
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    retention_path = tmp_path / "retention.json"
+    retention_path.write_text(json.dumps(retention), encoding="utf-8")
+    spec = {
+        "format": BUNDLE_INPUT_FORMAT,
+        "custody_inputs": {
+            "dossier": str(DOSSIER),
+            "runtime_manifest": str(runtime_path),
+            "retention_manifest": str(retention_path),
+        },
+        "verification_inputs": {
+            "pins": {},
+            "artifact_inputs": [],
+            "recovery_cash_replay_records": [],
+            "recovery_cash_replay_inputs": [],
+        },
+    }
+    spec_path = tmp_path / "input.json"
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    bundle_path = tmp_path / "portable-custody.zip"
+    original_runtime = runtime_path.read_bytes()
+    with pytest.raises(ValueError, match="output path must differ"):
+        create_bundle(spec_path, runtime_path)
+    assert runtime_path.read_bytes() == original_runtime
+    create_bundle(spec_path, bundle_path)
+
+    rewritten = tmp_path / "tampered.zip"
+    with zipfile.ZipFile(bundle_path) as source, zipfile.ZipFile(rewritten, "w") as target:
+        for item in source.infolist():
+            raw = source.read(item.filename)
+            if item.filename != "bundle.json":
+                raw += b"tampered"
+            target.writestr(item, raw)
+    with pytest.raises(ValueError, match="digest or byte count differs"):
+        verify_bundle(rewritten)
+
+    extra_member = tmp_path / "extra.zip"
+    with zipfile.ZipFile(bundle_path) as source, zipfile.ZipFile(extra_member, "w") as target:
+        for item in source.infolist():
+            target.writestr(item, source.read(item.filename))
+        target.writestr("unexpected.bin", b"unreferenced")
+    with pytest.raises(ValueError, match="missing or unreferenced"):
+        verify_bundle(extra_member)
 
 
 def test_signed_action_rejects_archive_substitution_and_changed_signature():
