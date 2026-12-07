@@ -29,10 +29,15 @@ def replay_permission_history(
     if not isinstance(witness, dict) or witness.get("format") not in {
         "computecredit-recovery-witness/1",
         "computecredit-recovery-witness/2",
+        "computecredit-rental-oracle-witness/1",
     }:
         raise ValueError("Unsupported witness for permission-history replay")
-    reconciliation = witness.get("reconciliation")
-    observations = reconciliation.get("observations") if isinstance(reconciliation, dict) else None
+    is_rental = witness.get("format") == "computecredit-rental-oracle-witness/1"
+    if is_rental:
+        observations = witness.get("observations")
+    else:
+        reconciliation = witness.get("reconciliation")
+        observations = reconciliation.get("observations") if isinstance(reconciliation, dict) else None
     if not isinstance(observations, list) or not isinstance(evaluated_on, date):
         raise ValueError("Permission-history replay inputs are invalid")
 
@@ -44,10 +49,21 @@ def replay_permission_history(
         data = observation.get("data")
         claim = ((data.get("input") or {}).get("permission_evidence")
                  if isinstance(data, dict) else None)
-        if observation.get("synthetic") is True:
-            result_claims.append({
+        base_entry = (
+            {
+                "observation_id": observation["id"],
+                "observed_on": observation.get("observed_on"),
+                "source_reference": observation.get("source_reference"),
+            }
+            if is_rental
+            else {
                 "observation_id": observation["id"],
                 "sale_day": observation.get("sale_day"),
+            }
+        )
+        if observation.get("synthetic") is True:
+            result_claims.append({
+                **base_entry,
                 "permission_sha256": None,
                 "permission_state": "NOT_APPLICABLE_SYNTHETIC",
                 "withdrawal_state": "NOT_APPLICABLE_SYNTHETIC",
@@ -55,8 +71,7 @@ def replay_permission_history(
             continue
         if not isinstance(claim, dict):
             result_claims.append({
-                "observation_id": observation["id"],
-                "sale_day": observation.get("sale_day"),
+                **base_entry,
                 "permission_sha256": None,
                 "permission_state": "MISSING_PERMISSION_CLAIM",
                 "withdrawal_state": "NOT_EVALUABLE_WITHOUT_PERMISSION_CLAIM",
@@ -75,8 +90,7 @@ def replay_permission_history(
             else "ACTIVE_PERMISSION_CLAIM"
         )
         result_claims.append({
-            "observation_id": observation["id"],
-            "sale_day": observation.get("sale_day"),
+            **base_entry,
             "permission_sha256": digest,
             "grantor": claim["grantor"],
             "permission_reference": claim["permission_reference"],
