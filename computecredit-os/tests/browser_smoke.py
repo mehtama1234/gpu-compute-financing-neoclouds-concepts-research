@@ -609,6 +609,14 @@ with sync_playwright() as p:
     page.get_by_role("heading", name="BROWSER-RECOVERY-RECEIPT-ABS").wait_for()
     page.get_by_role("heading", name="Servicing remittance ledger").wait_for()
     page.get_by_text("REVIEWER_ATTESTATION_RECORDED", exact=False).first.wait_for()
+    page.get_by_role("heading", name="Post-collection cash corrections").wait_for()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/investor-package")
+        and response.request.method == "GET"
+        and response.status == 200
+    ):
+        page.get_by_role("button", name="Load sealed exception ledger").click()
+    page.get_by_text("Package SHA-256", exact=False).wait_for()
     with page.expect_response(
         lambda response: response.url.endswith("/remittances/verify")
         and response.request.method == "POST"
