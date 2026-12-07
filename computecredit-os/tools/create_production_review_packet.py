@@ -96,6 +96,12 @@ their author, reviewer, source, or acceptance.
    is an intake shape, not the institution's retention policy or deletion
    authority. Any declared acceptance still requires external verification,
    and synthetic examples cannot declare acceptance.
+   `retention-action-attestation.schema.json` defines a signed provider-side
+   receipt bound to an exact copy digest and disposition. Its signature proves
+   only key control and declared byte bindings; it does not establish provider
+   identity, trusted time, storage truth, policy authority, or deletion of all
+   copies. `retention-action-trust.schema.json` defines the public-only provider
+   signer bundle; the verifier requires its exact bytes to be pinned separately.
    `runtime-data-surface-review.md` is the blank deployment worksheet for
    actual provider resources, temporary storage, backups, logs, KMS, and
    recipient copies. Complete it only in the institution's approved restricted
@@ -308,6 +314,12 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     retention_schema_raw = (
         json.dumps(ReviewManifest.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
+    retention_action_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "retention-action-attestation.schema.json"
+    ).read_bytes()
+    retention_action_trust_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "retention-action-trust.schema.json"
+    ).read_bytes()
     runtime_deployment_schema_raw = (
         json.dumps(RuntimeDeploymentReview.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
@@ -378,6 +390,8 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "backup-restore-drill.md": backup_restore_raw,
         "incident-retention-deletion-playbook.md": incident_lifecycle_raw,
         "retention-disposition-review.schema.json": retention_schema_raw,
+        "retention-action-attestation.schema.json": retention_action_schema_raw,
+        "retention-action-trust.schema.json": retention_action_trust_schema_raw,
         "runtime-data-surface-deployment-review.schema.json": runtime_deployment_schema_raw,
         "identity-lifecycle-review.schema.json": identity_lifecycle_schema_raw,
         "servicing-feed.schema.json": servicing_feed_schema_raw,

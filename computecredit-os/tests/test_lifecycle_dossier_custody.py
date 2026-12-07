@@ -5,9 +5,17 @@ import json
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from apps.api.draws import canonical
 from packages.reviewer.lifecycle_dossier_custody import evaluate, main
+from packages.reviewer.retention_action_attestation import (
+    TRUST_FORMAT,
+    canonical_json as action_canonical_json,
+    digest as action_digest,
+)
+from packages.reviewer.retention_disposition import CopyDisposition
 
 
 ROOT = Path(__file__).parents[1]
@@ -176,7 +184,203 @@ def test_custody_cli_replays_dossier_and_retention_manifests(tmp_path, capsys):
         for artifact_digest, artifact_path in _verification_inputs()[input_name].items():
             argv.extend([option, f"{artifact_digest}={artifact_path}"])
 
+    statement, statement_raw, trust_raw = _signed_action(retention, digest)
+    action_path = tmp_path / "external-action.json"
+    action_path.write_bytes(statement_raw)
+    action_trust_path = tmp_path / "external-action-trust.json"
+    action_trust_path.write_bytes(trust_raw)
+    argv.extend([
+        "--external-action-attestation", str(action_path),
+        "--external-action-trust-bundle", str(action_trust_path),
+        "--external-action-trust-bundle-sha256", hashlib.sha256(trust_raw).hexdigest(),
+    ])
+
     assert main(argv) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["status"] == "DOSSIER_CUSTODY_REVIEW_OPEN"
     assert output["dossier_archive_sha256"] == digest
+    assert output["external_action_evidence"]["status"] == (
+        "SYNTHETIC_PROVIDER_STATEMENT_SIGNATURE_VERIFIED"
+    )
+
+
+def _signed_action(retention, archive_sha256, *, action_override=None):
+    export_class = next(item for item in retention["classes"] if item["domain_id"] == "external_evidence_exports")
+    source_copy = export_class["copies"][0]
+    copy = CopyDisposition.model_validate_json(json.dumps(source_copy))
+    action = action_override or {
+        "retain": "copy_custody",
+        "legal_hold": "legal_hold_custody",
+        "delete": "delete",
+        "minimize": "minimize",
+    }[copy.decision]
+    private = Ed25519PrivateKey.from_private_bytes(bytes.fromhex("21" * 32))
+    public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    public_hex = public.hex()
+    key_id = hashlib.sha256(public).hexdigest()[:16]
+    body = {
+        "format": "computecredit-retention-action-attestation/1",
+        "evidence_classification": "SYNTHETIC_SCENARIO",
+        "action": action,
+        "institution_ref": retention["institution_ref"],
+        "deployment_ref": retention["deployment_ref"],
+        "inventory_ref": copy.inventory_ref,
+        "artifact_sha256": archive_sha256,
+        "copy_disposition_sha256": action_digest(copy.model_dump(mode="json")),
+        "action_ref": "synthetic:external-action-001",
+        "provider_ref": "synthetic:storage-provider-001",
+        "method_ref": copy.approved_method_ref or "synthetic:provider-method-001",
+        "actor_ref": "synthetic:provider-operator-001",
+        "observer_ref": "synthetic:independent-observer-001",
+        "acted_at": "2026-12-01T12:00:00Z",
+        "observed_at": "2026-12-01T13:00:00Z",
+    }
+    statement = {
+        **body,
+        "attestation": {
+            "key_id": key_id,
+            "signer_reference": "synthetic:provider-signer-001",
+            "signature": private.sign(action_canonical_json(body)).hex(),
+        },
+    }
+    trust = {
+        "format": TRUST_FORMAT,
+        "keys": [{
+            "key_id": key_id,
+            "signer_reference": "synthetic:provider-signer-001",
+            "provider_reference": "synthetic:storage-provider-001",
+            "public_key_hex": public_hex,
+            "status": "active",
+        }],
+    }
+    trust_raw = json.dumps(trust, sort_keys=True, indent=2).encode() + b"\n"
+    statement_raw = json.dumps(statement, sort_keys=True, indent=2).encode() + b"\n"
+    return statement, statement_raw, trust_raw
+
+
+def test_signed_external_custody_receipt_binds_exact_dossier_and_copy():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    statement, statement_raw, trust_raw = _signed_action(retention, digest)
+
+    report = evaluate(
+        DOSSIER,
+        json.dumps(runtime),
+        json.dumps(retention),
+        _verification_inputs(),
+        external_action_attestation_raw=statement_raw,
+        external_action_trust_bundle_raw=trust_raw,
+        external_action_trust_bundle_sha256=hashlib.sha256(trust_raw).hexdigest(),
+    )
+
+    action_report = report["external_action_evidence"]
+    assert action_report["status"] == "SYNTHETIC_PROVIDER_STATEMENT_SIGNATURE_VERIFIED"
+    assert action_report["action"] == "copy_custody"
+    assert action_report["attestation_file_sha256"] == hashlib.sha256(statement_raw).hexdigest()
+    assert "STORAGE_TRUTH" in action_report["scope"]
+
+
+def test_signed_action_rejects_archive_substitution_and_changed_signature():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    statement, statement_raw, trust_raw = _signed_action(retention, digest)
+    statement["artifact_sha256"] = "0" * 64
+    altered_raw = json.dumps(statement, sort_keys=True, indent=2).encode() + b"\n"
+
+    with pytest.raises(ValueError, match="artifact_sha256 differs"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=altered_raw,
+            external_action_trust_bundle_raw=trust_raw,
+            external_action_trust_bundle_sha256=hashlib.sha256(trust_raw).hexdigest(),
+        )
+
+    statement, statement_raw, trust_raw = _signed_action(retention, digest)
+    statement["attestation"]["signature"] = "0" * 128
+    altered_raw = json.dumps(statement, sort_keys=True, indent=2).encode() + b"\n"
+    with pytest.raises(ValueError, match="signature is invalid"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=altered_raw,
+            external_action_trust_bundle_raw=trust_raw,
+            external_action_trust_bundle_sha256=hashlib.sha256(trust_raw).hexdigest(),
+        )
+
+
+def test_signed_disposition_action_is_bound_to_declared_delete_decision():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, export_copy = _manifests(digest)
+    export_copy.update({
+        "decision": "delete",
+        "decision_ref": "synthetic:delete-decision",
+        "disposition_on": "2026-12-01",
+        "approved_by_ref": "synthetic:approver-a",
+        "actioned_by_ref": "synthetic:operator-b",
+        "approved_method_ref": "synthetic:delete-method",
+        "verification_ref": "synthetic:independent-delete-check",
+        "verified_by_ref": "synthetic:verifier-c",
+        "verified_on": "2026-12-01",
+        "expiry_or_review_on": None,
+    })
+    statement, statement_raw, trust_raw = _signed_action(retention, digest)
+    statement["action"] = "copy_custody"
+    altered_raw = json.dumps(statement, sort_keys=True, indent=2).encode() + b"\n"
+
+    with pytest.raises(ValueError, match="action differs"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=altered_raw,
+            external_action_trust_bundle_raw=trust_raw,
+            external_action_trust_bundle_sha256=hashlib.sha256(trust_raw).hexdigest(),
+        )
+
+
+def test_revoked_provider_key_and_unpinned_trust_bundle_are_rejected():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    statement, statement_raw, trust_raw = _signed_action(retention, digest)
+    trust = json.loads(trust_raw)
+    trust["keys"][0]["status"] = "revoked"
+    replacement = Ed25519PrivateKey.from_private_bytes(bytes.fromhex("22" * 32))
+    replacement_public = replacement.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    trust["keys"].append({
+        "key_id": hashlib.sha256(replacement_public).hexdigest()[:16],
+        "signer_reference": "synthetic:alternate-signer-001",
+        "provider_reference": "synthetic:alternate-provider-001",
+        "public_key_hex": replacement_public.hex(),
+        "status": "active",
+    })
+    revoked_bundle = json.dumps(trust, sort_keys=True, indent=2).encode() + b"\n"
+
+    with pytest.raises(ValueError, match="not active for this provider"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=statement_raw,
+            external_action_trust_bundle_raw=revoked_bundle,
+            external_action_trust_bundle_sha256=hashlib.sha256(revoked_bundle).hexdigest(),
+        )
+
+    with pytest.raises(ValueError, match="digest pin"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=statement_raw,
+            external_action_trust_bundle_raw=trust_raw,
+            external_action_trust_bundle_sha256="0" * 64,
+        )

@@ -230,3 +230,15 @@ python -m packages.reviewer.lifecycle_dossier_custody lifecycle-dossier.zip runt
 ```
 
 Repeat byte inputs for every referenced digest. Add pinned `--trust-bundle`, `--disbursement-authorization-trust-bundle`, and `--servicing-receipt-trust-bundle` pairs when independent signature checks are required. Missing or mismatched bytes, a missing/multiple exact archive-copy match, or an inventory-reference mismatch prevents a reconciled report. A declared `delete` or `minimize` decision is reported as requiring external action verification; this tool does not observe the storage provider, execute deletion, authenticate policy authority, establish a legal hold, or prove that a reviewer accepted the disposition. A synthetic or open retention review remains open.
+
+When an approved provider can issue an independently observed custody or disposition receipt, preserve its exact JSON bytes separately. The statement schema is [`retention-action-attestation.schema.json`](../computecredit-os/contracts/retention-action-attestation.schema.json). It binds the action (`copy_custody`, `legal_hold_custody`, `delete`, or `minimize`) to the exact archive digest, runtime inventory reference, canonical retention-copy digest, institution/deployment references, provider/method/action identifiers, distinct actor and observer, asserted action and observation times, and provider signature. The provider trust bundle uses format `computecredit-retention-action-trust/1` and is described by [`retention-action-trust.schema.json`](../computecredit-os/contracts/retention-action-trust.schema.json); pin the exact bundle bytes independently and only admit a key whose provider/signer association is active in that pinned bundle.
+
+Add these arguments to the custody command above:
+
+```sh
+  --external-action-attestation provider-action.json \
+  --external-action-trust-bundle provider-action-trust.json \
+  --external-action-trust-bundle-sha256 <independently-delivered-trust-bundle-sha256>
+```
+
+The sidecar reports the raw attestation-file digest, signed statement digest, action, provider/signer reference, asserted times, and pinned trust-bundle digest. A missing action statement remains `NOT_SUPPLIED`; a mismatched action, archive/copy digest, provider key, trust pin, signature, or chronology fails closed. Signature verification establishes key control under the configured trust bundle and verifies declared byte bindings. It does not authenticate provider identity, trusted time, storage truth, legal/policy authority, action completeness, deletion of all copies, or institutional acceptance. Synthetic provider signatures remain synthetic evidence.

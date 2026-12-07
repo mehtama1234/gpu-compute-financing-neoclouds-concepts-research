@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.example/schemas/retention-action-attestation.schema.json",
+  "title": "ComputeCredit external retention action attestation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format", "evidence_classification", "action", "institution_ref", "deployment_ref",
+    "inventory_ref", "artifact_sha256", "copy_disposition_sha256", "action_ref", "provider_ref",
+    "method_ref", "actor_ref", "observer_ref", "acted_at", "observed_at", "attestation"
+  ],
+  "properties": {
+    "format": { "const": "computecredit-retention-action-attestation/1" },
+    "evidence_classification": { "enum": ["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"] },
+    "action": { "enum": ["copy_custody", "legal_hold_custody", "delete", "minimize"] },
+    "institution_ref": { "$ref": "#/$defs/ref" },
+    "deployment_ref": { "$ref": "#/$defs/ref" },
+    "inventory_ref": { "$ref": "#/$defs/ref" },
+    "artifact_sha256": { "$ref": "#/$defs/sha256" },
+    "copy_disposition_sha256": { "$ref": "#/$defs/sha256" },
+    "action_ref": { "$ref": "#/$defs/ref" },
+    "provider_ref": { "$ref": "#/$defs/ref" },
+    "method_ref": { "$ref": "#/$defs/ref" },
+    "actor_ref": { "$ref": "#/$defs/ref" },
+    "observer_ref": { "$ref": "#/$defs/ref" },
+    "acted_at": { "type": "string", "format": "date-time" },
+    "observed_at": { "type": "string", "format": "date-time" },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key_id", "signer_reference", "signature"],
+      "properties": {
+        "key_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "signer_reference": { "$ref": "#/$defs/ref" },
+        "signature": { "type": "string", "pattern": "^[0-9a-f]{128}$" }
+      }
+    }
+  },
+  "$defs": {
+    "ref": { "type": "string", "pattern": "^(ref|synthetic):[A-Za-z0-9._:/-]{1,180}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

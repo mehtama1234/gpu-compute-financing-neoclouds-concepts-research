@@ -316,3 +316,6 @@ Next add independently supplied custody receipts and disposition execution evide
 
 
 The operator application now has a top-level ABS pool index connected to the pool API and the existing servicing, payout, receipt-review, and correction workbench. Full SQLite and PostgreSQL verification passes. Signal Desk UI package adoption remains open because package access requires a GitHub Packages credential not present in this environment; finish that integration from a pinned release before calling the frontend aligned to the kit.
+
+
+The dossier custody sidecar can now verify independently supplied provider statements for retained-copy custody, legal hold, deletion, and minimization against the exact archive and retention-copy digests. It verifies pinned-key signatures and distinct declared actor/observer references, while keeping provider identity, storage truth, policy authority, trusted time, and actual deletion open. The next evidence step is an authorized provider-issued statement and a separate institution-supplied custody observation; code fixtures remain synthetic.
