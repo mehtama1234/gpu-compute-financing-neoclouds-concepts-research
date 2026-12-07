@@ -918,10 +918,16 @@ export function Oracle({ d }: { d: Deal }) {
               </p>
               {permissionHistory.claims.map((claim: any) => (
                 <div className="metric" key={claim.observation_id}>
-                  <span>{claim.permission_claim.permission_reference}</span>
+                  <span>
+                    {claim.permission_claim.permission_reference}
+                    {claim.observation_family ? ` (${claim.observation_family})` : ""}
+                  </span>
                   <strong>{claim.permission_state_as_of_evaluation}</strong>
                   <small>
-                    Sale {claim.sale_day} · {claim.synthetic ? "synthetic" : "reported"} · review {claim.review_state} · withdrawal claim {claim.effective_withdrawal_claim_present ? "effective" : "none effective"}
+                    {claim.observation_family === "rental_dscr"
+                      ? `Observed ${claim.observed_on}${claim.source_reference ? ` · ${claim.source_reference}` : ""}`
+                      : `Sale ${claim.sale_day}`}{" "}
+                    · {claim.synthetic ? "synthetic" : "reported"} · review {claim.review_state} · withdrawal claim {claim.effective_withdrawal_claim_present ? "effective" : "none effective"}
                   </small>
                   <small>
                     Intake trust bundle: {claim.attestation_verification_at_intake?.trust_bundle_sha256 || "not verified"}

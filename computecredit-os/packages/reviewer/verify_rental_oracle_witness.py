@@ -15,6 +15,7 @@ from packages.oracle.permission import (
     load_pinned_trust_bundle as load_permission_bundle,
     verify_permission_attestation,
 )
+from packages.oracle.permission_history import replay_permission_history
 from packages.oracle.permission_revocation import revocation_applies, verify_permission_revocation
 from packages.reviewer.strict_json import loads as strict_json_loads
 from packages.reviewer.signing_trust import load_pinned_bundle, trust_for_attestation
@@ -82,6 +83,9 @@ def verify_rental_oracle_witness(
     permission_trust_bundle_sha256,
     permission_artifacts=None, evidence_artifacts=None,
     allow_missing_artifacts=False,
+    permission_history=False,
+    permission_evaluated_on=None,
+    permission_revocations=None,
 ):
     record = bundle.get("record")
     if not isinstance(record, dict) or record.get("format") != "computecredit-oracle-index/1":
@@ -181,7 +185,8 @@ def verify_rental_oracle_witness(
         print_day = date.fromisoformat(day)
         if not (effective <= observed_on <= expires and effective <= print_day <= expires):
             raise ValueError("Rental permission dates do not cover the observation and print")
-        if not (effective <= datetime.now(timezone.utc).date() <= expires):
+        history_requested = bool(permission_history or permission_revocations)
+        if not history_requested and not (effective <= datetime.now(timezone.utc).date() <= expires):
             raise ValueError("Rental permission claim is not active for current evaluation")
         permission_digest = permission.get("permission_sha256")
         if permission_digest not in (permission_artifacts or {}) and not allow_missing_artifacts:
@@ -222,21 +227,23 @@ def verify_rental_oracle_witness(
         dates.add(observed_on)
     if any(item.get("decision") != "accept" for item in reviews):
         raise ValueError("Witness includes a rejected rental review")
+    history_requested = bool(permission_history or permission_revocations)
     revocations = witness.get("permission_withdrawals", [])
     for withdrawal in revocations:
         verify_permission_revocation(
             withdrawal, permission_trust_bundle,
             expected_bundle_sha256=permission_trust_bundle_sha256,
         )
-        for observation in observations:
-            permission = observation.get("data", {}).get("input", {}).get("permission_evidence", {})
-            if permission.get("permission_sha256") == withdrawal.get("permission_sha256") and any(
-                revocation_applies(withdrawal, grantor=permission.get("grantor"),
-                                   permission_sha256=permission.get("permission_sha256"),
-                                   use=use, as_of=datetime.now(timezone.utc).date())
-                for use in {"retain", "anonymize", "index", "credit_decision"}
-            ):
-                raise ValueError("Rental permission has an effective signed withdrawal")
+        if not history_requested:
+            for observation in observations:
+                permission = observation.get("data", {}).get("input", {}).get("permission_evidence", {})
+                if permission.get("permission_sha256") == withdrawal.get("permission_sha256") and any(
+                    revocation_applies(withdrawal, grantor=permission.get("grantor"),
+                                       permission_sha256=permission.get("permission_sha256"),
+                                       use=use, as_of=datetime.now(timezone.utc).date())
+                    for use in {"retain", "anonymize", "index", "credit_decision"}
+                ):
+                    raise ValueError("Rental permission has an effective signed withdrawal")
     total = sum((values[0] for values in participants.values()), Decimal(0))
     if len(participants) < 10 or total < 100 or len(dates) < 2:
         raise ValueError("Rental window fails the minimum liquidity policy")
@@ -245,10 +252,14 @@ def verify_rental_oracle_witness(
     weights = {}
     cap = Decimal("0.1")
     while remaining:
-        volume = sum((value[0] for value in remaining.values()), Decimal(0))
-        overweight = [key for key, (volume, _paid) in remaining.items() if budget * volume > cap * volume]
+        total_remaining = sum((value[0] for value in remaining.values()), Decimal(0))
+        overweight = [
+            key
+            for key, (part_volume, _paid) in remaining.items()
+            if budget * part_volume > cap * total_remaining
+        ]
         if not overweight:
-            weights.update({key: budget * value[0] / volume for key, value in remaining.items()})
+            weights.update({key: budget * value[0] / total_remaining for key, value in remaining.items()})
             break
         for key in overweight:
             weights[key] = cap
@@ -287,7 +298,7 @@ def verify_rental_oracle_witness(
     )
     if tick.get("manifest") != sha256(window.model_dump_json().encode()).hexdigest():
         raise ValueError("Rental source manifest differs from the independently reconstructed window")
-    return {
+    report = {
         "status": (
             "VERIFIED_SIGNED_RENTAL_PRINT_AND_SOURCE_BYTES"
             if all(item["data"].get("evidence_sha256") in (evidence_artifacts or {}) for item in observations)
@@ -309,6 +320,32 @@ def verify_rental_oracle_witness(
         ),
         "scope": "SIGNATURES, PINNED_KEY_STATUS, DECLARED_PERMISSION_SCOPE, IMMUTABLE DIGEST BINDINGS, AND VWAP REPLAY; DOES NOT ESTABLISH LEGAL AUTHORITY, SOURCE IDENTITY, UNDERLYING SERVICE DELIVERY, OR INSTITUTIONAL ACCEPTANCE",
     }
+    if history_requested:
+        from packages.oracle.permission_revocation import canonical_revocation_bytes
+
+        evaluated_on = permission_evaluated_on or datetime.now(timezone.utc).date()
+        revocation_entries = []
+        seen_revocations = set()
+        for entry in permission_revocations or []:
+            digest = entry["sha256"] if isinstance(entry, dict) and "sha256" in entry else _digest(entry)
+            claim = entry["claim"] if isinstance(entry, dict) and "claim" in entry else entry
+            stmt_key = sha256(canonical_revocation_bytes(claim)).hexdigest()
+            if stmt_key not in seen_revocations:
+                seen_revocations.add(stmt_key)
+                revocation_entries.append({"sha256": digest, "claim": claim})
+        for item in revocations:
+            stmt_key = sha256(canonical_revocation_bytes(item)).hexdigest()
+            if stmt_key not in seen_revocations:
+                seen_revocations.add(stmt_key)
+                revocation_entries.append({"sha256": _digest(item), "claim": item})
+        report["permission_history"] = replay_permission_history(
+            witness,
+            permission_trust_bundle,
+            permission_trust_bundle_sha256,
+            revocation_entries,
+            evaluated_on,
+        )
+    return report
 
 
 def main(argv=None):
@@ -321,9 +358,25 @@ def main(argv=None):
     parser.add_argument("--permission-trust-bundle-sha256", required=True)
     parser.add_argument("--evidence", action="append", default=[], metavar="SHA256=PATH")
     parser.add_argument("--permission-record", action="append", default=[], metavar="SHA256=PATH")
+    parser.add_argument("--permission-revocation", action="append", default=[], type=Path, metavar="PATH")
+    parser.add_argument("--permission-history", action="store_true",
+                        help="independently replay declared permission expiry and withdrawal claims")
+    parser.add_argument("--permission-evaluated-on", metavar="YYYY-MM-DD",
+                        help="explicit UTC date for permission-history evaluation")
     parser.add_argument("--allow-missing-artifacts", action="store_true",
                         help="inspection only: permit source or permission bytes to be absent")
     args = parser.parse_args(argv)
+    if args.permission_evaluated_on and not (args.permission_history or args.permission_revocation):
+        parser.error("--permission-evaluated-on requires --permission-history or --permission-revocation")
+    evaluated_on = None
+    if args.permission_history or args.permission_revocation:
+        raw_date = args.permission_evaluated_on or datetime.now(timezone.utc).date().isoformat()
+        try:
+            evaluated_on = date.fromisoformat(raw_date)
+        except ValueError:
+            parser.error("--permission-evaluated-on must use a valid YYYY-MM-DD date")
+        if evaluated_on.isoformat() != raw_date:
+            parser.error("--permission-evaluated-on must use canonical YYYY-MM-DD form")
     try:
         trust, _ = load_pinned_bundle(args.trust_bundle, args.trust_bundle_sha256)
         permission_trust, permission_digest = load_permission_bundle(args.permission_trust_bundle, args.permission_trust_bundle_sha256)
@@ -335,6 +388,16 @@ def main(argv=None):
                     raise ValueError("Artifact reference must be SHA256=PATH")
                 result[digest] = filename
             return result
+        revocation_artifacts = []
+        for path in args.permission_revocation:
+            raw_bytes = path.read_bytes()
+            claim = strict_json_loads(raw_bytes.decode("utf-8"))
+            if not isinstance(claim, dict):
+                raise ValueError(f"Expected JSON object in {path}")
+            revocation_artifacts.append({
+                "sha256": sha256(raw_bytes).hexdigest(),
+                "claim": claim,
+            })
         report = verify_rental_oracle_witness(
             _read(args.bundle), _read(args.witness), trust_bundle=trust,
             permission_trust_bundle=permission_trust,
@@ -342,6 +405,9 @@ def main(argv=None):
             permission_artifacts=artifacts(args.permission_record),
             evidence_artifacts=artifacts(args.evidence),
             allow_missing_artifacts=args.allow_missing_artifacts,
+            permission_history=args.permission_history,
+            permission_evaluated_on=evaluated_on,
+            permission_revocations=revocation_artifacts,
         )
     except (OSError, KeyError, TypeError, ValueError, InvalidSignature) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)

@@ -250,30 +250,55 @@ async def permission_history(
         request, "oracle_permission", permission_sha256, "read_history",
         hide_existence=True,
     )
-    observations = list(await s.scalars(select(RecoverySaleObservation).where(
+    recovery_observations = list(await s.scalars(select(RecoverySaleObservation).where(
         RecoverySaleObservation.permission_sha256 == permission_sha256,
     )))
-    linked = []
-    for observation in observations:
+    linked_recovery = []
+    for observation in recovery_observations:
         permission = (observation.data.get("input") or {}).get("permission_evidence")
         if not isinstance(permission, dict) or permission.get("permission_sha256") != permission_sha256:
             raise HTTPException(409, "Indexed permission digest differs from its stored claim")
-        linked.append((observation, permission))
-    if not linked:
+        linked_recovery.append((observation, permission))
+
+    rental_observations = list(await s.scalars(select(RentalMarketObservation).where(
+        RentalMarketObservation.permission_sha256 == permission_sha256,
+    )))
+    linked_rental = []
+    for observation in rental_observations:
+        permission = (observation.data.get("input") or {}).get("permission_evidence")
+        if not isinstance(permission, dict) or permission.get("permission_sha256") != permission_sha256:
+            raise HTTPException(409, "Indexed permission digest differs from its stored claim")
+        linked_rental.append((observation, permission))
+
+    if not linked_recovery and not linked_rental:
         raise HTTPException(404, "Permission history not found")
 
     today = datetime.now(timezone.utc).date()
-    permission_grantors = {permission.get("grantor") for _, permission in linked}
-    reviews = list(await s.scalars(select(RecoveryObservationReview).where(
-        RecoveryObservationReview.observation_id.in_([row.id for row, _ in linked]),
-    )))
+    permission_grantors = {
+        permission.get("grantor")
+        for _, permission in [*linked_recovery, *linked_rental]
+    }
     reviews_by_observation = defaultdict(list)
-    for review in reviews:
-        reviews_by_observation[review.observation_id].append(review)
-    dispositions = list(await s.scalars(select(RecoveryDisposition).where(
-        RecoveryDisposition.id.in_({row.disposition_id for row, _ in linked}),
-    )))
-    case_by_disposition = {row.id: row.case_id for row in dispositions}
+    case_by_disposition = {}
+    if linked_recovery:
+        reviews = list(await s.scalars(select(RecoveryObservationReview).where(
+            RecoveryObservationReview.observation_id.in_([row.id for row, _ in linked_recovery]),
+        )))
+        for review in reviews:
+            reviews_by_observation[review.observation_id].append(review)
+        dispositions = list(await s.scalars(select(RecoveryDisposition).where(
+            RecoveryDisposition.id.in_({row.disposition_id for row, _ in linked_recovery}),
+        )))
+        case_by_disposition = {row.id: row.case_id for row in dispositions}
+
+    rental_reviews_by_observation = defaultdict(list)
+    if linked_rental:
+        rental_reviews = list(await s.scalars(select(RentalMarketObservationReview).where(
+            RentalMarketObservationReview.observation_id.in_([row.id for row, _ in linked_rental]),
+        )))
+        for review in rental_reviews:
+            rental_reviews_by_observation[review.observation_id].append(review)
+
     revocations = list(await s.scalars(select(OraclePermissionRevocation).where(
         OraclePermissionRevocation.permission_sha256 == permission_sha256,
     )))
@@ -305,13 +330,10 @@ async def permission_history(
             "authority_and_legal_effect": "NOT_ESTABLISHED_BY_SIGNATURE",
         })
 
-    claims = []
-    observation_ids = set()
-    for observation, permission in sorted(linked, key=lambda pair: pair[0].id):
-        observation_ids.add(observation.id)
+    def _claim_state(observation_data: dict, permission: dict) -> tuple[str, bool]:
         expires_on = date.fromisoformat(permission["expires_on"])
         effective_on = date.fromisoformat(permission["effective_on"])
-        verified = isinstance(observation.data.get("permission_attestation_verification"), dict)
+        verified = isinstance(observation_data.get("permission_attestation_verification"), dict)
         effective_withdrawal = any(
             item["current_state"] == "EFFECTIVE_SIGNED_WITHDRAWAL_CLAIM"
             and any(use in item["effective_uses_as_of_evaluation"] for use in permission.get("allowed_uses", []))
@@ -325,7 +347,16 @@ async def permission_history(
             state = "EXPIRED_PERMISSION_CLAIM"
         else:
             state = "ACTIVE_PERMISSION_CLAIM_NO_EFFECTIVE_WITHDRAWAL"
+        return state, effective_withdrawal
+
+    claims = []
+    recovery_observation_ids = set()
+    for observation, permission in sorted(linked_recovery, key=lambda pair: pair[0].id):
+        recovery_observation_ids.add(observation.id)
+        state, effective_withdrawal = _claim_state(observation.data, permission)
+        obs_reviews = reviews_by_observation[observation.id]
         claims.append({
+            "observation_family": "resale_ltv",
             "observation_id": observation.id,
             "recovery_case_id": case_by_disposition.get(observation.disposition_id),
             "sale_day": observation.sale_day.isoformat(),
@@ -335,28 +366,69 @@ async def permission_history(
             "permission_state_as_of_evaluation": state,
             "effective_withdrawal_claim_present": effective_withdrawal,
             "review_state": (
-                "REJECTED" if any(item.decision == "reject" for item in reviews_by_observation[observation.id])
-                else "ACCEPTED" if len(reviews_by_observation[observation.id]) == 2 and all(
-                    item.decision == "accept" for item in reviews_by_observation[observation.id]
+                "REJECTED" if any(item.decision == "reject" for item in obs_reviews)
+                else "ACCEPTED" if len(obs_reviews) == 2 and all(
+                    item.decision == "accept" for item in obs_reviews
                 )
                 else "PENDING_REVIEW"
             ) if not observation.synthetic else "SYNTHETIC_SCENARIO",
         })
 
+    rental_observation_ids = set()
+    for observation, permission in sorted(linked_rental, key=lambda pair: pair[0].id):
+        rental_observation_ids.add(observation.id)
+        state, effective_withdrawal = _claim_state(observation.data, permission)
+        obs_reviews = rental_reviews_by_observation[observation.id]
+        claims.append({
+            "observation_family": "rental_dscr",
+            "observation_id": observation.id,
+            "recovery_case_id": None,
+            "sale_day": None,
+            "observed_on": observation.observed_on.isoformat(),
+            "source_reference": observation.source_reference,
+            "synthetic": False,
+            "permission_claim": permission,
+            "attestation_verification_at_intake": observation.data.get("permission_attestation_verification"),
+            "permission_state_as_of_evaluation": state,
+            "effective_withdrawal_claim_present": effective_withdrawal,
+            "review_state": (
+                "REJECTED" if any(item.decision == "reject" for item in obs_reviews)
+                else "ACCEPTED" if len(obs_reviews) == 2
+                and len({item.reviewer for item in obs_reviews}) == 2
+                and all(item.decision == "accept" for item in obs_reviews)
+                else "PENDING_REVIEW"
+            ),
+        })
+
     sealed_prints = []
-    linked_skus = {observation.sku for observation, _ in linked}
-    for row in await s.scalars(select(Print).where(
-        Print.family == "resale_ltv",
-        Print.sku.in_(linked_skus),
-    )):
-        if observation_ids.intersection(row.data.get("source_observation_ids", [])):
-            sealed_prints.append({
-                "family": row.family,
-                "sku": row.sku,
-                "day": row.day,
-                "tick_sha256": sha256(canonical({"day": row.day, **row.data})).hexdigest(),
-                "historical_bytes_rewritten": False,
-            })
+    if linked_recovery:
+        linked_resale_skus = {observation.sku for observation, _ in linked_recovery}
+        for row in await s.scalars(select(Print).where(
+            Print.family == "resale_ltv",
+            Print.sku.in_(linked_resale_skus),
+        )):
+            if recovery_observation_ids.intersection(row.data.get("source_observation_ids", [])):
+                sealed_prints.append({
+                    "family": row.family,
+                    "sku": row.sku,
+                    "day": row.day,
+                    "tick_sha256": sha256(canonical({"day": row.day, **row.data})).hexdigest(),
+                    "historical_bytes_rewritten": False,
+                })
+    if linked_rental:
+        linked_rental_skus = {observation.sku for observation, _ in linked_rental}
+        for row in await s.scalars(select(Print).where(
+            Print.family == "rental_dscr",
+            Print.sku.in_(linked_rental_skus),
+        )):
+            if rental_observation_ids.intersection(row.data.get("source_observation_ids", [])):
+                sealed_prints.append({
+                    "family": row.family,
+                    "sku": row.sku,
+                    "day": row.day,
+                    "tick_sha256": sha256(canonical({"day": row.day, **row.data})).hexdigest(),
+                    "historical_bytes_rewritten": False,
+                })
     link_request_resource(
         s, request, action="read_oracle_permission_history",
         resource_type="oracle_permission", resource_id=permission_sha256,
