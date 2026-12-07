@@ -105,7 +105,14 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
       try {
         return [item.period_index, await api(`/portfolio/abs-pools/${encodeURIComponent(id)}/remittances/${item.period_index}/distribution-plan`)] as const;
       } catch (error) {
-        if (!(error instanceof Error) || !error.message.includes("(404)")) throw error;
+        // A period with no plan yet is a normal first-use state. Preserve the
+        // plans already loaded for earlier periods instead of failing the
+        // entire page refresh on the API's precise 404 detail message.
+        if (
+          !(error instanceof Error) ||
+          (!error.message.includes("(404)") &&
+            !error.message.toLowerCase().includes("distribution plan not found"))
+        ) throw error;
         return [item.period_index, null] as const;
       }
     }));
