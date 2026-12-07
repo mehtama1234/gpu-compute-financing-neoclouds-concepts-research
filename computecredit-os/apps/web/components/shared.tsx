@@ -116,6 +116,27 @@ export function useError() {
   return { run, error, retryPath, allowNewAttempt };
 }
 
+export function WorkspaceSignIn({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <form
+      className="panel workspace-sign-in"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const assertion = new FormData(event.currentTarget).get("assertion");
+        sessionStorage.setItem("credit.workspace", String(assertion));
+        location.reload();
+      }}
+    >
+      <label>
+        Identity gateway assertion{" "}
+        <input type="password" name="assertion" required autoComplete="off" />
+      </label>{" "}
+      <button className="button primary">Sign in</button>
+    </form>
+  );
+}
+
 export function RequestError({
   error,
   retryPath,
@@ -178,57 +199,60 @@ export function RequestError({
 
   if (!error) return null;
   return (
-    <div className="error" role="alert">
-      <p>{error}</p>
-      {retryPath && (
-        <div>
-          <p>
-            The same write is blocked from running again. Check whether it
-            committed before continuing.
-          </p>
-          <button
-            type="button"
-            onClick={() => void checkStatus()}
-            disabled={checkingStatus}
-          >
-            {checkingStatus ? "Checking recorded status…" : "Check recorded status"}
-          </button>
-          {statusError && <p role="status">{statusError}</p>}
-          {status && (
-            <div role="status">
-              <p>
-                Request {status.request_id} · {status.resource} · {status.outcome_state}
-                {status.response_status === null
-                  ? " · HTTP result not recorded"
-                  : ` · HTTP ${status.response_status}`}
-              </p>
-              {status.resource_links.length > 0 ? (
-                <ul>
-                  {status.resource_links.map((link) => (
-                    <li key={`${link.resource_type}:${link.resource_id}:${link.action}`}>
-                      {resourceHref(link.resource_type, link.resource_id, status.resource_links) ? (
-                        <a href={resourceHref(link.resource_type, link.resource_id, status.resource_links)!}>
-                          {link.resource_type} {link.resource_id}
-                          {link.resource_type !== "deal" && link.resource_type !== "recovery_case" && link.resource_type !== "abs_pool" ? " · inspect related record" : ""}
-                        </a>
-                      ) : (
-                        <>{link.resource_type} {link.resource_id}</>
-                      )}{" "}
-                      · {link.action}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>No business resource link was recorded for this request.</p>
-              )}
-              <p>{status.business_result}</p>
-            </div>
-          )}
-          <button type="button" onClick={() => void allowNewAttempt()}>
-            I confirmed it did not commit; allow a new attempt
-          </button>
-        </div>
-      )}
-    </div>
+    <>
+      <div className="error" role="alert">
+        <p>{error}</p>
+        {retryPath && (
+          <div>
+            <p>
+              The same write is blocked from running again. Check whether it
+              committed before continuing.
+            </p>
+            <button
+              type="button"
+              onClick={() => void checkStatus()}
+              disabled={checkingStatus}
+            >
+              {checkingStatus ? "Checking recorded status…" : "Check recorded status"}
+            </button>
+            {statusError && <p role="status">{statusError}</p>}
+            {status && (
+              <div role="status">
+                <p>
+                  Request {status.request_id} · {status.resource} · {status.outcome_state}
+                  {status.response_status === null
+                    ? " · HTTP result not recorded"
+                    : ` · HTTP ${status.response_status}`}
+                </p>
+                {status.resource_links.length > 0 ? (
+                  <ul>
+                    {status.resource_links.map((link) => (
+                      <li key={`${link.resource_type}:${link.resource_id}:${link.action}`}>
+                        {resourceHref(link.resource_type, link.resource_id, status.resource_links) ? (
+                          <a href={resourceHref(link.resource_type, link.resource_id, status.resource_links)!}>
+                            {link.resource_type} {link.resource_id}
+                            {link.resource_type !== "deal" && link.resource_type !== "recovery_case" && link.resource_type !== "abs_pool" ? " · inspect related record" : ""}
+                          </a>
+                        ) : (
+                          <>{link.resource_type} {link.resource_id}</>
+                        )}{" "}
+                        · {link.action}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No business resource link was recorded for this request.</p>
+                )}
+                <p>{status.business_result}</p>
+              </div>
+            )}
+            <button type="button" onClick={() => void allowNewAttempt()}>
+              I confirmed it did not commit; allow a new attempt
+            </button>
+          </div>
+        )}
+      </div>
+      <WorkspaceSignIn visible={error === "Workspace access required"} />
+    </>
   );
 }

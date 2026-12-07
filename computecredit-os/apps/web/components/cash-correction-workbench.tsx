@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { usd } from "./credit-money";
-import { Pill } from "./shared";
+import { Pill, WorkspaceSignIn } from "./shared";
 import { Button } from "./ui/button";
 
 type ExceptionRow = {
@@ -143,6 +143,7 @@ export default function CashCorrectionWorkbench({ poolId }: { poolId: string }) 
         </Button>
       </div>
       {error && <p role="alert">{error}</p>}
+      <WorkspaceSignIn visible={error.includes("Workspace access required")} />
       {notice && <p role="status">{notice}</p>}
       {packageData && (
         <p className="muted">
@@ -351,7 +352,9 @@ function CorrectionProposalForm({
       <label>Correction reason <textarea required maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>{" "}
       <Button type="submit" disabled={busy || !file || !reason.trim()}>{busy ? "Recording…" : "Record correction proposal"}</Button>
     </form>
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    {error && <p role="alert">{error}</p>}
+    <WorkspaceSignIn visible={error.includes("Workspace access required")} />
+    {notice && <p role="status">{notice}</p>}
   </section>;
 }
 
@@ -435,6 +438,8 @@ function CorrectionReviewCard({ root, poolId, correction, onSaved }: {
       </form>
     </>}
     {correction.review && <p role="status">Review {correction.review.decision} · reviewer {correction.review.reviewed_by} · {correction.review.reason} · authority {correction.review.transaction_authority_decision} ({correction.review.transaction_authority_reference})</p>}
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    {error && <p role="alert">{error}</p>}
+    <WorkspaceSignIn visible={error.includes("Workspace access required")} />
+    {notice && <p role="status">{notice}</p>}
   </article>;
 }
