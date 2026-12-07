@@ -242,3 +242,20 @@ Add these arguments to the custody command above:
 ```
 
 The sidecar reports the raw attestation-file digest, signed statement digest, action, provider/signer reference, asserted times, and pinned trust-bundle digest. A missing action statement remains `NOT_SUPPLIED`; a mismatched action, archive/copy digest, provider key, trust pin, signature, or chronology fails closed. Signature verification establishes key control under the configured trust bundle and verifies declared byte bindings. It does not authenticate provider identity, trusted time, storage truth, legal/policy authority, action completeness, deletion of all copies, or institutional acceptance. Synthetic provider signatures remain synthetic evidence.
+
+## Bind an independent institution observation
+
+An institution observation is a second signed artifact. It is required in addition to the provider statement and must bind the same archive, retention copy, action, inventory reference, institution/deployment, provider action ID, canonical provider statement digest, exact raw provider statement file digest, and the observer reference named in that provider statement. The institutional signing key must differ from the provider action signing key, and the observation timestamp must follow the provider's declared observation. This makes the two claims independently replayable; it does not establish that the signer is the named person, has institutional authority, had physical access to the storage, or accurately observed the outcome.
+
+The institution trust bundle has format `computecredit-institution-custody-observation-trust/1` and is pinned separately from the provider trust bundle. The strict statement and bundle schemas are [`retention-action-observation.schema.json`](../computecredit-os/contracts/retention-action-observation.schema.json) and [`retention-action-observation-trust.schema.json`](../computecredit-os/contracts/retention-action-observation-trust.schema.json). The signed outcome is one of `confirmed`, `not_confirmed`, or `inconclusive`; none is promoted into legal or retention-policy acceptance. The statement also binds the digest of separately held observation evidence. Supply the bytes when they are available to the authorized reviewer.
+
+Add these arguments to the same custody command, alongside the provider action arguments:
+
+```sh
+  --institution-observation-attestation institution-observation.json \
+  --institution-observation-trust-bundle institution-observation-trust.json \
+  --institution-observation-trust-bundle-sha256 <independently-delivered-institution-trust-sha256> \
+  --institution-observation-evidence <evidence-sha256>=<evidence-path>
+```
+
+The report records the raw institution statement file digest, signed statement digest, pinned institution trust digest, outcome, and whether evidence bytes matched the signed digest. Missing bytes are labeled `SIGNED_DIGEST_RECORDED_BYTES_NOT_SUPPLIED`; supplied mismatched bytes fail closed. An observation without a verified provider statement is rejected, as are provider digest substitution, unpinned/revoked keys, changed statement signatures, and an observation timestamp before the provider's declared observation. Synthetic institution observations remain synthetic, and even an institution-authorized label is only an input claim: key-to-person assignment, institutional authority, trusted time, storage truth, legal effect, and actual deletion remain open.

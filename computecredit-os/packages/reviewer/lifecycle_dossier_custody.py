@@ -30,6 +30,10 @@ def evaluate(
     external_action_attestation_raw: bytes | None = None,
     external_action_trust_bundle_raw: bytes | None = None,
     external_action_trust_bundle_sha256: str | None = None,
+    institution_observation_attestation_raw: bytes | None = None,
+    institution_observation_trust_bundle_raw: bytes | None = None,
+    institution_observation_trust_bundle_sha256: str | None = None,
+    institution_observation_evidence_raw: bytes | None = None,
 ) -> dict:
     """Verify dossier bytes and bind them to an inventoried export disposition.
 
@@ -92,6 +96,11 @@ def evaluate(
         "status": "NOT_SUPPLIED",
         "scope": "NO_EXTERNAL_PROVIDER_ACTION_STATEMENT_SUPPLIED",
     }
+    observation_report = {
+        "status": "NOT_SUPPLIED",
+        "scope": "NO_INSTITUTION_SIGNED_OBSERVATION_SUPPLIED",
+    }
+    external_action_statement_body = None
     if any(value is not None for value in (
         external_action_attestation_raw,
         external_action_trust_bundle_raw,
@@ -106,6 +115,9 @@ def evaluate(
         from packages.reviewer.retention_action_attestation import load_statement
 
         external_action_attestation = load_statement(external_action_attestation_raw)
+        from packages.reviewer.retention_action_attestation import parse_statement as parse_action_statement
+
+        external_action_statement_body, _ = parse_action_statement(external_action_attestation)
         external_action_file_sha256 = hashlib.sha256(external_action_attestation_raw).hexdigest()
         from packages.reviewer.retention_action_attestation import (
             digest as action_digest,
@@ -139,6 +151,59 @@ def evaluate(
             raise ValueError("external action statement predates the declared disposition")
         action_report["attestation_file_sha256"] = external_action_file_sha256
 
+    observation_inputs = (
+        institution_observation_attestation_raw,
+        institution_observation_trust_bundle_raw,
+        institution_observation_trust_bundle_sha256,
+        institution_observation_evidence_raw,
+    )
+    if any(value is not None for value in observation_inputs):
+        if any(value is None for value in observation_inputs[:3]):
+            raise ValueError(
+                "institution observation statement and pinned trust bundle must be supplied together"
+            )
+        if external_action_statement_body is None or action_report.get("status") in {
+            "NOT_SUPPLIED", "INVALID_OR_UNRECONCILED"
+        }:
+            raise ValueError(
+                "institution observation requires a verified provider action statement"
+            )
+        from packages.reviewer.retention_action_observation import (
+            load_observation,
+            verify_observation,
+        )
+
+        observation_value = load_observation(institution_observation_attestation_raw)
+        observation_file_sha256 = hashlib.sha256(
+            institution_observation_attestation_raw
+        ).hexdigest()
+        expected_observation = {
+            "action": external_action_statement_body["action"],
+            "institution_ref": retention.institution_ref,
+            "deployment_ref": retention.deployment_ref,
+            "inventory_ref": copy.inventory_ref,
+            "artifact_sha256": archive_sha256,
+            "copy_disposition_sha256": copy_sha256,
+            "provider_ref": external_action_statement_body["provider_ref"],
+            "provider_action_ref": external_action_statement_body["action_ref"],
+            "provider_attestation_file_sha256": action_report["attestation_file_sha256"],
+            "provider_statement_sha256": action_report["statement_sha256"],
+            "observer_ref": external_action_statement_body["observer_ref"],
+        }
+        observation_report = verify_observation(
+            observation_value,
+            institution_observation_trust_bundle_raw,
+            expected=expected_observation,
+            expected_trust_bundle_sha256=institution_observation_trust_bundle_sha256,
+            provider_observed_at=external_action_statement_body["observed_at"],
+            observation_evidence_raw=institution_observation_evidence_raw,
+        )
+        if observation_report["signing_key_id"] == action_report.get("signing_key_id"):
+            raise ValueError(
+                "institution observation signer key must differ from the provider action signer key"
+            )
+        observation_report["attestation_file_sha256"] = observation_file_sha256
+
     decision_status = {
         "retain": "DECLARED_RETAINED_COPY_REVIEWED",
         "legal_hold": "DECLARED_COPY_LEGAL_HOLD_REVIEWED",
@@ -159,6 +224,7 @@ def evaluate(
         "reviewed_on": retention.reviewed_on.isoformat(),
         "retention_bundle_status": retention_bundle["status"],
         "external_action_evidence": action_report,
+        "institution_observation_evidence": observation_report,
         "dossier_archive_sha256": archive_sha256,
         "dossier_manifest_sha256": dossier_report.get("dossier_sha256"),
         "dossier_integrity_verified": True,
@@ -205,6 +271,10 @@ def main(argv=None) -> int:
     parser.add_argument("--external-action-attestation", type=Path)
     parser.add_argument("--external-action-trust-bundle", type=Path)
     parser.add_argument("--external-action-trust-bundle-sha256")
+    parser.add_argument("--institution-observation-attestation", type=Path)
+    parser.add_argument("--institution-observation-trust-bundle", type=Path)
+    parser.add_argument("--institution-observation-trust-bundle-sha256")
+    parser.add_argument("--institution-observation-evidence", metavar="SHA256=PATH")
     for option, help_text in (
         ("--facility-receipt", "facility servicing receipt bytes"),
         ("--cash-receipt", "ABS cash receipt bytes"),
@@ -270,6 +340,38 @@ def main(argv=None) -> int:
             external_action_trust_bundle_raw = args.external_action_trust_bundle.read_bytes()
             external_action_trust_bundle_sha256 = args.external_action_trust_bundle_sha256
 
+        institution_observation_attestation_raw = None
+        institution_observation_trust_bundle_raw = None
+        institution_observation_trust_bundle_sha256 = None
+        institution_observation_evidence_raw = None
+        if args.institution_observation_attestation:
+            institution_observation_attestation_raw = args.institution_observation_attestation.read_bytes()
+        if bool(args.institution_observation_attestation) != bool(args.institution_observation_trust_bundle):
+            raise ValueError(
+                "institution observation attestation and trust bundle must be supplied together"
+            )
+        if bool(args.institution_observation_trust_bundle) != bool(
+            args.institution_observation_trust_bundle_sha256
+        ):
+            raise ValueError(
+                "institution observation trust bundle and SHA-256 pin must be supplied together"
+            )
+        if args.institution_observation_trust_bundle:
+            institution_observation_trust_bundle_raw = (
+                args.institution_observation_trust_bundle.read_bytes()
+            )
+            institution_observation_trust_bundle_sha256 = (
+                args.institution_observation_trust_bundle_sha256
+            )
+        if args.institution_observation_evidence:
+            evidence_artifacts = _artifact_paths([args.institution_observation_evidence])
+            if len(evidence_artifacts) != 1:
+                raise ValueError("supply exactly one institution observation evidence artifact")
+            evidence_digest, evidence_path = next(iter(evidence_artifacts.items()))
+            institution_observation_evidence_raw = evidence_path.read_bytes()
+            if hashlib.sha256(institution_observation_evidence_raw).hexdigest() != evidence_digest:
+                raise ValueError("institution observation evidence artifact digest differs")
+
         verification_inputs = {
             "trusted_pubkeys": trusted_pubkeys,
             "trust_bundle": trust_bundle,
@@ -299,6 +401,10 @@ def main(argv=None) -> int:
             external_action_attestation_raw=external_action_attestation_raw,
             external_action_trust_bundle_raw=external_action_trust_bundle_raw,
             external_action_trust_bundle_sha256=external_action_trust_bundle_sha256,
+            institution_observation_attestation_raw=institution_observation_attestation_raw,
+            institution_observation_trust_bundle_raw=institution_observation_trust_bundle_raw,
+            institution_observation_trust_bundle_sha256=institution_observation_trust_bundle_sha256,
+            institution_observation_evidence_raw=institution_observation_evidence_raw,
         )
         print(json.dumps(report, indent=2, sort_keys=True))
         return 0

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.example/schemas/retention-action-observation.schema.json",
+  "title": "ComputeCredit institution custody action observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format", "evidence_classification", "outcome", "action", "institution_ref",
+    "deployment_ref", "inventory_ref", "artifact_sha256", "copy_disposition_sha256",
+    "provider_ref", "provider_action_ref", "provider_attestation_file_sha256",
+    "provider_statement_sha256", "observer_ref", "observation_ref", "observed_at",
+    "observation_evidence_sha256", "attestation"
+  ],
+  "properties": {
+    "format": { "const": "computecredit-institution-custody-observation/1" },
+    "evidence_classification": { "enum": ["SYNTHETIC_SCENARIO", "PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"] },
+    "outcome": { "enum": ["confirmed", "not_confirmed", "inconclusive"] },
+    "action": { "enum": ["copy_custody", "legal_hold_custody", "delete", "minimize"] },
+    "institution_ref": { "$ref": "#/$defs/ref" },
+    "deployment_ref": { "$ref": "#/$defs/ref" },
+    "inventory_ref": { "$ref": "#/$defs/ref" },
+    "artifact_sha256": { "$ref": "#/$defs/sha256" },
+    "copy_disposition_sha256": { "$ref": "#/$defs/sha256" },
+    "provider_ref": { "$ref": "#/$defs/ref" },
+    "provider_action_ref": { "$ref": "#/$defs/ref" },
+    "provider_attestation_file_sha256": { "$ref": "#/$defs/sha256" },
+    "provider_statement_sha256": { "$ref": "#/$defs/sha256" },
+    "observer_ref": { "$ref": "#/$defs/ref" },
+    "observation_ref": { "$ref": "#/$defs/ref" },
+    "observed_at": { "type": "string", "format": "date-time" },
+    "observation_evidence_sha256": { "$ref": "#/$defs/sha256" },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key_id", "signer_reference", "signature"],
+      "properties": {
+        "key_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "signer_reference": { "$ref": "#/$defs/ref" },
+        "signature": { "type": "string", "pattern": "^[0-9a-f]{128}$" }
+      }
+    }
+  },
+  "$defs": {
+    "ref": { "type": "string", "pattern": "^(ref|synthetic):[A-Za-z0-9._:/-]{1,180}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

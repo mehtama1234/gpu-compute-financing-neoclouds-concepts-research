@@ -15,6 +15,10 @@ from packages.reviewer.retention_action_attestation import (
     canonical_json as action_canonical_json,
     digest as action_digest,
 )
+from packages.reviewer.retention_action_observation import (
+    TRUST_FORMAT as OBSERVATION_TRUST_FORMAT,
+    canonical_json as observation_canonical_json,
+)
 from packages.reviewer.retention_disposition import CopyDisposition
 
 
@@ -189,10 +193,24 @@ def test_custody_cli_replays_dossier_and_retention_manifests(tmp_path, capsys):
     action_path.write_bytes(statement_raw)
     action_trust_path = tmp_path / "external-action-trust.json"
     action_trust_path.write_bytes(trust_raw)
+    observation, observation_raw, observation_trust_raw, observation_evidence = (
+        _signed_observation(retention, digest, statement, statement_raw)
+    )
+    observation_path = tmp_path / "institution-observation.json"
+    observation_path.write_bytes(observation_raw)
+    observation_trust_path = tmp_path / "institution-observation-trust.json"
+    observation_trust_path.write_bytes(observation_trust_raw)
+    observation_evidence_path = tmp_path / "institution-observation-evidence.bin"
+    observation_evidence_path.write_bytes(observation_evidence)
     argv.extend([
         "--external-action-attestation", str(action_path),
         "--external-action-trust-bundle", str(action_trust_path),
         "--external-action-trust-bundle-sha256", hashlib.sha256(trust_raw).hexdigest(),
+        "--institution-observation-attestation", str(observation_path),
+        "--institution-observation-trust-bundle", str(observation_trust_path),
+        "--institution-observation-trust-bundle-sha256", hashlib.sha256(observation_trust_raw).hexdigest(),
+        "--institution-observation-evidence",
+        f"{hashlib.sha256(observation_evidence).hexdigest()}={observation_evidence_path}",
     ])
 
     assert main(argv) == 0
@@ -201,6 +219,12 @@ def test_custody_cli_replays_dossier_and_retention_manifests(tmp_path, capsys):
     assert output["dossier_archive_sha256"] == digest
     assert output["external_action_evidence"]["status"] == (
         "SYNTHETIC_PROVIDER_STATEMENT_SIGNATURE_VERIFIED"
+    )
+    assert output["institution_observation_evidence"]["status"] == (
+        "SYNTHETIC_INSTITUTION_SIGNED_OBSERVATION_CONFIRMED"
+    )
+    assert output["institution_observation_evidence"]["observation_evidence_status"] == (
+        "BYTES_MATCHED_TO_SIGNED_DIGEST"
     )
 
 
@@ -258,6 +282,60 @@ def _signed_action(retention, archive_sha256, *, action_override=None):
     return statement, statement_raw, trust_raw
 
 
+def _signed_observation(
+    retention, archive_sha256, provider_statement, provider_raw, *, overrides=None, private_seed="22"
+):
+    export_class = next(item for item in retention["classes"] if item["domain_id"] == "external_evidence_exports")
+    copy = CopyDisposition.model_validate_json(json.dumps(export_class["copies"][0]))
+    provider_body = {key: value for key, value in provider_statement.items() if key != "attestation"}
+    evidence = b"synthetic institution inspection note; no storage claim authenticated\n"
+    private = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(private_seed * 32))
+    public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    public_hex = public.hex()
+    key_id = hashlib.sha256(public).hexdigest()[:16]
+    body = {
+        "format": "computecredit-institution-custody-observation/1",
+        "evidence_classification": "SYNTHETIC_SCENARIO",
+        "outcome": "confirmed",
+        "action": provider_body["action"],
+        "institution_ref": retention["institution_ref"],
+        "deployment_ref": retention["deployment_ref"],
+        "inventory_ref": copy.inventory_ref,
+        "artifact_sha256": archive_sha256,
+        "copy_disposition_sha256": action_digest(copy.model_dump(mode="json")),
+        "provider_ref": provider_body["provider_ref"],
+        "provider_action_ref": provider_body["action_ref"],
+        "provider_attestation_file_sha256": hashlib.sha256(provider_raw).hexdigest(),
+        "provider_statement_sha256": action_digest(provider_body),
+        "observer_ref": provider_body["observer_ref"],
+        "observation_ref": "synthetic:institution-observation-001",
+        "observed_at": "2026-12-01T14:00:00Z",
+        "observation_evidence_sha256": hashlib.sha256(evidence).hexdigest(),
+    }
+    body.update(overrides or {})
+    statement = {
+        **body,
+        "attestation": {
+            "key_id": key_id,
+            "signer_reference": "synthetic:institution-signer-001",
+            "signature": private.sign(observation_canonical_json(body)).hex(),
+        },
+    }
+    trust = {
+        "format": OBSERVATION_TRUST_FORMAT,
+        "keys": [{
+            "key_id": key_id,
+            "signer_reference": "synthetic:institution-signer-001",
+            "institution_reference": retention["institution_ref"],
+            "public_key_hex": public_hex,
+            "status": "active",
+        }],
+    }
+    trust_raw = json.dumps(trust, sort_keys=True, indent=2).encode() + b"\n"
+    statement_raw = json.dumps(statement, sort_keys=True, indent=2).encode() + b"\n"
+    return statement, statement_raw, trust_raw, evidence
+
+
 def test_signed_external_custody_receipt_binds_exact_dossier_and_copy():
     digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
     runtime, retention, _ = _manifests(digest)
@@ -278,6 +356,171 @@ def test_signed_external_custody_receipt_binds_exact_dossier_and_copy():
     assert action_report["action"] == "copy_custody"
     assert action_report["attestation_file_sha256"] == hashlib.sha256(statement_raw).hexdigest()
     assert "STORAGE_TRUTH" in action_report["scope"]
+
+
+def test_institution_observation_binds_provider_statement_and_exact_evidence_bytes():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    provider_statement, provider_raw, provider_trust = _signed_action(retention, digest)
+    _, observation_raw, observation_trust, evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw
+    )
+
+    report = evaluate(
+        DOSSIER,
+        json.dumps(runtime),
+        json.dumps(retention),
+        _verification_inputs(),
+        external_action_attestation_raw=provider_raw,
+        external_action_trust_bundle_raw=provider_trust,
+        external_action_trust_bundle_sha256=hashlib.sha256(provider_trust).hexdigest(),
+        institution_observation_attestation_raw=observation_raw,
+        institution_observation_trust_bundle_raw=observation_trust,
+        institution_observation_trust_bundle_sha256=hashlib.sha256(observation_trust).hexdigest(),
+        institution_observation_evidence_raw=evidence,
+    )
+
+    result = report["institution_observation_evidence"]
+    assert result["status"] == "SYNTHETIC_INSTITUTION_SIGNED_OBSERVATION_CONFIRMED"
+    assert result["attestation_file_sha256"] == hashlib.sha256(observation_raw).hexdigest()
+    assert result["observation_evidence_status"] == "BYTES_MATCHED_TO_SIGNED_DIGEST"
+    assert result["observer_ref"] == "synthetic:independent-observer-001"
+    assert "INSTITUTIONAL_AUTHORITY" in result["scope"]
+    report_body = dict(report)
+    report_digest = report_body.pop("sha256")
+    assert report_digest == hashlib.sha256(canonical(report_body)).hexdigest()
+
+
+def test_institution_observation_requires_verified_provider_statement():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    provider_statement, provider_raw, _ = _signed_action(retention, digest)
+    _, observation_raw, observation_trust, evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw
+    )
+    with pytest.raises(ValueError, match="requires a verified provider action statement"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            institution_observation_attestation_raw=observation_raw,
+            institution_observation_trust_bundle_raw=observation_trust,
+            institution_observation_trust_bundle_sha256=hashlib.sha256(observation_trust).hexdigest(),
+            institution_observation_evidence_raw=evidence,
+        )
+
+
+def test_institution_observation_requires_a_different_signing_key():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    provider_statement, provider_raw, provider_trust = _signed_action(retention, digest)
+    _, observation_raw, observation_trust, evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw, private_seed="21"
+    )
+    with pytest.raises(ValueError, match="signer key must differ"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=provider_raw,
+            external_action_trust_bundle_raw=provider_trust,
+            external_action_trust_bundle_sha256=hashlib.sha256(provider_trust).hexdigest(),
+            institution_observation_attestation_raw=observation_raw,
+            institution_observation_trust_bundle_raw=observation_trust,
+            institution_observation_trust_bundle_sha256=hashlib.sha256(observation_trust).hexdigest(),
+            institution_observation_evidence_raw=evidence,
+        )
+
+
+def test_institution_observation_rejects_provider_substitution_and_tampered_bytes():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    provider_statement, provider_raw, provider_trust = _signed_action(retention, digest)
+    _, observation_raw, observation_trust, evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw,
+        overrides={"provider_attestation_file_sha256": "0" * 64},
+    )
+
+    with pytest.raises(ValueError, match="provider_attestation_file_sha256 differs"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=provider_raw,
+            external_action_trust_bundle_raw=provider_trust,
+            external_action_trust_bundle_sha256=hashlib.sha256(provider_trust).hexdigest(),
+            institution_observation_attestation_raw=observation_raw,
+            institution_observation_trust_bundle_raw=observation_trust,
+            institution_observation_trust_bundle_sha256=hashlib.sha256(observation_trust).hexdigest(),
+            institution_observation_evidence_raw=evidence,
+        )
+
+    _, observation_raw, observation_trust, evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw
+    )
+    with pytest.raises(ValueError, match="evidence bytes differ"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=provider_raw,
+            external_action_trust_bundle_raw=provider_trust,
+            external_action_trust_bundle_sha256=hashlib.sha256(provider_trust).hexdigest(),
+            institution_observation_attestation_raw=observation_raw,
+            institution_observation_trust_bundle_raw=observation_trust,
+            institution_observation_trust_bundle_sha256=hashlib.sha256(observation_trust).hexdigest(),
+            institution_observation_evidence_raw=evidence + b"tampered",
+        )
+
+
+def test_institution_observation_preserves_nonconfirmation_and_rejects_early_observation():
+    digest = hashlib.sha256(DOSSIER.read_bytes()).hexdigest()
+    runtime, retention, _ = _manifests(digest)
+    provider_statement, provider_raw, provider_trust = _signed_action(retention, digest)
+    _, observation_raw, observation_trust, evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw,
+        overrides={"outcome": "not_confirmed"},
+    )
+    report = evaluate(
+        DOSSIER,
+        json.dumps(runtime),
+        json.dumps(retention),
+        _verification_inputs(),
+        external_action_attestation_raw=provider_raw,
+        external_action_trust_bundle_raw=provider_trust,
+        external_action_trust_bundle_sha256=hashlib.sha256(provider_trust).hexdigest(),
+        institution_observation_attestation_raw=observation_raw,
+        institution_observation_trust_bundle_raw=observation_trust,
+        institution_observation_trust_bundle_sha256=hashlib.sha256(observation_trust).hexdigest(),
+        institution_observation_evidence_raw=evidence,
+    )
+    assert report["institution_observation_evidence"]["status"] == (
+        "SYNTHETIC_INSTITUTION_SIGNED_OBSERVATION_NOT_CONFIRMED"
+    )
+    assert report["institution_observation_evidence"]["outcome"] == "not_confirmed"
+
+    _, early_raw, early_trust, evidence = _signed_observation(
+        retention, digest, provider_statement, provider_raw,
+        overrides={"observed_at": "2026-12-01T12:30:00Z"},
+    )
+    with pytest.raises(ValueError, match="predates the provider's declared observation"):
+        evaluate(
+            DOSSIER,
+            json.dumps(runtime),
+            json.dumps(retention),
+            _verification_inputs(),
+            external_action_attestation_raw=provider_raw,
+            external_action_trust_bundle_raw=provider_trust,
+            external_action_trust_bundle_sha256=hashlib.sha256(provider_trust).hexdigest(),
+            institution_observation_attestation_raw=early_raw,
+            institution_observation_trust_bundle_raw=early_trust,
+            institution_observation_trust_bundle_sha256=hashlib.sha256(early_trust).hexdigest(),
+            institution_observation_evidence_raw=evidence,
+        )
 
 
 def test_signed_action_rejects_archive_substitution_and_changed_signature():

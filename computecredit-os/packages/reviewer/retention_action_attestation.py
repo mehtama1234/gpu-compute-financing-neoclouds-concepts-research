@@ -153,6 +153,7 @@ def verify_attestation(
         "action": body["action"],
         "provider_ref": body["provider_ref"],
         "signer_reference": attestation["signer_reference"],
+        "signing_key_id": attestation["key_id"],
         "signing_key_status": key["status"],
         "trust_bundle_sha256": expected_trust_bundle_sha256,
         "statement_sha256": digest(body),
