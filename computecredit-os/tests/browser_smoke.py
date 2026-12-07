@@ -1,13 +1,18 @@
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import hashlib
 from pathlib import Path
 from urllib.request import urlopen
 from urllib.parse import parse_qs, urlparse
 import json
+import sys
 import httpx
 from playwright.sync_api import sync_playwright
+
+# Executing this file by path puts ``tests/`` at sys.path[0].  Keep the
+# application package imports below resolvable in CI and local smoke runs.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from browser_institutional import (
     exercise_blind_draw_replay,
@@ -321,6 +326,9 @@ with sync_playwright() as p:
     servicing.get_by_label("Statement reference").fill(disbursement_statement_reference)
     servicing.get_by_label("Source identity").fill("SYNTHETIC-BANK-SOURCE")
     servicing.get_by_label("Declared authority basis").fill("SYNTHETIC-SMOKE-FIXTURE")
+    servicing.get_by_label(
+        "Statement importer custodian credential or gateway assertion"
+    ).fill("browser-one")
     servicing.get_by_label("Payment allocation CSV").fill(disbursement_csv)
     servicing.get_by_label("Optional signed source authorization manifest JSON").fill(
         json.dumps(source_authorization_manifest)
@@ -357,10 +365,13 @@ with sync_playwright() as p:
     import sys
     from datetime import datetime, timezone
 
+    facility_statement = page.locator("section").filter(
+        has=page.get_by_role("heading", name="Statement reconciliation", exact=True)
+    ).last
     ref = "SMOKE-STATEMENT-" + datetime.now(timezone.utc).date().isoformat()
     page.get_by_text("Import lender statement", exact=True).click()
-    page.get_by_label("Statement reference", exact=True).fill(ref)
-    page.get_by_label("Statement CSV", exact=True).fill(
+    facility_statement.get_by_label("Statement reference", exact=True).fill(ref)
+    facility_statement.get_by_label("Statement CSV", exact=True).fill(
         "reference,rack,action,amount_cents\nSMOKE-A01-book,A-01,book,100000000\nSMOKE-A01-release,A-01,release,25000000\nSMOKE-A01-repay,A-01,repay,39990000\n"
     )
     page.get_by_role("button", name="Compare statement").click()
@@ -384,7 +395,7 @@ with sync_playwright() as p:
         page.get_by_label("Supporting evidence reference").fill(
             "Simulated default notice N-17"
         )
-        page.get_by_label("Officer rationale").fill(
+        page.get_by_label("Officer rationale", exact=True).fill(
             "Default independently confirmed in the simulated notice; retain the disputed repayment line."
         )
         page.get_by_role("button", name="Record disposition").click()
@@ -624,25 +635,35 @@ with sync_playwright() as p:
     # Use a timestamp after the plan commit but safely behind current wall time;
     # the API correctly rejects both pre-plan and future settlement timestamps.
     page.wait_for_timeout(3000)
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        plan_response = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/1/distribution-plan"
+        )
+        plan_response.raise_for_status()
+        first_payment_reference = plan_response.json()["payments"][0]["payment_reference"]
     payout = b"browser synthetic tranche payout receipt; not settlement evidence\n"
     payout_digest = hashlib.sha256(payout).hexdigest()
-    first_payment = settlement.get_by_role("listitem").first.locator("form")
-    if first_payment.count():
-        page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-two')")
-        first_payment.get_by_label("Receipt reference").fill("BROWSER-SYNTHETIC-PAYOUT-1")
-        first_payment.get_by_label("Source identity").fill("SYNTHETIC-TEST-SETTLEMENT-RAIL")
-        first_payment.get_by_label("Authority basis").fill("SYNTHETIC-TEST-FIXTURE")
-        first_payment.get_by_label("Evidence SHA-256").fill(payout_digest)
-        first_payment.get_by_label("Settlement time").fill(
-            (datetime.now().astimezone() - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S")
-        )
-        with page.expect_response(
-            lambda response: response.url.endswith("/verify-receipt")
-            and response.request.method == "POST"
-        ) as payout_review_response:
-            first_payment.get_by_role("button", name="Record independent receipt review").click()
-        assert payout_review_response.value.status == 201, payout_review_response.value.text()
-        settlement.get_by_text("BROWSER-SYNTHETIC-PAYOUT-1", exact=False).wait_for()
+    first_payment = settlement.get_by_role(
+        "button", name="Record independent receipt review"
+    ).first.locator("xpath=ancestor::form")
+    assert first_payment.count() == 1, first_payment_reference
+    payment_row = first_payment.locator("xpath=ancestor::li")
+    assert first_payment_reference in payment_row.inner_text()
+    page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-two')")
+    first_payment.get_by_label("Receipt reference").fill("BROWSER-SYNTHETIC-PAYOUT-1")
+    first_payment.get_by_label("Source identity").fill("SYNTHETIC-TEST-SETTLEMENT-RAIL")
+    first_payment.get_by_label("Authority basis").fill("SYNTHETIC-TEST-FIXTURE")
+    first_payment.get_by_label("Evidence SHA-256").fill(payout_digest)
+    first_payment.get_by_label("Settlement time").fill(
+        (datetime.now().astimezone() - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S")
+    )
+    with page.expect_response(
+        lambda response: response.url.endswith("/verify-receipt")
+        and response.request.method == "POST"
+    ) as payout_review_response:
+        first_payment.get_by_role("button", name="Record independent receipt review").click()
+    assert payout_review_response.value.status == 201, payout_review_response.value.text()
+    settlement.get_by_text("BROWSER-SYNTHETIC-PAYOUT-1", exact=False).wait_for()
     with httpx.Client(base_url=api, timeout=15) as backend:
         payout_package = backend.get(
             f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
@@ -680,10 +701,21 @@ with sync_playwright() as p:
     ) as statement_response:
         settlement.get_by_role("button", name="Record statement and reconcile").click()
     assert statement_response.value.status == 201, statement_response.value.text()
-    settlement.get_by_text("BROWSER-SYNTHETIC-STATEMENT-1", exact=False).wait_for()
+    settlement.get_by_text(
+        "Statement reconciliation recorded. Exceptions remain visible for investigation.",
+        exact=True,
+    ).wait_for()
     settlement.get_by_label("Combined payout evidence").wait_for()
     assert "statement exceptions" in settlement.get_by_label("Combined payout evidence").inner_text().lower()
     with httpx.Client(base_url=api, timeout=15) as backend:
+        distribution_statements = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/1/distribution-statements"
+        )
+        distribution_statements.raise_for_status()
+        assert any(
+            item["statement_reference"] == "BROWSER-SYNTHETIC-STATEMENT-1"
+            for item in distribution_statements.json()
+        )
         final_package = backend.get(
             f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
         )
@@ -851,10 +883,13 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Post servicing event").click()
     page.get_by_role("listitem").filter(has_text="WIRE-42").wait_for()
     page.get_by_text("Import lender statement", exact=True).click()
-    page.get_by_label("Statement reference", exact=True).fill(
+    facility_statement = page.get_by_role("group").filter(
+        has_text="Import lender"
+    ).last
+    facility_statement.get_by_label("Statement reference", exact=True).fill(
         "Meridian cash confirmation"
     )
-    page.get_by_label("Statement CSV", exact=True).fill(
+    facility_statement.get_by_label("Statement CSV", exact=True).fill(
         "reference,rack,action,amount_cents\nBANK-17,Q-17,book,75000000\nWIRE-42,Q-17,repay,10000000\n"
     )
     page.get_by_role("button", name="Compare statement").click()
@@ -867,7 +902,7 @@ with sync_playwright() as p:
         "Bank confirms $100,000 settled against WIRE-42."
     )
     page.get_by_label("Supporting evidence reference").fill("Bank confirmation BC-42")
-    page.get_by_label("Officer rationale").fill(
+    page.get_by_label("Officer rationale", exact=True).fill(
         "The posting missed $10,000 of settled cash."
     )
     page.get_by_role("button", name="Post corrective repayment").click()
@@ -902,10 +937,13 @@ with sync_playwright() as p:
         timeout=60,
     )
     assert json.loads(cash_result.stdout)["available_cents"] == 35_000_000
-    page.get_by_label("Statement reference", exact=True).fill(
+    facility_statement = page.get_by_role("group").filter(
+        has_text="Import lender"
+    ).last
+    facility_statement.get_by_label("Statement reference", exact=True).fill(
         "Meridian after correction"
     )
-    page.get_by_role("button", name="Compare statement").click()
+    facility_statement.get_by_role("button", name="Compare statement").click()
     page.get_by_text("2 matched · 0 exceptions", exact=False).wait_for()
     print(
         "PASS settle repayment variance, inspect capacity, replay receipt and match reimport",

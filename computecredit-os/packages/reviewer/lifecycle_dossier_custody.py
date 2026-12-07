@@ -26,6 +26,10 @@ def evaluate(
     runtime_raw: str,
     retention_raw: str,
     verification_inputs: dict | None = None,
+    *,
+    external_action_attestation_raw: bytes | None = None,
+    external_action_trust_bundle_raw: bytes | None = None,
+    external_action_trust_bundle_sha256: str | None = None,
 ) -> dict:
     """Verify dossier bytes and bind them to an inventoried export disposition.
 
@@ -84,6 +88,57 @@ def evaluate(
     if copy.decision == "not_present":
         raise ValueError("a supplied dossier archive cannot bind to a not-present copy disposition")
 
+    action_report = {
+        "status": "NOT_SUPPLIED",
+        "scope": "NO_EXTERNAL_PROVIDER_ACTION_STATEMENT_SUPPLIED",
+    }
+    if any(value is not None for value in (
+        external_action_attestation_raw,
+        external_action_trust_bundle_raw,
+        external_action_trust_bundle_sha256,
+    )):
+        if any(value is None for value in (
+            external_action_attestation_raw,
+            external_action_trust_bundle_raw,
+            external_action_trust_bundle_sha256,
+        )):
+            raise ValueError("external action statement and pinned trust bundle must be supplied together")
+        from packages.reviewer.retention_action_attestation import load_statement
+
+        external_action_attestation = load_statement(external_action_attestation_raw)
+        external_action_file_sha256 = hashlib.sha256(external_action_attestation_raw).hexdigest()
+        from packages.reviewer.retention_action_attestation import (
+            digest as action_digest,
+            verify_attestation as verify_action_attestation,
+        )
+
+        expected_action = {
+            "retain": "copy_custody",
+            "legal_hold": "legal_hold_custody",
+            "delete": "delete",
+            "minimize": "minimize",
+        }[copy.decision]
+        copy_sha256 = action_digest(copy.model_dump(mode="json"))
+        expected = {
+            "action": expected_action,
+            "institution_ref": retention.institution_ref,
+            "deployment_ref": retention.deployment_ref,
+            "inventory_ref": copy.inventory_ref,
+            "artifact_sha256": archive_sha256,
+            "copy_disposition_sha256": copy_sha256,
+        }
+        if copy.approved_method_ref:
+            expected["method_ref"] = copy.approved_method_ref
+        action_report = verify_action_attestation(
+            external_action_attestation,
+            external_action_trust_bundle_raw,
+            expected=expected,
+            expected_trust_bundle_sha256=external_action_trust_bundle_sha256,
+        )
+        if action_report["acted_at_asserted"][:10] < copy.disposition_on.isoformat():
+            raise ValueError("external action statement predates the declared disposition")
+        action_report["attestation_file_sha256"] = external_action_file_sha256
+
     decision_status = {
         "retain": "DECLARED_RETAINED_COPY_REVIEWED",
         "legal_hold": "DECLARED_COPY_LEGAL_HOLD_REVIEWED",
@@ -103,6 +158,7 @@ def evaluate(
         "deployment_ref": retention.deployment_ref,
         "reviewed_on": retention.reviewed_on.isoformat(),
         "retention_bundle_status": retention_bundle["status"],
+        "external_action_evidence": action_report,
         "dossier_archive_sha256": archive_sha256,
         "dossier_manifest_sha256": dossier_report.get("dossier_sha256"),
         "dossier_integrity_verified": True,
@@ -146,6 +202,9 @@ def main(argv=None) -> int:
     parser.add_argument("--servicing-receipt-trust-bundle", type=Path)
     parser.add_argument("--servicing-receipt-trust-bundle-sha256")
     parser.add_argument("--decision-replay-trust-bundle-sha256")
+    parser.add_argument("--external-action-attestation", type=Path)
+    parser.add_argument("--external-action-trust-bundle", type=Path)
+    parser.add_argument("--external-action-trust-bundle-sha256")
     for option, help_text in (
         ("--facility-receipt", "facility servicing receipt bytes"),
         ("--cash-receipt", "ABS cash receipt bytes"),
@@ -198,6 +257,19 @@ def main(argv=None) -> int:
                 args.servicing_receipt_trust_bundle_sha256,
             )
 
+        external_action_attestation_raw = None
+        external_action_trust_bundle_raw = None
+        if args.external_action_attestation:
+            external_action_attestation_raw = args.external_action_attestation.read_bytes()
+        if bool(external_action_attestation_raw) != bool(args.external_action_trust_bundle):
+            raise ValueError("external action attestation and trust bundle must be supplied together")
+        if bool(args.external_action_trust_bundle) != bool(args.external_action_trust_bundle_sha256):
+            raise ValueError("external action trust bundle and SHA-256 pin must be supplied together")
+        external_action_trust_bundle_sha256 = None
+        if args.external_action_trust_bundle:
+            external_action_trust_bundle_raw = args.external_action_trust_bundle.read_bytes()
+            external_action_trust_bundle_sha256 = args.external_action_trust_bundle_sha256
+
         verification_inputs = {
             "trusted_pubkeys": trusted_pubkeys,
             "trust_bundle": trust_bundle,
@@ -224,6 +296,9 @@ def main(argv=None) -> int:
             args.runtime_manifest.read_text(encoding="utf-8"),
             args.retention_manifest.read_text(encoding="utf-8"),
             verification_inputs=verification_inputs,
+            external_action_attestation_raw=external_action_attestation_raw,
+            external_action_trust_bundle_raw=external_action_trust_bundle_raw,
+            external_action_trust_bundle_sha256=external_action_trust_bundle_sha256,
         )
         print(json.dumps(report, indent=2, sort_keys=True))
         return 0
