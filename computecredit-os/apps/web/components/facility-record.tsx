@@ -199,7 +199,7 @@ export default function FacilityRecord({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="panel">
+    <section className="panel sd-card">
       <h2>Statement reconciliation</h2>
       {problem && <p role="alert">{problem}</p>}
       <details>

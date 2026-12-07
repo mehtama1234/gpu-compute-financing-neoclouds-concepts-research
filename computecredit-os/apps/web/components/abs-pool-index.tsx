@@ -60,7 +60,7 @@ export default function AbsPoolIndex() {
           <Button variant="secondary" onClick={() => void run(refresh)}>Refresh ledger</Button>
         </div>
         {pools.length === 0 ? (
-          <section className="panel" aria-live="polite">
+          <section className="panel sd-card" aria-live="polite">
             <h2>No ABS pools recorded</h2>
             <p>
               Pools appear here after they are assembled from eligible facility records. A modeled pool or waterfall
@@ -70,7 +70,7 @@ export default function AbsPoolIndex() {
         ) : (
           <div className="grid">
             {pools.map((pool) => (
-              <article className="panel" key={pool.id}>
+              <article className="panel sd-card" key={pool.id}>
                 <div className="row between">
                   <div>
                     <p className="eyebrow">Pool reference</p>

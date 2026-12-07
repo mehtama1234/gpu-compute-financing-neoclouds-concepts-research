@@ -271,7 +271,7 @@ function IndependentReplay({
     setError("");
   }
   return (
-    <section className="panel">
+    <section className="panel sd-card">
       <h2>Independent draw replay</h2>
       <p>
         Frozen packet · {packet.reference} · decision date {packet.as_of} ·{" "}
@@ -286,7 +286,7 @@ function IndependentReplay({
       {packet.racks.map((rack) => {
         const documents = packet.evidence.filter((doc) => doc.rack === rack.rack);
         return (
-          <fieldset className="panel" key={rack.rack}>
+          <fieldset className="panel sd-card" key={rack.rack}>
             <legend>
               {rack.rack} · {rack.order} · requested {dollars(rack.requested_cents)}
             </legend>
@@ -646,7 +646,7 @@ export function DrawReview({
       )}
       {notice && <p role="status">{notice}</p>}
       {view === "draw" && (
-        <form className="panel" onSubmit={saveDraw}>
+        <form className="panel sd-card" onSubmit={saveDraw}>
           <h2>Prepare draw review</h2>
           <div className="row">
             <label>
@@ -678,7 +678,7 @@ export function DrawReview({
             </label>
           </div>
           {lines.map((line, i) => (
-            <div className="panel" key={i}>
+            <div className="panel sd-card" key={i}>
               <div className="row">
                 {(["rack", "order", "amount"] as const).map((k) => (
                   <label key={k}>
@@ -749,7 +749,7 @@ export function DrawReview({
         </form>
       )}
       {view === "evidence" && (
-        <form className="panel" onSubmit={saveEvidence}>
+        <form className="panel sd-card" onSubmit={saveEvidence}>
           <h2>Record source evidence</h2>
           <p>
             Verify the source and its rack, order and dates. An executed
@@ -868,7 +868,7 @@ export function DrawReview({
                 Export evidence packet
               </button>
             </div>
-            <section className="panel">
+            <section className="panel sd-card">
               <h3>Second-officer replay handoff</h3>
               <p>
                 Give this review-specific link to another authorized officer
@@ -908,7 +908,7 @@ export function DrawReview({
               />
               <Metric name="Hold" value={dollars(packet.hold_cents)} />
             </div>
-            <section className="panel">
+            <section className="panel sd-card">
               <h2>Rack decisions</h2>
               <table>
                 <thead>
@@ -961,7 +961,7 @@ export function DrawReview({
               </table>
             </section>
             {row && (
-              <section className="panel">
+              <section className="panel sd-card">
                 <div className="row between">
                   <h2>Evidence for {row.rack}</h2>
                   <span className="mono">

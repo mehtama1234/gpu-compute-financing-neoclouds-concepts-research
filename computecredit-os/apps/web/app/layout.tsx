@@ -1,4 +1,5 @@
 import "./style.css";
+import "./welcome/sd-kit/site.css";
 export const metadata = {
   title: "ComputeCredit OS | GPU credit clearinghouse",
   description:

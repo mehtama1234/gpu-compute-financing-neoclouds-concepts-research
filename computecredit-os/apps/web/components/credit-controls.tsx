@@ -91,7 +91,7 @@ export function CreditControls({ d }: { d: Deal }) {
   return (
     <>
     <div className="grid" style={{ marginTop: 16 }}>
-      <div className="panel">
+      <div className="panel sd-card">
         <div className="row between">
           <h2>Delayed-draw telemetry gate</h2>
           <Button
@@ -142,7 +142,7 @@ export function CreditControls({ d }: { d: Deal }) {
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel sd-card">
         <h2>Collateral re-marks &amp; RVI claims</h2>
         {remarks.length === 0 ? (
           <p className="muted">
@@ -176,7 +176,7 @@ export function CreditControls({ d }: { d: Deal }) {
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel sd-card">
         <h2>Cross-facility exposure &amp; contagion</h2>
         {!exposure ||
         (exposure.contagion_alerts.length === 0 &&
@@ -208,7 +208,7 @@ export function CreditControls({ d }: { d: Deal }) {
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel sd-card">
         <h2>Multi-facility GPU ABS waterfall</h2>
         {pools.length === 0 ? (
           <p className="muted">

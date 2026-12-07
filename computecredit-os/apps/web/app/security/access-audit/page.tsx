@@ -115,12 +115,12 @@ export default function AccessAuditPage() {
         </div>
 
         {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
-        <section className="panel audit-scope">
-          <span className="pill">WORKSPACE SCOPED</span>
+        <section className="panel sd-card audit-scope">
+          <span className="sd-badge sd-badge--status pill">WORKSPACE SCOPED</span>
           <p>This read-only view is supplied by the backend access-audit export. A pending outcome can mark the current export request; it is not an access decision. Identity and policy digests are provenance references, not proof of a person’s identity or authority.</p>
         </section>
 
-        <section className="panel audit-ledger">
+        <section className="panel sd-card audit-ledger">
           <div className="row between">
             <div>
               <h2>Request ledger</h2>

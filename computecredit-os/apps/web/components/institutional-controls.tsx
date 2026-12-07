@@ -114,10 +114,10 @@ export function InstitutionalControls({ d }: { d: Deal }) {
 
   return (
     <div className="grid" style={{ marginTop: 16 }}>
-      <div className="panel">
+      <div className="panel sd-card">
         <div className="row between">
           <h2>Prototype Ed25519 co-signing quorum</h2>
-          <span className="pill WARN">
+          <span className="sd-badge sd-badge--status pill WARN">
             {keys.length >= 3
               ? "CONFIGURED · NOT REVIEWED"
               : "KEYS INSUFFICIENT"}
@@ -201,7 +201,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel sd-card">
         <div className="row between">
           <h2>Covenant breach &amp; cure simulator</h2>
           <Button
@@ -314,7 +314,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel sd-card">
         <div className="row between">
           <h2>Portfolio stress &amp; MTM residual curve</h2>
           {stress && (
@@ -388,7 +388,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel sd-card">
         <div className="row between">
           <h2>72-hour step-in &amp; risk-transfer desk</h2>
           {stepIn && (

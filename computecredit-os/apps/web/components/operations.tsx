@@ -80,7 +80,7 @@ export function Radar({ d }: { d: Deal }) {
               style={{
                 width: (live?.utilization || 0) + "%",
                 background:
-                  (live?.utilization || 0) < 69.79 ? "#e18192" : "#73e4bd",
+                  (live?.utilization || 0) < 69.79 ? "var(--hold)" : "var(--primary)",
               }}
             />
             <b
@@ -101,7 +101,7 @@ export function Radar({ d }: { d: Deal }) {
         />
       </div>
       <div className="grid">
-        <div className="panel">
+        <div className="panel sd-card">
           <h2>Pre-RFS critical path</h2>
           {path?.stages.map((s) => {
             const offset = (Date.parse(s.start) - Date.parse(start)) / 86400000;
@@ -124,7 +124,7 @@ export function Radar({ d }: { d: Deal }) {
                       top: 0,
                       height: 8,
                       left: Math.min(99.5, (100 * cutoff) / extent) + "%",
-                      borderLeft: "2px solid #edbb7f",
+                      borderLeft: "2px solid var(--rust)",
                     }}
                   />
                 </div>
@@ -136,7 +136,7 @@ export function Radar({ d }: { d: Deal }) {
           </p>
           {path?.rfs && <Pill value={path.late ? "BLOCKER" : "PASS"} />}
         </div>
-        <div className="panel">
+        <div className="panel sd-card">
           <div className="row between">
             <h2>Early-warning signals</h2>
             <span>{connected ? "Streaming" : "Connecting"}</span>
@@ -299,7 +299,7 @@ export function Recovery({ id }: { id: string }) {
             />
           </div>
           <div className="grid">
-            <section className="panel">
+            <section className="panel sd-card">
               {c.statement_exception && (
                 <div>
                   <h2>Originating statement exception</h2>
@@ -619,7 +619,7 @@ export function Recovery({ id }: { id: string }) {
                 </div>
               </dialog>
             </section>
-            <section className="panel">
+            <section className="panel sd-card">
               <h2>UCC-1 serial reconciliation</h2>
               <table>
                 <thead>
@@ -798,7 +798,7 @@ export function Oracle({ d }: { d: Deal }) {
         />
       </div>
       <div className="grid">
-        <section className="panel">
+        <section className="panel sd-card">
           <h2>Rental & resale divergence</h2>
           <p>H100 · first observation = 100</p>
           <p>Rental source status: {oracleDataStatus(rental)}</p>
@@ -815,7 +815,7 @@ export function Oracle({ d }: { d: Deal }) {
             · first print locked
           </p>
         </section>
-        <section className="panel">
+        <section className="panel sd-card">
           <h2>Risk-transfer submission</h2>
           <div className="row">
             <label>
@@ -870,7 +870,7 @@ export function Oracle({ d }: { d: Deal }) {
           </Button>
           {quote && <pre className="scroll">{quote}</pre>}
         </section>
-        <section className="panel">
+        <section className="panel sd-card">
           <h2>Permission history</h2>
           <p>
             Inspect the stored permission and withdrawal claims for one exact digest.
