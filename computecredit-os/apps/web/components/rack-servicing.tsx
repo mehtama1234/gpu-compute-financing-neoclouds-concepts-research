@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent, useState, useEffect } from "react";
 import { api, clearPendingIdempotencyKey, retryPathForError } from "./api";
-import { RequestError } from "./shared";
+import { RequestError, WorkspaceSignIn } from "./shared";
 import { usd, parseCents } from "./credit-money";
 
 type Action = "book" | "release" | "repay";
@@ -649,6 +649,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
     <h4>Reconcile lender disbursements</h4>
     <p className="muted">Allocate each declared bank payment to exact booked rack postings and, when available, a recorded lender funding instruction. A payment may fund several postings and a posting may have multiple payments. The source labels and CSV digest do not authenticate bank authority or prove settlement.</p>
     {error && <p role="alert">{error}</p>}
+    <WorkspaceSignIn visible={error.includes("Workspace access required")} />
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={(event) => void submitFundingInstruction(event)}>
       <h5>Record lender funding instruction</h5>

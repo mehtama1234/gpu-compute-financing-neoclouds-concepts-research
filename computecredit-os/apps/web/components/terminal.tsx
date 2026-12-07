@@ -107,26 +107,6 @@ export default function Terminal({
           }
         </h1>
         {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
-        {error === "Workspace access required" && (
-          <form
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget);
-              sessionStorage.setItem(
-                "credit.workspace",
-                String(data.get("assertion")),
-              );
-              location.reload();
-            }}
-          >
-            <label>
-              Identity gateway assertion{" "}
-              <input type="password" name="assertion" required />
-            </label>{" "}
-            <button className="button primary">Sign in</button>
-          </form>
-        )}
         {!loaded && !error && <p>Loading portfolio…</p>}
         {loaded && mode === "Portfolio" && (
           <details className="panel create-deal" id="create-deal">
