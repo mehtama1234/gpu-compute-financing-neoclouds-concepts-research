@@ -1,4 +1,50 @@
 from hashlib import sha256
+from sqlalchemy.exc import SQLAlchemyError
+
+
+def test_health_liveness_and_database_readiness(client):
+    assert client.get("/health").json() == {"status": "ok"}
+    ready = client.get("/health/ready")
+    assert ready.status_code == 200
+    assert ready.json() == {"status": "ok"}
+
+
+def test_database_readiness_fails_closed_without_exposing_connection_errors(
+    client, monkeypatch
+):
+    from apps.api import main
+
+    class UnavailableSession:
+        async def __aenter__(self):
+            raise SQLAlchemyError("sensitive connection detail")
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(main, "Session", UnavailableSession)
+    ready = client.get("/health/ready")
+    assert ready.status_code == 503
+    assert ready.json() == {"status": "not_ready"}
+    assert "sensitive" not in ready.text
+
+
+def test_database_readiness_rejects_outdated_schema(client, monkeypatch):
+    from apps.api import main
+
+    class OutdatedSchemaSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def scalar(self, _statement):
+            return "0016"
+
+    monkeypatch.setattr(main, "Session", OutdatedSchemaSession)
+    ready = client.get("/health/ready")
+    assert ready.status_code == 503
+    assert ready.json() == {"status": "not_ready"}
 
 
 def test_deal_flow(client):
@@ -94,9 +140,20 @@ def test_radar_and_quote(client):
         "name": "Servicing statement exceptions",
         "status": "UNKNOWN",
     }
-    assert len(alerts["signals"]) == 8 and alerts["signals"][0]["status"] == "BLOCKER"
+    assert len(alerts["signals"]) == 9
+    assert next(
+        signal["status"]
+        for signal in alerts["signals"]
+        if signal["name"] == "Days-to-pay drift"
+    ) == "BLOCKER"
     with client.websocket_connect(base + "/stream") as ws:
-        assert ws.receive_json() == alerts
+        streamed = ws.receive_json()
+        assert streamed["signals"] == alerts["signals"]
+        assert (
+            streamed["telemetry_freshness"]["status"]
+            == alerts["telemetry_freshness"]["status"]
+        )
+        assert streamed["deal_id"] == alerts["deal_id"]
     r = client.post(
         pre + "/oracle/risk-transfer/quote",
         json=dict(product="All-Risk EDP", deal_id=d["id"], limit=70, insured_value=100),

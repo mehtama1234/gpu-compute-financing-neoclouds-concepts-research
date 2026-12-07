@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.example/contracts/lifecycle-dossier-recovery-replay.schema.json",
+  "title": "Lifecycle dossier recovery cash replay manifest entry",
+  "description": "Optional recovery_cash_replays entry in computecredit-lifecycle-dossier/2. The enclosing dossier is an unsigned synthetic evidence envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "sha256",
+    "record_sha256",
+    "replay_report_sha256",
+    "status",
+    "trace_completeness",
+    "cash_exception_outcome",
+    "input_artifacts",
+    "evidence_status"
+  ],
+  "properties": {
+    "path": {
+      "type": "string",
+      "pattern": "^recovery-replays/oracle-witness-[0-9]{2}\\.json$"
+    },
+    "sha256": { "$ref": "#/$defs/digest" },
+    "record_sha256": { "$ref": "#/$defs/digest" },
+    "replay_report_sha256": { "$ref": "#/$defs/digest" },
+    "status": { "type": ["string", "null"] },
+    "trace_completeness": { "type": ["string", "null"] },
+    "cash_exception_outcome": { "type": ["string", "null"] },
+    "permission_evaluation_date": { "type": "string", "format": "date" },
+    "permission_history_status": { "type": "string" },
+    "permission_history_report_sha256": { "$ref": "#/$defs/digest" },
+    "evidence_status": { "const": "SYNTHETIC_DEMONSTRATION" },
+    "input_artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "sha256", "path"],
+        "properties": {
+          "role": {
+            "enum": [
+              "bundle", "witness", "legacy_trusted_keys", "signer_trust_bundle",
+              "servicing_receipt_trust_bundle", "permission_trust_bundle", "abs_package",
+              "cash_exception_followups", "tabletop_packet", "facility_package",
+              "servicing_source", "receipt_record", "recovery_receipt", "permission_record", "permission_revocation",
+              "sale_record", "cash_receipt", "distribution_receipt",
+              "distribution_statement", "tabletop_evidence_artifact"
+            ]
+          },
+          "sha256": { "$ref": "#/$defs/digest" },
+          "path": { "type": "string", "pattern": "^recovery-evidence/[0-9a-f]{64}\\.bin$" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

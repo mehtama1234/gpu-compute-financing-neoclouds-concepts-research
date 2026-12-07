@@ -29,6 +29,25 @@ def opening():
     )
 
 
+def test_new_deal_can_be_sealed_immediately(client):
+    created = client.post(
+        "/api/v1/deals",
+        json=dict(
+            name="Immediate seal",
+            principal=1000,
+            annual_revenue=1000,
+            tenor_months=12,
+            rate=0.1,
+        ),
+    )
+    assert created.status_code == 201
+    deal_id = created.json()["id"]
+
+    assert client.get(f"/api/v1/deals/{deal_id}").status_code == 200
+    sealed = client.post(f"/api/v1/deals/{deal_id}/facility-files", json={})
+    assert sealed.status_code == 201
+
+
 def draw(client, base, ref, racks):
     for rack, amount in racks:
         for kind, fact in [
@@ -258,6 +277,546 @@ def test_servicing_events_are_immutable(client):
     for statement in [
         "UPDATE servicing_events SET reference=reference",
         "DELETE FROM servicing_events",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt, statement)
+
+
+def test_attestation_cosignatures_are_immutable(client):
+    from uuid import uuid4
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    target_id = str(uuid4())
+
+    async def exercise():
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            await conn.execute(
+                text(
+                    "INSERT INTO attestation_cosignatures "
+                    "(target_type, target_id, digest, signer_role, seq, attestation_json) "
+                    "VALUES ('facility_file', :target_id, :digest, 'reviewer', 1, '{}')"
+                ),
+                {"target_id": target_id, "digest": "a" * 64},
+            )
+            for statement in [
+                "UPDATE attestation_cosignatures SET attestation_json='{}' "
+                "WHERE target_id=:target_id",
+                "DELETE FROM attestation_cosignatures WHERE target_id=:target_id",
+            ]:
+                savepoint = await conn.begin_nested()
+                with pytest.raises(DBAPIError):
+                    await conn.execute(text(statement), {"target_id": target_id})
+                await savepoint.rollback()
+            await transaction.rollback()
+
+    client.portal.call(exercise)
+
+
+def test_workspace_assertion_revocations_are_immutable(client):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    async def exercise():
+        async with engine.connect() as conn:
+            transaction = await conn.begin()
+            await conn.execute(
+                text(
+                    "INSERT INTO workspace_assertion_revocations "
+                    "(jti_sha256, workspace_id, expires_at, revoked_at, revoked_by, evidence_ref) "
+                    "VALUES (:jti, 'synthetic-workspace', CURRENT_TIMESTAMP, "
+                    "CURRENT_TIMESTAMP, 'synthetic-operator', 'synthetic:approval')"
+                ),
+                {"jti": "a" * 64},
+            )
+            for statement in [
+                "UPDATE workspace_assertion_revocations SET evidence_ref='changed' "
+                "WHERE jti_sha256=:jti",
+                "DELETE FROM workspace_assertion_revocations WHERE jti_sha256=:jti",
+            ]:
+                savepoint = await conn.begin_nested()
+                with pytest.raises(DBAPIError):
+                    await conn.execute(text(statement), {"jti": "a" * 64})
+                await savepoint.rollback()
+            await transaction.rollback()
+
+    client.portal.call(exercise)
+
+
+def test_draw_disbursement_statement_is_immutable_and_offline_replayable(client, monkeypatch):
+    from copy import deepcopy
+    import hashlib
+    from apps.api.draws import canonical
+    from packages.reviewer.verify import verify
+    import json
+    import hashlib
+    from datetime import datetime, timezone
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from packages.servicing.disbursement_authorization import (
+        TRUST_FORMAT,
+        MANIFEST_FORMAT,
+        authorization_statement,
+        canonical_json,
+    )
+
+    base, authorization, servicing_url, saved = reserved_draw(client)
+    review_id = authorization.split("/draws/")[1].split("/")[0]
+    book = client.post(
+        servicing_url,
+        json=post_command(client, servicing_url, "book", 1000, "synthetic-book-01"),
+    )
+    assert book.status_code == 200
+    statement_url = f"{base}/draws/{review_id}/disbursement-statements"
+    csv_text = (
+        "line_reference,payment_reference,instruction_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+        "line-001,wire-001,SYNTHETIC-FUNDING-INSTRUCTION-001,1000,synthetic-book-01,R,1000,2026-12-01T12:00:00Z\n"
+    )
+    private_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    key_id = hashlib.sha256(public_key).hexdigest()[:16]
+    deal_id = base.rsplit("/", 1)[1]
+    manifest = {
+        "format": MANIFEST_FORMAT,
+        "evidence_classification": "PARTNER_AUTHORIZED",
+        "facility_reference": deal_id,
+        "source_system": "SYNTHETIC-BORROWER-BANK",
+        "source_snapshot_sha256": hashlib.sha256(csv_text.encode()).hexdigest(),
+        "snapshot_at": datetime(2026, 12, 1, 12, tzinfo=timezone.utc).isoformat(),
+        "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+        "statement_csv_sha256": hashlib.sha256(csv_text.encode()).hexdigest(),
+        "authorization_reference": "SYNTHETIC-AUTHORIZATION-001",
+        "authorization_sha256": "a" * 64,
+        "authorization_claims": {
+            "authorization_reference": "SYNTHETIC-AUTHORIZATION-001",
+            "grantor_reference": "SYNTHETIC-BANK-ENTITY",
+            "recipient_reference": "SYNTHETIC-LENDER-ENTITY",
+            "facility_reference": deal_id,
+            "source_system": "SYNTHETIC-BORROWER-BANK",
+            "effective_on": "2026-11-01",
+            "valid_until": "2027-01-01",
+            "permitted_uses": ["draw_disbursement_reconciliation"],
+        },
+        "authorization_attestation": {
+            "key_id": key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "signature": "0" * 128,
+        },
+    }
+    manifest["authorization_attestation"]["signature"] = private_key.sign(
+        canonical_json(authorization_statement(manifest))
+    ).hex()
+    trust_bundle = {
+        "format": TRUST_FORMAT,
+        "keys": [{
+            "key_id": key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "source_system": "SYNTHETIC-BORROWER-BANK",
+            "public_key_hex": public_key.hex(),
+            "status": "active",
+        }],
+    }
+    trust_bundle_sha256 = hashlib.sha256(
+        json.dumps(trust_bundle, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    authorized_decision = client.get(f"{base}/draws/{review_id}/authorization").json()
+    from packages.servicing.funding_instruction import instruction_statement
+    funding_instruction = {
+        "format": "computecredit-lender-funding-instruction/1",
+        "evidence_classification": "PARTNER_AUTHORIZED",
+        "facility_reference": deal_id,
+        "review_reference": review_id,
+        "source_system": "SYNTHETIC-BORROWER-BANK",
+        "instruction_reference": "SYNTHETIC-FUNDING-INSTRUCTION-001",
+        "issued_at": "2026-12-01T12:00:00Z",
+        "currency": "USD",
+        "amount_cents": authorized_decision["approved_cents"],
+        "authorization_sha256": hashlib.sha256(canonical(authorized_decision)).hexdigest(),
+        "allocations": [
+            {"rack": row["rack"], "amount_cents": row["approved_cents"]}
+            for row in authorized_decision["racks"] if row["approved_cents"] > 0
+        ],
+        "attestation": {
+            "key_id": key_id, "signer_reference": "synthetic-bank-exporter", "signature": "0" * 128,
+        },
+    }
+    funding_instruction["attestation"]["signature"] = private_key.sign(
+        canonical_json(instruction_statement(funding_instruction))
+    ).hex()
+    body = {
+        "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+        "source_identity": "SYNTHETIC-BORROWER-BANK",
+        "source_authority": "SYNTHETIC-TEST-FIXTURE",
+        "csv_text": csv_text,
+        "authorization_manifest": manifest,
+    }
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({
+            "synthetic-settlement": "settlement-token",
+            "synthetic-second-officer": "second-settlement-token",
+        }),
+    )
+    headers = {"Authorization": "Bearer settlement-token"}
+    instruction_url = f"{base}/draws/{review_id}/funding-instructions"
+    imported_instruction = client.post(
+        instruction_url, headers=headers, json={"instruction": funding_instruction}
+    )
+    assert imported_instruction.status_code == 201, imported_instruction.text
+    assert client.post(
+        instruction_url, headers=headers, json={"instruction": funding_instruction}
+    ).json() == imported_instruction.json()
+    changed_instruction = deepcopy(funding_instruction)
+    changed_instruction["amount_cents"] += 1
+    assert client.post(
+        instruction_url, headers=headers, json={"instruction": changed_instruction}
+    ).status_code == 422
+    imported = client.post(statement_url, headers=headers, json=body)
+    assert imported.status_code == 201, imported.text
+    result = imported.json()
+    assert result["source_sha256"] == hashlib.sha256(csv_text.encode()).hexdigest()
+    assert result["reconciliation"]["status"] == "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED"
+    assert result["reconciliation"]["booked_cents"] == 1000
+    assert result["reconciliation"]["funding_instruction_reconciliations"][0]["status"] == "UNDERFUNDED"
+    assert result["scope"] == (
+        "DECLARED_SOURCE_AND_ALLOCATION_CLAIMS; SOURCE_AUTHORITY_AND_SETTLEMENT_NOT_ESTABLISHED"
+    )
+    assert client.post(statement_url, headers=headers, json=body).json() == result
+    listed_statement = client.get(statement_url).json()["statements"][0]
+    assert {key: listed_statement[key] for key in result} == result
+    assert client.post(
+        statement_url,
+        headers=headers,
+        json={**body, "csv_text": csv_text.replace("synthetic-book-01,R,1000", "synthetic-book-01,R,999")},
+    ).status_code == 422
+    assert client.post(
+        statement_url,
+        headers=headers,
+        json={
+            **{key: value for key, value in body.items() if key != "authorization_manifest"},
+            "csv_text": csv_text.replace("synthetic-book-01,R,1000", "synthetic-book-01,R,999"),
+        },
+    ).status_code == 409
+
+    file_id = client.post(base + "/facility-files", json={}).json()["id"]
+    package = client.get(base + "/facility-files/" + file_id).json()
+    assert package["record"]["draw_funding_instructions"][0]["instruction"] == funding_instruction
+    assert package["record"]["draw_disbursement_statements"][0]["review_id"] == review_id
+    assert package["record"]["draw_disbursement_statements"][0]["authorization_manifest"] == manifest
+    unchecked = verify(package)["draw_disbursement_statement_checks"]
+    assert unchecked[0]["source_authorization_status"] == "SOURCE_AUTHORIZATION_SIGNATURE_NOT_CHECKED"
+    offline_verification = verify(
+        package,
+        disbursement_authorization_trust_bundle=trust_bundle,
+        disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
+    )
+    assert offline_verification["draw_funding_instruction_checks"][0]["source_authorization_status"].startswith(
+        "FUNDING_INSTRUCTION_SIGNATURE_VERIFIED"
+    )
+    tampered_instruction_package = deepcopy(package)
+    tampered_instruction_package["record"]["draw_funding_instructions"][0]["instruction"]["allocations"][0]["amount_cents"] += 1
+    tampered_instruction_package["sha256"] = hashlib.sha256(
+        canonical(tampered_instruction_package["record"])
+    ).hexdigest()
+    with pytest.raises(ValueError, match="funding instruction"):
+        verify(tampered_instruction_package)
+    checks = offline_verification["draw_disbursement_statement_checks"]
+    assert checks == [
+        {
+            "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+            "review_id": review_id,
+            "source_sha256": result["source_sha256"],
+        "status": "FUNDING_INSTRUCTION_PARTIALLY_RECONCILED_UNVERIFIED",
+            "booked_cents": 1000,
+            "allocated_cents": 1000,
+            "exception_count": 0,
+            "source_authorization_status": "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
+            "source_authorization_verification": {
+                "signer_reference": "synthetic-bank-exporter",
+                "key_id": key_id,
+                "trust_bundle_sha256": trust_bundle_sha256,
+                "statement_sha256": hashlib.sha256(canonical_json(authorization_statement(manifest))).hexdigest(),
+                "status": "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED",
+            },
+            "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+            "reconciliation_sha256": checks[0]["reconciliation_sha256"],
+            "scope": result["reconciliation"]["scope"],
+        }
+    ]
+    listed = listed_statement
+    assert listed["replay_commitment"] == {
+        "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+        "reconciliation_sha256": checks[0]["reconciliation_sha256"],
+    }
+    replay_url = f"{statement_url}/{result['id']}/replay-review"
+    replay_body = {
+        "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+        "reconciliation_sha256": checks[0]["reconciliation_sha256"],
+        "offline_report_sha256": hashlib.sha256(canonical(offline_verification)).hexdigest(),
+        "trust_bundle_sha256": trust_bundle_sha256,
+        "source_authorization_status": checks[0]["source_authorization_status"],
+        "decision": "confirmed",
+        "rationale": "Synthetic second officer reproduced the statement reconciliation offline.",
+    }
+    assert client.post(replay_url, headers=headers, json=replay_body).status_code == 403
+    wrong_commitment = {**replay_body, "reconciliation_sha256": "0" * 64}
+    assert client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json=wrong_commitment,
+    ).status_code == 409
+    replayed = client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json=replay_body,
+    )
+    assert replayed.status_code == 201, replayed.text
+    assert replayed.json()["verified_by"] == "synthetic-second-officer"
+    assert client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json=replay_body,
+    ).json() == replayed.json()
+    assert client.post(
+        replay_url,
+        headers={"Authorization": "Bearer second-settlement-token"},
+        json={**replay_body, "decision": "disputed"},
+    ).status_code == 409
+
+    reviewed_file_id = client.post(base + "/facility-files", json={}).json()["id"]
+    reviewed_package = client.get(base + "/facility-files/" + reviewed_file_id).json()
+    replayed_offline = verify(
+        reviewed_package,
+        disbursement_authorization_trust_bundle=trust_bundle,
+        disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
+    )
+    assert replayed_offline["draw_disbursement_replay_review_checks"] == [
+        {
+            "statement_reference": "SYNTHETIC-BANK-STATEMENT-001",
+            "reviewer": "synthetic-second-officer",
+            "decision": "confirmed",
+            "offline_report_sha256": replay_body["offline_report_sha256"],
+            "replay_basis_sha256": checks[0]["replay_basis_sha256"],
+            "reconciliation_sha256": checks[0]["reconciliation_sha256"],
+            "source_authorization_status_claim": checks[0]["source_authorization_status"],
+            "review_attestation_status": "UNSIGNED_REVIEWER_CLAIM",
+            "scope": replayed.json()["scope"],
+        }
+    ]
+
+    tampered = deepcopy(package)
+    tampered["record"]["draw_disbursement_statements"][0]["reconciliation"]["status"] = "EXCEPTIONS_REMAIN"
+    tampered["sha256"] = hashlib.sha256(canonical(tampered["record"])).hexdigest()
+    with pytest.raises(ValueError, match="reconciliation differs"):
+        verify(tampered)
+
+    bad_signature = deepcopy(package)
+    bad_signature["record"]["draw_disbursement_statements"][0]["authorization_manifest"]["authorization_attestation"]["signature"] = "0" * 128
+    bad_signature["sha256"] = hashlib.sha256(canonical(bad_signature["record"])).hexdigest()
+    with pytest.raises(ValueError, match="authorization signature is invalid"):
+        verify(
+            bad_signature,
+            disbursement_authorization_trust_bundle=trust_bundle,
+            disbursement_authorization_trust_bundle_sha256=trust_bundle_sha256,
+        )
+
+
+def test_draw_disbursement_statements_are_database_immutable(client, monkeypatch):
+    import json
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+
+    base, authorization, servicing_url, _ = reserved_draw(client)
+    review_id = authorization.split("/draws/")[1].split("/")[0]
+    client.post(
+        servicing_url,
+        json=post_command(client, servicing_url, "book", 1000, "synthetic-book-immutable"),
+    ).raise_for_status()
+    statement_url = f"{base}/draws/{review_id}/disbursement-statements"
+    csv_text = (
+        "line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+        "line-001,wire-001,1000,synthetic-book-immutable,R,1000,2026-12-01T12:00:00Z\n"
+    )
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"synthetic-settlement": "settlement-token"}))
+    client.post(statement_url, headers={"Authorization": "Bearer settlement-token"}, json={
+        "statement_reference": "SYNTHETIC-IMMUTABLE-STATEMENT",
+        "source_identity": "SYNTHETIC-BANK",
+        "source_authority": "SYNTHETIC-FIXTURE",
+        "csv_text": csv_text,
+    }).raise_for_status()
+
+    async def attempt(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE draw_disbursement_statements SET statement_reference=statement_reference",
+        "DELETE FROM draw_disbursement_statements",
+    ]:
+        with pytest.raises(DBAPIError):
+            client.portal.call(attempt, statement)
+
+
+def test_servicing_receipt_reviews_are_immutable(client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from hashlib import sha256
+    import json
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    from apps.api.db import engine
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from packages.servicing.receipt_attestation import ATTESTATION_FORMAT, canonical_json
+
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"reviewer": "review-token"}))
+    base, _, url, _ = reserved_draw(client)
+    client.post(url, json=post_command(client, url, "book", 1000, "book-review")).raise_for_status()
+    client.post(url, json=post_command(client, url, "repay", 500, "repay-review")).raise_for_status()
+    settled_at = (datetime.now(timezone.utc) - timedelta(days=1)).replace(microsecond=0)
+    evidence_hash = sha256(b"synthetic receipt").hexdigest()
+    source_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    public_key = source_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    statement = {
+        "format": ATTESTATION_FORMAT,
+        "evidence_classification": "SYNTHETIC_SCENARIO",
+        "facility_reference": base.rsplit("/", 1)[-1],
+        "posting_reference": "repay-review",
+        "receipt_reference": "receipt-review",
+        "source_system": "synthetic source",
+        "source_authority": "synthetic test",
+        "amount_cents": 500,
+        "currency": "USD",
+        "settled_at": settled_at.isoformat().replace("+00:00", "Z"),
+        "evidence_sha256": evidence_hash,
+    }
+    source_attestation = {
+        **statement,
+        "attestation": {
+            "key_id": sha256(public_key).hexdigest()[:16],
+            "signer_reference": "synthetic receipt signer",
+            "signature": source_key.sign(canonical_json(statement)).hex(),
+        },
+    }
+    response = client.post(
+        f"{base}/servicing/repay-review/verify-receipt",
+        headers={"Authorization": "Bearer review-token"},
+        json={
+            "receipt_reference": "receipt-review",
+            "source_identity": "synthetic source",
+            "source_authority": "synthetic test",
+            "evidence_sha256": evidence_hash,
+            "settled_at": settled_at.isoformat(),
+            "amount_cents": 500,
+            "source_attestation": source_attestation,
+        },
+    )
+    assert response.status_code == 201, response.text
+    servicing_state = client.get(url)
+    assert servicing_state.status_code == 200, servicing_state.text
+    reviewed_posting = next(
+        item
+        for item in servicing_state.json()["history"]
+        if item["reference"] == "repay-review"
+    )
+    assert reviewed_posting["receipt_review"]["receipt_reference"] == "receipt-review"
+    assert reviewed_posting["receipt_review"]["source_attestation_status"] == (
+        "SOURCE_SIGNATURE_NOT_CHECKED_OFFLINE_TRUST_REQUIRED"
+    )
+    assert reviewed_posting["receipt_review"]["source_attestation"] == source_attestation
+
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({"reviewer": "review-token", "disputing-officer": "dispute-token"}),
+    )
+    dispute_response = client.post(
+        f"{base}/servicing/repay-review/receipt-review-events",
+        headers={"Authorization": "Bearer dispute-token"},
+        json={
+            "action": "dispute",
+            "reason": "Synthetic rehearsal: source key was reported revoked after initial review.",
+            "disputed_fields": ["source_attestation", "settlement"],
+        },
+    )
+    assert dispute_response.status_code == 201, dispute_response.text
+    assert dispute_response.json()["status"] == "RECEIPT_DISPUTED_NOT_COLLECTIBLE"
+    disputed_posting = next(
+        item
+        for item in client.get(url).json()["history"]
+        if item["reference"] == "repay-review"
+    )
+    assert disputed_posting["receipt_review_history"][0]["reason"].startswith("Synthetic rehearsal")
+    assert disputed_posting["receipt_review_history"][0]["sequence"] == 1
+    amended_digest = sha256(b"synthetic corrected receipt").hexdigest()
+    amended_statement = {
+        **statement,
+        "receipt_reference": "receipt-review-amended",
+        "evidence_sha256": amended_digest,
+    }
+    amended_attestation = {
+        **amended_statement,
+        "attestation": {
+            "key_id": sha256(public_key).hexdigest()[:16],
+            "signer_reference": "synthetic receipt signer",
+            "signature": source_key.sign(canonical_json(amended_statement)).hex(),
+        },
+    }
+    monkeypatch.setenv(
+        "CUSTODIANS",
+        json.dumps({
+            "reviewer": "review-token",
+            "disputing-officer": "dispute-token",
+            "amending-officer": "amend-token",
+        }),
+    )
+    amendment_response = client.post(
+        f"{base}/servicing/repay-review/receipt-review-events",
+        headers={"Authorization": "Bearer amend-token"},
+        json={
+            "action": "amend",
+            "reason": "Synthetic rehearsal: corrected source receipt replaces the disputed reference.",
+            "receipt": {
+                "receipt_reference": "receipt-review-amended",
+                "source_identity": "synthetic source",
+                "source_authority": "synthetic test",
+                "evidence_sha256": amended_digest,
+                "settled_at": settled_at.isoformat(),
+                "amount_cents": 500,
+                "source_attestation": amended_attestation,
+            },
+        },
+    )
+    assert amendment_response.status_code == 201, amendment_response.text
+    assert amendment_response.json()["replacement_review"]["receipt_reference"] == (
+        "receipt-review-amended"
+    )
+    amended_posting = next(
+        item
+        for item in client.get(url).json()["history"]
+        if item["reference"] == "repay-review"
+    )
+    assert [event["action"] for event in amended_posting["receipt_review_history"]] == [
+        "dispute", "amend"
+    ]
+    assert amended_posting["receipt_review_history"][1]["sequence"] == 2
+    monkeypatch.setenv("CUSTODIANS", json.dumps({"reviewer": "review-token"}))
+
+    async def attempt(statement):
+        async with engine.begin() as conn:
+            await conn.execute(text(statement))
+
+    for statement in [
+        "UPDATE servicing_receipt_reviews SET receipt_reference=receipt_reference",
+        "DELETE FROM servicing_receipt_reviews",
+        "UPDATE servicing_receipt_review_events SET sequence=sequence",
+        "DELETE FROM servicing_receipt_review_events",
     ]:
         with pytest.raises(DBAPIError):
             client.portal.call(attempt, statement)

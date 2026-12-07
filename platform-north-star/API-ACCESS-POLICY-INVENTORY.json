@@ -1,0 +1,2340 @@
+[
+  {
+    "classification": "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
+    "method": "GET",
+    "path": "/api/v1/attestations/public-keys",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
+    "method": "HEAD",
+    "path": "/api/v1/attestations/public-keys",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "method": "POST",
+    "path": "/api/v1/collateral/residual-bands",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "method": "POST",
+    "path": "/api/v1/collateral/size-rvi",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "method": "POST",
+    "path": "/api/v1/collateral/stress-test",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "FILTERED_DEAL_COLLECTION",
+    "method": "GET",
+    "path": "/api/v1/deals",
+    "resource_requirements": [
+      {
+        "action": "read_deal",
+        "resource_id_source": "stored deal id",
+        "resource_type": "deal"
+      }
+    ],
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "FILTERED_DEAL_COLLECTION",
+    "scope_kind": "GRANT_FILTERED_COLLECTION"
+  },
+  {
+    "classification": "FILTERED_DEAL_COLLECTION",
+    "method": "HEAD",
+    "path": "/api/v1/deals",
+    "resource_requirements": [
+      {
+        "action": "read_deal",
+        "resource_id_source": "stored deal id",
+        "resource_type": "deal"
+      }
+    ],
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "FILTERED_DEAL_COLLECTION",
+    "scope_kind": "GRANT_FILTERED_COLLECTION"
+  },
+  {
+    "classification": "WORKSPACE_CAPABILITY_CREATE_DEAL",
+    "method": "POST",
+    "path": "/api/v1/deals",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "WORKSPACE_CAPABILITY_CREATE_DEAL",
+    "scope_kind": "WORKSPACE_SCOPED_CAPABILITY",
+    "workspace_action": "create_deal"
+  },
+  {
+    "action": "add_assets",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/assets",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_collateral_remarks",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/collateral-remarks",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_collateral_remarks",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/collateral-remarks",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_collateral_remark",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/collateral-remarks",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "verify_rvi_receipt",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/collateral-remarks/{remark_reference}/verify-rvi-receipt",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_breaches",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/covenants/breaches",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_breaches",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/covenants/breaches",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_cure",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/cure",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "escalate_default",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/covenants/breaches/{breach_id}/escalate-default",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "simulate_breach",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/covenants/simulate-breach",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "attach_draw_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draw-evidence",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_draw",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/authorization",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/authorization",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "authorize_draw",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/authorization",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "import_draw_disbursement_statement",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review_draw_disbursement_replay",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/disbursement-statements/{statement_id}/replay-review",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "import_draw_funding_instruction",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/funding-instructions",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/hold-outcome",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/hold-outcome",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_hold_plan",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/hold-plan",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_independent_draw_review",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/independent-review",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "release_opening",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/opening-release",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "redecide_draw",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/redecision",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/replay-packet",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/replay-packet",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/replay-session",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/replay-session",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "start_independent_draw_review",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/replay-session",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/servicing",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draws",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/servicing",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "post_servicing",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/draws/{review_id}/servicing",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_exposure",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/exposure",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_exposure",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/exposure",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "list_facility_files",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/facility-files",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "list_facility_files",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/facility-files",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "seal_facility_file",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/facility-files",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/facility-files/{file_id}",
+    "resource_id_template": "{file_id}",
+    "resource_type": "facility_file",
+    "roles": [
+      "admin",
+      "analyst",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/facility-files/{file_id}",
+    "resource_id_template": "{file_id}",
+    "resource_type": "facility_file",
+    "roles": [
+      "admin",
+      "analyst",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "cosign",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/facility-files/{file_id}/cosign",
+    "resource_id_template": "{file_id}",
+    "resource_type": "facility_file",
+    "roles": [
+      "collateral_agent",
+      "credit_officer",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_facility_opening",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/facility-opening",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review_servicing_receipt_event",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/servicing/{posting_reference}/receipt-review-events",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "verify_servicing_receipt",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/servicing/{posting_reference}/verify-receipt",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_statements",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_statements",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "import_statement",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/statements",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "dispose_statement",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/statements/{statement_id}/disposition",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "configure_backup_operator",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/step-in/backup-operator",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "bind_step_in_policy",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{deal_id}/step-in/bind-policy",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_step_in_readiness",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{deal_id}/step-in/readiness",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_step_in_readiness",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{deal_id}/step-in/readiness",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_deal",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{key}",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_deal",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{key}",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "ingest_documents",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{key}/ingest-documents",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_red_flags",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/deals/{key}/red-flags",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_red_flags",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/deals/{key}/red-flags",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "simulate_structure",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/deals/{key}/simulate-structure",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "PUBLIC_HEALTH_CHECK",
+    "method": "GET",
+    "path": "/api/v1/health",
+    "scope": "PUBLIC_HEALTH_CHECK",
+    "scope_kind": "PUBLIC_GLOBAL_EXCEPTION"
+  },
+  {
+    "classification": "PUBLIC_HEALTH_CHECK",
+    "method": "HEAD",
+    "path": "/api/v1/health",
+    "scope": "PUBLIC_HEALTH_CHECK",
+    "scope_kind": "PUBLIC_GLOBAL_EXCEPTION"
+  },
+  {
+    "action": "read_recovery_witness",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/indices/resale_ltv/{sku}/recovery-witness/{day}",
+    "resource_id_template": "resale_ltv/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_recovery_witness",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/indices/resale_ltv/{sku}/recovery-witness/{day}",
+    "resource_id_template": "resale_ltv/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/indices/{family}/{sku}",
+    "resource_id_template": "{family}/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/indices/{family}/{sku}",
+    "resource_id_template": "{family}/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "export",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/indices/{family}/{sku}/signed-bundle",
+    "resource_id_template": "{family}/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "export",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/indices/{family}/{sku}/signed-bundle",
+    "resource_id_template": "{family}/{sku}",
+    "resource_type": "oracle_index",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_history",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/permission-history/{permission_sha256}",
+    "resource_id_template": "{permission_sha256}",
+    "resource_type": "oracle_permission",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_history",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/permission-history/{permission_sha256}",
+    "resource_id_template": "{permission_sha256}",
+    "resource_type": "oracle_permission",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_ORACLE_PERMISSION_REVOCATION_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/permission-revocations",
+    "resource_requirements": [
+      {
+        "action": "revoke",
+        "resource_id_source": "body.permission_sha256",
+        "resource_type": "oracle_permission"
+      }
+    ],
+    "roles": [
+      "credit_officer"
+    ],
+    "scope": "BODY_ORACLE_PERMISSION_REVOCATION_GRANT",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_RECOVERY_CASE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/recovery-observations",
+    "resource_requirements": [
+      {
+        "action": "record_observation",
+        "resource_id_source": "parent case of disposition_id",
+        "resource_type": "recovery_case"
+      }
+    ],
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "BODY_RECOVERY_CASE_GRANT",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/oracle/recovery-observations/{observation_id}",
+    "resource_id_template": "{observation_id}",
+    "resource_type": "recovery_observation",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/oracle/recovery-observations/{observation_id}",
+    "resource_id_template": "{observation_id}",
+    "resource_type": "recovery_observation",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/recovery-observations/{observation_id}/review",
+    "resource_id_template": "{observation_id}",
+    "resource_type": "recovery_observation",
+    "roles": [
+      "credit_officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_OBSERVATION_AND_INDEX_GRANTS",
+    "method": "POST",
+    "path": "/api/v1/oracle/recovery-ticks",
+    "resource_requirements": [
+      {
+        "action": "settle",
+        "resource_id_source": "each observation_id",
+        "resource_type": "recovery_observation"
+      },
+      {
+        "action": "publish_recovery_print",
+        "resource_id_source": "resale_ltv/{sku}",
+        "resource_type": "oracle_index"
+      }
+    ],
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope": "BODY_OBSERVATION_AND_INDEX_GRANTS",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_DEAL_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/risk-transfer/quote",
+    "resource_requirements": [
+      {
+        "action": "read_risk_transfer_quote",
+        "resource_id_source": "body.deal_id",
+        "resource_type": "deal"
+      }
+    ],
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "BODY_DEAL_GRANT",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "classification": "BODY_ORACLE_INDEX_GRANT",
+    "method": "POST",
+    "path": "/api/v1/oracle/ticks",
+    "resource_requirements": [
+      {
+        "action": "publish_synthetic_print",
+        "resource_id_source": "{family}/{sku}",
+        "resource_type": "oracle_index"
+      }
+    ],
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope": "BODY_ORACLE_INDEX_GRANT",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "classification": "FILTERED_ABS_POOL_COLLECTION",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools",
+    "resource_requirements": [
+      {
+        "action": "read",
+        "resource_id_source": "stored pool id",
+        "resource_type": "abs_pool"
+      }
+    ],
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope": "FILTERED_ABS_POOL_COLLECTION",
+    "scope_kind": "GRANT_FILTERED_COLLECTION"
+  },
+  {
+    "classification": "FILTERED_ABS_POOL_COLLECTION",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools",
+    "resource_requirements": [
+      {
+        "action": "read",
+        "resource_id_source": "stored pool id",
+        "resource_type": "abs_pool"
+      }
+    ],
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope": "FILTERED_ABS_POOL_COLLECTION",
+    "scope_kind": "GRANT_FILTERED_COLLECTION"
+  },
+  {
+    "classification": "BODY_MEMBER_AND_PEER_DEAL_GRANTS",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools",
+    "resource_requirements": [
+      {
+        "action": "include_in_abs_pool",
+        "resource_id_source": "each body.deal_ids member",
+        "resource_type": "deal"
+      },
+      {
+        "action": "read_exposure",
+        "resource_id_source": "each member and shared exposure peer",
+        "resource_type": "deal"
+      }
+    ],
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "BODY_MEMBER_AND_PEER_DEAL_GRANTS",
+    "scope_kind": "BODY_RESOLVED_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_cash_correction",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_cash_correction_authority_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/authority-evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "create_cash_correction_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review_cash_correction",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections/{correction_id}/review",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_cash_exception_followup",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "upload_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "review_cash_exception_evidence",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-exception-ledger/{package_sha256}/follow-ups/{exception_sha256}/evidence/{evidence_sha256}/review",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "collect",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/collect",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "export",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "export",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "cosign",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package/cosign",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "collateral_agent",
+      "credit_officer",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "verify",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/verify",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_distribution",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "verify_distribution_receipt",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-plan/{payment_reference}/verify-receipt",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "collateral_agent",
+      "credit_officer",
+      "officer",
+      "settlement",
+      "trustee"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_distribution_statement",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/remittances/{period_index}/distribution-statements",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "settlement"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "verify",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/portfolio/abs-pools/{pool_id}/verify",
+    "resource_id_template": "{pool_id}",
+    "resource_type": "abs_pool",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "ALL_DEAL_EXPOSURE_GRANTS",
+    "method": "GET",
+    "path": "/api/v1/portfolio/exposure-graph",
+    "resource_requirements": [
+      {
+        "action": "read_exposure",
+        "resource_id_source": "every included deal",
+        "resource_type": "deal"
+      }
+    ],
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "ALL_DEAL_EXPOSURE_GRANTS",
+    "scope_kind": "ALL_INCLUDED_RESOURCES_REQUIRE_GRANT"
+  },
+  {
+    "classification": "ALL_DEAL_EXPOSURE_GRANTS",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/exposure-graph",
+    "resource_requirements": [
+      {
+        "action": "read_exposure",
+        "resource_id_source": "every included deal",
+        "resource_type": "deal"
+      }
+    ],
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "ALL_DEAL_EXPOSURE_GRANTS",
+    "scope_kind": "ALL_INCLUDED_RESOURCES_REQUIRE_GRANT"
+  },
+  {
+    "classification": "GRANT_FILTERED_PORTFOLIO_CALCULATION",
+    "method": "POST",
+    "path": "/api/v1/portfolio/stress-test",
+    "resource_requirements": [
+      {
+        "action": "read_exposure",
+        "resource_id_source": "granted deal ids; result inputs are filtered to these ids",
+        "resource_type": "deal"
+      },
+      {
+        "action": "read",
+        "resource_id_source": "rental_dscr/{sku} used by result",
+        "resource_type": "oracle_index"
+      },
+      {
+        "action": "read",
+        "resource_id_source": "pool ids included in result",
+        "resource_type": "abs_pool"
+      },
+      {
+        "action": "read_exposure",
+        "resource_id_source": "every member of an included pool",
+        "resource_type": "deal"
+      }
+    ],
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "GRANT_FILTERED_PORTFOLIO_CALCULATION",
+    "scope_kind": "GRANT_FILTERED_AGGREGATE"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "method": "GET",
+    "path": "/api/v1/portfolio/stress-test/presets",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "method": "HEAD",
+    "path": "/api/v1/portfolio/stress-test/presets",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "action": "read_draw_gates",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/radar/{deal_id}/draw-gates",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_draw_gates",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/radar/{deal_id}/draw-gates",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "evaluate_draw_gate",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/radar/{deal_id}/evaluate-draw-gate",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_alerts",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/radar/{key}/alerts",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_alerts",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/radar/{key}/alerts",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_critical_path",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/radar/{key}/critical-path",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read_critical_path",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/radar/{key}/critical-path",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "configure_critical_path",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/radar/{key}/critical-path",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_invoice",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/radar/{key}/invoices",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "stream_radar",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "WEBSOCKET",
+    "path": "/api/v1/radar/{key}/stream",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_telemetry",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/radar/{key}/telemetry",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
+    "method": "POST",
+    "path": "/api/v1/recovery/tabletop-replay-reviews",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
+    "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
+  },
+  {
+    "action": "provision_vault",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{deal_id}/vault",
+    "resource_id_template": "{deal_id}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "GET",
+    "path": "/api/v1/recovery/{key}",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "read",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "HEAD",
+    "path": "/api/v1/recovery/{key}",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "advance_step",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/advance-step",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "approve_escrow",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/approve-escrow",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_disposition",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/disposition",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "release_vault",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/release/{vault_id}",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "record_replay_review",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/replay-review",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "open_recovery",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/trigger",
+    "resource_id_template": "{key}",
+    "resource_type": "deal",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "action": "verify_proceeds_receipt",
+    "classification": "EXACT_PATH_RESOURCE_GRANT",
+    "method": "POST",
+    "path": "/api/v1/recovery/{key}/verify-proceeds-receipt",
+    "resource_id_template": "{key}",
+    "resource_type": "recovery_case",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope_kind": "PATH_RESOURCE_GRANT"
+  },
+  {
+    "classification": "WORKSPACE_ADMIN_AUDIT_EXPORT",
+    "method": "GET",
+    "path": "/api/v1/security/access-audit",
+    "roles": [
+      "admin"
+    ],
+    "scope": "WORKSPACE_ADMIN_AUDIT_EXPORT",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "WORKSPACE_ADMIN_AUDIT_EXPORT",
+    "method": "HEAD",
+    "path": "/api/v1/security/access-audit",
+    "roles": [
+      "admin"
+    ],
+    "scope": "WORKSPACE_ADMIN_AUDIT_EXPORT",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "WORKSPACE_SCOPED_SELF_STATUS",
+    "method": "GET",
+    "path": "/api/v1/security/idempotency-status",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "WORKSPACE_SCOPED_SELF_STATUS",
+    "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
+  },
+  {
+    "classification": "WORKSPACE_SCOPED_SELF_STATUS",
+    "method": "HEAD",
+    "path": "/api/v1/security/idempotency-status",
+    "roles": [
+      "admin",
+      "analyst",
+      "officer",
+      "reader",
+      "settlement"
+    ],
+    "scope": "WORKSPACE_SCOPED_SELF_STATUS",
+    "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
+  }
+]

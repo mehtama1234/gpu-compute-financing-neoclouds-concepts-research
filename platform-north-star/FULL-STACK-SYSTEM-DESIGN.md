@@ -1,135 +1,81 @@
-# ComputeCredit OS — Full-Stack System Design & Engineering Specification
+# ComputeCredit OS — System Design and Evidence Boundaries
 
-> **Purpose:** Production-grade Backend, Frontend, Quant Kernel, Data Schema, and Security architecture for **ComputeCredit OS**, designed for direct engineering handoff. Every mathematical invariant in the Quant Kernel maps 1-to-1 to the verified deterministic models in [`labs/`](../../labs/run_all_labs.py).
+> **Status:** This document describes a target architecture and a prototype boundary. It is not a production deployment specification or a claim that every module, integration, control, or data source below exists. The [end-to-end charter](END-TO-END-COMPUTECREDIT-CHARTER.md) governs current execution; inspect the code and tests for implemented behavior, and use the [production access review](PRODUCTION-ACCESS-AND-SIGNING-CONTROLS.md) for current limitations.
 
----
+## Product boundary
 
-## 1. High-Level System Topology
+The first product is a lender's reproducible facility decision record: preserve the evidence available at a decision date, the policy and calculation versions applied, the reviewer and rationale, rack-level dollars approved or held, and later servicing and recovery events. The long-term clearinghouse depends on repeated institutional use, operational partner participation, permissioned outcomes, and actual institutional use of verified oracle evidence.
+
+The repository currently contains a broad application prototype, deterministic research calculations, tests, and browser workflows. Code paths exist for underwriting and document evidence, draw decisions, servicing reconciliation, collateral and stress calculations, covenant handling, recovery, ABS cashflows, signing, and oracle bundles. Local fixtures and green CI establish behavior in those contexts; they do not establish a production service, external integrations, institutional adoption, legal enforceability, realized recoveries, or permissioned market observations.
+
+## Target architecture
+
+Treat these as logical capabilities that may evolve with pilot requirements, rather than a required microservice topology:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────────┐
-│                        FRONTEND (Next.js 15 App Router + TypeScript)                 │
-│  ┌───────────────┐ ┌───────────────┐ ┌───────────────┐ ┌─────────────┐ ┌──────────┐ │
-│  │ Deal & Clause │ │ Residual Band │ │ Live Credit   │ │ 72-Hr       │ │ Compute  │ │
-│  │ Copilot (UI)  │ │ Workbench     │ │ Radar (WS)    │ │ Recovery OS │ │ Oracle   │ │
-│  └───────┬───────┘ └───────┬───────┘ └───────┬───────┘ └──────┬──────┘ └────┬─────┘ │
-└──────────┼─────────────────┼─────────────────┼────────────────┼─────────────┼───────┘
-           │ REST / JSON     │ REST / JSON     │ WSS + REST     │ REST + SSE  │ REST
-┌──────────▼─────────────────▼─────────────────▼────────────────▼─────────────▼───────┐
-│                     API GATEWAY & AUTH (FastAPI + OIDC/RBAC + Tenant Isolation)      │
-└────┬──────────────────┬──────────────────┬──────────────────┬──────────────────┬────┘
-     │                  │                  │                  │                  │
-┌────▼──────┐    ┌──────▼──────┐    ┌──────▼──────┐    ┌──────▼──────┐    ┌──────▼──────┐
-│ Clause &  │    │ Quant & RVI │    │ Telemetry & │    │ Recovery &  │    │ Oracle &    │
-│ BOM AI    │    │ Simulation  │    │ Critical-   │    │ Step-In     │    │ Risk-Hub    │
-│ Parser    │    │ Kernel      │    │ Path Engine │    │ Orchestrator│    │ Engine      │
-│ (pgvector │    │ (Pure Python│    │ (Timescale  │    │ (Temporal   │    │ (First-Print│
-│  + Rules) │    │  / NumPy)   │    │  + Alerts)  │    │  Workflows) │    │  VWAP Sign) │
-└────┬──────┘    └──────┬──────┘    └──────┬──────┘    └──────┬──────┘    └──────┬──────┘
-     │                  │                  │                  │                  │
-┌────▼──────────────────▼──────────────────▼──────────────────▼──────────────────▼────┐
-│                              PERSISTENCE & SECURITY PLANE                            │
-│  PostgreSQL 16 + pgvector (Deals, Clauses, UCC-1 Serials, Audit Log)                 │
-│  TimescaleDB (5-min Power, GPU Util, DCGM Health, Index Ticks)                       │
-│  S3 + SHA-256 Content-Addressed Vault (MSAs, BOMs, NIST Certs, Appraisals)           │
-│  AWS KMS / HashiCorp Vault (Envelope-Encrypted Escrowed BMC/K8s Credentials)         │
-└──────────────────────────────────────────────────────────────────────────────────────┘
+Institution evidence -> Facility decision record -> Draw and servicing ledger
+                                |                           |
+                                v                           v
+                         Reviewer replay              Intervention case
+                                                            |
+                                                            v
+                                               Recovery and disposition evidence
+                                                            |
+                                                            v
+                                             Permissioned observation -> Oracle
 ```
 
----
+Keep the facility, rack, document, decision, posting, and exception identities connected across the lifecycle. Begin with the smallest integration that helps a named lender. Add streaming, orchestration, external market services, or capital-markets interfaces only when an institution's workflow and operating boundary require them.
 
-## 2. Recommended Target Monorepo Layout (For Codex)
+## Capability map
 
-```text
-computecredit-os/
-├── apps/
-│   ├── web/                          # Next.js 15 (App Router, Tailwind, shadcn/ui, Recharts/ECharts)
-│   │   ├── app/(auth)/               # OIDC login, org/SPV switcher
-│   │   ├── app/deals/[dealId]/       # Module 1: Clause Redliner, BOM Auditor, Capital Stack
-│   │   ├── app/collateral/           # Module 2: Residual Bands, 5-Shock Stress, RVI Sizer
-│   │   ├── app/radar/                # Module 3: Pre-RFS Gantt, 70% Util Cliff, 7-Signal Alerts
-│   │   ├── app/recovery/[caseId]/    # Module 4: 72-Hr Playbook, Escrow Vault, Art. 9 / BIS
-│   │   └── app/oracle/               # Module 5: Dual Indices (Rental vs Resale) & RVI Quotes
-│   └── api/                          # FastAPI + Pydantic v2 + SQLAlchemy 2.0 + Alembic
-│       ├── routers/                  # deals.py, clauses.py, residuals.py, radar.py, recovery.py, oracle.py
-│       ├── services/                 # parser_service.py, quant_service.py, temporal_workflows.py
-│       └── security/                 # kms_escrow.py, bis_screening.py, rbac.py
-├── packages/
-│   ├── quant_kernel/                 # Deterministic math engine (seeded directly from labs/lab01..lab08)
-│   │   ├── spv_cashflow.py           # DSCR, spread compression, cancellation shock
-│   │   ├── residual_bands.py         # 3-band distributions, tech-age clock, mid-life LTV
-│   │   ├── utilization_tco.py        # 70% cliff, 256-B200 TCO, hybrid split
-│   │   ├── stay_recovery.py          # Automatic stay decay, Timbers adequate protection
-│   │   ├── schedule_carry.py         # Serial RFS critical path, negative interest carry
-│   │   └── index_governance.py       # 10%-capped VWAP, first-print lock, anti-manipulation
-│   └── clause_rules/                 # Deterministic + LLM-assisted 32 Colo + 12 Offtake rules
-└── tests/
-    ├── test_quant_golden.py          # Asserts exact parity with labs/lab01..lab08 outputs
-    ├── test_index_manipulation.py    # Proves 10% cap bounds thin-window manipulation <= 2.0%
-    └── test_escrow_audit.py          # Proves KMS dual-custody access & immutable audit trail
-```
+| Capability | Target responsibility | Current evidence and boundary |
+|---|---|---|
+| Evidence and underwriting | Ingest versioned contracts, quotes, and operational evidence; cite the source for each derived fact and expose conflicts | Prototype deal, document, clause, and scenario paths exist. Extraction and classifications require human review; no external document-system integration is established here. |
+| Draw decision record | Apply explicit policy to each rack and amount; preserve request, holds, approvals, evidence snapshot, policy version, and second-review result | Prototype draw, hold, opening-release, and redecision flows exist with synthetic fixtures. A lender replay or accepted decision record is not evidenced by repository tests. |
+| Servicing continuity | Reconcile lender postings, reservations, advances, releases, repayments, and exceptions using stable references and integer cents | Prototype ledger and statement comparison paths exist. Repayment postings are labeled unverified, and ABS collection excludes them until an independent receipt is verified and attached. No live lender servicing feed or receipt verification is established. |
+| Monitoring and intervention | Record source, event time, receipt time, freshness, and exception handling; link confirmed issues to facility and collateral | Prototype telemetry, covenant, and alert paths exist. Durable authenticated partner telemetry and live operating response are not established. |
+| Recovery operations | Track authority, site access, power, custody, operator handoffs, notices, disposition, costs, and cash posting | Prototype cases, readiness checks, and dispositions exist. New disposition entries default to synthetic. A separate second-custodian receipt attestation can bind a real disposition to source identifiers, amount, settlement time, and artifact digest for trustee collection; the application does not receive or authenticate that artifact. Modeled RVI claims are labeled as calculated, not received; recovery and RVI cash require a receipt record before ABS collection. These paths do not establish partner capability, legal authority, institution-approved receipt standards, or a completed recovery tabletop. |
+| Oracle and capital markets | Admit only permissioned, provenance-backed observations; publish bounded, signed records with offline-verifiable trust material | Prototype observation, print, signature, ABS, and verifier paths exist. Observation intake currently records submitted participant identity, independence and permission claims, an evidence reference, and a digest; it does not ingest or independently verify the underlying sale record, counterparty identity, or data-rights evidence. Two application reviews do not supply that missing proof. There is no evidence here of qualifying arm's-length sale observations or institution use. |
 
----
+## Data and replay contracts
 
-## 3. Core Backend Data Models (PostgreSQL + TimescaleDB)
+For each decision, preserve a stable facility and asset identity; request and posting amounts in integer cents; source issuer, source date, receipt date, digest, and relevant extracted passage; policy and calculation version; reviewer identity and action; and explicit missing, stale, conflicting, or superseded states. Corrections append new evidence and link to the prior record. A replay must state which historical inputs and software versions it used.
 
-### 3.1 Relational & Document Entities (PostgreSQL 16)
-1. **`deals` & `spvs`:**
-   - `deal_id (UUID PK)`, `borrower_id`, `spv_entity_name`, `structure_type (enum: spv_term_loan | fmv_lease | rvi_short_loan | ucc_2a_407_lease)`, `principal_usd`, `advance_ltv_pct`, `rate_bps_over_sofr`, `tenor_months`, `status`.
-2. **`offtake_contracts`:**
-   - `contract_id`, `deal_id (FK)`, `offtaker_name`, `offtaker_rating`, `commitment_model (reserved | bulk_credits | on_demand)`, `has_no_offset (bool)`, `sla_type (credit | hardware_specific)`, `sla_mac_months (int)`, `outside_delivery_cutoff_date (date)`, `cure_period_days (int)`, `force_majeure_regime (delayed_not_excused | terminate_30d | exempt)`, `prepayment_pct`, `lc_support_usd`.
-3. **`colocation_licenses`:**
-   - `colo_id`, `deal_id (FK)`, `provider_name`, `is_license_not_lease (bool)`, `relocation_notice_days (int)`, `liability_cap_months (int)`, `power_escalator (text)`, `has_5min_upward_ratchet (bool)`, `has_ucc_art9_colo_lien (bool)`, `colo_surplus_retention (bool)`, `landlord_waiver_signed (bool)`, `step_in_days (int)`, `auto_renewal_notice_days (int)`.
-4. **`bom_items` & `gpu_assets`:**
-   - `asset_id`, `deal_id (FK)`, `gpu_sku (H100 | H200 | B200 | B300 | R200)`, `socket_type (SXM | PCIe | NVL72)`, `oem_vendor`, `warranty_transferable (bool)`, `cooling_type (air | dlc_liquid)`, `rack_kw (numeric)`, `first_ship_tech_age_months (int)`, `invoice_unit_usd`, `fair_market_unit_usd`, `serial_number (UNIQUE)`, `ucc1_filing_id`, `ucc1_perfected_at`.
-5. **`insurance_policies`:**
-   - `policy_id`, `deal_id (FK)`, `policy_type (edp_all_risk | transit_shippers | equip_breakdown | rvi | compute_default_protection)`, `carrier_rating`, `is_surplus_lines (bool)`, `coinsurance_pct`, `tria_included (bool)`, `cat_deductible_pct`, `rvi_floor_usd`, `rvi_trigger_dates (jsonb)`, `has_index_lapse_exclusion (bool)`.
-6. **`recovery_cases` & `escrow_vault`:**
-   - `case_id`, `deal_id (FK)`, `trigger_type (hardware_damage | borrower_default | offtaker_default)`, `backup_operator_id`, `kms_encrypted_creds_blob (bytea)`, `petition_date`, `appraisal_value_usd`, `art9_notice_sent_at`, `nist_800_88_cert_sha256`, `dcgm_diag_passed (bool)`, `bis_screening_status`.
+A servicing repayment posting is a ledger assertion, not proof of cash settlement. Before admitting it as ABS cash, require a unique receipt reference linked to the posting, exact settled amount and date, source identity and authority, a retained digest of the source record, and independent verification. Bind the source manifest into the remittance hash chain and verify that its amounts sum to collected cash. Preserve unmatched, stale, self-reported, and legacy events as unverified. The current prototype has no source integration or review workflow that can meet this contract, so its collector must continue excluding those repayments.
 
-### 3.2 Time-Series Hypertables (TimescaleDB)
-- **`cluster_telemetry`:** `(ts, spv_id, utilization_pct, power_draw_kw, active_nodes, thermal_throttles)` — drives the **70% utilization cliff** and **80% A/B feed** alerts.
-- **`ar_invoice_ledger`:** `(ts, contract_id, invoiced_usd, paid_usd, days_past_due)` — drives the **2-month days-to-pay drift** early-warning signal.
-- **`compute_index_ticks`:** `(ts, index_family [rental_dscr | resale_ltv], gpu_sku, print_value, cleared_volume_hours, max_participant_share_pct, is_first_print_locked, sha256_manifest)` — guarantees immutable first-print settlement.
+Have offline package verification report content integrity, signature validity, and signer trust separately. A self-declared public key can validate a signature mathematically but must not establish signer trust; trusted keys must come from an independent trust bundle.
 
----
+Keep evidence classes distinct throughout storage, UI, API, and exports:
 
-## 4. Backend Service Architecture & API Surface
+- **Observed and authorized:** partner or transaction evidence with documented purpose, access, retention, and reuse rights.
+- **Public reference:** public filings or publications with source and retrieval context; not a substitute for transaction evidence.
+- **Synthetic or simulated:** fixtures and deterministic scenarios, always labeled and never counted as customer, recovery, or market outcomes.
 
-### Module 1 API (`/api/v1/deals`)
-- `POST /deals/{id}/ingest-documents` — Uploads Offtake MSA/Order Form, Colo MSA, and OEM BOM PDFs -> hashes with SHA-256 -> runs rule-based + LLM-grounded extraction.
-- `GET /deals/{id}/red-flags` — Returns structured risk scorecards across **32 Colo clauses + 12 Offtake clauses + BOM markup check** (exact citation span + severity `BLOCKER | WARN | PASS` + suggested redline).
-- `POST /deals/{id}/simulate-structure` — Calls `quant_kernel/spv_cashflow.py` to compare SPV Loan vs. FMV Lease vs. 9-mo/18-mo RVI Loan under delivery-cancellation shocks.
+Keep rental cash-flow measures separate from resale collateral values, and physical asset age separate from technology age. Preserve serial-level evidence privately; do not expose or aggregate it without an approved purpose and data rights.
 
-### Module 2 API (`/api/v1/collateral`)
-- `POST /collateral/residual-bands` — Computes Conservative / Moderate / Dangerous bands keyed to **first-shipment technology age** (never purchase date), OEM tier (`Dell +18%`), and cooling wall (`40 kW` vs. `120–600 kW`).
-- `POST /collateral/stress-test` — Applies the 5 ranked shocks (NVIDIA 75%->65% margin cut = `-29%`, Cast AI 5% enterprise util, bullwhip, hyperscaler refresh, liquid-cooling catch-up) and flags exact quarter of **Mid-Life LTV Inversion**.
-- `POST /collateral/size-rvi` — Outputs optimal RVI floor attachment points, balloon amortization schedule, and super-senior 20–25% ABS tranche coverage.
+The outputs in [`lab-verification-results.json`](../data/exports/lab-verification-results.json) are deterministic research scenarios. Their spreads, utilization thresholds, resale values, recovery percentages, and index-manipulation bounds are assumption-dependent illustrations, not current quotes, observed market values, forecasts, or underwriting terms. Use the [research ledger](../research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md) for source context and limitations.
 
-### Module 3 API (`/api/v1/radar`)
-- `GET /radar/{deal_id}/critical-path` — Tracks `Substation -> Cooling -> OEM -> Burn-In -> RFS` vs. `outside_delivery_cutoff_date`, computing real-time daily negative carry (`$/day`).
-- `WS /radar/{deal_id}/stream` — Pushes live cluster utilization vs. `breakeven_utilization_pct` (~70%) and triggers the **7 Early-Warning Signals** (days-to-pay drift, `<12-mo` offtaker runway, deferral requests, DSCR compression, LTV breach, colo arrears, UCC-1 serial mismatch).
+## Application and service boundaries
 
-### Module 4 API (`/api/v1/recovery`) — Temporal Workflow Orchestrator
-- `POST /recovery/{deal_id}/trigger` — Launches durable **Temporal** state machine for `hardware_damage`, `borrower_default`, or `offtaker_default` with a live **72-Hour Countdown SLA**:
-  - *T+0h:* Reconcile serials to UCC-1; cure colocation invoice; lock exposure map.
-  - *T+4h:* Dual-custody KMS release of escrowed BMC/K8s credentials to pre-contracted **Backup Operator** (30-day takeover SLA).
-  - *T+24h:* Order petition-date appraisal (*Timbers* § 361) or issue 30–45 day offtaker cure notice + Compute Default Protection claim.
-  - *Liquidation Branch:* Auto-generate 10-day **UCC §§ 9-610/9-612** notices, track **NIST SP 800-88 Rev. 2** drive wipe certs + **2.25-hr NVIDIA DCGM** logs, run **BIS May 2025 export-control red-flag screening**, and file RVI shortfall claim.
+The existing API, frontend, database models, and Python packages are the current implementation surfaces. Preserve a modular monolith until a named integration, reliability, or ownership constraint justifies a service boundary. Keep business rules in explicit versioned modules with deterministic inputs and outputs. Generated bundles must identify schema, canonicalization, calculation, policy, and key versions and must be verifiable without contacting the publishing service.
 
-### Module 5 API (`/api/v1/oracle`)
-- `GET /oracle/indices/{family}/{sku}` — Serves `rental_dscr` (volume-weighted, **10%-participant-capped**, multi-day VWAP) and `resale_ltv` (arm's-length secondary sales only) with **immutable `first_print` locking** and revision audit logs.
-- `POST /oracle/risk-transfer/quote` — Packages verified deal telemetry from Modules 1–3 into an underwriting submission for RVI, Compute Default Protection (12-mo), and All-Risk EDP (w/ TRIA & 80% coinsurance check).
+Potential infrastructure such as a time-series database, managed object store, durable workflow engine, external identity gateway, KMS/HSM, document extraction service, or partner telemetry connection is a deployment or integration decision—not an assumed repository capability. Select it with an institution against measured operational requirements, data classifications, failure behavior, and ownership. Do not describe an integration seam as an active integration.
 
----
+## Security and operating boundary
 
-## 5. Frontend Architecture & UX Design (Next.js 15)
+The current access middleware has route-level workspace-role policies, a signed identity assertion seam, immutable access-event records, and signing-key configuration checks. A settlement-only route appends a separate second-person receipt review against the exact immutable servicing repayment before that amount can enter ABS collection; its reviewer-attestation label does not prove source authority or cash settlement. Access outcomes now commit before an HTTP response or WebSocket close is acknowledged; finite HTTP responses are buffered up to 64 MiB until handler dependencies finish. Failure withholds the response and reports an indeterminate result, while the event remains separate from the business transaction. Every authenticated production POST requires a one-use idempotency key; production stores only a workspace/principal-scoped key digest before dispatch and rejects reuse with the original request ID, preventing unresolved write retries from redispatching. Identity assertions do not resolve all resource-level grants; database binding is single-workspace rather than row-level tenant isolation. Production artifact signatures use a KMS-backed Ed25519 signing path, but deployment IAM/key policies, human signer grants, rotation decisions, and institution acceptance remain unverified. These are prototype safeguards, not a completed production access review.
 
-### Design Language: "Institutional Credit Terminal"
-- **Visual System:** Dark-slate precision UI (`#0b0f17` canvas, `#121826` cards, tabular-nums monospace for all `$`, `bps`, `LTV%`, and `kW` figures), semantic status pills (`PASS` emerald, `WARN` amber, `BLOCKER` crimson).
-- **Five Role-Adaptive Workspaces:**
-  1. **Deal Room & Clause Redliner (`/deals/[id]`):** Split-pane PDF viewer on left (highlighted exact MSA/Order Form spans) + 44-point Clause & BOM Audit Matrix on right + one-click *"Generate Collateral Access Rider"* export.
-  2. **Residual & Stress Workbench (`/collateral`):** Interactive fan-chart plotting Loan Amortization Curve vs. Conservative/Moderate/Dangerous Residual Bands, with toggleable 5-shock sliders and RVI Floor overlay.
-  3. **Live Credit Radar (`/radar`):** Top row = Pre-RFS Critical-Path Gantt vs. Offtaker Cutoff Diamond; middle = Live Utilization Gauge (`55%` crimson -> `69.8%` breakeven line -> `85%` emerald); bottom = 7-Signal Early-Warning Feed.
-  4. **72-Hour Recovery Command Center (`/recovery/[caseId]`):** Live 72-hour checklist timer, dual-custody KMS credential-release modal, UCC-1 serial reconciliation table, BIS buyer-screening gate, and RVI shortfall claim builder.
-  5. **Compute Oracle & Risk Hub (`/oracle`):** Dual-chart view proving Rental (DSCR) vs. Resale (LTV) divergence, live `10%`-capped index governance health meter, and one-click RVI/CDP quote request.
+Before institution production use, define and review identity lifecycle, resource grants, tenant boundaries, audit delivery and export, retention and deletion, signing-key custody and rotation, distinct-person approvals, incident response, and safe dependency outage behavior. The acceptance evidence and current limitations are maintained in [Production Access and Signing Controls](PRODUCTION-ACCESS-AND-SIGNING-CONTROLS.md). The [Backup and Restore Drill](BACKUP-RESTORE-DRILL.md) prepares the backup coverage, isolated restore, RPO/RTO measurement, cleanup, and reviewer evidence path. The [Incident, Retention, and Deletion Playbook](INCIDENT-RETENTION-DELETION-PLAYBOOK.md) prepares incident roles, preservation/containment, lifecycle decisions, deletion review, and exercise evidence. These procedures do not establish completed controls or institution acceptance.
+
+## Evidence gates for expansion
+
+| Proposed expansion | Required evidence |
+|---|---|
+| Lender decision workflow | Authorized historical replays at two institutions or live shadow; blinded second-officer reproducibility and measured baseline outcomes |
+| Servicing and monitoring | Named institution, minimum reconciled servicing feed, source freshness rules, and operational exception ownership |
+| Recovery workflow | Institution-reviewed controls and a completed tabletop with lender, site, collateral agent, backup operator, and relevant counsel/insurer |
+| External oracle | Permissioned arm's-length sales, provenance and net proceeds, counterparty-independence review, append-only corrections, offline verification, and documented institutional use |
+| Capital markets | Repeat facility use, governed pool eligibility, named counterparties, and third-party operational and control review |
+
+Synthetic runs, internal demos, code coverage, and passing CI are useful engineering evidence; they do not satisfy these institutional gates. See the [charter](END-TO-END-COMPUTECREDIT-CHARTER.md) and [evidence-gated roadmap](BUILD-ROADMAP-AND-MOATS.md) for execution order and completion criteria.

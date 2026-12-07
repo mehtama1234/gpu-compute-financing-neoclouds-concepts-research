@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.invalid/contracts/disbursement-authorization.schema.json",
+  "title": "ComputeCredit draw disbursement source authorization",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "evidence_classification",
+    "facility_reference",
+    "source_system",
+    "source_snapshot_sha256",
+    "snapshot_at",
+    "statement_reference",
+    "statement_csv_sha256",
+    "authorization_reference",
+    "authorization_sha256",
+    "authorization_claims",
+    "authorization_attestation"
+  ],
+  "properties": {
+    "format": {"const": "computecredit-disbursement-authorization/1"},
+    "evidence_classification": {"enum": ["PARTNER_AUTHORIZED", "INSTITUTION_AUTHORIZED"]},
+    "facility_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+    "source_system": {"type": "string", "minLength": 1, "maxLength": 200},
+    "source_snapshot_sha256": {"$ref": "#/$defs/sha256"},
+    "snapshot_at": {"type": "string", "format": "date-time"},
+    "statement_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+    "statement_csv_sha256": {"$ref": "#/$defs/sha256"},
+    "authorization_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+    "authorization_sha256": {"$ref": "#/$defs/sha256"},
+    "authorization_claims": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorization_reference",
+        "grantor_reference",
+        "recipient_reference",
+        "facility_reference",
+        "source_system",
+        "effective_on",
+        "valid_until",
+        "permitted_uses"
+      ],
+      "properties": {
+        "authorization_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+        "grantor_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+        "recipient_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+        "facility_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+        "source_system": {"type": "string", "minLength": 1, "maxLength": 200},
+        "effective_on": {"type": "string", "format": "date"},
+        "valid_until": {"type": "string", "format": "date"},
+        "permitted_uses": {
+          "type": "array",
+          "uniqueItems": true,
+          "contains": {"const": "draw_disbursement_reconciliation"},
+          "items": {"type": "string", "minLength": 1, "maxLength": 100}
+        }
+      }
+    },
+    "authorization_attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key_id", "signer_reference", "signature"],
+      "properties": {
+        "key_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+        "signer_reference": {"type": "string", "minLength": 1, "maxLength": 200},
+        "signature": {"type": "string", "pattern": "^[0-9a-f]{128}$"}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

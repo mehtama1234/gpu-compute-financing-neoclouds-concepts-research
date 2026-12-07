@@ -1,9 +1,18 @@
 import os
+import re
+from datetime import datetime, timedelta
+import hashlib
 from pathlib import Path
 from urllib.request import urlopen
+from urllib.parse import parse_qs, urlparse
 import json
 import httpx
 from playwright.sync_api import sync_playwright
+
+from browser_institutional import (
+    exercise_blind_draw_replay,
+    exercise_institutional_workflows,
+)
 
 web = os.getenv("CREDIT_WEB", "http://localhost:3000")
 api = os.getenv("CREDIT_API", "http://localhost:8000")
@@ -15,11 +24,27 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 980})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on(
-        "response",
-        lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 500 else None,
+        "console",
+        lambda m: errors.append(m.text)
+        if m.type == "error" and not m.text.startswith("Failed to load resource:")
+        else None,
     )
+
+    def capture_failed_response(response):
+        path = urlparse(response.url).path
+        # An absent distribution plan is the expected first-use state for a
+        # remittance. Keep the API's precise 404 contract, but check every
+        # other failed response with its URL rather than Chromium's generic
+        # console message.
+        expected_absent_plan = (
+            response.status == 404
+            and re.search(r"/remittances/\d+/distribution-plan$", path)
+        )
+        if response.status >= 400 and not expected_absent_plan:
+            errors.append(f"{response.status} {response.url}")
+
+    page.on("response", capture_failed_response)
     for route, marker in [
         ("/", "Financing exposures"),
         ("/deals/" + deal["id"], "Capital stack simulator"),
@@ -31,7 +56,21 @@ with sync_playwright() as p:
         response = page.goto(web + route, wait_until="domcontentloaded", timeout=60000)
         assert response.ok, route
         page.get_by_text(marker, exact=True).first.wait_for(timeout=30000)
+        if route == "/radar":
+            page.get_by_role("status").filter(
+                has_text="Telemetry freshness:"
+            ).wait_for(timeout=30000)
+            page.get_by_text(
+                "Timestamp freshness does not authenticate the source or reading.",
+                exact=False,
+            ).wait_for(timeout=30000)
         if route == "/oracle":
+            page.get_by_text(
+                "Rental source status: SYNTHETIC SCENARIO", exact=True
+            ).wait_for()
+            page.get_by_text(
+                "Resale source status: SYNTHETIC SCENARIO", exact=True
+            ).wait_for()
             page.get_by_role("button", name="Build submission").click()
             page.locator("pre").filter(has_text="ready for underwriting").wait_for()
         if route == "/radar":
@@ -49,6 +88,22 @@ with sync_playwright() as p:
     reviews = json.load(urlopen(api + "/api/v1/deals/" + aster["id"] + "/draws"))
     demo = next(r for r in reviews if r["prepared_by"] == "demo fixture")
     page.get_by_label("Saved review").select_option(demo["id"])
+    page.get_by_label("Independent reviewer link").wait_for()
+    page.wait_for_function(
+        "reviewId => new URL(document.querySelector('[aria-label=\\\"Independent reviewer link\\\"]').value).searchParams.get('review_id') === reviewId",
+        arg=demo["id"],
+    )
+    handoff_href = page.get_by_label("Independent reviewer link").input_value()
+    handoff_query = parse_qs(urlparse(handoff_href).query)
+    assert handoff_query == {"mode": ["independent"], "review_id": [demo["id"]]}
+    reviewer_context = browser.new_context()
+    replay_reviewer = reviewer_context.new_page()
+    response = replay_reviewer.goto(handoff_href, wait_until="domcontentloaded")
+    assert response and response.ok
+    replay_reviewer.get_by_role("heading", name="Independent draw replay").wait_for()
+    replay_reviewer.get_by_role("button", name="Submit independent replay").wait_for()
+    assert replay_reviewer.get_by_role("heading", name="Replay matches").count() == 0
+    reviewer_context.close()
     page.get_by_role("button", name="A-02", exact=True).click()
     held = page.get_by_role("row").filter(has=page.get_by_role("button", name="A-02"))
     assert "750,000" in held.inner_text() and "HOLD" in held.inner_text()
@@ -148,7 +203,42 @@ with sync_playwright() as p:
         )
     page.reload()
     page.get_by_label("Saved review").select_option(demo["id"])
-    servicing.get_by_role("listitem").filter(has_text="SMOKE-A01-repay").wait_for()
+    repayment_item = servicing.get_by_role("listitem").filter(
+        has_text="SMOKE-A01-repay"
+    )
+    repayment_item.wait_for()
+    if repayment_item.get_by_label(
+        "Custodian credential or gateway assertion"
+    ).count():
+        servicing_receipt_bytes = (
+            b"browser synthetic servicing receipt; not settlement evidence\n"
+        )
+        receipt_digest = hashlib.sha256(servicing_receipt_bytes).hexdigest()
+        repayment_item.get_by_label(
+            "Custodian credential or gateway assertion"
+        ).fill("browser-one")
+        repayment_item.get_by_label("Receipt reference").fill(
+            "BROWSER-SERVICING-RECEIPT-1"
+        )
+        repayment_item.get_by_label("Settlement source identity").fill(
+            "SYNTHETIC-TEST-SOURCE"
+        )
+        repayment_item.get_by_label("Settlement source authority").fill(
+            "SYNTHETIC-TEST-FIXTURE"
+        )
+        repayment_item.get_by_label("Receipt artifact SHA-256").fill(receipt_digest)
+        repayment_item.get_by_label("Settled at").fill(
+            (datetime.now().astimezone() - timedelta(hours=1)).strftime(
+                "%Y-%m-%dT%H:%M"
+            )
+        )
+        repayment_item.get_by_role(
+            "button", name="Record independent receipt review"
+        ).click()
+    repayment_item.get_by_text(
+        "SECOND-PERSON RECEIPT REVIEW RECORDED", exact=False
+    ).wait_for()
+    repayment_item.get_by_text("LEGACY UNSIGNED REVIEW CLAIM", exact=True).wait_for()
     assert (
         final_capacity
         in servicing.get_by_role("row", name="Available capacity").inner_text()
@@ -163,12 +253,96 @@ with sync_playwright() as p:
         "PASS book, release, repay, capacity preview and persistent receipt history",
         flush=True,
     )
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from packages.servicing.disbursement_authorization import (
+        MANIFEST_FORMAT,
+        TRUST_FORMAT,
+        authorization_statement,
+        canonical_json,
+    )
+
+    disbursement_statement_reference = (
+        "SMOKE-DISBURSEMENT-" + datetime.now().astimezone().strftime("%Y%m%d%H%M%S")
+    )
+    disbursement_csv = (
+        "line_reference,payment_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at\n"
+        "SMOKE-DISBURSEMENT-LINE,SMOKE-WIRE-001,100000000,SMOKE-A01-book,A-01,100000000,"
+        + datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        + "\n"
+    )
+    disbursement_digest = hashlib.sha256(disbursement_csv.encode()).hexdigest()
+    source_signing_key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
+    source_public_key = source_signing_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    source_key_id = hashlib.sha256(source_public_key).hexdigest()[:16]
+    authorization_date = datetime.now(timezone.utc).date()
+    source_authorization_manifest = {
+        "format": MANIFEST_FORMAT,
+        "evidence_classification": "PARTNER_AUTHORIZED",
+        "facility_reference": aster["id"],
+        "source_system": "SYNTHETIC-BANK-SOURCE",
+        "source_snapshot_sha256": disbursement_digest,
+        "snapshot_at": datetime.now(timezone.utc).isoformat(),
+        "statement_reference": disbursement_statement_reference,
+        "statement_csv_sha256": disbursement_digest,
+        "authorization_reference": "SMOKE-AUTHORIZATION-001",
+        "authorization_sha256": hashlib.sha256(b"synthetic authorization fixture").hexdigest(),
+        "authorization_claims": {
+            "authorization_reference": "SMOKE-AUTHORIZATION-001",
+            "grantor_reference": "SYNTHETIC-BANK-ENTITY",
+            "recipient_reference": "SYNTHETIC-LENDER-ENTITY",
+            "facility_reference": aster["id"],
+            "source_system": "SYNTHETIC-BANK-SOURCE",
+            "effective_on": (authorization_date - timedelta(days=1)).isoformat(),
+            "valid_until": (authorization_date + timedelta(days=365)).isoformat(),
+            "permitted_uses": ["draw_disbursement_reconciliation"],
+        },
+        "authorization_attestation": {
+            "key_id": source_key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "signature": "0" * 128,
+        },
+    }
+    source_authorization_manifest["authorization_attestation"]["signature"] = (
+        source_signing_key.sign(canonical_json(authorization_statement(source_authorization_manifest))).hex()
+    )
+    disbursement_trust_bundle = {
+        "format": TRUST_FORMAT,
+        "keys": [{
+            "key_id": source_key_id,
+            "signer_reference": "synthetic-bank-exporter",
+            "source_system": "SYNTHETIC-BANK-SOURCE",
+            "public_key_hex": source_public_key.hex(),
+            "status": "active",
+        }],
+    }
+    servicing.get_by_label("Statement reference").fill(disbursement_statement_reference)
+    servicing.get_by_label("Source identity").fill("SYNTHETIC-BANK-SOURCE")
+    servicing.get_by_label("Declared authority basis").fill("SYNTHETIC-SMOKE-FIXTURE")
+    servicing.get_by_label("Payment allocation CSV").fill(disbursement_csv)
+    servicing.get_by_label("Optional signed source authorization manifest JSON").fill(
+        json.dumps(source_authorization_manifest)
+    )
+    servicing.get_by_role("button", name="Reconcile disbursement statement").click()
+    servicing.get_by_text(
+        "Disbursement statement reconciled and saved as an immutable observation.", exact=True
+    ).wait_for()
+    servicing.get_by_text(
+        "AUTHORIZATION_SIGNATURE_NOT_CHECKED", exact=False
+    ).wait_for()
+    print("PASS signed disbursement intake remains unchecked in operator UI", flush=True)
+
     page.get_by_role("button", name="New draw").click()
     page.get_by_label("Draw reference").fill("Browser smoke")
     page.get_by_label("Decision date").fill("2020-11-20")
     page.get_by_label("Rack ID").fill("SMOKE-RACK")
     page.get_by_label("Order reference").fill("SAMPLE-ORDER")
     page.get_by_label("Requested USD").fill("12.34")
+    page.get_by_label("Preparer decision rationale for SMOKE-RACK").fill(
+        "No supporting evidence is recorded for this rack."
+    )
     page.get_by_role("button", name="Evaluate and save").click()
     row = page.get_by_role("row").filter(
         has=page.get_by_role("button", name="SMOKE-RACK")
@@ -198,6 +372,10 @@ with sync_playwright() as p:
         and "Amount differs" in discrepancy.inner_text()
     )
     discrepancy.get_by_role("button", name="SMOKE-A01-repay").click()
+    lineage = page.get_by_label("Repayment source and decision links")
+    lineage.get_by_text("No unique declared conversion-manifest row", exact=False).wait_for()
+    decision_link = lineage.get_by_role("link", name="Open associated draw decision")
+    assert "/draws?review_id=" in (decision_link.get_attribute("href") or "")
     if page.get_by_label("Exception disposition").count():
         page.get_by_label("Exception disposition").select_option("escalated")
         page.get_by_label("Confirmed recovery trigger").select_option(
@@ -255,15 +433,41 @@ with sync_playwright() as p:
         download_button.click()
     exported = Path(export.value.path())
     artifact = json.loads(exported.read_text(encoding="utf-8"))
+    disbursement_trust_bundle_path = exported.parent / "browser-disbursement-trust.json"
+    disbursement_trust_bytes = (
+        json.dumps(disbursement_trust_bundle, sort_keys=True, indent=2) + "\n"
+    ).encode()
+    disbursement_trust_bundle_path.write_bytes(disbursement_trust_bytes)
+    disbursement_trust_bundle_sha256 = hashlib.sha256(disbursement_trust_bytes).hexdigest()
+    receipt_artifact_path = exported.parent / "browser-servicing-receipt.txt"
+    receipt_artifact_path.write_bytes(
+        b"browser synthetic servicing receipt; not settlement evidence\n"
+    )
+    receipt_digest = hashlib.sha256(receipt_artifact_path.read_bytes()).hexdigest()
     report = subprocess.run(
-        [sys.executable, "-m", "packages.reviewer.verify", str(exported)],
+        [
+            sys.executable,
+            "-m",
+            "packages.reviewer.verify",
+            str(exported),
+            "--receipt-record",
+            f"{receipt_digest}={receipt_artifact_path}",
+            "--disbursement-authorization-trust-bundle",
+            str(disbursement_trust_bundle_path),
+            "--disbursement-authorization-trust-bundle-sha256",
+            disbursement_trust_bundle_sha256,
+        ],
         stdout=subprocess.PIPE,
         text=True,
         timeout=60,
         check=True,
     )
-    assert json.loads(report.stdout)["available_cents"] == int(
+    offline_report = json.loads(report.stdout)
+    assert offline_report["available_cents"] == int(
         final_capacity.replace("$", "").replace(",", "").replace(".", "")
+    )
+    assert offline_report["draw_disbursement_statement_checks"][0]["source_authorization_status"] == (
+        "AUTHORIZATION_SIGNATURE_VERIFIED; SOURCE_AUTHORITY_AND_SETTLEMENT_UNVERIFIED"
     )
     assert artifact["record"]["underwriting"] and artifact["record"]["collateral"]
     assert any(
@@ -308,19 +512,185 @@ with sync_playwright() as p:
         ).raise_for_status()
     page.reload()
     page.get_by_role("heading", name="Record recovery disposition").wait_for()
-    page.get_by_label("Custodian token").fill("browser-one")
+    page.get_by_label("Synthetic scenario (default)").uncheck()
+    page.get_by_label("Custodian credential or gateway assertion").fill("browser-one")
     page.get_by_label("Disposition reference").fill("BROWSER-RECOVERY-1")
     page.get_by_label("Proceeds USD").fill("1000")
     page.get_by_label("Disposition rationale").fill(
-        "Verified recovery proceeds applied to the reconciled serial set."
+        "Synthetic scenario proceeds applied to the reconciled serial set."
     )
     page.get_by_label("Evidence reference").fill("Browser settlement confirmation")
     page.get_by_role("button", name="Record recovery disposition").click()
     page.reload()
     page.get_by_text("Recorded recovery disposition", exact=True).wait_for()
     page.get_by_text("Facility availability", exact=False).wait_for()
+    receipt_bytes = b"browser synthetic recovery receipt; not cash settlement evidence\n"
+    receipt_digest = hashlib.sha256(receipt_bytes).hexdigest()
+    page.get_by_label("Receipt reference").fill("BROWSER-RECOVERY-RECEIPT-1")
+    page.get_by_label("Settlement source identity").fill("SYNTHETIC-TEST-SOURCE")
+    page.get_by_label("Settlement source authority").fill("SYNTHETIC-TEST-FIXTURE")
+    page.get_by_label("Receipt artifact SHA-256").fill(receipt_digest)
+    page.get_by_label("Settled at").fill(
+        (datetime.now().astimezone() - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
+    )
+    page.get_by_label("Custodian credential or gateway assertion").fill("browser-two")
+    page.get_by_role("button", name="Record independent receipt review").click()
+    page.get_by_text("SECOND-PERSON RECEIPT REVIEW RECORDED", exact=False).wait_for()
+    page.get_by_text("LEGACY UNSIGNED REVIEW CLAIM", exact=True).wait_for()
+
+    other_deal = next(item for item in deals if item["id"] != aster["id"])
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        recovery_pool = backend.post(
+            "/api/v1/portfolio/abs-pools",
+            json={
+                "reference": "BROWSER-RECOVERY-RECEIPT-ABS",
+                "deal_ids": [aster["id"], other_deal["id"]],
+                "super_senior_pct": 25.0,
+                "mezzanine_pct": 55.0,
+                "equity_pct": 20.0,
+                "rvi_floor_pct": 25.0,
+                "stress_loss_pct": 80.0,
+            },
+        )
+        recovery_pool.raise_for_status()
+    # ABS pooling and remittance collection live on the portfolio Radar screen.
+    # Keep the active synthetic facility selected while switching to that
+    # operator workflow.
+    page.goto(web + "/radar")
+    page.get_by_role("heading", name="Multi-facility GPU ABS waterfall").wait_for()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/collect")
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        page.get_by_role("button", name="Collect ledger remittance").click()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        remittances = backend.get(
+            f"/api/v1/portfolio/abs-pools/{recovery_pool.json()['id']}/remittances"
+        )
+        remittances.raise_for_status()
+    recovery_sources = [
+        source
+        for remittance in remittances.json()
+        for source in remittance.get("cash_sources", [])
+        if source.get("reference") == "BROWSER-RECOVERY-RECEIPT-1"
+    ]
+    assert len(recovery_sources) == 1, remittances.json()
+    assert recovery_sources[0]["amount_cents"] == 100_000
+    assert recovery_sources[0]["evidence_sha256"] == receipt_digest
+    assert recovery_sources[0]["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
+    pool_id = recovery_pool.json()["id"]
+    page.goto(web + "/portfolio/abs-pools/" + pool_id)
+    page.get_by_role("heading", name="BROWSER-RECOVERY-RECEIPT-ABS").wait_for()
+    page.get_by_role("heading", name="Servicing remittance ledger").wait_for()
+    page.get_by_text("REVIEWER_ATTESTATION_RECORDED", exact=False).first.wait_for()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/verify")
+        and response.request.method == "POST"
+        and response.status == 200
+    ):
+        page.get_by_role("button", name="Verify remittance chain").click()
+    page.get_by_text("Chain verified", exact=False).wait_for()
+    settlement = page.locator(".panel").filter(
+        has=page.get_by_role("heading", name="Tranche distribution and receipt review")
+    ).last
+    if settlement.get_by_label("Plan reference").count():
+        settlement.get_by_label("Plan reference").fill("BROWSER-SYNTHETIC-DISTRIBUTION-1")
+        settlement.get_by_role("button", name="Add beneficiary split").first.click()
+        first_waterfall = remittances.json()[0]["waterfall"]
+        first_component_amount = next(
+            first_waterfall[key]
+            for key in [
+                "servicing_fee_paid_cents",
+                "super_senior_interest_paid_cents",
+                "mezzanine_interest_paid_cents",
+                "super_senior_principal_paid_cents",
+                "mezzanine_principal_paid_cents",
+                "equity_distribution_paid_cents",
+            ]
+            if first_waterfall[key] > 0
+        )
+        split_left = first_component_amount // 2
+        split_right = first_component_amount - split_left
+        amount_inputs = settlement.get_by_label("Payment amount USD")
+        amount_inputs.nth(0).fill(f"{split_left // 100}.{split_left % 100:02d}")
+        amount_inputs.nth(1).fill(f"{split_right // 100}.{split_right % 100:02d}")
+        for index, beneficiary in enumerate(
+            settlement.get_by_label("Beneficiary reference").all(), start=1
+        ):
+            beneficiary.fill(f"SYNTHETIC-TEST-BENEFICIARY-{index}")
+        settlement.get_by_role("button", name="Record distribution plan").click()
+    settlement.get_by_text("revision 1", exact=False).wait_for()
+    # Use a timestamp after the plan commit but safely behind current wall time;
+    # the API correctly rejects both pre-plan and future settlement timestamps.
+    page.wait_for_timeout(3000)
+    payout = b"browser synthetic tranche payout receipt; not settlement evidence\n"
+    payout_digest = hashlib.sha256(payout).hexdigest()
+    first_payment = settlement.get_by_role("listitem").first.locator("form")
+    if first_payment.count():
+        page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-two')")
+        first_payment.get_by_label("Receipt reference").fill("BROWSER-SYNTHETIC-PAYOUT-1")
+        first_payment.get_by_label("Source identity").fill("SYNTHETIC-TEST-SETTLEMENT-RAIL")
+        first_payment.get_by_label("Authority basis").fill("SYNTHETIC-TEST-FIXTURE")
+        first_payment.get_by_label("Evidence SHA-256").fill(payout_digest)
+        first_payment.get_by_label("Settlement time").fill(
+            (datetime.now().astimezone() - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S")
+        )
+        with page.expect_response(
+            lambda response: response.url.endswith("/verify-receipt")
+            and response.request.method == "POST"
+        ) as payout_review_response:
+            first_payment.get_by_role("button", name="Record independent receipt review").click()
+        assert payout_review_response.value.status == 201, payout_review_response.value.text()
+        settlement.get_by_text("BROWSER-SYNTHETIC-PAYOUT-1", exact=False).wait_for()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        payout_package = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
+        )
+        payout_package.raise_for_status()
+        payout_records = payout_package.json()["record"]
+        assert payout_records["format"] == "computecredit-abs-trustee/8"
+        assert payout_records["distribution_plans"]
+        assert payout_records["distribution_receipt_reviews"]
+        recorded_plan = payout_records["distribution_plans"][-1]
+        first_component = recorded_plan["payments"][0]["component"]
+        beneficiary_splits = [
+            payment
+            for payment in recorded_plan["payments"]
+            if payment["component"] == first_component
+        ]
+        assert len(beneficiary_splits) == 2
+        assert sum(item["amount_cents"] for item in beneficiary_splits) == first_component_amount
+        reviewed_payment = payout_records["distribution_receipt_reviews"][0]
+        assert reviewed_payment["payment_reference"] == beneficiary_splits[0]["payment_reference"]
+        assert reviewed_payment["verified_by"] != recorded_plan["recorded_by"]
+    statement_csv = "line_reference,payment_reference,beneficiary_reference,amount_cents,posted_at\n"
+    statement_csv += "".join(
+        f"line-{index},{payment['payment_reference']},{payment['beneficiary_reference']},{payment['amount_cents']},{datetime.now(timezone.utc).isoformat()}\n"
+        for index, payment in enumerate(recorded_plan["payments"], start=1)
+    )
+    statement_csv += f"unexpected-line,UNPLANNED-SYNTHETIC-PAYMENT,UNPLANNED-BENEFICIARY,1,{datetime.now(timezone.utc).isoformat()}\n"
+    settlement.get_by_label("Statement reference").fill("BROWSER-SYNTHETIC-STATEMENT-1")
+    settlement.get_by_label("Source identity").last.fill("SYNTHETIC-TEST-TRUSTEE")
+    settlement.get_by_label("Authority basis").last.fill("SYNTHETIC-TEST-FIXTURE")
+    settlement.get_by_label("Statement CSV (amounts in integer cents)").fill(statement_csv)
+    with page.expect_response(
+        lambda response: response.url.endswith("/distribution-statements")
+        and response.request.method == "POST"
+    ) as statement_response:
+        settlement.get_by_role("button", name="Record statement and reconcile").click()
+    assert statement_response.value.status == 201, statement_response.value.text()
+    settlement.get_by_text("BROWSER-SYNTHETIC-STATEMENT-1", exact=False).wait_for()
+    settlement.get_by_label("Combined payout evidence").wait_for()
+    assert "statement exceptions" in settlement.get_by_label("Combined payout evidence").inner_text().lower()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        final_package = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
+        )
+        final_package.raise_for_status()
+        assert final_package.json()["record"]["distribution_statements"]
     print(
-        "PASS recovery disposition, serial evidence and capacity impact",
+        "PASS synthetic recovery, ABS collection, payout planning, receipt review, statement reconciliation, and portable package",
         flush=True,
     )
     second = browser.new_context()
@@ -359,7 +729,7 @@ with sync_playwright() as p:
         ("Document title", "Borrower inventory"),
         ("Issuer", "Borrower"),
         ("Issued on", "2020-01-10"),
-        ("Available to lender on", "2020-01-10"),
+        ("Reported available to lender on", "2020-01-10"),
         ("Borrower status date", "2020-01-10"),
         ("Source text", "M1 is unencumbered."),
         ("Exact supporting excerpt", "M1 is unencumbered."),
@@ -369,6 +739,9 @@ with sync_playwright() as p:
     page.get_by_text("Evidence saved.", exact=False).wait_for()
     page.get_by_role("button", name="Re-evaluate these racks").click()
     page.get_by_label("Decision date").fill("2020-02-01")
+    page.get_by_label("Preparer decision rationale for M1").fill(
+        "Borrower inventory conflicts with the opening encumbrance."
+    )
     page.get_by_role("button", name="Evaluate and save").click()
     conflict = page.get_by_role("table", name="Source conflicts")
     conflict.locator("summary").filter(has_text="Opening servicing statement").click()
@@ -409,7 +782,7 @@ with sync_playwright() as p:
         ("Document title", "AM-17"),
         ("Issuer", "Meridian customer"),
         ("Issued on", str(day)),
-        ("Available to lender on", str(day)),
+        ("Reported available to lender on", str(day)),
         ("Amended cutoff", str(day + timedelta(days=8))),
         ("Source text", "Signed amendment extends delivery by eight days."),
         (
@@ -498,9 +871,21 @@ with sync_playwright() as p:
         "The posting missed $10,000 of settled cash."
     )
     page.get_by_role("button", name="Post corrective repayment").click()
-    page.get_by_text(
-        "Available capacity $340,000.00 → $350,000.00", exact=True
-    ).wait_for()
+    correction_ledger = page.get_by_label("Repayment ledger correction posting")
+    correction_ledger.get_by_text("Available capacity", exact=False).wait_for()
+    capacity_text = correction_ledger.inner_text()
+    capacity = re.search(
+        r"Available capacity\s+\$([\d,]+\.\d{2})\s*→\s*\$([\d,]+\.\d{2})",
+        capacity_text,
+    )
+    assert capacity, f"Correction capacity delta is missing: {capacity_text}"
+    before_cents, after_cents = (
+        round(float(value.replace(",", "")) * 100) for value in capacity.groups()
+    )
+    assert after_cents - before_cents == 1_000_000, (
+        "Corrective repayment should restore the $10,000 statement variance: "
+        f"{capacity.group(0)}"
+    )
     page.get_by_text("Correction to WIRE-42", exact=False).wait_for()
     page.get_by_role("button", name="Seal facility record").click()
     with page.expect_download() as cash_file:
@@ -526,6 +911,15 @@ with sync_playwright() as p:
         "PASS settle repayment variance, inspect capacity, replay receipt and match reimport",
         flush=True,
     )
+    with httpx.Client(base_url=api, timeout=20) as backend:
+        exercise_blind_draw_replay(
+            browser,
+            web,
+            backend,
+            recovery_receipt_bytes=receipt_bytes,
+            servicing_receipt_bytes=servicing_receipt_bytes,
+        )
+        exercise_institutional_workflows(page, web, backend)
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True

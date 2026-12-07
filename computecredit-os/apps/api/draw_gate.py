@@ -15,6 +15,7 @@ from .draws import canonical
 from .facility import identity, lock_deal
 from .radar import schedule, snapshot
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/radar/{deal_id}")
 BREAKEVEN_UTILIZATION_PCT = 69.79
@@ -43,6 +44,21 @@ def evaluate_draw_gate(critical_path: dict | None, monitoring: dict) -> dict:
     if util is not None and util < BREAKEVEN_UTILIZATION_PCT:
         reasons.append(
             f"Live utilization {util:.2f}% is below the {BREAKEVEN_UTILIZATION_PCT}% debt-financed breakeven cliff."
+        )
+
+    freshness = monitoring.get("telemetry_freshness")
+    if isinstance(freshness, dict) and freshness.get("status") != "FRESH":
+        reasons.append(
+            "Telemetry cannot clear the draw gate because its freshness status is "
+            f"{freshness.get('status', 'UNKNOWN')}."
+        )
+    if (
+        monitoring.get("telemetry_observation") is not None
+        and monitoring.get("telemetry_source_status") != "SOURCE_SIGNATURE_VERIFIED"
+    ):
+        reasons.append(
+            "Telemetry cannot clear the draw gate because the source signature "
+            "is not verified against the configured trust bundle."
         )
 
     blocker_names = {
@@ -95,6 +111,8 @@ async def create_gate(
     )
     if existing:
         if existing.data.get("gate_sha256") == digest:
+            link_request_resource(s, request, action="evaluate_draw_gate", resource_type="draw_gate_snapshot", resource_id=existing.id)
+            link_request_resource(s, request, action="evaluate_draw_gate", resource_type="deal", resource_id=deal_id)
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "Use a distinct reference for a new draw gate snapshot")
 
@@ -108,6 +126,8 @@ async def create_gate(
     row = DrawGateSnapshot(id=key, deal_id=deal_id, reference=body.reference, data=payload)
     s.add(row)
     await s.flush()
+    link_request_resource(s, request, action="evaluate_draw_gate", resource_type="draw_gate_snapshot", resource_id=row.id)
+    link_request_resource(s, request, action="evaluate_draw_gate", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, **payload}
 
 

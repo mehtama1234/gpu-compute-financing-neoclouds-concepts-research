@@ -6,17 +6,28 @@ from packages.draw_policy.review import DrawRequest, EvidenceInput
 
 async def seed_draw(session, deal_id):
     from sqlalchemy import select
-    from .db import DrawReview
+    from .db import DrawEvidence, DrawReview
 
-    if await session.scalar(
-        select(DrawReview.id)
+    prior_reviews = await session.scalars(
+        select(DrawReview)
         .where(
             DrawReview.deal_id == deal_id,
             DrawReview.data["prepared_by"].as_string() == "demo fixture",
         )
-        .limit(1)
-    ):
-        return
+    )
+    for prior in prior_reviews:
+        evidence_ids = prior.data.get("evidence_ids", [])
+        if not evidence_ids:
+            continue
+        evidence_rows = list(
+            await session.scalars(
+                select(DrawEvidence).where(DrawEvidence.id.in_(evidence_ids))
+            )
+        )
+        if len(evidence_rows) == len(evidence_ids) and all(
+            item.data.get("synthetic") is True for item in evidence_rows
+        ):
+            return
     rows = []
     for rack, amount, due in [
         ("A-01", 125000000, "2026-11-22"),
@@ -73,6 +84,7 @@ async def seed_draw(session, deal_id):
                 fact_date=fact,
                 milestone="shipment" if kind == "signed_order" else None,
                 text=f"SIMULATED SOURCE • {title}\nOrder {order}\n{quote}",
+                synthetic=True,
                 excerpt=quote,
             )
             await save_source(session, deal_id, evidence, "demo fixture")

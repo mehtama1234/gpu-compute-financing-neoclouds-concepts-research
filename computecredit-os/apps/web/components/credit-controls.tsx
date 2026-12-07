@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, Deal } from "./api";
 import { usd } from "./credit-money";
-import { Pill, useError } from "./shared";
+import { Pill, useError, RequestError } from "./shared";
 import { Button } from "./ui/button";
 import { InstitutionalControls } from "./institutional-controls";
 
@@ -30,6 +30,9 @@ type Gate = {
   gate_call: "PASS" | "HOLD";
   reasons: string[];
   utilization_pct: number | null;
+  monitoring: {
+    telemetry_freshness?: { status: string; age_seconds: number | null };
+  };
   days_late: number;
   recorded_at: string;
 };
@@ -66,7 +69,7 @@ export function CreditControls({ d }: { d: Deal }) {
   const [gates, setGates] = useState<Gate[]>([]);
   const [exposure, setExposure] = useState<Exposure | null>(null);
   const [pools, setPools] = useState<AbsPool[]>([]);
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
 
   async function refresh() {
     const [r, g, e, p] = await Promise.all([
@@ -105,11 +108,12 @@ export function CreditControls({ d }: { d: Deal }) {
             Snapshot draw gate
           </Button>
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
         {gates.length === 0 ? (
           <p className="muted">
             No draw gate snapshot recorded. Capturing one binds pre-RFS schedule
             and live 69.79% utilization cliff checks into facility previews.
+            Missing, stale, or invalidly timed telemetry holds the gate.
           </p>
         ) : (
           gates.slice(0, 3).map((g) => (
@@ -118,6 +122,12 @@ export function CreditControls({ d }: { d: Deal }) {
                 <strong>{g.reference}</strong>
                 <Pill value={g.gate_call === "HOLD" ? "BLOCKER" : "PASS"} />
               </div>
+              <p className="muted">
+                Telemetry freshness {g.monitoring.telemetry_freshness?.status ?? "LEGACY UNKNOWN"}
+                {g.monitoring.telemetry_freshness?.age_seconds != null
+                  ? ` · ${g.monitoring.telemetry_freshness.age_seconds}s old`
+                  : ""}
+              </p>
               {g.reasons.length > 0 ? (
                 <ul>
                   {g.reasons.map((r, i) => (
@@ -155,8 +165,8 @@ export function CreditControls({ d }: { d: Deal }) {
               </p>
               {rm.rvi_claim && (
                 <p className="muted">
-                  RVI payout {usd(rm.rvi_claim.rvi_payout_cents)} · EDP/Vendor
-                  payout $0 · Loss{" "}
+                  Calculated RVI claim {usd(rm.rvi_claim.rvi_payout_cents)}
+                  (not received) · EDP/Vendor payout $0 · Loss{" "}
                   {usd(rm.rvi_claim.unprotected_lender_loss_cents)} -&gt;{" "}
                   {usd(rm.rvi_claim.rvi_protected_lender_loss_cents)}
                 </p>
@@ -210,7 +220,7 @@ export function CreditControls({ d }: { d: Deal }) {
           pools.map((p) => (
             <div key={p.id} style={{ marginBottom: 10 }}>
               <div className="row between">
-                <strong>{p.reference}</strong>
+                <strong><a href={`/portfolio/abs-pools/${encodeURIComponent(p.id)}`}>{p.reference}</a></strong>
                 <Pill
                   value={p.super_senior_loss_cents === 0 ? "PASS" : "BLOCKER"}
                 />

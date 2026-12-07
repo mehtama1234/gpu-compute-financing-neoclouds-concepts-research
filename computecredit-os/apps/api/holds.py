@@ -21,6 +21,7 @@ from .db import (
 from .draws import canonical, prepare
 from .facility import identity, lock_deal, review_context
 from .schema import RequestModel
+from .security.audit import link_request_resource
 from packages.draw_policy.review import DrawRequest
 
 router = APIRouter(prefix="/deals/{deal_id}/draws/{review_id}")
@@ -83,6 +84,8 @@ async def assign(
     saved = await s.get(HoldPlan, review_id)
     if saved:
         if all(saved.data[k] == v for k, v in data.items()):
+            link_request_resource(s, request, action="create_hold_plan", resource_type="hold_plan", resource_id=review_id)
+            link_request_resource(s, request, action="create_hold_plan", resource_type="deal", resource_id=deal_id)
             return saved.data
         raise HTTPException(409, "This hold plan has already been fixed")
     recorded_at = utc()
@@ -90,6 +93,8 @@ async def assign(
         raise HTTPException(422, "Choose a future funding deadline")
     data["recorded_at"] = recorded_at.isoformat()
     s.add(HoldPlan(id=review_id, deal_id=deal_id, data=data))
+    link_request_resource(s, request, action="create_hold_plan", resource_type="hold_plan", resource_id=review_id)
+    link_request_resource(s, request, action="create_hold_plan", resource_type="deal", resource_id=deal_id)
     return data
 
 
@@ -131,6 +136,8 @@ async def release(
     )
     if old:
         if all(old.data[k] == v for k, v in data.items()):
+            link_request_resource(s, request, action="release_opening_encumbrance", resource_type="opening_release", resource_id=f"{deal_id}:{body.rack.casefold()}")
+            link_request_resource(s, request, action="release_opening_encumbrance", resource_type="deal", resource_id=deal_id)
             return old.data
         raise HTTPException(409, "This opening encumbrance already has a release")
     data.update(
@@ -138,6 +145,8 @@ async def release(
         source_sha256=sha256(body.text.encode()).hexdigest(),
     )
     s.add(OpeningRelease(deal_id=deal_id, rack_key=body.rack.casefold(), data=data))
+    link_request_resource(s, request, action="release_opening_encumbrance", resource_type="opening_release", resource_id=f"{deal_id}:{body.rack.casefold()}")
+    link_request_resource(s, request, action="release_opening_encumbrance", resource_type="deal", resource_id=deal_id)
     return data
 
 
@@ -156,13 +165,14 @@ async def reconsider(
     request_data = DrawRequest(
         reference=parent.data["reference"],
         as_of=utc().date(),
+        deadline_at=plan.data["deadline"],
         racks=[
             {k: r[k] for k in ("rack", "order", "requested_cents")}
             for r in auth["racks"]
             if r["held_cents"]
         ],
     )
-    return await prepare(
+    saved = await prepare(
         s,
         deal_id,
         request_data,
@@ -173,6 +183,9 @@ async def reconsider(
             plan_sha256=sha256(canonical(plan.data)).hexdigest(),
         ),
     )
+    link_request_resource(s, request, action="redecide_draw", resource_type="draw_review", resource_id=saved["id"])
+    link_request_resource(s, request, action="redecide_draw", resource_type="deal", resource_id=deal_id)
+    return saved
 
 
 @router.get("/hold-outcome")

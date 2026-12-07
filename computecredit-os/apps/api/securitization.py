@@ -1,6 +1,7 @@
 """Phase 3 Endgame: Multi-facility GPU ABS pooling, RVI-floored super-senior waterfall, and independent replay."""
 
 from hashlib import sha256
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -8,13 +9,39 @@ from pydantic import Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db import AbsPool, Deal, FacilityOpening, db, utc
+from .db import AbsPool, AbsPoolMembership, Deal, FacilityOpening, db, utc
 from .draws import canonical
 from .facility import identity
-from .portfolio import build_exposure_graph
+from .portfolio import build_exposure_graph, related_exposure_deal_ids
 from .schema import RequestModel
+from .security.audit import link_request_resource
 
 router = APIRouter(prefix="/portfolio/abs-pools")
+
+
+def _percentage_cents(total_cents: int, percentage: float) -> int:
+    """Convert a percent of integer cents to cents using exact half-up rounding."""
+    if type(total_cents) is not int or total_cents < 0:
+        raise ValueError("Pool amount must be a non-negative integer number of cents")
+    try:
+        percent = Decimal(str(percentage))
+    except (InvalidOperation, ValueError):
+        raise ValueError("Percentage must be a finite decimal number") from None
+    if not percent.is_finite() or not Decimal(0) <= percent <= Decimal(100):
+        raise ValueError("Percentage must be finite and between 0 and 100")
+    amount = Decimal(total_cents) * percent / Decimal(100)
+    return int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def _single_deal_share_exceeds_cap(members: list[dict], cap_pct: int = 60) -> bool:
+    """Compare facility concentration in integer cents, without rounded display percentages."""
+    contributions = [member.get("contribution_cents") for member in members]
+    if not contributions or any(type(value) is not int or value < 0 for value in contributions):
+        raise ValueError("Pool members must have non-negative integer cent contributions")
+    total_cents = sum(contributions)
+    if total_cents <= 0:
+        raise ValueError("Pool member contributions must total a positive amount")
+    return max(contributions) * 100 > total_cents * cap_pct
 
 
 class AbsPoolRequest(RequestModel):
@@ -44,16 +71,17 @@ def evaluate_abs_waterfall(
     stress_loss_pct: float,
     contagion_alert_count: int = 0,
     max_single_deal_share_pct: float = 0.0,
+    single_deal_share_exceeds_cap: bool = False,
 ) -> dict:
     """Pure deterministic integer-cent ABS waterfall (bottom-up loss absorption + RVI floor)."""
     if total_pool_cents <= 0:
         raise ValueError("Pool collateral balance must be positive")
-    super_senior_cents = int(round(total_pool_cents * super_senior_pct / 100.0))
-    mezzanine_cents = int(round(total_pool_cents * mezzanine_pct / 100.0))
+    super_senior_cents = _percentage_cents(total_pool_cents, super_senior_pct)
+    mezzanine_cents = _percentage_cents(total_pool_cents, mezzanine_pct)
     equity_cents = total_pool_cents - super_senior_cents - mezzanine_cents
 
-    gross_loss_cents = int(round(total_pool_cents * stress_loss_pct / 100.0))
-    rvi_floor_cents = int(round(total_pool_cents * rvi_floor_pct / 100.0))
+    gross_loss_cents = _percentage_cents(total_pool_cents, stress_loss_pct)
+    rvi_floor_cents = _percentage_cents(total_pool_cents, rvi_floor_pct)
     # Independent RVI guarantees net liquidation recovery >= rvi_floor_cents.
     max_loss_after_rvi_cents = max(0, total_pool_cents - rvi_floor_cents)
     rvi_payout_cents = max(0, gross_loss_cents - max_loss_after_rvi_cents)
@@ -73,7 +101,7 @@ def evaluate_abs_waterfall(
         rating_flags.append("Super-senior tranche takes principal loss under stress")
     if contagion_alert_count > 0:
         rating_flags.append(f"{contagion_alert_count} active portfolio contagion alert(s)")
-    if max_single_deal_share_pct > 60.0:
+    if single_deal_share_exceeds_cap:
         rating_flags.append(
             f"Single-facility concentration {max_single_deal_share_pct:.1f}% exceeds 60% cap"
         )
@@ -141,6 +169,7 @@ def verify_abs_pool(pool: dict) -> dict:
         stress_loss_pct=pool["stress_loss_pct"],
         contagion_alert_count=len(pool["contagion_alerts"]),
         max_single_deal_share_pct=pool["max_single_deal_share_pct"],
+        single_deal_share_exceeds_cap=_single_deal_share_exceeds_cap(pool["members"]),
     )
     core = dict(
         reference=pool["reference"],
@@ -172,11 +201,34 @@ def verify_abs_pool(pool: dict) -> dict:
 async def create_pool(
     body: AbsPoolRequest, request: Request, s: AsyncSession = Depends(db)
 ):
+    from .security.access import require_resource_grant
+
+    for deal_id in sorted(body.deal_ids):
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "include_in_abs_pool",
+            hide_existence=True,
+        )
+
+    graph_deal_ids = set(body.deal_ids)
+    for deal_id in sorted(body.deal_ids):
+        graph_deal_ids.update(await related_exposure_deal_ids(s, deal_id))
+    for deal_id in sorted(graph_deal_ids):
+        require_resource_grant(
+            request,
+            "deal",
+            deal_id,
+            "read_exposure",
+            hide_existence=True,
+        )
+
     members = []
     for deal_id in sorted(body.deal_ids):
         deal = await s.get(Deal, deal_id)
         if not deal:
-            raise HTTPException(404, f"Facility {deal_id} not found")
+            raise HTTPException(404, "Resource not found")
         opening = await s.get(FacilityOpening, deal_id)
         cents = (
             int(opening.data["commitment_cents"])
@@ -189,7 +241,7 @@ async def create_pool(
     max_share = round(
         100.0 * max(m["contribution_cents"] for m in members) / total_cents, 2
     )
-    graph = await build_exposure_graph(s)
+    graph = await build_exposure_graph(s, deal_ids=graph_deal_ids)
     pool_set = set(body.deal_ids)
     contagion = [
         a
@@ -205,6 +257,7 @@ async def create_pool(
         stress_loss_pct=body.stress_loss_pct,
         contagion_alert_count=len(contagion),
         max_single_deal_share_pct=max_share,
+        single_deal_share_exceeds_cap=_single_deal_share_exceeds_cap(members),
     )
     core = dict(
         reference=body.reference,
@@ -224,6 +277,9 @@ async def create_pool(
     )
     if existing:
         if existing.data.get("pool_sha256") == digest:
+            link_request_resource(s, request, action="create_abs_pool", resource_type="abs_pool", resource_id=existing.id)
+            for deal_id in sorted(body.deal_ids):
+                link_request_resource(s, request, action="create_abs_pool", resource_type="deal", resource_id=deal_id)
             return {"id": existing.id, **existing.data}
         raise HTTPException(409, "Use a distinct reference for a new ABS pool")
 
@@ -237,13 +293,27 @@ async def create_pool(
     row = AbsPool(id=key, reference=body.reference, data=payload)
     s.add(row)
     await s.flush()
+    for deal_id in sorted(body.deal_ids):
+        s.add(AbsPoolMembership(pool_id=row.id, deal_id=deal_id))
+    link_request_resource(s, request, action="create_abs_pool", resource_type="abs_pool", resource_id=row.id)
+    for deal_id in sorted(body.deal_ids):
+        link_request_resource(s, request, action="create_abs_pool", resource_type="deal", resource_id=deal_id)
     return {"id": row.id, **payload}
 
 
 @router.get("")
-async def list_pools(s: AsyncSession = Depends(db)):
-    rows = await s.scalars(select(AbsPool).order_by(AbsPool.reference))
-    return [{"id": r.id, **r.data} for r in rows]
+async def list_pools(request: Request, s: AsyncSession = Depends(db)):
+    from .security.access import granted_resource_ids, visible_resource_ids
+
+    query = select(AbsPool).order_by(AbsPool.reference)
+    granted_ids = granted_resource_ids(request, "abs_pool", "read")
+    if granted_ids is not None:
+        query = query.where(AbsPool.id.in_(granted_ids))
+    rows = list(await s.scalars(query))
+    visible_ids = visible_resource_ids(
+        request, "abs_pool", (row.id for row in rows), "read"
+    )
+    return [{"id": row.id, **row.data} for row in rows if row.id in visible_ids]
 
 
 @router.get("/{pool_id}")

@@ -180,7 +180,9 @@ async def seed():
                     )
                     for j in range(10)
                 ]
-                window = Window(family=family, sku="H100", day=day, trades=trades)
+                window = Window(
+                    family=family, sku="H100", day=day, trades=trades, synthetic=True
+                )
                 s.add(
                     Print(
                         id=id,

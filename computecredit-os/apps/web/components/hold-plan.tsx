@@ -1,7 +1,8 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
 import { usd } from "./credit-money";
-import { api } from "./api";
+import { api, clearPendingIdempotencyKey, retryPathForError } from "./api";
+import { RequestError } from "./shared";
 
 type Assignment = { rack: string; owner: string; condition: string };
 type Plan = { deadline: string; assignments: Assignment[] };
@@ -28,6 +29,7 @@ export default function HoldPlan({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const [retryPath, setRetryPath] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     api(route + "/hold-plan")
@@ -44,14 +46,21 @@ export default function HoldPlan({
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
+    setRetryPath(null);
     setNotice("");
     try {
       await fn();
     } catch (e) {
       setError(String(e));
+      setRetryPath(retryPathForError(e));
     } finally {
       setBusy(false);
     }
+  }
+  async function allowNewAttempt() {
+    if (retryPath) await clearPendingIdempotencyKey(retryPath);
+    setRetryPath(null);
+    setError("");
   }
   function assign(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -89,7 +98,13 @@ export default function HoldPlan({
   return (
     <section aria-label="Hold resolution">
       <h3>Resolve held racks</h3>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <RequestError
+          error={error}
+          retryPath={retryPath}
+          allowNewAttempt={allowNewAttempt}
+        />
+      )}
       {notice && <p role="status">{notice}</p>}
       {plan ? (
         <>

@@ -2,12 +2,13 @@
 import { useEffect, useState } from "react";
 import { api, Deal } from "./api";
 import { usd } from "./credit-money";
-import { Pill, useError } from "./shared";
+import { Pill, useError, RequestError } from "./shared";
 import { Button } from "./ui/button";
 
 type BreachNotice = {
   id: string;
   reference: string;
+  source_status?: "SYNTHETIC_SIMULATION" | "UNVERIFIED_LEGACY_SOURCE";
   status: "CURE_WINDOW_OPEN" | "CURED" | "ESCALATED_TO_DEFAULT" | "COMPLIANT";
   cure_deadline?: string;
   cure_shortfall_cents: number;
@@ -90,7 +91,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
   const [keys, setKeys] = useState<RoleKey[]>([]);
   const [stepIn, setStepIn] = useState<StepInReadiness | null>(null);
   const [cosignStatus, setCosignStatus] = useState<Record<string, string>>({});
-  const { run, error } = useError();
+  const { run, error, retryPath, allowNewAttempt } = useError();
 
   async function refresh() {
     const [b, p, f, k, si] = await Promise.all([
@@ -115,20 +116,28 @@ export function InstitutionalControls({ d }: { d: Deal }) {
     <div className="grid" style={{ marginTop: 16 }}>
       <div className="panel">
         <div className="row between">
-          <h2>4-Eyes Ed25519 co-signing quorum</h2>
-          <Pill value={keys.length >= 3 ? "PASS" : "WARNING"} />
+          <h2>Prototype Ed25519 co-signing quorum</h2>
+          <span className="pill WARN">
+            {keys.length >= 3
+              ? "CONFIGURED · NOT REVIEWED"
+              : "KEYS INSUFFICIENT"}
+          </span>
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
         <p className="muted">
-          Active role keys:{" "}
+          Configured role keys:{" "}
           {keys.length > 0
             ? keys.map((k) => `${k.role ?? "signer"} (${k.key_id})`).join(" · ")
             : "Loading keys..."}
         </p>
+        <p className="muted">
+          Key count and a cryptographic quorum do not establish institutional key
+          custody, signer authority, distinct human identities, or control review.
+        </p>
         {files.length === 0 ? (
           <p className="muted">
-            Seal a facility file first to execute a 2-of-3 Ed25519 credit
-            committee / trustee co-signing ceremony.
+            Seal a facility file first to exercise this prototype 2-of-3 Ed25519
+            credit committee / trustee signing quorum.
           </p>
         ) : (
           files.slice(0, 3).map((f) => {
@@ -154,7 +163,6 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                             `/deals/${d.id}/facility-files/${f.id}/cosign`,
                             {
                               role: "collateral_agent",
-                              note: "Verified collateral & ledger replay",
                             },
                           );
                           setCosignStatus((prev) => ({
@@ -174,7 +182,6 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                             `/deals/${d.id}/facility-files/${f.id}/cosign`,
                             {
                               role: "trustee",
-                              note: "Independent trustee quorum attestation",
                             },
                           );
                           setCosignStatus((prev) => ({
@@ -202,7 +209,7 @@ export function InstitutionalControls({ d }: { d: Deal }) {
             onClick={() =>
               void run(async () => {
                 await api(`/deals/${d.id}/covenants/simulate-breach`, {
-                  reference: `breach-${new Date().toISOString().slice(0, 19)}`,
+                  reference: `breach-${crypto.randomUUID()}`,
                   utilization_pct: 62.0,
                   dscr: 0.92,
                   ltv_pct: 84.0,
@@ -217,6 +224,10 @@ export function InstitutionalControls({ d }: { d: Deal }) {
             Simulate telemetry breach
           </Button>
         </div>
+        <p className="muted">
+          This panel writes synthetic telemetry, cure, and remarketing scenarios.
+          Scenario amounts are not payment receipts or realized recovery proceeds.
+        </p>
         {breaches.length === 0 ? (
           <p className="muted">
             No covenant breach notices active. Trigger a telemetry or revenue
@@ -238,7 +249,10 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                 />
               </div>
               <p className="muted">
-                {b.status} · Shortfall {usd(b.remaining_shortfall_cents)} /{" "}
+                {b.source_status === "SYNTHETIC_SIMULATION"
+                  ? "SYNTHETIC SCENARIO"
+                  : "UNVERIFIED SOURCE"} · {b.status} · Shortfall{" "}
+                {usd(b.remaining_shortfall_cents)} /{" "}
                 {usd(b.cure_shortfall_cents)}
               </p>
               {b.status === "CURE_WINDOW_OPEN" && (
@@ -254,14 +268,15 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                               100,
                               b.remaining_shortfall_cents,
                             ),
-                            evidence: "Wire confirmation verified",
+                            evidence:
+                              "SYNTHETIC SCENARIO: illustrative cure amount; no payment receipt attached",
                           },
                         );
                         await refresh();
                       })
                     }
                   >
-                    Record full cure
+                    Record full cure (synthetic scenario)
                   </Button>
                   <Button
                     variant="secondary"
@@ -275,14 +290,15 @@ export function InstitutionalControls({ d }: { d: Deal }) {
                             remarketing_fee_bps: 300,
                             colo_cure_cents: 5_000_000,
                             rvi_payout_cents: 30_000_000,
-                            rationale: "Uncured breach escalated to remarketing",
+                            rationale:
+                              "SYNTHETIC SCENARIO: illustrative uncured breach escalated to remarketing",
                           },
                         );
                         await refresh();
                       })
                     }
                   >
-                    Escalate to default recovery
+                    Escalate to default recovery (synthetic scenario)
                   </Button>
                 </div>
               )}
