@@ -73,5 +73,6 @@ verify-docs:
 
 verify-web:
 	../scripts/sync_web_sd_kit_assets.sh --check
+	npm --prefix apps/web run test
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build

@@ -1,0 +1,311 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { usd, parseCents } from "../components/credit-money.ts";
+
+const { subtle } = globalThis.crypto;
+const encoder = new TextEncoder();
+
+/**
+ * Browser-local canonical JSON serializer with recursive lexicographical key sorting.
+ * Matches deterministic digest pre-images used for offline cryptographic verification.
+ */
+function canonicalJson(value) {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map((item) => canonicalJson(item)).join(",") + "]";
+  }
+  const keys = Object.keys(value)
+    .filter((k) => value[k] !== undefined)
+    .sort();
+  return (
+    "{" +
+    keys
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`)
+      .join(",") +
+    "}"
+  );
+}
+
+/**
+ * Compute lowercase hex SHA-256 digest via native WebCrypto.
+ */
+async function sha256Hex(input) {
+  const bytes = typeof input === "string" ? encoder.encode(input) : input;
+  const digest = await subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+/**
+ * Sign `${role}:${digestHex}` with native WebCrypto Ed25519.
+ */
+async function signRoleDigest(privateKey, role, digestHex) {
+  const payload = encoder.encode(`${role}:${digestHex}`);
+  const sig = await subtle.sign("Ed25519", privateKey, payload);
+  return new Uint8Array(sig);
+}
+
+/**
+ * Verify `${role}:${digestHex}` signature with native WebCrypto Ed25519.
+ */
+async function verifyRoleDigest(publicKey, role, digestHex, signature) {
+  const payload = encoder.encode(`${role}:${digestHex}`);
+  return subtle.verify("Ed25519", publicKey, signature, payload);
+}
+
+const GENESIS_HASH = "0".repeat(64);
+
+/**
+ * Verify a linked WORM hash chain of signed segments.
+ */
+async function verifyWormChain(segments, publicKey, role = "worm_segment") {
+  if (!Array.isArray(segments) || segments.length === 0) {
+    return { ok: false, reason: "empty_chain" };
+  }
+  let expectedPrev = GENESIS_HASH;
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    if (seg.body.seq !== i + 1) {
+      return { ok: false, reason: `sequence_gap_at_${i}` };
+    }
+    if (seg.body.prev_hash !== expectedPrev) {
+      return { ok: false, reason: `prev_hash_mismatch_at_${i}` };
+    }
+    const recomputed = await sha256Hex(canonicalJson(seg.body));
+    if (recomputed !== seg.digest_hex) {
+      return { ok: false, reason: `digest_mismatch_at_${i}` };
+    }
+    const sigOk = await verifyRoleDigest(
+      publicKey,
+      role,
+      seg.digest_hex,
+      seg.signature,
+    );
+    if (!sigOk) {
+      return { ok: false, reason: `signature_invalid_at_${i}` };
+    }
+    expectedPrev = seg.digest_hex;
+  }
+  return { ok: true, count: segments.length, head: expectedPrev };
+}
+
+test("money: parseCents accepts valid exact-cent USD strings", () => {
+  assert.equal(parseCents("0"), 0);
+  assert.equal(parseCents("0.00"), 0);
+  assert.equal(parseCents("0.05"), 5);
+  assert.equal(parseCents("1250.5"), 125050);
+  assert.equal(parseCents("1250.50"), 125050);
+  assert.equal(parseCents("9999999.99"), 999999999);
+});
+
+test("money: usd formatting and parseCents round-trip parity", () => {
+  assert.equal(usd(0), "$0.00");
+  assert.equal(usd(parseCents("0")), "$0.00");
+  assert.equal(usd(parseCents("1250.5")), "$1,250.50");
+  assert.equal(usd(parseCents("1250.50")), "$1,250.50");
+  assert.equal(usd(parseCents("1000000")), "$1,000,000.00");
+  assert.equal(usd(-125050), "-$1,250.50");
+});
+
+test("money: parseCents rejects malformed strings and unsafe integers", () => {
+  for (const invalid of ["12.345", "-10", "abc", "", "12.", ".50", "1,250.00"]) {
+    assert.throws(
+      () => parseCents(invalid),
+      /Enter USD amounts with up to two decimal places\./,
+      `expected parseCents(${JSON.stringify(invalid)}) to throw`,
+    );
+  }
+
+  // Number.MAX_SAFE_INTEGER is 9007199254740991 (~$90.07T in cents)
+  assert.throws(
+    () => parseCents("90071992547410.00"),
+    /Amount exceeds supported precision\./,
+  );
+  assert.throws(
+    () => parseCents("99999999999999999"),
+    /Amount exceeds supported precision\./,
+  );
+});
+
+test("crypto: canonical JSON recursive key sorting and SHA-256 hex digest", async () => {
+  assert.equal(
+    await sha256Hex(""),
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  );
+  assert.equal(
+    await sha256Hex("abc"),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  );
+
+  const docA = {
+    z: 1,
+    a: { d: true, b: [3, { y: "two", x: "one" }] },
+    m: "hello",
+    ignored: undefined,
+  };
+  const docB = {
+    m: "hello",
+    a: { b: [3, { x: "one", y: "two" }], d: true },
+    z: 1,
+  };
+
+  const canonA = canonicalJson(docA);
+  const canonB = canonicalJson(docB);
+  assert.equal(
+    canonA,
+    '{"a":{"b":[3,{"x":"one","y":"two"}],"d":true},"m":"hello","z":1}',
+  );
+  assert.equal(canonA, canonB);
+  assert.equal(await sha256Hex(canonA), await sha256Hex(canonB));
+
+  // Array order must be preserved (not sorted)
+  const arrOrderA = canonicalJson({ items: ["b", "a"] });
+  const arrOrderB = canonicalJson({ items: ["a", "b"] });
+  assert.notEqual(arrOrderA, arrOrderB);
+});
+
+test("crypto: WebCrypto Ed25519 sign/verify over role:digestHex and tamper rejection", async () => {
+  const keyPair = await subtle.generateKey({ name: "Ed25519" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const otherKeyPair = await subtle.generateKey({ name: "Ed25519" }, true, [
+    "sign",
+    "verify",
+  ]);
+
+  const artifact = {
+    pool_id: "pool-h100-01",
+    amount_cents: parseCents("400000.00"),
+    epoch: 42,
+  };
+  const digestHex = await sha256Hex(canonicalJson(artifact));
+  const role = "custody_bundle_reviewer";
+  const signature = await signRoleDigest(keyPair.privateKey, role, digestHex);
+
+  // Round-trip SPKI public key export/import (offline verifier flow)
+  const spki = await subtle.exportKey("spki", keyPair.publicKey);
+  const importedPub = await subtle.importKey(
+    "spki",
+    spki,
+    { name: "Ed25519" },
+    true,
+    ["verify"],
+  );
+
+  assert.equal(
+    await verifyRoleDigest(importedPub, role, digestHex, signature),
+    true,
+  );
+
+  // Tamper 1: mutated digest
+  const flippedChar = digestHex[0] === "a" ? "b" : "a";
+  const mutatedDigest = flippedChar + digestHex.slice(1);
+  assert.equal(
+    await verifyRoleDigest(importedPub, role, mutatedDigest, signature),
+    false,
+  );
+
+  // Tamper 2: wrong role domain separator
+  assert.equal(
+    await verifyRoleDigest(importedPub, "wrong_role", digestHex, signature),
+    false,
+  );
+
+  // Tamper 3: forged signature (bit flip)
+  const forgedSig = new Uint8Array(signature);
+  forgedSig[0] ^= 0xff;
+  assert.equal(
+    await verifyRoleDigest(importedPub, role, digestHex, forgedSig),
+    false,
+  );
+
+  // Tamper 4: signature from wrong keypair
+  const wrongKeySig = await signRoleDigest(
+    otherKeyPair.privateKey,
+    role,
+    digestHex,
+  );
+  assert.equal(
+    await verifyRoleDigest(importedPub, role, digestHex, wrongKeySig),
+    false,
+  );
+});
+
+test("crypto: 2-segment WORM hash-chain verification and tamper detection", async () => {
+  const keyPair = await subtle.generateKey({ name: "Ed25519" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const role = "worm_segment";
+
+  const body1 = {
+    seq: 1,
+    prev_hash: GENESIS_HASH,
+    event: "REMITTANCE_RECEIVED",
+    amount_cents: parseCents("1250.50"),
+  };
+  const digest1 = await sha256Hex(canonicalJson(body1));
+  const sig1 = await signRoleDigest(keyPair.privateKey, role, digest1);
+
+  const body2 = {
+    seq: 2,
+    prev_hash: digest1,
+    event: "WATERFALL_DISTRIBUTED",
+    amount_cents: parseCents("1250.50"),
+  };
+  const digest2 = await sha256Hex(canonicalJson(body2));
+  const sig2 = await signRoleDigest(keyPair.privateKey, role, digest2);
+
+  const chain = [
+    { body: body1, digest_hex: digest1, signature: sig1 },
+    { body: body2, digest_hex: digest2, signature: sig2 },
+  ];
+
+  const valid = await verifyWormChain(chain, keyPair.publicKey, role);
+  assert.deepEqual(valid, { ok: true, count: 2, head: digest2 });
+
+  // Tamper with segment 1 payload (breaks digest_hex)
+  const tamperedPayload = [
+    {
+      body: { ...body1, amount_cents: parseCents("9999.99") },
+      digest_hex: digest1,
+      signature: sig1,
+    },
+    chain[1],
+  ];
+  const res1 = await verifyWormChain(tamperedPayload, keyPair.publicKey, role);
+  assert.equal(res1.ok, false);
+  assert.equal(res1.reason, "digest_mismatch_at_0");
+
+  // Re-hash and re-sign segment 1 with altered payload without updating segment 2 prev_hash (breaks chain linkage)
+  const forgedBody1 = { ...body1, amount_cents: parseCents("9999.99") };
+  const forgedDigest1 = await sha256Hex(canonicalJson(forgedBody1));
+  const forgedSig1 = await signRoleDigest(
+    keyPair.privateKey,
+    role,
+    forgedDigest1,
+  );
+  const brokenLinkChain = [
+    { body: forgedBody1, digest_hex: forgedDigest1, signature: forgedSig1 },
+    chain[1],
+  ];
+  const res2 = await verifyWormChain(brokenLinkChain, keyPair.publicKey, role);
+  assert.equal(res2.ok, false);
+  assert.equal(res2.reason, "prev_hash_mismatch_at_1");
+
+  // Tamper with segment 2 signature
+  const badSig2 = new Uint8Array(sig2);
+  badSig2[badSig2.length - 1] ^= 0x01;
+  const badSigChain = [
+    chain[0],
+    { body: body2, digest_hex: digest2, signature: badSig2 },
+  ];
+  const res3 = await verifyWormChain(badSigChain, keyPair.publicKey, role);
+  assert.equal(res3.ok, false);
+  assert.equal(res3.reason, "signature_invalid_at_1");
+});

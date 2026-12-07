@@ -10,7 +10,8 @@ type Workspace =
   | "ABS pools"
   | "Oracle"
   | "Access audit"
-  | "Custody review";
+  | "Custody review"
+  | "Offline verifier";
 
 export default function PrimaryNavigation({
   current,
@@ -37,6 +38,7 @@ export default function PrimaryNavigation({
     { label: "Oracle", href: "/oracle" },
     { label: "Access audit", href: "/security/access-audit" },
     { label: "Custody review", href: "/security/custody-bundle-reviews" },
+    { label: "Offline verifier", href: "/security/verify" },
   ];
 
   return (

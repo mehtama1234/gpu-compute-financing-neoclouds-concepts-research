@@ -1,5 +1,6 @@
 import "./style.css";
 import "./welcome/sd-kit/site.css";
+import CommandPalette from "../components/command-palette";
 export const metadata = {
   title: "ComputeCredit OS | GPU credit clearinghouse",
   description:
@@ -8,7 +9,10 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="research-dark">
-      <body>{children}</body>
+      <body>
+        <CommandPalette />
+        {children}
+      </body>
     </html>
   );
 }
