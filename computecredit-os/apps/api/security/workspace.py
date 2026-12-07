@@ -57,6 +57,8 @@ APPEND_ONLY_RUNTIME_TABLES = (
     "abs_cash_exception_evidence_reviews",
     "recovery_sale_observations",
     "recovery_observation_reviews",
+    "rental_market_observations",
+    "rental_market_observation_reviews",
     "oracle_permission_revocations",
     "draw_replay_reviews",
     "draw_replay_sessions",

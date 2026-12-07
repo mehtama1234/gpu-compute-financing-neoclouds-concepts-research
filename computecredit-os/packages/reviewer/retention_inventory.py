@@ -58,6 +58,8 @@ ORM_TABLE_DOMAIN = {
     "recovery_observation_reviews": "business_decision_records",
     "oracle_permission_revocations": "business_decision_records",
     "recovery_sale_observations": "business_decision_records",
+    "rental_market_observations": "business_decision_records",
+    "rental_market_observation_reviews": "business_decision_records",
     "rvi_receipt_reviews": "business_decision_records",
     "servicing_events": "business_decision_records",
     "servicing_receipt_reviews": "business_decision_records",

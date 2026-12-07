@@ -102,6 +102,9 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/recovery/{key}/advance-step": _OFFICER,
     "/api/v1/oracle/recovery-observations/{observation_id}/review": _CREDIT_OFFICER,
     "/api/v1/oracle/recovery-observations": _ANALYST,
+    "/api/v1/oracle/rental-observations/{observation_id}/review": _CREDIT_OFFICER,
+    "/api/v1/oracle/rental-observations": _ANALYST,
+    "/api/v1/oracle/rental-ticks": _SETTLEMENT,
     "/api/v1/oracle/permission-revocations": _CREDIT_OFFICER,
     "/api/v1/oracle/recovery-ticks": _SETTLEMENT,
     "/api/v1/oracle/ticks": _SETTLEMENT,
@@ -153,10 +156,12 @@ READ_ROLE_POLICIES = {
     "/api/v1/radar/{key}/alerts": _CREDIT_READ,
     "/api/v1/recovery/{key}": _OFFICER,
     "/api/v1/oracle/recovery-observations/{observation_id}": _OFFICER,
+    "/api/v1/oracle/rental-observations/{observation_id}": _OFFICER,
     "/api/v1/oracle/permission-history/{permission_sha256}": _CREDIT_READ,
     "/api/v1/oracle/indices/{family}/{sku}": _WORKSPACE_READ,
     "/api/v1/oracle/indices/{family}/{sku}/signed-bundle": _SETTLEMENT,
     "/api/v1/oracle/indices/resale_ltv/{sku}/recovery-witness/{day}": _SETTLEMENT,
+    "/api/v1/oracle/indices/rental_dscr/{sku}/rental-witness/{day}": _SETTLEMENT,
     "/api/v1/portfolio/abs-pools": _ABS_READ,
     "/api/v1/portfolio/abs-pools/{pool_id}": _ABS_READ,
     "/api/v1/deals/{deal_id}/step-in/readiness": _OFFICER,
@@ -189,6 +194,8 @@ ROOT_RESOURCE_SCOPE_POLICIES = {
     ("POST", "/api/v1/collateral/size-rvi"): "ROLE_SCOPED_GLOBAL_CALCULATION",
     ("GET", "/api/v1/portfolio/exposure-graph"): "ALL_DEAL_EXPOSURE_GRANTS",
     ("POST", "/api/v1/oracle/recovery-observations"): "BODY_RECOVERY_CASE_GRANT",
+    ("POST", "/api/v1/oracle/rental-observations"): "BODY_ORACLE_INDEX_GRANT",
+    ("POST", "/api/v1/oracle/rental-ticks"): "BODY_OBSERVATION_AND_INDEX_GRANTS",
     ("POST", "/api/v1/oracle/permission-revocations"): "BODY_ORACLE_PERMISSION_REVOCATION_GRANT",
     ("POST", "/api/v1/oracle/recovery-ticks"): "BODY_OBSERVATION_AND_INDEX_GRANTS",
     ("POST", "/api/v1/oracle/ticks"): "BODY_ORACLE_INDEX_GRANT",
@@ -209,6 +216,13 @@ ROOT_RESOURCE_SCOPE_REQUIREMENTS = {
     ],
     ("POST", "/api/v1/oracle/recovery-observations"): [
         {"resource_type": "recovery_case", "action": "record_observation", "resource_id_source": "parent case of disposition_id"}
+    ],
+    ("POST", "/api/v1/oracle/rental-observations"): [
+        {"resource_type": "oracle_index", "action": "record_observation", "resource_id_source": "rental_dscr/{body.sku}"}
+    ],
+    ("POST", "/api/v1/oracle/rental-ticks"): [
+        {"resource_type": "rental_observation", "action": "settle", "resource_id_source": "each observation_id"},
+        {"resource_type": "oracle_index", "action": "publish_observed_print", "resource_id_source": "rental_dscr/{body.sku}"},
     ],
     ("POST", "/api/v1/oracle/permission-revocations"): [
         {"resource_type": "oracle_permission", "action": "revoke", "resource_id_source": "body.permission_sha256"}
@@ -552,20 +566,35 @@ def _resource_grant_requirement(path, method):
     ):
         return "oracle_index", f"{parts[4]}/{parts[5]}", "read_recovery_witness"
     if (
-        len(parts) == 5
+        len(parts) == 8
         and parts[:3] == ["api", "v1", "oracle"]
-        and parts[3] == "recovery-observations"
+        and parts[3] == "indices"
+        and parts[4] == "rental_dscr"
+        and parts[6] == "rental-witness"
         and method in {"GET", "HEAD"}
     ):
-        return "recovery_observation", parts[4], "read"
+        return "oracle_index", f"{parts[4]}/{parts[5]}", "read_rental_witness"
+    if (
+        len(parts) == 5
+        and parts[:3] == ["api", "v1", "oracle"]
+        and parts[3] in {"recovery-observations", "rental-observations"}
+        and method in {"GET", "HEAD"}
+    ):
+        return (
+            "recovery_observation" if parts[3] == "recovery-observations" else "rental_observation",
+            parts[4], "read",
+        )
     if (
         len(parts) == 6
         and parts[:3] == ["api", "v1", "oracle"]
-        and parts[3] == "recovery-observations"
+        and parts[3] in {"recovery-observations", "rental-observations"}
         and parts[5] == "review"
         and method == "POST"
     ):
-        return "recovery_observation", parts[4], "review"
+        return (
+            "recovery_observation" if parts[3] == "recovery-observations" else "rental_observation",
+            parts[4], "review",
+        )
     if (
         len(parts) == 6
         and parts[:3] == ["api", "v1", "deals"]

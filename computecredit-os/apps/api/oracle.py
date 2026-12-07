@@ -20,6 +20,8 @@ from .db import (
     Print,
     RecoveryDisposition,
     RecoveryObservationReview,
+    RentalMarketObservation,
+    RentalMarketObservationReview,
     OraclePermissionRevocation,
     RecoverySaleObservation,
     db,
@@ -97,7 +99,7 @@ class RecoveryDataRights(RequestModel):
             raise ValueError("Invalid data-rights scope or permission period")
         if not required_uses.issubset(self.allowed_uses):
             raise ValueError(
-                "Observed sale permission must include retention, anonymization, index, and credit-decision use"
+                "Observed oracle permission must include retention, anonymization, index, and credit-decision use"
             )
         return self
 
@@ -389,6 +391,21 @@ def permission_covers_sale_evidence(
     return permission.covers_evidence_sha256 == evidence_sha256
 
 
+def permission_covers_evidence(permission: RecoveryDataRights, evidence_sha256: str) -> bool:
+    """Match a generic oracle permission claim to an exact source digest."""
+    return permission.covers_evidence_sha256 == evidence_sha256
+
+
+def permission_covers_observation_and_publication(
+    permission: RecoveryDataRights, observed_on: date, publication_day: date
+) -> bool:
+    """Check declared date coverage for a source observation and its print."""
+    return (
+        permission.effective_on <= observed_on <= permission.expires_on
+        and permission.effective_on <= publication_day <= permission.expires_on
+    )
+
+
 class RecoveryObservationInput(RequestModel):
     disposition_id: str
     sku: str = Field(min_length=1, max_length=50)
@@ -436,6 +453,302 @@ class RecoveryWindowInput(RequestModel):
 class RecoveryObservationReviewInput(RequestModel):
     decision: Literal["accept", "reject"]
     evidence_reference: str = Field(min_length=1, max_length=500)
+
+
+class RentalObservationInput(RequestModel):
+    sku: str = Field(min_length=1, max_length=50)
+    source_reference: str = Field(min_length=1, max_length=500)
+    observed_on: date
+    participant: str = Field(min_length=16, max_length=128)
+    price: Decimal = Field(gt=0, max_digits=16, decimal_places=6)
+    volume: Decimal = Field(gt=0, max_digits=16, decimal_places=6)
+    arm_length: StrictBool
+    share_permission: StrictBool
+    evidence_reference: str = Field(min_length=1, max_length=500)
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    permission_evidence: RecoveryDataRights
+
+    @model_validator(mode="after")
+    def validate_finite_values_and_references(self):
+        if not self.price.is_finite() or not self.volume.is_finite():
+            raise ValueError("Rental price and volume must be finite decimals")
+        references = (self.sku, self.source_reference, self.participant, self.evidence_reference)
+        if any(value != value.strip() or any(ord(char) < 32 or ord(char) == 127 for char in value)
+               for value in references):
+            raise ValueError("Rental observation references must be trimmed and contain no control characters")
+        return self
+
+
+class RentalObservationReviewInput(RequestModel):
+    decision: Literal["accept", "reject"]
+    evidence_reference: str = Field(min_length=1, max_length=500)
+
+
+class RentalWindowInput(RequestModel):
+    sku: str = Field(min_length=1, max_length=50)
+    day: date
+    observation_ids: list[str] = Field(min_length=10, max_length=50000)
+
+
+def rental_observation_packet(observation):
+    return {
+        "id": observation.id,
+        "sku": observation.sku,
+        "source_reference": observation.source_reference,
+        "observed_on": observation.observed_on.isoformat(),
+        "participant": observation.participant,
+        "price": str(observation.price),
+        "volume": str(observation.volume),
+        "permission_sha256": observation.permission_sha256,
+        "data": observation.data,
+    }
+
+
+def rental_observation_sha256(observation):
+    return sha256(canonical(rental_observation_packet(observation))).hexdigest()
+
+
+def rental_review_sha256(**fields):
+    packet = {"format": "computecredit-rental-observation-review/1", **fields}
+    return sha256(canonical(packet)).hexdigest()
+
+
+@router.post("/rental-observations", status_code=201)
+async def record_rental_observation(
+    body: RentalObservationInput, request: Request, s: AsyncSession = Depends(db)
+):
+    from .security.access import require_resource_grant
+
+    require_resource_grant(
+        request, "oracle_index", f"rental_dscr/{body.sku}", "record_observation",
+        hide_existence=True,
+    )
+    if body.observed_on >= datetime.now(timezone.utc).date():
+        raise HTTPException(422, "Rental observation date must be in the past")
+    if not body.arm_length or not body.share_permission:
+        raise HTTPException(422, "Arm's-length eligibility and sharing permission are required")
+    permission = body.permission_evidence
+    if not permission_covers_evidence(permission, body.evidence_sha256):
+        raise HTTPException(422, "Data permission must reference the exact evidence digest")
+    today = datetime.now(timezone.utc).date()
+    if not permission_covers_observation_and_publication(permission, body.observed_on, today):
+        raise HTTPException(422, "Rental permission must cover observation and intake dates")
+    verification = verify_configured_permission_attestation(permission)
+    if await active_permission_revocations(
+        s, permission.permission_sha256, grantor=permission.grantor,
+        uses={"retain", "anonymize", "index", "credit_decision"}, as_of=today,
+    ):
+        raise HTTPException(409, "Permission has a signed withdrawal effective for oracle use")
+    existing = await s.scalar(select(RentalMarketObservation).where(
+        RentalMarketObservation.sku == body.sku,
+        RentalMarketObservation.source_reference == body.source_reference,
+    ))
+    normalized = body.model_dump(mode="json")
+    if existing is not None:
+        if existing.data.get("input") == normalized:
+            link_request_resource(s, request, action="record_rental_observation",
+                                  resource_type="rental_observation", resource_id=existing.id)
+            return {"id": existing.id, "status": "recorded", "observation_sha256": rental_observation_sha256(existing)}
+        raise HTTPException(409, "Rental source reference is already bound to another observation")
+    row = RentalMarketObservation(
+        permission_sha256=permission.permission_sha256,
+        sku=body.sku, participant=body.participant,
+        source_reference=body.source_reference, observed_on=body.observed_on,
+        price=body.price, volume=body.volume,
+        data={
+            "input": normalized,
+            "evidence_reference": body.evidence_reference,
+            "evidence_sha256": body.evidence_sha256,
+            "permission_status": "REPORTED_PERMISSION_CLAIM",
+            "permission_attestation_verification": verification,
+            "validation_status": "PENDING_INDEPENDENT_REVIEW",
+            "recorded_by": getattr(request.state, "actor", None),
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    s.add(row)
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "Rental source reference is already bound") from exc
+    link_request_resource(s, request, action="record_rental_observation",
+                          resource_type="rental_observation", resource_id=row.id)
+    link_request_resource(s, request, action="record_rental_observation",
+                          resource_type="oracle_index", resource_id=f"rental_dscr/{body.sku}")
+    return {"id": row.id, "status": "recorded", "observation_sha256": rental_observation_sha256(row)}
+
+
+@router.get("/rental-observations/{observation_id}")
+async def get_rental_observation(
+    observation_id: str, request: Request, reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    from .security.access import require_resource_grant
+    require_resource_grant(request, "rental_observation", observation_id, "read", hide_existence=True)
+    row = await s.get(RentalMarketObservation, observation_id)
+    if row is None:
+        raise HTTPException(404, "Rental observation not found")
+    reviews = list(await s.scalars(select(RentalMarketObservationReview).where(
+        RentalMarketObservationReview.observation_id == row.id
+    )))
+    return {
+        **rental_observation_packet(row),
+        "evidence_reference": row.data.get("evidence_reference"),
+        "evidence_sha256": row.data.get("evidence_sha256"),
+        "permission_evidence": row.data.get("input", {}).get("permission_evidence"),
+        "permission_attestation_verification": row.data.get("permission_attestation_verification"),
+        "observation_sha256": rental_observation_sha256(row),
+        "review_status": "REJECTED" if any(item.decision == "reject" for item in reviews)
+            else "ACCEPTED" if len(reviews) == 2 and all(item.decision == "accept" for item in reviews)
+            else "PENDING_REVIEW",
+        "reviews": [{"id": item.id, "reviewer": item.reviewer, "decision": item.decision,
+                     "observation_sha256": item.data.get("observation_sha256"),
+                     "evidence_reference": item.data.get("evidence_reference"), "ts": item.ts}
+                    for item in reviews],
+    }
+
+
+@router.post("/rental-observations/{observation_id}/review", status_code=201)
+async def review_rental_observation(
+    observation_id: str, body: RentalObservationReviewInput, request: Request,
+    reviewer: str = Depends(custodian), s: AsyncSession = Depends(db),
+):
+    from .security.access import require_resource_grant
+    from .security.attestation import production_cosigner_subject_hash, sign_digest
+
+    require_resource_grant(request, "rental_observation", observation_id, "review", hide_existence=True)
+    if s.get_bind().dialect.name == "sqlite":
+        await s.execute(text("BEGIN IMMEDIATE"))
+        row = await s.get(RentalMarketObservation, observation_id)
+    elif s.get_bind().dialect.name == "postgresql":
+        row = await s.scalar(select(RentalMarketObservation).where(
+            RentalMarketObservation.id == observation_id
+        ).with_for_update())
+    else:
+        row = await s.get(RentalMarketObservation, observation_id)
+    if row is None:
+        raise HTTPException(404, "Rental observation not found")
+    reviews = list(await s.scalars(select(RentalMarketObservationReview).where(
+        RentalMarketObservationReview.observation_id == row.id
+    )))
+    if any(item.decision == "reject" for item in reviews):
+        raise HTTPException(409, "Rental review is closed after a rejection")
+    if len(reviews) >= 2:
+        raise HTTPException(409, "Rental observation already has two reviews")
+    if row.data.get("recorded_by") == reviewer:
+        raise HTTPException(409, "Observation submitters cannot review their own observation")
+    review_id = str(uuid4())
+    digest = rental_observation_sha256(row)
+    fields = {"review_id": review_id, "observation_id": row.id, "reviewer": reviewer,
+              "decision": body.decision, "evidence_reference": body.evidence_reference,
+              "observation_sha256": digest}
+    statement_digest = rental_review_sha256(**fields)
+    subject_hash = production_cosigner_subject_hash(request, "credit_officer", [], original_actor=row.data.get("recorded_by"))
+    if subject_hash is None:
+        subject_hash = sha256(reviewer.encode()).hexdigest()
+    if subject_hash != sha256(reviewer.encode()).hexdigest():
+        raise HTTPException(403, "Review signer does not match authenticated reviewer")
+    attestation = await sign_digest(statement_digest, role="credit_officer", signer_subject_hash=subject_hash)
+    review = RentalMarketObservationReview(
+        id=review_id, observation_id=row.id, reviewer=reviewer, decision=body.decision,
+        data={**fields, "statement_sha256": statement_digest, "attestation": attestation},
+    )
+    s.add(review)
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "Reviewer has already reviewed this observation") from exc
+    link_request_resource(s, request, action="review_rental_observation",
+                          resource_type="rental_observation_review", resource_id=review.id)
+    link_request_resource(s, request, action="review_rental_observation",
+                          resource_type="rental_observation", resource_id=row.id)
+    return {"observation_id": row.id, "review_id": review.id,
+            "status": "REJECTED" if body.decision == "reject" else "ACCEPTED" if len(reviews) == 1 else "PENDING_SECOND_REVIEW",
+            "observation_sha256": digest, "review_statement_sha256": statement_digest,
+            "review_attestation": attestation}
+
+
+@router.post("/rental-ticks", status_code=201)
+async def settle_rental_observations(
+    body: RentalWindowInput, request: Request, s: AsyncSession = Depends(db),
+):
+    from .security.access import require_resource_grant
+    if body.day >= datetime.now(timezone.utc).date() or len(set(body.observation_ids)) != len(body.observation_ids):
+        raise HTTPException(422, "Rental settlement day must be closed and observation IDs unique")
+    require_resource_grant(request, "oracle_index", f"rental_dscr/{body.sku}", "publish_observed_print", hide_existence=True)
+    for observation_id in body.observation_ids:
+        require_resource_grant(request, "rental_observation", observation_id, "settle", hide_existence=True)
+    observations = list(await s.scalars(select(RentalMarketObservation).where(
+        RentalMarketObservation.id.in_(body.observation_ids)
+    )))
+    if len(observations) != len(body.observation_ids):
+        raise HTTPException(404, "Resource not found")
+    observations.sort(key=lambda item: item.id)
+    today = datetime.now(timezone.utc).date()
+    reviews = list(await s.scalars(select(RentalMarketObservationReview).where(
+        RentalMarketObservationReview.observation_id.in_(body.observation_ids)
+    )))
+    reviews_by_id = defaultdict(list)
+    for review in reviews:
+        reviews_by_id[review.observation_id].append(review)
+    trades = []
+    public_reviews = []
+    trust_digests = set()
+    for row in observations:
+        if row.sku != body.sku or not body.day - timedelta(days=2) <= row.observed_on <= body.day:
+            raise HTTPException(422, "Rental observation SKU or date is outside the settlement window")
+        matching_reviews = sorted(reviews_by_id[row.id], key=lambda item: (item.reviewer, item.id))
+        if len(matching_reviews) != 2 or len({item.reviewer for item in matching_reviews}) != 2 or any(item.decision != "accept" for item in matching_reviews):
+            raise HTTPException(409, "Every observed rental source requires two distinct accepted reviews")
+        if any(not item.data.get("statement_sha256") or not isinstance(item.data.get("attestation"), dict) for item in matching_reviews):
+            raise HTTPException(409, "Every rental review requires a signed attestation")
+        permission = row.data.get("input", {}).get("permission_evidence")
+        if not isinstance(permission, dict):
+            raise HTTPException(409, "Observed rental source lacks structured data-rights evidence")
+        verification = verify_configured_permission_attestation(permission)
+        saved = row.data.get("permission_attestation_verification")
+        if not isinstance(saved, dict) or any(saved.get(field) != verification.get(field) for field in ("key_id", "statement_sha256")):
+            raise HTTPException(409, "Stored rental permission verification differs from its signed claim")
+        if await active_permission_revocations(s, permission["permission_sha256"], grantor=permission["grantor"], uses={"retain", "anonymize", "index", "credit_decision"}, as_of=today):
+            raise HTTPException(409, "Rental permission has a signed withdrawal effective for oracle use")
+        effective_on = date.fromisoformat(permission["effective_on"])
+        expires_on = date.fromisoformat(permission["expires_on"])
+        if not (effective_on <= row.observed_on <= expires_on and effective_on <= body.day <= expires_on and effective_on <= today <= expires_on):
+            raise HTTPException(422, "Rental permission is not active for observation and publication")
+        trust_digests.add(verification["trust_bundle_sha256"])
+        trades.append(Trade(reference=row.id, participant=row.participant, day=row.observed_on,
+                            price=Decimal(row.price), volume=Decimal(row.volume), arm_length=True,
+                            family="rental_dscr", sku=row.sku))
+        for item in matching_reviews:
+            public_reviews.append({"observation_id": row.id, "review_id": item.id,
+                                   "reviewer": item.reviewer, "decision": item.decision,
+                                   "evidence_reference": item.data["evidence_reference"],
+                                   "observation_sha256": item.data["observation_sha256"],
+                                   "statement_sha256": item.data["statement_sha256"],
+                                   "attestation": item.data["attestation"]})
+    window = Window(family="rental_dscr", sku=body.sku, day=body.day, trades=trades, synthetic=False)
+    result = settle(window)
+    public_reviews.sort(key=lambda item: (item["observation_id"], item["reviewer"], item["review_id"]))
+    result.update({"source_observation_ids": sorted(body.observation_ids),
+                   "permission_status": "REVIEWED_PERMISSION_CLAIM",
+                   "credit_decision_use_status": "DECLARED_FOR_ALL_SOURCES",
+                   "anonymize_use_status": "DECLARED_FOR_ALL_SOURCES",
+                   "permission_attestation_status": "VERIFIED_FOR_ALL_SOURCES",
+                   "permission_trust_bundle_sha256": sorted(trust_digests),
+                   "source_reviews": public_reviews,
+                   "source_reconciliation_sha256": sha256(canonical({
+                       "observations": [rental_observation_packet(row) for row in sorted(observations, key=lambda item: item.id)],
+                       "reviews": public_reviews,
+                   })).hexdigest()})
+    print_row = Print(family="rental_dscr", sku=body.sku, day=body.day.isoformat(), data=result)
+    s.add(print_row)
+    try:
+        await s.flush()
+    except IntegrityError as exc:
+        raise HTTPException(409, "First rental print for this day is already locked") from exc
+    link_request_resource(s, request, action="publish_observed_rental_print", resource_type="oracle_print", resource_id=print_row.id)
+    link_request_resource(s, request, action="publish_observed_rental_print", resource_type="oracle_index", resource_id=f"rental_dscr/{body.sku}")
+    return result
 
 
 @router.get("/recovery-observations/{observation_id}")
@@ -1218,6 +1531,54 @@ async def indices(
             .order_by(Print.day)
         )
     ]
+
+
+@router.get("/indices/rental_dscr/{sku}/rental-witness/{day}")
+async def rental_index_witness(
+    sku: str,
+    day: date,
+    request: Request,
+    reviewer: str = Depends(custodian),
+    s: AsyncSession = Depends(db),
+):
+    row = await s.scalar(select(Print).where(
+        Print.family == "rental_dscr", Print.sku == sku, Print.day == day.isoformat()
+    ))
+    if row is None or "source_observation_ids" not in row.data:
+        raise HTTPException(404, "Observed rental print not found")
+    link_request_resource(s, request, action="read_rental_witness",
+                          resource_type="oracle_index", resource_id=f"rental_dscr/{sku}")
+    source_ids = row.data["source_observation_ids"]
+    observations = list(await s.scalars(select(RentalMarketObservation).where(
+        RentalMarketObservation.id.in_(source_ids)
+    )))
+    reviews = list(await s.scalars(select(RentalMarketObservationReview).where(
+        RentalMarketObservationReview.observation_id.in_(source_ids)
+    )))
+    if {item.id for item in observations} != set(source_ids):
+        raise HTTPException(409, "Observed rental print has incomplete source observations")
+    return {
+        "format": "computecredit-rental-oracle-witness/1",
+        "family": "rental_dscr", "sku": sku, "day": day.isoformat(),
+        "tick": {"day": row.day, **row.data},
+        "tick_sha256": sha256(canonical({"day": row.day, **row.data})).hexdigest(),
+        "source_observation_ids": sorted(source_ids),
+        "observations": [rental_observation_packet(item) for item in sorted(observations, key=lambda item: item.id)],
+        "reviews": [
+            {"id": item.id, "observation_id": item.observation_id,
+             "reviewer": item.reviewer, "decision": item.decision,
+             "data": item.data, "ts": item.ts.isoformat()}
+            for item in sorted(reviews, key=lambda item: (item.observation_id, item.reviewer, item.id))
+        ],
+        "permission_withdrawals": [
+            row.data for row in await s.scalars(select(OraclePermissionRevocation).where(
+                OraclePermissionRevocation.permission_sha256.in_({
+                    item.permission_sha256 for item in observations if item.permission_sha256
+                })
+            ))
+        ],
+        "scope": "PRIVATE_SOURCE_AND_REVIEW_DATA; SIGNED CLAIMS AND DIGESTS DO NOT ESTABLISH LEGAL AUTHORITY, SOURCE IDENTITY, CASH OR SERVICE DELIVERY, OR INSTITUTIONAL ACCEPTANCE",
+    }
 
 
 @router.get("/indices/{family}/{sku}/signed-bundle")

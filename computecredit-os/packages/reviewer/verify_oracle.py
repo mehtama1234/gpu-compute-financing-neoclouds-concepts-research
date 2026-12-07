@@ -507,43 +507,43 @@ def verify_oracle_bundle(
         trust_bundle=trust_bundle,
     )
     statuses = [tick.get("synthetic") for tick in ticks]
-    observed_recovery_ticks = [
+    observed_source_ticks = [
         tick
         for tick in ticks
         if tick.get("synthetic") is False and "source_observation_ids" in tick
     ]
-    if not observed_recovery_ticks:
+    if not observed_source_ticks:
         permission_status = "NOT_APPLICABLE"
     elif all(
         tick.get("permission_status") == "REVIEWED_PERMISSION_CLAIM"
-        for tick in observed_recovery_ticks
+        for tick in observed_source_ticks
     ):
         permission_status = "REVIEWED_PERMISSION_CLAIM"
     else:
         permission_status = "UNVERIFIED_LEGACY_PERMISSION"
-    if not observed_recovery_ticks:
+    if not observed_source_ticks:
         credit_decision_use_status = "NOT_APPLICABLE"
     elif all(
         tick.get("credit_decision_use_status") == "DECLARED_FOR_ALL_SOURCES"
-        for tick in observed_recovery_ticks
+        for tick in observed_source_ticks
     ):
         credit_decision_use_status = "DECLARED_FOR_ALL_SOURCES"
     else:
         credit_decision_use_status = "NOT_ESTABLISHED_LEGACY_PERMISSION"
-    if not observed_recovery_ticks:
+    if not observed_source_ticks:
         anonymize_use_status = "NOT_APPLICABLE"
     elif all(
         tick.get("anonymize_use_status") == "DECLARED_FOR_ALL_SOURCES"
-        for tick in observed_recovery_ticks
+        for tick in observed_source_ticks
     ):
         anonymize_use_status = "DECLARED_FOR_ALL_SOURCES"
     else:
         anonymize_use_status = "NOT_ESTABLISHED_LEGACY_PERMISSION"
-    if not observed_recovery_ticks:
+    if not observed_source_ticks:
         permission_attestation_status = "NOT_APPLICABLE"
     elif all(
         tick.get("permission_attestation_status") == "VERIFIED_FOR_ALL_SOURCES"
-        for tick in observed_recovery_ticks
+        for tick in observed_source_ticks
     ):
         permission_attestation_status = "VERIFIED_FOR_ALL_SOURCES"
     else:
@@ -554,6 +554,10 @@ def verify_oracle_bundle(
         data_status = "UNCLASSIFIED_LEGACY_DATA"
     elif all(status is True for status in statuses):
         data_status = "SYNTHETIC_SCENARIO"
+    elif all(status is False for status in statuses) and record.get("family") == "rental_dscr" and all(
+        tick.get("source_observation_ids") for tick in ticks
+    ):
+        data_status = "REVIEWED_RENTAL_OBSERVATIONS"
     elif all(status is False for status in statuses) and all(
         tick.get("source_observation_ids") for tick in ticks
     ):
