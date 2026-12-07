@@ -72,5 +72,6 @@ verify-docs:
 	python tools/check_north_star_docs.py
 
 verify-web:
+	../scripts/sync_web_sd_kit_assets.sh --check
 	npm --prefix apps/web run typecheck
 	npm --prefix apps/web run build

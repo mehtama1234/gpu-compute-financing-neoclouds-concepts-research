@@ -1,0 +1,52 @@
+{
+  "assets": [
+    {
+      "file": "site.css",
+      "sha256": "7813ca6489bf62ec0c4bde98ab1ff0fa2b59ffd6d826b9e19e8bb0551002e6ae",
+      "size_bytes": 270245
+    },
+    {
+      "file": "fraunces-italic-Py8at3oI.woff2",
+      "sha256": "bceec2ef4d549efbc8df0194a8d5280b6a64c3e399244dffccd9ea1bd9ad6db7",
+      "size_bytes": 45656
+    },
+    {
+      "file": "fraunces-normal-ukD16Tqj.woff2",
+      "sha256": "7f9d191d999336d3b9790afa72e1358e50a13b06d4f289341e92a311967a80f9",
+      "size_bytes": 36620
+    },
+    {
+      "file": "plex-condensed-500-BqaLkUoX.woff2",
+      "sha256": "e3b4fd97fd20bc70fda66d8d5f0745d8d6958068a024cb4724bbc1ffb6cbc183",
+      "size_bytes": 19952
+    },
+    {
+      "file": "plex-condensed-600-CRd5VyFf.woff2",
+      "sha256": "3d72a0923c5830358b0a8e25b258aecadbecbf542b6ee9a25f387803e37d56b9",
+      "size_bytes": 19816
+    },
+    {
+      "file": "plex-mono-400-DMJ8VG8y.woff2",
+      "sha256": "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7",
+      "size_bytes": 14708
+    },
+    {
+      "file": "plex-mono-500-DSY6xOcd.woff2",
+      "sha256": "01d285447409c8a588692162439a038b8cbd7871309ee20267b0d2d91c6e8e22",
+      "size_bytes": 14888
+    },
+    {
+      "file": "source-serif-4-BpEBLj1O.woff2",
+      "sha256": "f2ea9c12d2fe9bd3a9589b02ad2c0909da88f30938c91adc838c4f4098f9f9e0",
+      "size_bytes": 122360
+    },
+    {
+      "file": "source-serif-4-italic-COu0lPwH.woff2",
+      "sha256": "e940d556347366d68322f128c89b05a1840da4622c9872b5c2352e3a3410fe25",
+      "size_bytes": 50544
+    }
+  ],
+  "kit": "signal-desk-ui",
+  "kit_commit": "7d89dc94dafcd728b54c2feb9d56c0879c267ebc",
+  "source_site_exported": "2026-12-06"
+}

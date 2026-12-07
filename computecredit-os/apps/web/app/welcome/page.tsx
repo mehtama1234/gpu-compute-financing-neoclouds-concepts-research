@@ -60,7 +60,7 @@ export default function WelcomePage() {
         <nav aria-label="Product navigation" className="welcome-nav">
           <a href="#lifecycle">Lifecycle</a>
           <a href="#controls">Controls</a>
-          <Link className="button secondary" href="/">Open workspace <ArrowRight size={15} /></Link>
+          <Link className="sd-btn sd-btn--secondary" href="/">Open workspace <ArrowRight size={15} /></Link>
         </nav>
       </header>
 
@@ -73,13 +73,13 @@ export default function WelcomePage() {
             collateral recovery, and ABS cash operations into one evidence-linked workflow.
           </p>
           <div className="row welcome-actions">
-            <Link className="button primary" href="/">Explore the operations workspace <ArrowRight size={16} /></Link>
+            <Link className="sd-btn sd-btn--primary" href="/">Explore the operations workspace <ArrowRight size={16} /></Link>
             <a className="welcome-text-link" href="#lifecycle">See the lifecycle</a>
           </div>
           <p className="welcome-caption">A software workflow and review surface. Institutional readiness depends on external evidence and authorized use.</p>
         </div>
         <div className="welcome-board" aria-label="Product lifecycle diagram">
-          <div className="welcome-board-top"><span>FACILITY LIFECYCLE</span><span className="welcome-live-dot">CONNECTED WORKSPACES</span></div>
+          <div className="welcome-board-top"><span>FACILITY LIFECYCLE</span><span className="sd-badge sd-badge--status welcome-workspace-badge">CONNECTED WORKSPACES</span></div>
           <div className="welcome-board-flow">
             <div><span>01</span><b>Facility</b><small>terms + evidence</small></div>
             <i aria-hidden="true" />
@@ -101,7 +101,7 @@ export default function WelcomePage() {
         </div>
         <div className="welcome-stage-grid">
           {stages.map(({ number, title, text, icon: Icon }) => (
-            <article className="welcome-stage" key={number}>
+            <article className="welcome-stage sd-card" key={number}>
               <div className="welcome-stage-top"><span>{number}</span><Icon size={20} /></div>
               <h3>{title}</h3>
               <p>{text}</p>
@@ -128,7 +128,7 @@ export default function WelcomePage() {
 
       <section className="welcome-final-cta">
         <div><p className="eyebrow">Start in the product</p><h2>Review the connected workflow.</h2><p>Open the portfolio overview to enter an existing facility or start a local review record.</p></div>
-        <Link href="/" className="button primary">Open ComputeCredit OS <ArrowRight size={16} /></Link>
+        <Link href="/" className="sd-btn sd-btn--primary">Open ComputeCredit OS <ArrowRight size={16} /></Link>
       </section>
       <footer className="welcome-footer"><Link className="brand" href="/welcome"><CircleDollarSign size={20} />ComputeCredit <small>OS</small></Link><span>Local demo data and modeled scenarios are labeled in the product. They are not lender outcomes.</span></footer>
     </main>
