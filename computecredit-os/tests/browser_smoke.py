@@ -326,6 +326,9 @@ with sync_playwright() as p:
     servicing.get_by_label("Statement reference").fill(disbursement_statement_reference)
     servicing.get_by_label("Source identity").fill("SYNTHETIC-BANK-SOURCE")
     servicing.get_by_label("Declared authority basis").fill("SYNTHETIC-SMOKE-FIXTURE")
+    servicing.get_by_label(
+        "Statement importer custodian credential or gateway assertion"
+    ).fill("browser-one")
     servicing.get_by_label("Payment allocation CSV").fill(disbursement_csv)
     servicing.get_by_label("Optional signed source authorization manifest JSON").fill(
         json.dumps(source_authorization_manifest)
