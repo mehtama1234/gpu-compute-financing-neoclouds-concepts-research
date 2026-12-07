@@ -611,22 +611,15 @@ with sync_playwright() as p:
     page.get_by_text("REVIEWER_ATTESTATION_RECORDED", exact=False).first.wait_for()
     page.get_by_role("heading", name="Post-collection cash corrections").wait_for()
     with page.expect_response(
-        lambda response: response.url.endswith("/remittances/investor-package")
-        and response.request.method == "GET"
-        and response.status == 200
-    ):
-        page.get_by_role("button", name="Load sealed exception ledger").click()
-    page.get_by_text("Package SHA-256", exact=False).wait_for()
-    with page.expect_response(
         lambda response: response.url.endswith("/remittances/verify")
         and response.request.method == "POST"
         and response.status == 200
     ):
         page.get_by_role("button", name="Verify remittance chain").click()
     page.get_by_text("Chain verified", exact=False).wait_for()
-    settlement = page.locator(".panel").filter(
-        has=page.get_by_role("heading", name="Tranche distribution and receipt review")
-    ).last
+    settlement = page.get_by_role(
+        "heading", name="Tranche distribution and receipt review"
+    ).first.locator("xpath=..")
     if settlement.get_by_label("Plan reference").count():
         settlement.get_by_label("Plan reference").fill("BROWSER-SYNTHETIC-DISTRIBUTION-1")
         settlement.get_by_role("button", name="Add beneficiary split").first.click()
@@ -653,7 +646,11 @@ with sync_playwright() as p:
         ):
             beneficiary.fill(f"SYNTHETIC-TEST-BENEFICIARY-{index}")
         settlement.get_by_role("button", name="Record distribution plan").click()
-    settlement.get_by_text("revision 1", exact=False).wait_for()
+    page.reload()
+    page.get_by_role(
+        "heading", name="Tranche distribution and receipt review"
+    ).first.wait_for()
+    page.get_by_text("BROWSER-SYNTHETIC-DISTRIBUTION-1", exact=False).wait_for()
     # Use a timestamp after the plan commit but safely behind current wall time;
     # the API correctly rejects both pre-plan and future settlement timestamps.
     page.wait_for_timeout(3000)
@@ -980,6 +977,145 @@ with sync_playwright() as p:
             servicing_receipt_bytes=servicing_receipt_bytes,
         )
         exercise_institutional_workflows(page, web, backend)
+    page.goto(web + "/portfolio/abs-pools/" + pool_id)
+    # Turn the already allocated servicing receipt into an explicit disputed
+    # source event, then collect a new immutable remittance snapshot. The
+    # operator UI must see this as a new exception rather than editing the
+    # earlier allocation or investor package in place.
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        dispute = backend.post(
+            f"/api/v1/deals/{aster['id']}/servicing/SMOKE-A01-repay/receipt-review-events",
+            headers={"Authorization": "Bearer browser-two"},
+            json={
+                "action": "dispute",
+                "reason": "Synthetic browser correction rehearsal; original receipt remains immutable.",
+                "disputed_fields": ["source_authority", "settlement"],
+            },
+        )
+        dispute.raise_for_status()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/collect")
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        page.get_by_role("button", name="Collect eligible ledger receipts").click()
+    with page.expect_response(
+        lambda response: response.url.endswith("/remittances/investor-package")
+        and response.request.method == "GET"
+        and response.status == 200
+    ):
+        page.get_by_role("button", name="Load sealed exception ledger").click()
+    page.get_by_text("Package SHA-256", exact=False).wait_for()
+    cash_exception = page.locator("article[aria-label^='Cash exception']").filter(
+        has_text="RECEIPT_DISPUTED_AFTER_ALLOCATION"
+    ).first
+    cash_exception.wait_for()
+    exception_evidence = b"synthetic cash exception evidence for browser workflow\n"
+    exception_evidence_digest = hashlib.sha256(exception_evidence).hexdigest()
+    cash_exception.get_by_label(
+        "Evidence file (select retained bytes to verify the digest)"
+    ).set_input_files(
+        {
+            "name": "browser-cash-exception.txt",
+            "mimeType": "text/plain",
+            "buffer": exception_evidence,
+        }
+    )
+    page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-three')")
+    with page.expect_response(
+        lambda response: response.url.endswith("/evidence")
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        cash_exception.get_by_role("button", name="Retain exception evidence").click()
+    cash_exception.get_by_text(exception_evidence_digest, exact=False).wait_for()
+    page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-four')")
+    cash_exception.get_by_label("Decision reference").fill("BROWSER-CASH-EVIDENCE-REVIEW-1")
+    cash_exception.get_by_label("Review reason").fill(
+        "Synthetic bytes match the selected file for internal workflow rehearsal."
+    )
+    with page.expect_response(
+        lambda response: response.url.endswith("/review")
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        cash_exception.get_by_role("button", name="Accept bytes for internal review").click()
+    page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-five')")
+    cash_exception.get_by_label("Finding reference").fill("BROWSER-CASH-FINDING-1")
+    cash_exception.get_by_label("Finding note").fill(
+        "Seek a future-period correction; preserve the historical allocation."
+    )
+    with page.expect_response(
+        lambda response: "/follow-ups?pool_id=" in response.url
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        cash_exception.get_by_role("button", name="Record finding: seek correction").click()
+    cash_exception.get_by_role("heading", name="Prepare the future-offset proposal").wait_for()
+    cash_exception.get_by_label("Correction reason").fill(
+        "Synthetic correction proposal for the disputed, previously allocated receipt."
+    )
+    with page.expect_response(
+        lambda response: response.url.endswith("/cash-corrections?pool_id=" + pool_id)
+        and response.request.method == "POST"
+        and response.status == 201
+    ) as correction_response:
+        cash_exception.get_by_role("button", name="Record correction proposal").click()
+    correction_response.value
+    correction_card = page.locator("article").filter(
+        has=page.get_by_role("heading", name="Independent correction decision")
+    ).last
+    correction_card.wait_for()
+    authority_bytes = b"synthetic transaction authority document; no legal effect asserted\n"
+    authority_digest = hashlib.sha256(authority_bytes).hexdigest()
+    correction_card.get_by_label("Authority document").set_input_files(
+        {
+            "name": "browser-correction-authority.txt",
+            "mimeType": "text/plain",
+            "buffer": authority_bytes,
+        }
+    )
+    page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-six')")
+    with page.expect_response(
+        lambda response: response.url.endswith("/authority-evidence?pool_id=" + pool_id)
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        correction_card.get_by_role("button", name="Retain authority document").click()
+    correction_card.get_by_text(authority_digest, exact=False).wait_for()
+    page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-seven')")
+    correction_card.locator("select").nth(0).select_option("approve_future_offset")
+    correction_card.locator("select").nth(1).select_option("permitted_for_future_offset")
+    correction_card.get_by_label("Authority reference").fill("BROWSER-SYNTHETIC-AUTHORITY-1")
+    correction_card.get_by_label("Decision reference").fill("BROWSER-CASH-APPROVAL-1")
+    correction_card.get_by_label("Reviewer reason").fill(
+        "Synthetic internal future-offset rehearsal; legal effect remains unverified."
+    )
+    with page.expect_response(
+        lambda response: response.url.endswith("/review?pool_id=" + pool_id)
+        and response.request.method == "POST"
+        and response.status == 201
+    ):
+        correction_card.get_by_role("button", name="Record independent review").click()
+    page.get_by_text("APPROVED AWAITING FUTURE CASH", exact=False).wait_for()
+    approved_correction = page.locator("article").filter(
+        has_text="APPROVED AWAITING FUTURE CASH"
+    ).last
+    approved_correction.get_by_text("$400,000.00 proposal", exact=False).wait_for()
+    assert "$400,000.00 outstanding" in approved_correction.inner_text()
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        approved_rows = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/cash-corrections",
+            params={"pool_id": pool_id},
+        )
+        approved_rows.raise_for_status()
+        matched = [row for row in approved_rows.json() if row["application_status"] == "APPROVED_AWAITING_FUTURE_CASH"]
+        assert len(matched) == 1 and matched[0]["amount_cents"] == 40_000_000
+        assert matched[0]["applied_cents"] == 0 and matched[0]["outstanding_cents"] == 40_000_000
+    print(
+        "PASS multi-actor correction evidence, proposal, authority review and outstanding balance",
+        flush=True,
+    )
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True
