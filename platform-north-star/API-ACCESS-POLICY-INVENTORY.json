@@ -2140,6 +2140,18 @@
   {
     "classification": "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
     "method": "POST",
+    "path": "/api/v1/recovery/lifecycle-custody-bundle-reviews",
+    "roles": [
+      "admin",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
+    "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
+  },
+  {
+    "classification": "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
+    "method": "POST",
     "path": "/api/v1/recovery/tabletop-replay-reviews",
     "roles": [
       "admin",
