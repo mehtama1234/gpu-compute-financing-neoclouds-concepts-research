@@ -71,6 +71,9 @@ export default function Terminal({
           <ChartNoAxesCombined size={26} />
           ComputeCredit <small>OS</small>
         </Link>
+          <Link className="welcome-text-link terminal-about-link" href="/welcome">
+            Product overview
+          </Link>
         {d && (
           <label>
             Active deal &nbsp;
