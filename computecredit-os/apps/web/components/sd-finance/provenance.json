@@ -1,0 +1,75 @@
+{
+  "package": "@mehtama1234/signal-desk-ui",
+  "version": "0.4.0",
+  "source_repo": "https://github.com/mehtama1234/signal-desk-ui",
+  "source_commit": "86c6dbc7d61cbd35a5ffb1551f329d1df1dfe05d",
+  "entry": "@mehtama1234/signal-desk-ui/finance",
+  "note": "Pinned unmodified source mirror of the Signal Desk UI finance module; replace with direct npm package import once GitHub Packages read credentials are provisioned in CI.",
+  "files": {
+    "finance/Approve.tsx": {
+      "source_path": "src/finance/Approve.tsx",
+      "bytes": 5388,
+      "sha256": "b4c6be3fb3b7085b0db13cc1518820cd5bf3958e06d94603b30607fe957d848a"
+    },
+    "finance/Case.tsx": {
+      "source_path": "src/finance/Case.tsx",
+      "bytes": 10430,
+      "sha256": "eaa52c56097fe0541545b1672493f6f750e29dd5bc480298e2e89d0efca4c1b2"
+    },
+    "finance/Close.tsx": {
+      "source_path": "src/finance/Close.tsx",
+      "bytes": 7611,
+      "sha256": "df8550dd2adf138fd5b1d79217b783a8ae000d2a37ae45dde87df5222d715bff"
+    },
+    "finance/Queue.tsx": {
+      "source_path": "src/finance/Queue.tsx",
+      "bytes": 8764,
+      "sha256": "74d22e4d954255c5c5758a4cb62bb826365078e3270d74ae38f7a1b301a9b5cb"
+    },
+    "finance/Studio.tsx": {
+      "source_path": "src/finance/Studio.tsx",
+      "bytes": 9501,
+      "sha256": "c02608c38e03b90eeb4835762125ba41240218716bd84ea055910005e6273546"
+    },
+    "finance/finance.css": {
+      "source_path": "src/finance/finance.css",
+      "bytes": 20266,
+      "sha256": "7a7a424af236dc5ff8f1c72fd20b432ce02db0dd0b22b17f1140e7317ef1e53c"
+    },
+    "finance/glyphs.tsx": {
+      "source_path": "src/finance/glyphs.tsx",
+      "bytes": 3286,
+      "sha256": "9c396ee45bcd9751bf92d8e25579dfe8f0c56a8cfe8a215ec0e3f79bf858b326"
+    },
+    "finance/index.ts": {
+      "source_path": "src/finance/index.ts",
+      "bytes": 2095,
+      "sha256": "d01f10748676050f27f6cef16070bc5122717e9eb3a2d50682823e00307b0093"
+    },
+    "finance/parts.tsx": {
+      "source_path": "src/finance/parts.tsx",
+      "bytes": 11693,
+      "sha256": "7bb9a6a0701ae92d3147b840c0831a6cee86cee214dd0bbd2d51bac0a2adcfbf"
+    },
+    "components/ScrollFrame.tsx": {
+      "source_path": "src/components/ScrollFrame.tsx",
+      "bytes": 2507,
+      "sha256": "172e3a267adc0e9a00754449d24beea5d8c85f915e2875387c2cc72491d9072d"
+    },
+    "components/ScrollFrame.css": {
+      "source_path": "src/components/ScrollFrame.css",
+      "bytes": 1590,
+      "sha256": "eae7f142f01374cac426e94ddd56d549e71ecc4c362d044a9fca14657128b0a5"
+    },
+    "content/finance-words.ts": {
+      "source_path": "src/content/finance-words.ts",
+      "bytes": 5239,
+      "sha256": "b32a72751175bad72433a2d16d433061355bbc5c5adff74f3cef790cbe41f808"
+    },
+    "utils.ts": {
+      "source_path": "src/utils.ts",
+      "bytes": 3075,
+      "sha256": "c7ce440f9e5cb808b96d41aa2aee56dc6fec5a26757bc4b7347a7294edf27b7c"
+    }
+  }
+}

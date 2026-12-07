@@ -12,6 +12,7 @@ import {
   type TrustBundle,
   type WormChainVerificationResult,
 } from "./browser-verifier";
+import { ClaimKey, ClaimMark } from "./sd-finance/finance";
 
 const MAX_ARTIFACT_BYTES = 16 * 1024 * 1024;
 const MAX_TRUST_BUNDLE_BYTES = 1024 * 1024;
@@ -378,9 +379,12 @@ export default function OfflineVerifierWorkbench() {
         <section className="panel sd-card custody-review-result" aria-live="polite">
           <div className="row" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
             <h2>WORM audit chain verification ({wormChain.segment_count} segments)</h2>
-            <span className={`audit-state ${wormChain.ok ? "audit-state-good" : "audit-state-bad"}`}>
-              {wormChain.ok ? "VERIFIED LOCAL" : "INVALID"}
-            </span>
+            <div className="row" style={{ alignItems: "center", gap: "8px" }}>
+              <ClaimMark claim={wormChain.ok ? "VERIFIED" : "UNSUPPORTED"} />
+              <span className={`audit-state ${wormChain.ok ? "audit-state-good" : "audit-state-bad"}`}>
+                {wormChain.ok ? "VERIFIED LOCAL" : "INVALID"}
+              </span>
+            </div>
           </div>
           <dl className="audit-facts">
             <div>
@@ -428,9 +432,12 @@ export default function OfflineVerifierWorkbench() {
           >
             <div className="row" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
               <h2>{card.name}</h2>
-              <span className={`audit-state ${result.ok ? "audit-state-good" : "audit-state-bad"}`}>
-                {result.ok ? "VERIFIED LOCAL" : "INVALID"}
-              </span>
+              <div className="row" style={{ alignItems: "center", gap: "8px" }}>
+                <ClaimMark claim={result.ok ? "VERIFIED" : "UNSUPPORTED"} />
+                <span className={`audit-state ${result.ok ? "audit-state-good" : "audit-state-bad"}`}>
+                  {result.ok ? "VERIFIED LOCAL" : "INVALID"}
+                </span>
+              </div>
             </div>
 
             <dl className="audit-facts">
@@ -506,6 +513,11 @@ export default function OfflineVerifierWorkbench() {
           </section>
         );
       })}
+
+      <ClaimKey
+        title="Signal Desk evidence claim grammar"
+        note="Local WebCrypto checks confirm canonical SHA-256 digests and Ed25519 signatures only; institutional acceptance remains separate."
+      />
     </>
   );
 }

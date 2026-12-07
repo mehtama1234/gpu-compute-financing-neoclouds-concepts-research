@@ -22,6 +22,13 @@ const STATIC_WORKSPACES: PaletteItem[] = [
     detail: "Portfolio command & active facilities",
   },
   {
+    id: "ws:boards",
+    label: "Credit boards",
+    href: "/boards",
+    group: "Workspaces",
+    detail: "Signal Desk close flow, quorum ladder & institutional gates",
+  },
+  {
     id: "ws:welcome",
     label: "Product overview",
     href: "/welcome",

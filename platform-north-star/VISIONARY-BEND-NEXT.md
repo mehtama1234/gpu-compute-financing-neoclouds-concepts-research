@@ -365,6 +365,13 @@ Extended the Next.js 15 operator workbench across three frontend tracks:
 2. **Institutional Session Strip, `⌘K` Command Palette & App Router Boundaries:** Added `components/command-palette.tsx` (global `⌘K`/`Ctrl+K` jump across all workspaces and live facilities, plus `SYNTHETIC / LOCAL MODE` vs. `AUTHENTICATED WORKSPACE` indicator) mounted in `app/layout.tsx`, along with fail-closed `app/error.tsx` and accessible `app/loading.tsx`.
 3. **Node 22 Frontend Unit Tests & Chromium E2E Coverage:** Added zero-dependency `apps/web/tests/frontend.test.mjs` wired into `make verify-web` (`npm --prefix apps/web run test`) and expanded `tests/browser_smoke.py` to exercise `/security/verify` and `⌘K` in headless Chromium. All external institutional gates and GitHub Packages adoption of `@mehtama1234/signal-desk-ui` remain open.
 
+### December 7, 2026 — Signal Desk UI `finance@0.4.0` boards & claim grammar (`/boards`, `/security/verify`)
+
+Adopted the unmodified, SHA-256-pinned `@mehtama1234/signal-desk-ui@0.4.0` `finance` module (13 files from commit `86c6dbc7d61cbd35a5ffb1551f329d1df1dfe05d`, recorded in `apps/web/components/sd-finance/provenance.json`) so local builds and hosted CI compile cleanly without private GitHub Packages tokens:
+1. **Institutional Credit Boards (`/boards`, `components/credit-boards.tsx`):** Composes `StateBanner`, `FigureRow`, `CloseFlow`, `MatchTable`, `SignOffLadder`, `CheckList`, `ClaimMark`, and `ClaimKey` over live `/api/v1/deals`, `/api/v1/portfolio/abs-pools`, and `/api/v1/attestations/public-keys` snapshots while keeping all five external institutional gates explicitly `ABSTAINED` / open.
+2. **Unified Claim Grammar on `/security/verify` & Navigation:** Added `<ClaimMark />` and `<ClaimKey />` to `components/offline-verifier-workbench.tsx`, wired `"Credit boards"` into `PrimaryNavigation` and the `⌘K` `CommandPalette`, and added `/boards` coverage to `tests/browser_smoke.py`. Direct GitHub Packages registry adoption and all five external institutional gates remain open.
+
+
 
 
 
