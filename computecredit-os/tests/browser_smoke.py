@@ -937,10 +937,13 @@ with sync_playwright() as p:
         timeout=60,
     )
     assert json.loads(cash_result.stdout)["available_cents"] == 35_000_000
-    page.get_by_label("Statement reference", exact=True).fill(
+    facility_statement = page.get_by_role("group").filter(
+        has_text="Import lender"
+    ).last
+    facility_statement.get_by_label("Statement reference", exact=True).fill(
         "Meridian after correction"
     )
-    page.get_by_role("button", name="Compare statement").click()
+    facility_statement.get_by_role("button", name="Compare statement").click()
     page.get_by_text("2 matched · 0 exceptions", exact=False).wait_for()
     print(
         "PASS settle repayment variance, inspect capacity, replay receipt and match reimport",
