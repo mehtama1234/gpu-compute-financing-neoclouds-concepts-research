@@ -365,10 +365,13 @@ with sync_playwright() as p:
     import sys
     from datetime import datetime, timezone
 
+    facility_statement = page.locator("section").filter(
+        has=page.get_by_role("heading", name="Statement reconciliation", exact=True)
+    ).last
     ref = "SMOKE-STATEMENT-" + datetime.now(timezone.utc).date().isoformat()
     page.get_by_text("Import lender statement", exact=True).click()
-    page.get_by_label("Statement reference", exact=True).fill(ref)
-    page.get_by_label("Statement CSV", exact=True).fill(
+    facility_statement.get_by_label("Statement reference", exact=True).fill(ref)
+    facility_statement.get_by_label("Statement CSV", exact=True).fill(
         "reference,rack,action,amount_cents\nSMOKE-A01-book,A-01,book,100000000\nSMOKE-A01-release,A-01,release,25000000\nSMOKE-A01-repay,A-01,repay,39990000\n"
     )
     page.get_by_role("button", name="Compare statement").click()
