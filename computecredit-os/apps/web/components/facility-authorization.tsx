@@ -135,7 +135,7 @@ export default function FacilityAuthorization({
         }
       : position;
   return (
-    <section className="panel">
+    <section className="panel sd-card">
       <h2>Facility authorization</h2>
       {error && (
         <RequestError

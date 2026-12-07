@@ -109,7 +109,7 @@ export default function Terminal({
         {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
         {!loaded && !error && <p>Loading portfolio…</p>}
         {loaded && mode === "Portfolio" && (
-          <details className="panel create-deal" id="create-deal">
+          <details className="panel sd-card create-deal" id="create-deal">
             <summary>Create financing deal</summary>
             <form
               className="row"
@@ -205,7 +205,7 @@ export default function Terminal({
                   <p className="eyebrow">Operating lifecycle</p>
                   <h2 id="workflow-title">Choose the next workbench</h2>
                 </div>
-                <span className="pill">{d ? "FACILITY SELECTED" : "START WITH ORIGINATION"}</span>
+                <span className="sd-badge sd-badge--status pill">{d ? "FACILITY SELECTED" : "START WITH ORIGINATION"}</span>
               </div>
               <div className="workflow-grid">
                 {[
@@ -275,7 +275,7 @@ export default function Terminal({
           </>
         )}
         {loaded && mode === "Portfolio" && !d && (
-          <section className="panel empty-portfolio" aria-live="polite">
+          <section className="panel sd-card empty-portfolio" aria-live="polite">
             <p className="eyebrow">No facilities recorded</p>
             <h2>Start the lifecycle with a financing deal.</h2>
             <p>The origination workspace will take you from terms and source evidence into a first facility review.</p>
@@ -297,7 +297,7 @@ export default function Terminal({
                     value={String(deals.filter((x) => x.entry).length)}
                   />
                 </div>
-                <div className="panel">
+                <div className="panel sd-card">
                   <h2>Financing exposures</h2>
                   <table>
                     <thead>
@@ -324,7 +324,7 @@ export default function Terminal({
             ) : mode === "Deal room" ? (
               <>
                 <Room d={d} />
-                <details className="panel">
+                <details className="panel sd-card">
                   <summary>Open recovery case</summary>
                   <form
                     className="row"

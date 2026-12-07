@@ -231,7 +231,7 @@ export default function RackServicing({
     action === "release" ||
     (action === "repay" && ledger?.redraw_policy === "revolving");
   return (
-    <section className="panel">
+    <section className="panel sd-card">
       <h3>Rack servicing ledger</h3>
       {error && (
         <RequestError
@@ -645,7 +645,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
       setBusy(false);
     }
   }
-  return <section aria-label="Draw disbursement reconciliation" style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 16, paddingTop: 12 }}>
+  return <section aria-label="Draw disbursement reconciliation" style={{ borderTop: "1px solid var(--line)", marginTop: 16, paddingTop: 12 }}>
     <h4>Reconcile lender disbursements</h4>
     <p className="muted">Allocate each declared bank payment to exact booked rack postings and, when available, a recorded lender funding instruction. A payment may fund several postings and a posting may have multiple payments. The source labels and CSV digest do not authenticate bank authority or prove settlement.</p>
     {error && <p role="alert">{error}</p>}
@@ -671,7 +671,7 @@ function DrawDisbursementReconciliation({ route }: { route: string }) {
       <p className="muted">To link payments to a recorded lender instruction, use columns <code>line_reference,payment_reference,instruction_reference,payment_amount_cents,posting_reference,rack,allocated_cents,paid_at</code>. The legacy seven-column format remains available for prior statements but does not link payment lines to a funding instruction. Keep the original statement bytes with the institution's evidence record.</p>
       <button className="button secondary" disabled={busy}>Reconcile disbursement statement</button>
     </form>
-    {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 12, paddingTop: 8 }}>
+    {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 8 }}>
       <strong>{statement.statement_reference} · {statement.reconciliation.status}</strong>
       <p>{usd(statement.reconciliation.allocated_cents)} allocated / {usd(statement.reconciliation.booked_cents)} booked · imported {statement.imported_at} by {statement.imported_by} · {statement.source_identity} · {statement.source_authority} · source authorization {statement.authorization_manifest_status}</p>
       <code>CSV SHA-256 {statement.source_sha256}</code>

@@ -46,7 +46,7 @@ export function Room({ d }: { d: Deal }) {
       </div>
       {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="grid">
-        <section className="panel">
+        <section className="panel sd-card">
           <h2>Source document</h2>
           <div className="row">
             <select
@@ -117,7 +117,7 @@ export function Room({ d }: { d: Deal }) {
             </p>
           )}
         </section>
-        <section className="panel">
+        <section className="panel sd-card">
           <h2>Clause & BOM audit</h2>
           <div className="scroll">
             {doc?.findings.map((v, i) => (
@@ -137,7 +137,7 @@ export function Room({ d }: { d: Deal }) {
           )}
         </section>
       </div>
-      <section className="panel">
+      <section className="panel sd-card">
         <h2>Capital stack simulator</h2>
         <div className="row">
           <label>
@@ -307,7 +307,7 @@ export function Collateral({ d }: { d: Deal }) {
       </div>
       {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
       <div className="grid">
-        <section className="panel">
+        <section className="panel sd-card">
           <h2>Residual bands & loan balance</h2>
           {rows.length > 0 && !rows[0].moderate && (
             <p>
@@ -373,7 +373,7 @@ export function Collateral({ d }: { d: Deal }) {
             />
           </label>
         </section>
-        <section className="panel">
+        <section className="panel sd-card">
           <h2>Adverse scenarios</h2>
           {shocks.map((s, i) => (
             <label key={s}>
@@ -398,7 +398,7 @@ export function Collateral({ d }: { d: Deal }) {
           ))}
         </section>
       </div>
-      <div className="panel">
+      <div className="panel sd-card">
         <h2>Loan to conservative resale value (%)</h2>
         <Chart rows={rows} keys={["ltv"]} x="quarter" />
       </div>

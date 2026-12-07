@@ -149,7 +149,7 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
     {!pool ? <p className="muted">Loading pool ledger…</p> : <>
       <div className="row between"><div><p className="muted">GPU asset backed pool</p><h1>{pool.reference}</h1></div><Pill value={pool.indicative_senior_tier.startsWith("Review") ? "REVIEW" : "MODELED"} /></div>
       <p className="muted">Created {pool.created_at} · Pool ID {pool.id}</p>
-      <div className="panel">
+      <div className="panel sd-card">
         <h2>Sealed pool and replay</h2>
         <p>Pool {usd(pool.total_pool_cents)} · RVI floor {usd(pool.rvi_floor_cents)} · Gross stress loss {usd(pool.gross_stress_loss_cents)} · modeled RVI payout {usd(pool.rvi_payout_cents)} · net loss {usd(pool.net_loss_after_rvi_cents)}</p>
         <p className="muted">Pool digest (SHA-256): <code>{pool.pool_sha256}</code></p>
@@ -157,14 +157,14 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
         {verification && <p role="status">{verification.verified ? "Replay verified" : "Replay failed"} · {verification.pool_sha256 ?? verification.error}</p>}
         {pool.rating_flags?.length > 0 && <ul>{pool.rating_flags.map((flag) => <li key={flag}>{flag}</li>)}</ul>}
       </div>
-      <div className="panel"><h2>Facility members</h2>{pool.members.map((m) => <p key={m.deal_id}><a href={`/deals/${encodeURIComponent(m.deal_id)}`}>{m.name} · {m.deal_id}</a> — {usd(m.contribution_cents)}</p>)}</div>
-      <div className="panel"><h2>Modeled tranche stress allocation</h2>{pool.tranches.map((t) => <p key={t.name}>{t.name} ({t.share_pct}%): principal {usd(t.principal_cents)} · modeled loss {usd(t.loss_cents)} · recovery {t.recovery_pct}%</p>)}</div>
-      <div className="panel"><h2>Contagion context</h2>{pool.contagion_alerts.length ? pool.contagion_alerts.map((a, i) => <p key={i}><Pill value={a.severity} /> {a.vector} · {a.entity}: {a.reason}</p>) : <p className="muted">No active contagion alerts were sealed into this pool.</p>}</div>
-      <div className="panel">
+      <div className="panel sd-card"><h2>Facility members</h2>{pool.members.map((m) => <p key={m.deal_id}><a href={`/deals/${encodeURIComponent(m.deal_id)}`}>{m.name} · {m.deal_id}</a> — {usd(m.contribution_cents)}</p>)}</div>
+      <div className="panel sd-card"><h2>Modeled tranche stress allocation</h2>{pool.tranches.map((t) => <p key={t.name}>{t.name} ({t.share_pct}%): principal {usd(t.principal_cents)} · modeled loss {usd(t.loss_cents)} · recovery {t.recovery_pct}%</p>)}</div>
+      <div className="panel sd-card"><h2>Contagion context</h2>{pool.contagion_alerts.length ? pool.contagion_alerts.map((a, i) => <p key={i}><Pill value={a.severity} /> {a.vector} · {a.entity}: {a.reason}</p>) : <p className="muted">No active contagion alerts were sealed into this pool.</p>}</div>
+      <div className="panel sd-card">
         <div className="row between"><h2>Servicing remittance ledger</h2><div className="row" style={{ gap: 8 }}><Button variant="secondary" onClick={() => void run(verifyChain)}>Verify remittance chain</Button><Button variant="secondary" onClick={() => void run(collect)}>Collect eligible ledger receipts</Button></div></div>
         <p className="muted">Collection records eligible reconciled sources for trustee review. A modeled waterfall, reviewer attestation, or collection request does not establish settled cash or institutional acceptance.</p>
         {chainVerification && <p role="status">{chainVerification.verified ? `Chain verified · ${chainVerification.periods_verified ?? 0} periods` : `Chain verification failed · ${chainVerification.error ?? "digest mismatch"}`}{chainVerification.head_sha256 ? ` · Head ${chainVerification.head_sha256}` : ""}</p>}
-        {!remittances.length ? <p className="muted">No remittance periods recorded.</p> : remittances.map((r) => <section key={r.id} style={{ borderTop: "1px solid var(--border, #ddd)", paddingTop: 12, marginTop: 12 }}>
+        {!remittances.length ? <p className="muted">No remittance periods recorded.</p> : remittances.map((r) => <section key={r.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 12 }}>
           <h3>Period {r.period_index}: {r.period_ref}</h3><p>Opening {usd(r.opening_balance_cents)} · Collections {usd(r.collections_cents)} · Servicing fee {usd(r.servicing_fee_cents)} · Closing {usd(r.closing_balance_cents)}</p>
           <p>Super-senior interest {usd(r.senior_interest_cents)} · principal {usd(r.senior_principal_cents)} · Mezzanine interest {usd(r.mezzanine_interest_cents)} · principal {usd(r.mezzanine_principal_cents)} · Equity residual {usd(r.equity_residual_cents)}</p>
           <p className="muted">Remittance SHA-256: <code>{r.remittance_sha256}</code></p>
@@ -244,12 +244,12 @@ function DistributionSettlement({ poolId, remittance, plan, statements, onSaved,
       setNotice(`Receipt review recorded for ${payment.payment_reference}.`); await onSaved();
     });
   }
-  return <div className="panel" style={{ marginTop: 16 }}>
+  return <div className="panel sd-card" style={{ marginTop: 16 }}>
     <h4>Tranche distribution and receipt review</h4>
     <p className="muted">Plan each positive waterfall obligation exactly. Receipt review records an officer attestation and digest; it does not verify source authority or prove settlement.</p>
     {plan && <>
       <p>Plan {plan.plan_reference} · revision {plan.revision} · {plan.settlement_status} · digest <code>{plan.plan_sha256}</code></p>
-      {plan.distribution_evidence_summary && <section aria-label="Combined payout evidence" style={{ borderLeft: "2px solid var(--border, #ddd)", paddingLeft: 12, marginBottom: 12 }}>
+      {plan.distribution_evidence_summary && <section aria-label="Combined payout evidence" style={{ borderLeft: "2px solid var(--line)", paddingLeft: 12, marginBottom: 12 }}>
         <strong>Payout evidence roll-up</strong>
         <p className="muted">{plan.distribution_evidence_summary.receipt_reviewed_count}/{plan.distribution_evidence_summary.payment_count} plan payments have a declared receipt review · {plan.distribution_evidence_summary.statement_observation_count} statement rows linked · {plan.distribution_evidence_summary.statement_exception_count} statement exceptions · {plan.distribution_evidence_summary.unplanned_statement_payment_count} unplanned payment rows.</p>
         <p className="muted">Joined plan, receipt-review, and statement references are for reconciliation only; they do not prove source authority or cash settlement.</p>
@@ -273,7 +273,7 @@ function DistributionSettlement({ poolId, remittance, plan, statements, onSaved,
       {!editing && plan.receipt_reviews.length === 0 && <Button variant="secondary" onClick={() => { setPlanReference(`${plan.plan_reference}-rev${plan.revision + 1}`); setDraftPayments(plan.payments.map((payment) => ({ key: payment.payment_reference, ...payment, amount: centsInput(payment.amount_cents) }))); setEditing(true); }}>Prepare revised plan</Button>}
     </>}
     {notice && <p role="status">{notice}</p>}
-    {plan && <section style={{ borderTop: "1px solid var(--border, #ddd)", paddingTop: 12 }}>
+    {plan && <section style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
       <h4>Reconcile trustee or bank statement</h4>
       <p className="muted">Import the exact CSV header below. The system records a digest and matches payment references, beneficiaries, and cents; this does not establish settlement or source authority.</p>
       <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
@@ -288,7 +288,7 @@ function DistributionSettlement({ poolId, remittance, plan, statements, onSaved,
         <p><label>Statement CSV (amounts in integer cents) <textarea required rows={5} style={{ width: "100%", fontFamily: "monospace" }} value={statementCsv} onChange={(event) => setStatementCsv(event.target.value)} /></label></p>
         <Button type="submit">Record statement and reconcile</Button>
       </form>
-      {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 12, paddingTop: 8 }}>
+      {statements.map((statement) => <article key={statement.id} style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 8 }}>
         <strong>{statement.statement_reference}</strong> · {statement.recorded_at} · Recorded by {statement.recorded_by}
         <p>Matched {usd(statement.reconciliation.matched_statement_cents)} · Exceptions {usd(statement.reconciliation.exception_cents)} · {Object.entries(statement.reconciliation.status_counts).map(([status, count]) => `${status}: ${count}`).join(" · ")}</p>
         {statement.reconciliation.lines.some((line) => line.status !== "MATCHED_UNVERIFIED") && <ul aria-label="Statement exceptions">{statement.reconciliation.lines.filter((line) => line.status !== "MATCHED_UNVERIFIED").map((line) => <li key={line.line_reference}><Pill value={line.status} /> {line.line_reference} · payment {line.payment_reference} · beneficiary {line.beneficiary_reference} · statement {usd(line.amount_cents)}{line.expected_payment ? ` · planned ${usd(line.expected_payment.amount_cents)}` : ""}</li>)}</ul>}
@@ -301,7 +301,7 @@ function DistributionSettlement({ poolId, remittance, plan, statements, onSaved,
       {components.length === 0 ? <p className="muted">This waterfall period has no payable obligations.</p> : components.map((item) => {
         const rows = activeDrafts.filter((draft) => draft.component === item.component);
         const allocated = rows.reduce((total, draft) => total + centsByDraft(draft), 0);
-        return <div key={item.component} style={{ borderTop: "1px solid var(--border, #ddd)", padding: "8px 0" }}>
+        return <div key={item.component} style={{ borderTop: "1px solid var(--line)", padding: "8px 0" }}>
           <strong>{item.label}</strong> · Obligation {usd(item.amount)} · Allocated {usd(allocated)}
           {rows.map((row) => <div className="row" key={row.key} style={{ gap: 8, flexWrap: "wrap" }}>
             <label>Payment reference <input required value={row.payment_reference} onChange={(event) => updateDraft(row.key, { payment_reference: event.target.value })} /></label>
@@ -326,7 +326,7 @@ function ReceiptReviewForm({ payment, value, onChange, onSubmit, disabled }: {
   onSubmit: (event: FormEvent) => void; disabled: boolean;
 }) {
   const current = value ?? { receipt_reference: "", source_identity: "", source_authority: "", evidence_sha256: "", settled_at: "" };
-  return <form onSubmit={onSubmit} style={{ borderLeft: "2px solid var(--border, #ddd)", padding: 12, margin: "8px 0" }}>
+  return <form onSubmit={onSubmit} style={{ borderLeft: "2px solid var(--line)", padding: 12, margin: "8px 0" }}>
     <p>Receipt review · {usd(payment.amount_cents)} · the signed-in officer must be independent of the plan preparer</p>
     <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
       {([ ["receipt_reference", "Receipt reference"], ["source_identity", "Source identity"], ["source_authority", "Authority basis"], ["evidence_sha256", "Evidence SHA-256"] ] as const).map(([key, label]) => <label key={key}>{label} <input required value={current[key]} onChange={(event) => onChange({ ...current, [key]: event.target.value })} /></label>)}

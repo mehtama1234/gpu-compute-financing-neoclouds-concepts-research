@@ -38,17 +38,19 @@ export default function PrimaryNavigation({
   ];
 
   return (
-    <nav className="primary-navigation" aria-label="Primary workspaces">
-      {links.map((link) => (
-        <Link
-          className={current === link.label ? "active" : ""}
-          href={link.href}
-          key={link.label}
-          aria-current={current === link.label ? "page" : undefined}
-        >
-          {link.label}
-        </Link>
-      ))}
-    </nav>
+    <div className="sd-seg primary-navigation-shell">
+      <nav className="primary-navigation sd-seg__row" aria-label="Primary workspaces">
+        {links.map((link) => (
+          <Link
+            className="sd-seg__btn"
+            href={link.href}
+            key={link.label}
+            aria-current={current === link.label ? "page" : undefined}
+          >
+            {link.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }

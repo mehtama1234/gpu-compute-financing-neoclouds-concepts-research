@@ -129,7 +129,7 @@ export default function CashCorrectionWorkbench({ poolId }: { poolId: string }) 
 
   const entries = packageData?.record.cash_exception_ledger?.entries ?? [];
   return (
-    <section className="panel" aria-labelledby="cash-correction-title">
+    <section className="panel sd-card" aria-labelledby="cash-correction-title">
       <div className="row between">
         <div>
           <h2 id="cash-correction-title">Post-collection cash corrections</h2>
@@ -171,7 +171,7 @@ export default function CashCorrectionWorkbench({ poolId }: { poolId: string }) 
           }}
         />
       ))}
-      <div className="panel" aria-label="Recorded cash corrections">
+      <div className="panel sd-card" aria-label="Recorded cash corrections">
         <h3>Recorded correction proposals</h3>
         {!corrections.length ? <p className="muted">No correction proposals are recorded for this pool.</p> : corrections.map((correction) => (
           <CorrectionReviewCard key={correction.id} root={root} poolId={poolId} correction={correction} onSaved={refreshCorrections} />
@@ -258,7 +258,7 @@ function CashExceptionReview({
   }
 
   return (
-    <article className="panel" aria-label={`Cash exception ${entry.exception_sha256}`}>
+    <article className="panel sd-card" aria-label={`Cash exception ${entry.exception_sha256}`}>
       <div className="row between"><h3>{entry.kind.replaceAll("_", " ")}</h3><Pill value={entry.status} /></div>
       <p>{usd(entry.amount_cents)} · remittance {entry.prior_remittance_id ?? "not recorded"} · facility {entry.deal_id ?? "not recorded"}</p>
       <p>Posting {entry.facility_event_reference ?? "not recorded"} · receipt {entry.source_reference ?? "not recorded"}</p>
@@ -345,7 +345,7 @@ function CorrectionProposalForm({
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setBusy(false); }
   }
-  return <section aria-label="Prepare correction proposal" style={{ borderTop: "1px solid var(--border, #ddd)", marginTop: 12, paddingTop: 12 }}>
+  return <section aria-label="Prepare correction proposal" style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 12 }}>
     <h4>2. Prepare the future-offset proposal</h4>
     <p className="muted">The proposal binds the exact remittance, posting, cents, dispute event, package, exception and finding digests.</p>
     <form onSubmit={(event) => void create(event)}>
@@ -409,7 +409,7 @@ function CorrectionReviewCard({ root, poolId, correction, onSaved }: {
     finally { setBusy(false); }
   }
 
-  return <article style={{ borderTop: "1px solid var(--border, #ddd)", paddingTop: 12, marginTop: 12 }}>
+  return <article style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 12 }}>
     <div className="row between"><strong>{correction.application_status.replaceAll("_", " ")}</strong><Pill value={correction.evidence_classification} /></div>
     <p>{usd(correction.amount_cents)} proposal · {usd(correction.applied_cents)} applied internally · {usd(correction.outstanding_cents)} outstanding · {correction.application_count} future applications</p>
     <p>{correction.reason}</p>

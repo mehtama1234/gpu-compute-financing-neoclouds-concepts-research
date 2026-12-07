@@ -36,10 +36,10 @@ export function Chart({
             data={rows}
             margin={{ left: 10, right: 14, top: 12, bottom: 4 }}
           >
-            <CartesianGrid stroke="#273140" strokeDasharray="3 5" />
-            <XAxis dataKey={x} stroke="#a1acb9" fontSize={11} />
+            <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" />
+            <XAxis dataKey={x} stroke="var(--muted)" fontSize={11} />
             <YAxis
-              stroke="#a1acb9"
+              stroke="var(--muted)"
               fontSize={11}
               tickFormatter={(v) =>
                 Intl.NumberFormat("en", { notation: "compact" }).format(v)
@@ -47,8 +47,8 @@ export function Chart({
             />
             <Tooltip
               contentStyle={{
-                background: "#141e2b",
-                border: "1px solid #334355",
+                background: "var(--paper)",
+                border: "1px solid var(--line-strong)",
               }}
             />
             <Legend />
@@ -60,7 +60,7 @@ export function Chart({
                     : [row.conservative, row.dangerous]
                 }
                 name="Residual range"
-                fill="#73e4bd"
+                fill="var(--primary)"
                 fillOpacity={0.11}
                 stroke="none"
                 legendType="none"
@@ -72,7 +72,7 @@ export function Chart({
                 key={k}
                 dataKey={k}
                 stroke={
-                  ["#7be5bc", "#8fb3ff", "#edbb7f", "#e18192", "#c6a7f3"][i]
+                  ["var(--mark-1)", "var(--mark-2)", "var(--mark-3)", "var(--rust)", "var(--hold)"][i]
                 }
                 strokeWidth={2}
                 dot={false}
@@ -86,14 +86,14 @@ export function Chart({
 }
 export function Metric({ name, value }: { name: string; value: string }) {
   return (
-    <div className="metric">
-      <span>{name}</span>
-      <strong>{value}</strong>
+    <div className="metric sd-keyfig sd-keyfig--sm">
+      <span className="sd-keyfig__head">{name}</span>
+      <strong className="sd-keyfig__value">{value}</strong>
     </div>
   );
 }
 export function Pill({ value }: { value: string }) {
-  return <span className={"pill " + value}>{value}</span>;
+  return <span className={"sd-badge sd-badge--status pill " + value}>{value}</span>;
 }
 export function useError() {
   const [error, set] = useState("");
@@ -120,7 +120,7 @@ export function WorkspaceSignIn({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (
     <form
-      className="panel workspace-sign-in"
+      className="panel sd-card workspace-sign-in"
       onSubmit={(event) => {
         event.preventDefault();
         const assertion = new FormData(event.currentTarget).get("assertion");
