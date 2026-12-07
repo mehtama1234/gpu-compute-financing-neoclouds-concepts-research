@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-07T21:35:26+00:00",
+  "generated_at": "2026-12-07T22:08:44+00:00",
   "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
   "source_type": "course",
   "drive_subfolder": "gpu-compute-financing-neoclouds-concepts-research",
   "files_scanned": 53,
-  "new_files": 5,
+  "new_files": 0,
   "changed_files": 0,
-  "unchanged_files": 48,
+  "unchanged_files": 53,
   "existing_mml_packets": 8,
   "cluster_count": 4,
   "wave_size": 4,
@@ -15,8 +15,8 @@
       "wave": 1,
       "clusters": [
         "raw-material",
-        "research-papers-and-findings",
         "research-deep-surveys",
+        "research-papers-and-findings",
         "analysis"
       ]
     }
@@ -25,7 +25,7 @@
     {
       "cluster": "raw-material",
       "file_count": 42,
-      "new_or_changed": 3,
+      "new_or_changed": 0,
       "total_kb": 1137.1,
       "has_mml_packet": false,
       "needs_action": true,
@@ -82,22 +82,6 @@
       ]
     },
     {
-      "cluster": "research-papers-and-findings",
-      "file_count": 2,
-      "new_or_changed": 2,
-      "total_kb": 16.9,
-      "has_mml_packet": false,
-      "needs_action": true,
-      "sample_files": [
-        "research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md",
-        "research/papers-and-findings/THEME-SUBTHEME-TAXONOMY.md"
-      ],
-      "all_files": [
-        "research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md",
-        "research/papers-and-findings/THEME-SUBTHEME-TAXONOMY.md"
-      ]
-    },
-    {
       "cluster": "research-deep-surveys",
       "file_count": 8,
       "new_or_changed": 0,
@@ -120,6 +104,22 @@
         "research/deep-surveys/neocloud-unit-economics-and-utilization.md",
         "research/deep-surveys/nvidia-backstops-and-circular-financing.md",
         "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md"
+      ]
+    },
+    {
+      "cluster": "research-papers-and-findings",
+      "file_count": 2,
+      "new_or_changed": 0,
+      "total_kb": 16.9,
+      "has_mml_packet": false,
+      "needs_action": true,
+      "sample_files": [
+        "research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md",
+        "research/papers-and-findings/THEME-SUBTHEME-TAXONOMY.md"
+      ],
+      "all_files": [
+        "research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md",
+        "research/papers-and-findings/THEME-SUBTHEME-TAXONOMY.md"
       ]
     },
     {

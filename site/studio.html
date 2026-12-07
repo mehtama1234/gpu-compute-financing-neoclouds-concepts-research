@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>gpu-compute-financing-neoclouds-concepts-research · Signal-Desk Course Studio (gpu-compute-financing-neoclouds-concepts-research)</title>
+  <link rel="stylesheet" href="sd-kit/site.css" />
+  <style>
+    :root, [data-theme="paper"] {
+      --st-bg: #f8f6f1;
+      --st-surface: #ffffff;
+      --st-surface-2: #f1eee7;
+      --st-ink: #17181c;
+      --st-muted: #525660;
+      --st-line: #dcd7cc;
+      --st-band-bg: #14161a;
+      --st-band-ink: #f8f6f1;
+      --st-accent: #1d4ed8;
+      --st-gold: #f6d38b;
+      --st-warn-bg: #fffbeb;
+      --st-warn-ink: #5c4308;
+      --st-kill-bg: #fef2f2;
+      --st-kill-ink: #7f1d1d;
+    }
+    [data-theme="light"] {
+      --st-bg: #ffffff;
+      --st-surface: #ffffff;
+      --st-surface-2: #f4f5f7;
+      --st-ink: #111827;
+      --st-muted: #4b5563;
+      --st-line: #e5e7eb;
+      --st-band-bg: #0f172a;
+      --st-band-ink: #f8fafc;
+    }
+    [data-theme="dark"] {
+      --st-bg: #0e1014;
+      --st-surface: #171a21;
+      --st-surface-2: #20242e;
+      --st-ink: #f1f3f7;
+      --st-muted: #9ca3af;
+      --st-line: #2d323f;
+      --st-band-bg: #090b0e;
+      --st-band-ink: #f8fafc;
+      --st-warn-bg: #29200b;
+      --st-warn-ink: #fde68a;
+      --st-kill-bg: #2a1215;
+      --st-kill-ink: #fecaca;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--st-bg);
+      color: var(--st-ink);
+      font-family: "Source Serif 4", Georgia, serif;
+      line-height: 1.55;
+      transition: background 0.15s, color 0.15s;
+    }
+    .st-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 24px;
+      background: var(--st-band-bg);
+      color: var(--st-band-ink);
+      border-bottom: 1px solid #2b2f38;
+      font-family: "IBM Plex Sans Condensed", system-ui, sans-serif;
+    }
+    .st-topbar a {
+      color: #d7d2c7;
+      text-decoration: none;
+      margin-right: 14px;
+      font-size: 0.9rem;
+    }
+    .st-topbar a:hover { color: #fff; text-decoration: underline; }
+    .st-topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .st-btn {
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      color: #f8f6f1;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .st-btn:hover { background: rgba(255,255,255,0.16); }
+    .st-btn--light {
+      border: 1px solid var(--st-line);
+      background: var(--st-surface);
+      color: var(--st-ink);
+    }
+    .st-btn--light.active {
+      background: var(--st-ink);
+      color: var(--st-surface);
+      border-color: var(--st-ink);
+    }
+    .st-band {
+      background: var(--st-band-bg);
+      color: var(--st-band-ink);
+      padding: 32px 24px 26px;
+    }
+    .st-wrap { max-width: 1200px; margin: 0 auto; }
+    .st-band-grid {
+      display: grid;
+      grid-template-columns: 1.7fr 1fr;
+      gap: 24px;
+      align-items: end;
+    }
+    @media (max-width: 820px) { .st-band-grid { grid-template-columns: 1fr; } }
+    .st-kicker {
+      font-family: "IBM Plex Sans Condensed", system-ui, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      font-size: 0.8rem;
+      color: #c8c1b4;
+      margin-bottom: 6px;
+    }
+    .st-band h1 {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: clamp(1.8rem, 3.2vw, 2.65rem);
+      font-weight: 500;
+      line-height: 1.12;
+      margin: 0 0 10px;
+    }
+    .st-band h1 em { font-style: italic; color: var(--st-gold); }
+    .st-dek { color: #d5cfc3; margin: 0; max-width: 65ch; font-size: 1rem; }
+    .st-figure {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .st-squares {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+      margin: 8px 0;
+    }
+    .sd-sq { height: 15px; border-radius: 3px; display: block; }
+    .sd-sq--academia { background: #2dd4bf; }
+    .sd-sq--industrial_lab { background: #fbbf24; }
+    .sd-sq--industry { background: #818cf8; }
+    .st-boundary {
+      background: var(--st-warn-bg);
+      color: var(--st-warn-ink);
+      border-top: 1px solid #f59e0b;
+      border-bottom: 1px solid var(--st-line);
+      padding: 10px 24px;
+      font-family: "IBM Plex Sans Condensed", system-ui, sans-serif;
+      font-size: 0.92rem;
+    }
+    .st-tabs {
+      background: var(--st-surface);
+      border-bottom: 1px solid var(--st-line);
+      padding: 0 24px;
+      overflow-x: auto;
+    }
+    .st-tabs-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      gap: 4px;
+    }
+    .st-tab {
+      padding: 13px 16px;
+      border: none;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: var(--st-muted);
+      font-family: "IBM Plex Sans Condensed", system-ui, sans-serif;
+      font-size: 0.96rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .st-tab[aria-selected="true"] {
+      color: var(--st-ink);
+      border-bottom-color: var(--st-accent);
+    }
+    main { padding: 26px 24px 60px; }
+    .st-panel { display: none; }
+    .st-panel.active { display: block; }
+    .st-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
+    }
+    .st-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+    }
+    .st-card {
+      background: var(--st-surface);
+      border: 1px solid var(--st-line);
+      border-radius: 10px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .st-card--click { cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
+    .st-card--click:hover { border-color: var(--st-accent); transform: translateY(-1px); }
+    .st-card h3 { font-family: "Fraunces", Georgia, serif; font-size: 1.12rem; margin: 0; line-height: 1.25; }
+    .st-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .st-pill {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--st-surface-2);
+      color: var(--st-ink);
+      border: 1px solid var(--st-line);
+    }
+    .st-pill--academia { background: #ccfbf1; color: #115e59; border-color: #99f6e4; }
+    .st-pill--industrial_lab { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+    .st-pill--industry { background: #e0e7ff; color: #3730a3; border-color: #c7d2fe; }
+    .st-meta { font-family: "IBM Plex Mono", monospace; font-size: 0.76rem; color: var(--st-muted); }
+    .st-kill {
+      font-size: 0.86rem;
+      background: var(--st-kill-bg);
+      color: var(--st-kill-ink);
+      border-left: 3px solid #dc2626;
+      padding: 8px 10px;
+      border-radius: 4px;
+    }
+    .st-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-family: "IBM Plex Sans Condensed", system-ui, sans-serif;
+    }
+    .st-controls select {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--st-line);
+      background: var(--st-surface);
+      color: var(--st-ink);
+      font-family: inherit;
+    }
+    .st-arch {
+      background: #14161a;
+      color: #e6e2d8;
+      padding: 18px;
+      border-radius: 10px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.79rem;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+    .st-slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: "IBM Plex Sans Condensed", system-ui, sans-serif;
+      font-size: 0.92rem;
+    }
+    .st-slider-row input[type="range"] { flex: 1; accent-color: var(--st-accent); }
+    .st-kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .st-kpi {
+      background: var(--st-surface-2);
+      border: 1px solid var(--st-line);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .st-kpi-val {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 1.45rem;
+      line-height: 1.1;
+    }
+    .st-modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 16, 0.62);
+      display: none;
+      z-index: 100;
+    }
+    .st-modal-bg.open { display: flex; }
+    .st-drawer-bg { justify-content: flex-end; }
+    .st-drawer {
+      width: min(640px, 95vw);
+      height: 100%;
+      background: var(--st-bg);
+      color: var(--st-ink);
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: -10px 0 32px rgba(0,0,0,0.28);
+    }
+    .st-cmd-bg { align-items: flex-start; justify-content: center; padding-top: 10vh; }
+    .st-cmd {
+      width: min(640px, 92vw);
+      background: var(--st-surface);
+      color: var(--st-ink);
+      border: 1px solid var(--st-line);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    .st-cmd input {
+      width: 100%;
+      padding: 14px 16px;
+      border: none;
+      border-bottom: 1px solid var(--st-line);
+      background: transparent;
+      color: var(--st-ink);
+      font-size: 1rem;
+      outline: none;
+    }
+    .st-cmd-list { max-height: 55vh; overflow-y: auto; }
+    .st-cmd-item {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--st-line);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+    .st-cmd-item:hover, .st-cmd-item.selected { background: var(--st-surface-2); }
+    .st-slide {
+      background: var(--st-surface);
+      border: 1px solid var(--st-line);
+      border-radius: 12px;
+      padding: 28px 32px;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    @media print {
+      .st-topbar, .st-tabs, .st-controls, .no-print { display: none !important; }
+      .st-panel { display: block !important; page-break-after: always; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="st-topbar" aria-label="Course Studio Navigation">
+    <div>
+      <a href="index.html">← Course Home</a>
+      <a href="learn.html">Workbench</a>
+      <a href="sources.html">Sources</a>
+      <a href="https://drive.google.com/drive/folders/1_EO13ZR3SVPYB-zSbZWZGYsKdkHiCwi5" target="_blank" rel="noopener">NotebookLM Drive ↗</a>
+    </div>
+    <div class="st-topbar-right">
+      <button type="button" class="st-btn" id="open-cmd" aria-label="Open Command Palette">⌘K Search</button>
+      <button type="button" class="st-btn" id="cycle-theme" aria-label="Switch Theme">Theme: Paper</button>
+    </div>
+  </nav>
+
+  <header class="st-band">
+    <div class="st-wrap st-band-grid">
+      <div>
+        <div class="st-kicker">gpu-compute-financing-neoclouds-concepts-research · Signal-Desk UI 5-Tab Course OS</div>
+        <h1><em>gpu-compute-financing-neoclouds-concepts-research</em> — Papers, Live Labs &amp; Platform Visionary</h1>
+        <p class="st-dek">Course Platform Visionary · 0 SHA-256 pinned findings · 8 validated 5-Rung Why-Ladders · 8 Zero-GPU labs · 0 Product North Stars.</p>
+      </div>
+      <div class="st-figure" aria-label="Pinned findings overview">
+        <div style="font-family: Fraunces, Georgia, serif; font-size: 2rem; line-height: 1;">0 <span style="font-size: 0.95rem; color: #c8c1b4;">pinned findings</span></div>
+        <div class="st-squares"></div>
+        <div class="st-meta" style="color: #d5cfc3;">■ Acad 0 · ■ Lab 0 · ■ Industry 0</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="st-boundary">
+    <div class="st-wrap">
+      <strong>Meaning Review Gate:</strong> <code>review_status: draft_awaiting_meaning_review</code> · <code>claims_allowed: false</code>. All sources are SHA-256 pinned locally; interactive lab sliders run deterministic mathematical models directly in your browser.
+    </div>
+  </div>
+
+  <div class="st-tabs" role="tablist" aria-label="Course Studio Views">
+    <div class="st-tabs-inner">
+      <button type="button" class="st-tab" role="tab" aria-selected="true" data-tab="papers">1. Papers &amp; Proof (0)</button>
+      <button type="button" class="st-tab" role="tab" aria-selected="false" data-tab="labs">2. Interactive Labs (8)</button>
+      <button type="button" class="st-tab" role="tab" aria-selected="false" data-tab="vision">3. Platform Visionary (0)</button>
+      <button type="button" class="st-tab" role="tab" aria-selected="false" data-tab="review">4. Study &amp; Meaning Review (8)</button>
+      <button type="button" class="st-tab" role="tab" aria-selected="false" data-tab="deck">5. Executive Deck &amp; Podcast</button>
+    </div>
+  </div>
+
+  <main class="st-wrap">
+    <!-- TAB 1: PAPERS & PROOF -->
+    <section class="st-panel active" id="panel-papers" role="tabpanel">
+      <div class="st-controls">
+        <button type="button" class="st-btn st-btn--light active" data-lens="all">All (0)</button>
+        <button type="button" class="st-btn st-btn--light" data-lens="academia">Academia (0)</button>
+        <button type="button" class="st-btn st-btn--light" data-lens="industrial_lab">Industrial Lab (0)</button>
+        <button type="button" class="st-btn st-btn--light" data-lens="industry">Industry (0)</button>
+        <select id="limit-filter" aria-label="Filter by fundamental limit">
+          <option value="all">All Fundamental Limits</option>
+          <option value="information">information</option>
+          <option value="waiting_or_movement">waiting_or_movement</option>
+          <option value="feedback_or_delay">feedback_or_delay</option>
+          <option value="sample_support">sample_support</option>
+          <option value="boundary_constraint">boundary_constraint</option>
+          <option value="incentive_or_proxy_gap">incentive_or_proxy_gap</option>
+        </select>
+        <select id="product-filter" aria-label="Filter by product">
+          <option value="all">All Products</option>
+        </select>
+      </div>
+      <div class="st-grid" id="papers-grid"></div>
+    </section>
+
+    <!-- TAB 2: INTERACTIVE ZERO-GPU LABS -->
+    <section class="st-panel" id="panel-labs" role="tabpanel">
+      <h2 style="font-family: Fraunces, Georgia, serif; margin-top: 0;">Interactive Zero-GPU Micro-Labs</h2>
+      <p style="color: var(--st-muted); margin-top: 0;">Drag the levers below to test the exact causal mechanisms behind this course's fundamental limits in real time.</p>
+      <div class="st-grid-2" id="sim-grid"></div>
+      <h3 style="font-family: Fraunces, Georgia, serif; margin-top: 32px;">Pinned Pure-Python Verification Results (8/8 PASS)</h3>
+      <div class="st-grid" id="labs-cards"></div>
+    </section>
+
+    <!-- TAB 3: PLATFORM VISIONARY -->
+    <section class="st-panel" id="panel-vision" role="tabpanel">
+      <h2 style="font-family: Fraunces, Georgia, serif; margin-top: 0;">gpu-compute-financing-neoclouds-concepts-research — Products A–D North-Star Portfolio</h2>
+      <div class="st-grid" id="products-grid"></div>
+      <h3 style="font-family: Fraunces, Georgia, serif; margin-top: 28px;">Shared Kernel &amp; Closed-Loop Architecture</h3>
+      <pre class="st-arch" id="arch-box"></pre>
+    </section>
+
+    <!-- TAB 4: STUDY & MEANING REVIEW -->
+    <section class="st-panel" id="panel-review" role="tabpanel">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
+        <div>
+          <h2 style="font-family: Fraunces, Georgia, serif; margin:0;">3-Layer MML Transfer Drills &amp; Meaning Review Queue</h2>
+          <p style="color: var(--st-muted); margin:4px 0 0;">Practice each unfamiliar transfer puzzle, reveal the Strong / Partial / Misconception rubric, and record human Meaning Review decisions locally.</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <span class="st-pill" id="review-summary-pill">0 reviewed</span>
+          <button type="button" class="st-btn st-btn--light" id="export-reviews">Export Review JSON</button>
+        </div>
+      </div>
+      <div class="st-grid-2" id="review-grid"></div>
+    </section>
+
+    <!-- TAB 5: EXECUTIVE DECK & PODCAST -->
+    <section class="st-panel" id="panel-deck" role="tabpanel">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;" class="no-print">
+        <h2 style="font-family: Fraunces, Georgia, serif; margin:0;">6-Slide Executive Visionary Deck</h2>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="st-btn st-btn--light" id="prev-slide">← Prev</button>
+          <span class="st-pill" id="slide-counter">Slide 1 / 6</span>
+          <button type="button" class="st-btn st-btn--light" id="next-slide">Next →</button>
+          <button type="button" class="st-btn st-btn--light" onclick="window.print()">Print / Save PDF</button>
+        </div>
+      </div>
+      <div class="st-slide" id="slide-stage"></div>
+      <h3 style="font-family: Fraunces, Georgia, serif; margin-top: 30px;">NotebookLM Podcast Host Prompts</h3>
+      <div class="st-grid" id="podcast-grid"></div>
+    </section>
+  </main>
+
+  <!-- TRACEABILITY DRAWER -->
+  <div class="st-modal-bg st-drawer-bg" id="drawer-bg" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="st-drawer">
+      <div style="display:flex; justify-content:space-between; align-items:start; gap:12px; border-bottom:1px solid var(--st-line); padding-bottom:12px; margin-bottom:14px;">
+        <div>
+          <div class="st-meta" id="drawer-kicker"></div>
+          <h3 id="drawer-title" style="font-family: Fraunces, Georgia, serif; margin:4px 0 0;"></h3>
+        </div>
+        <button type="button" class="st-btn st-btn--light" id="drawer-close">Close ✕</button>
+      </div>
+      <div id="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- CMD+K COMMAND PALETTE -->
+  <div class="st-modal-bg st-cmd-bg" id="cmd-bg" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="st-cmd">
+      <input type="text" id="cmd-input" placeholder="Search papers, 5-Rung Why-Ladders, labs, or Products A–D..." autocomplete="off" />
+      <div class="st-cmd-list" id="cmd-list"></div>
+    </div>
+  </div>
+
+  <script id="studio-data" type="application/json">{"domain_id": "gpu-compute-financing-neoclouds-concepts-research", "platform_name": "gpu-compute-financing-neoclouds-concepts-research", "platform_sub": "Course Platform Visionary", "sim_profile": "generic", "has_sd_kit": true, "drive_url": "https://drive.google.com/drive/folders/1_EO13ZR3SVPYB-zSbZWZGYsKdkHiCwi5", "ledger": {"schema_version": "1.0", "repo": "gpu-compute-financing-neoclouds-concepts-research", "review_status": "draft_awaiting_meaning_review", "claims_allowed": false, "papers": []}, "labs": [{"lab_id": "lab01_spv_debt_stack", "topic": "SPV Debt Stack, Private Credit vs ABS, and Compute Offtake Underwriting", "fundamental_limit": "incentive_or_proxy_gap", "metrics": {"principal_usd_m": 100.0, "spv_ig_all_in_rate_pct": 6.5, "private_credit_all_in_rate_pct": 12.75, "parent_unsecured_yield_pct": 14.04, "spread_compression_bps": 625, "interest_saved_spv_vs_private_credit_m": 11.25, "interest_saved_spv_vs_parent_m": 13.57, "dscr_with_ig_offtake": 1.29, "dscr_after_delivery_cancellation_to_spot": 0.58}, "takeaway": "Ring-fencing an investment-grade offtake compresses spreads by 625 bps (saving $11.25M interest per $100M loan), but missing a delivery cure window drops DSCR from 1.29x to 0.58x."}, {"lab_id": "lab02_gpu_depreciation_ltv", "topic": "GPU Depreciation, Useful Life vs Economic Obsolescence, and Residual Value Risk", "fundamental_limit": "boundary_constraint", "metrics": {"initial_ltv_pct": 70.0, "year_3_book_value_m": 5.0, "year_3_market_resale_m": 3.01, "year_3_loan_balance_m": 2.8, "year_3_book_vs_market_gap_m": 1.99, "peak_economic_ltv_pct": 93.5, "first_underwater_year": null, "trajectory": [{"year": 0, "book_value_m": 10.0, "market_resale_m": 10.0, "loan_balance_m": 7.0, "economic_ltv_pct": 70.0}, {"year": 1, "book_value_m": 8.33, "market_resale_m": 6.7, "loan_balance_m": 5.6, "economic_ltv_pct": 83.6}, {"year": 2, "book_value_m": 6.67, "market_resale_m": 4.49, "loan_balance_m": 4.2, "economic_ltv_pct": 93.5}, {"year": 3, "book_value_m": 5.0, "market_resale_m": 3.01, "loan_balance_m": 2.8, "economic_ltv_pct": 93.0}, {"year": 4, "book_value_m": 3.33, "market_resale_m": 2.02, "loan_balance_m": 1.4, "economic_ltv_pct": 69.3}, {"year": 5, "book_value_m": 1.67, "market_resale_m": 1.35, "loan_balance_m": 0.0, "economic_ltv_pct": 0.0}]}, "takeaway": "A 70% LTV 5-year loan climbs to 93.5% economic LTV mid-life because year-3 market resale ($3.01M) trails 6-year straight-line book value ($5.0M) by $1.99M."}, {"lab_id": "lab03_neocloud_utilization_cliff", "topic": "Neocloud Business Models, Utilization Breakeven, and Own-vs-Rent TCO", "fundamental_limit": "waiting_or_movement", "metrics": {"cluster_gpus": 1024, "hourly_rate_usd": 3.0, "fixed_monthly_meter_usd": 1565000.0, "breakeven_utilization_pct": 69.79, "monthly_net_at_55pct_usd": -331592.0, "monthly_net_at_70pct_usd": 4792.0, "monthly_net_at_85pct_usd": 341176.0, "swing_55_to_85pct_usd": 672768.0, "b200_256gpu_3yr_tco_15pct_residual_m": 28.0, "b200_256gpu_3yr_tco_0pct_residual_m": 31.0}, "takeaway": "Fixed debt and hosting meters set breakeven at 69.79% utilization; moving a 1,024-GPU cluster from 55% to 85% utilization swings monthly cash flow by $672,768 ($-331,592 to +$341,176)."}, {"lab_id": "lab04_bankruptcy_stay_recovery", "topic": "Loan Defaults, Bankruptcy Automatic Stay, and Lender Recovery Mechanics", "fundamental_limit": "feedback_or_delay", "metrics": {"loan_balance_at_default_m": 30.0, "collateral_value_at_default_m": 36.0, "scenarios": {"fast_step_in_2mo": {"stay_months": 2, "gross_resale_m": 33.87, "net_recovery_m": 26.39, "recovery_pct_of_loan": 88.0, "principal_loss_m": 3.61}, "contested_stay_12mo": {"stay_months": 12, "gross_resale_m": 24.98, "net_recovery_m": 18.83, "recovery_pct_of_loan": 62.8, "principal_loss_m": 11.17}, "core_scientific_15mo": {"stay_months": 15, "gross_resale_m": 22.8, "net_recovery_m": 16.98, "recovery_pct_of_loan": 56.6, "principal_loss_m": 13.02}}, "delay_induced_extra_loss_m": 9.41}, "takeaway": "A 15-month Chapter 11 stay (matching Core Scientific's duration) slashes lender recovery from 88.0% (2-month step-in) down to 56.6%, adding $9.41M in delay-driven principal loss."}, {"lab_id": "lab05_colocation_schedule_delay", "topic": "Colocation Contracts, Power Delivery, and Deployment Schedule Risk", "fundamental_limit": "waiting_or_movement", "metrics": {"baseline_rfs_days": 120, "offtake_cancellation_cutoff_days": 150, "delayed_rfs_days": 165, "breaches_offtake_cutoff": true, "daily_interest_and_standby_usd": 34821.92, "baseline_pre_revenue_burn_usd": 4178630.14, "delayed_pre_revenue_burn_usd": 5745616.44, "extra_burn_from_45d_slip_usd": 1566986.3}, "takeaway": "A 45-day substation slip pushes Ready-for-Service from 120 to 165 days (breaching the 150-day buyer cancellation cutoff) while burning an extra $1,566,986 in pre-revenue interest and standby fees."}, {"lab_id": "lab06_vendor_backstop_vs_rvi", "topic": "NVIDIA Financing Backstops, Residual Value Insurance, and Circular Credit Risk", "fundamental_limit": "incentive_or_proxy_gap", "metrics": {"fleet_purchase_cost_m": 10.0, "loan_balance_yr3_m": 4.2, "slump_market_resale_m": 3.0, "edp_property_payout_on_price_drop_m": 0.0, "vendor_capacity_backstop_resale_payout_m": 0.0, "rvi_floor_m": 4.5, "rvi_payout_m": 1.5, "unprotected_lender_loss_m": 1.2, "rvi_protected_lender_loss_m": 0.05}, "takeaway": "In a year-3 resale crash to $3.0M on a $10M fleet, physical EDP insurance and vendor capacity backstops both pay $0.0M (leaving a $1.2M loss), whereas a $4.5M RVI floor cuts net lender loss to $0.05M."}, {"lab_id": "lab07_bom_oem_haircut", "topic": "Reading the BOM, Ampere-to-Blackwell Economics, and OEM/ODM Supply Chains", "fundamental_limit": "boundary_constraint", "metrics": {"nodes": 64, "fair_cluster_bom_m": 17.92, "inflated_cluster_bom_m": 20.16, "bom_overpayment_m": 2.24, "true_day1_ltv_audited_bom_pct": 70.0, "true_day1_ltv_inflated_bom_pct": 78.7, "yr2_tier1_oem_resale_m": 9.86, "yr2_custom_no_warranty_resale_m": 6.81, "oem_liquidity_advantage_m": 3.05}, "takeaway": "A 12.5% BOM overcharge on 64 nodes silently lifts true day-1 LTV from 70.0% to 78.7%, while choosing a non-transferable custom build cuts year-2 resale by $3.05M."}, {"lab_id": "lab08_compute_index_manipulation", "topic": "Compute Price Indices, Re-Leasing Risk, and Thin-Market Settlement", "fundamental_limit": "information", "metrics": {"gpu_rental_prices_restatement_pct": -10.77, "ornn_days_revised_pct": 83.1, "ornn_max_revision_pct": 5.6, "thin_window_uncapped_vwap_usd": 3.1714, "thin_window_uncapped_lift_pct": 5.71, "manipulation_cost_usd": 480.0, "share_capped_10pct_vwap_usd": 3.06, "share_capped_10pct_lift_pct": 2.0}, "takeaway": "Real GPU indices revised up to 10.77% (GPU Rental Prices) and 83.1% of days (Ornn); in a thin 1-hour window, just $480 of overpaying lifts an uncapped index by 5.71% versus 2.0% under a 10% participant share cap."}], "labs_by_id": {"lab01_spv_debt_stack": {"lab_id": "lab01_spv_debt_stack", "topic": "SPV Debt Stack, Private Credit vs ABS, and Compute Offtake Underwriting", "fundamental_limit": "incentive_or_proxy_gap", "metrics": {"principal_usd_m": 100.0, "spv_ig_all_in_rate_pct": 6.5, "private_credit_all_in_rate_pct": 12.75, "parent_unsecured_yield_pct": 14.04, "spread_compression_bps": 625, "interest_saved_spv_vs_private_credit_m": 11.25, "interest_saved_spv_vs_parent_m": 13.57, "dscr_with_ig_offtake": 1.29, "dscr_after_delivery_cancellation_to_spot": 0.58}, "takeaway": "Ring-fencing an investment-grade offtake compresses spreads by 625 bps (saving $11.25M interest per $100M loan), but missing a delivery cure window drops DSCR from 1.29x to 0.58x."}, "lab02_gpu_depreciation_ltv": {"lab_id": "lab02_gpu_depreciation_ltv", "topic": "GPU Depreciation, Useful Life vs Economic Obsolescence, and Residual Value Risk", "fundamental_limit": "boundary_constraint", "metrics": {"initial_ltv_pct": 70.0, "year_3_book_value_m": 5.0, "year_3_market_resale_m": 3.01, "year_3_loan_balance_m": 2.8, "year_3_book_vs_market_gap_m": 1.99, "peak_economic_ltv_pct": 93.5, "first_underwater_year": null, "trajectory": [{"year": 0, "book_value_m": 10.0, "market_resale_m": 10.0, "loan_balance_m": 7.0, "economic_ltv_pct": 70.0}, {"year": 1, "book_value_m": 8.33, "market_resale_m": 6.7, "loan_balance_m": 5.6, "economic_ltv_pct": 83.6}, {"year": 2, "book_value_m": 6.67, "market_resale_m": 4.49, "loan_balance_m": 4.2, "economic_ltv_pct": 93.5}, {"year": 3, "book_value_m": 5.0, "market_resale_m": 3.01, "loan_balance_m": 2.8, "economic_ltv_pct": 93.0}, {"year": 4, "book_value_m": 3.33, "market_resale_m": 2.02, "loan_balance_m": 1.4, "economic_ltv_pct": 69.3}, {"year": 5, "book_value_m": 1.67, "market_resale_m": 1.35, "loan_balance_m": 0.0, "economic_ltv_pct": 0.0}]}, "takeaway": "A 70% LTV 5-year loan climbs to 93.5% economic LTV mid-life because year-3 market resale ($3.01M) trails 6-year straight-line book value ($5.0M) by $1.99M."}, "lab03_neocloud_utilization_cliff": {"lab_id": "lab03_neocloud_utilization_cliff", "topic": "Neocloud Business Models, Utilization Breakeven, and Own-vs-Rent TCO", "fundamental_limit": "waiting_or_movement", "metrics": {"cluster_gpus": 1024, "hourly_rate_usd": 3.0, "fixed_monthly_meter_usd": 1565000.0, "breakeven_utilization_pct": 69.79, "monthly_net_at_55pct_usd": -331592.0, "monthly_net_at_70pct_usd": 4792.0, "monthly_net_at_85pct_usd": 341176.0, "swing_55_to_85pct_usd": 672768.0, "b200_256gpu_3yr_tco_15pct_residual_m": 28.0, "b200_256gpu_3yr_tco_0pct_residual_m": 31.0}, "takeaway": "Fixed debt and hosting meters set breakeven at 69.79% utilization; moving a 1,024-GPU cluster from 55% to 85% utilization swings monthly cash flow by $672,768 ($-331,592 to +$341,176)."}, "lab04_bankruptcy_stay_recovery": {"lab_id": "lab04_bankruptcy_stay_recovery", "topic": "Loan Defaults, Bankruptcy Automatic Stay, and Lender Recovery Mechanics", "fundamental_limit": "feedback_or_delay", "metrics": {"loan_balance_at_default_m": 30.0, "collateral_value_at_default_m": 36.0, "scenarios": {"fast_step_in_2mo": {"stay_months": 2, "gross_resale_m": 33.87, "net_recovery_m": 26.39, "recovery_pct_of_loan": 88.0, "principal_loss_m": 3.61}, "contested_stay_12mo": {"stay_months": 12, "gross_resale_m": 24.98, "net_recovery_m": 18.83, "recovery_pct_of_loan": 62.8, "principal_loss_m": 11.17}, "core_scientific_15mo": {"stay_months": 15, "gross_resale_m": 22.8, "net_recovery_m": 16.98, "recovery_pct_of_loan": 56.6, "principal_loss_m": 13.02}}, "delay_induced_extra_loss_m": 9.41}, "takeaway": "A 15-month Chapter 11 stay (matching Core Scientific's duration) slashes lender recovery from 88.0% (2-month step-in) down to 56.6%, adding $9.41M in delay-driven principal loss."}, "lab05_colocation_schedule_delay": {"lab_id": "lab05_colocation_schedule_delay", "topic": "Colocation Contracts, Power Delivery, and Deployment Schedule Risk", "fundamental_limit": "waiting_or_movement", "metrics": {"baseline_rfs_days": 120, "offtake_cancellation_cutoff_days": 150, "delayed_rfs_days": 165, "breaches_offtake_cutoff": true, "daily_interest_and_standby_usd": 34821.92, "baseline_pre_revenue_burn_usd": 4178630.14, "delayed_pre_revenue_burn_usd": 5745616.44, "extra_burn_from_45d_slip_usd": 1566986.3}, "takeaway": "A 45-day substation slip pushes Ready-for-Service from 120 to 165 days (breaching the 150-day buyer cancellation cutoff) while burning an extra $1,566,986 in pre-revenue interest and standby fees."}, "lab06_vendor_backstop_vs_rvi": {"lab_id": "lab06_vendor_backstop_vs_rvi", "topic": "NVIDIA Financing Backstops, Residual Value Insurance, and Circular Credit Risk", "fundamental_limit": "incentive_or_proxy_gap", "metrics": {"fleet_purchase_cost_m": 10.0, "loan_balance_yr3_m": 4.2, "slump_market_resale_m": 3.0, "edp_property_payout_on_price_drop_m": 0.0, "vendor_capacity_backstop_resale_payout_m": 0.0, "rvi_floor_m": 4.5, "rvi_payout_m": 1.5, "unprotected_lender_loss_m": 1.2, "rvi_protected_lender_loss_m": 0.05}, "takeaway": "In a year-3 resale crash to $3.0M on a $10M fleet, physical EDP insurance and vendor capacity backstops both pay $0.0M (leaving a $1.2M loss), whereas a $4.5M RVI floor cuts net lender loss to $0.05M."}, "lab07_bom_oem_haircut": {"lab_id": "lab07_bom_oem_haircut", "topic": "Reading the BOM, Ampere-to-Blackwell Economics, and OEM/ODM Supply Chains", "fundamental_limit": "boundary_constraint", "metrics": {"nodes": 64, "fair_cluster_bom_m": 17.92, "inflated_cluster_bom_m": 20.16, "bom_overpayment_m": 2.24, "true_day1_ltv_audited_bom_pct": 70.0, "true_day1_ltv_inflated_bom_pct": 78.7, "yr2_tier1_oem_resale_m": 9.86, "yr2_custom_no_warranty_resale_m": 6.81, "oem_liquidity_advantage_m": 3.05}, "takeaway": "A 12.5% BOM overcharge on 64 nodes silently lifts true day-1 LTV from 70.0% to 78.7%, while choosing a non-transferable custom build cuts year-2 resale by $3.05M."}, "lab08_compute_index_manipulation": {"lab_id": "lab08_compute_index_manipulation", "topic": "Compute Price Indices, Re-Leasing Risk, and Thin-Market Settlement", "fundamental_limit": "information", "metrics": {"gpu_rental_prices_restatement_pct": -10.77, "ornn_days_revised_pct": 83.1, "ornn_max_revision_pct": 5.6, "thin_window_uncapped_vwap_usd": 3.1714, "thin_window_uncapped_lift_pct": 5.71, "manipulation_cost_usd": 480.0, "share_capped_10pct_vwap_usd": 3.06, "share_capped_10pct_lift_pct": 2.0}, "takeaway": "Real GPU indices revised up to 10.77% (GPU Rental Prices) and 83.1% of days (Ornn); in a thin 1-hour window, just $480 of overpaying lifts an uncapped index by 5.71% versus 2.0% under a 10% participant share cap."}}, "mml_list": [{"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:bom-hardware-generations-and-oem-selection", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can two rooms with the exact same chip count cost different amounts and resell differently?", "question_and_purpose": "Why can two server rooms holding the exact same number of chips have very different purchase prices and resale values?", "prior_understanding": "unknown", "everyday_words": ["parts", "pipes", "heat", "maker", "warranty"], "layer_1_plain_answer": "Raw chip count hides the supporting parts, fast data pipes, and heat removal needed to run real work. Overpaying on parts or picking a maker without a transferable warranty shrinks the pool of future buyers. The answer changes only when every part matches standard, widely hosted gear.", "why_ladder": {"what_changed": "Credit teams stopped underwriting loans by headline GPU count alone and began auditing line-item Bills of Materials (BOMs), interconnect tiers, cooling form factors, and OEM warranty transferability.", "why_it_helps": "Verifying exact component pricing, networking fabric, thermal requirements, and OEM support rights prevents day-one loan overpayment and measures how many secondary buyers can physically host the servers.", "why_that_matters": "Memory bandwidth, interconnect speed, and liquid-cooling envelopes set hard physical limits on usable speed and facility compatibility, directly bounding what a used cluster can fetch upon liquidation.", "fundamental_limit": "boundary_constraint", "simple_picture": "Think of buying two trucks with the exact same engine: one has standard parts, a transferable factory warranty, and fits normal garages, while the other has custom wiring and needs a special workshop to service.", "disproof_test": "Compare secondary-market liquidation prices and time-to-sell for identical GPU counts across Tier-1 OEM standard air-cooled nodes versus custom liquid-cooled or non-transferable-warranty builds; if resale prices and liquidation speeds match, the BOM-boundary claim is falsified."}, "familiar_situation": {"example": "Two identical commercial kitchens with the same ovens resell at very different prices if one uses standard replaceable ventilation and transferable manufacturer service plans while the other has custom plumbing.", "what_analogy_does_not_preserve": "Kitchen gear changes slowly over decades, whereas AI servers jump thermal and networking standards every 18-24 months, making non-standard configurations obsolete far faster."}, "concepts": [{"word": "parts", "meaning": "The full Bill of Materials—servers, networking cards, optical cables, switches, and storage—beyond just the GPUs."}, {"word": "pipes", "meaning": "Memory bandwidth and high-speed interconnects that feed data into chips so they do not sit waiting."}, {"word": "heat", "meaning": "Air-cooled versus liquid-cooled thermal requirements that limit which buildings can host the racks."}, {"word": "maker", "meaning": "The server OEM or ODM whose chassis design and service network determine buyer trust."}, {"word": "warranty", "meaning": "A support contract that can legally transfer to a second-hand buyer if a lender liquidates the racks."}], "relationships": ["Inflated BOM pricing on networking and chassis immediately erodes day-one lender equity cushion before operations even begin.", "Liquid-cooling density and non-transferable OEM warranties shrink the secondary buyer pool and widen liquidation haircuts."], "mechanism": ["An 8x H100 server ranges from $200k-$300k bare to $400k fully configured; a 10% BOM overcharge across 64 nodes wipes out millions in collateral cushion.", "Across Ampere, Hopper, and Blackwell, real MLPerf throughput depends on HBM bandwidth, NVLink/InfiniBand fabrics, and FP8/FP4 support rather than headline TFLOPS.", "Tier-1 OEMs (Dell, Supermicro, HPE, Lenovo) differ in lead time, liquid-cooling readiness, and transferable enterprise support—creating divergent secondary-market liquidity."], "boundary": "Hyperscalers buying custom ODM racks at massive volume can ignore secondary-market resale liquidity because they self-fund and run hardware internally to end-of-life; debt-financed neoclouds cannot.", "precise_terms": [{"term": "Bill of Materials (BOM) Audit", "plain_anchor": "line-by-line inspection of all supporting parts, networking, and markups beyond raw chip count"}, {"term": "Memory & Interconnect Roofline (HBM / NVLink / InfiniBand)", "plain_anchor": "the data pipes that determine actual computing speed rather than peak advertised numbers"}, {"term": "OEM Warranty Transferability & Thermal Envelope", "plain_anchor": "whether a second-hand buyer can legally service and physically cool the used racks"}], "evidence": {"source": "research/deep-surveys/bom-hardware-generations-and-oem-selection.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "2025 OEM revenue rankings (Dell $43.6B, Supermicro $21.3B, HPE $17.8B, Lenovo $14.5B) reflect total server/storage/networking sales and do not by themselves guarantee uniform resale premiums across every GPU SKU.", "source_sha256": "6d394fdc82b933d43e9f52fc6a3ba3873700dfa6c0aa1656ecdecfc8aa7ba472"}, "challenge": "Objection: Why not always pick the cheapest ODM server to maximize ROI? Check: Compare upfront savings against lender advance rates and secondary-market haircuts—a 10% cheaper custom build with no transferable warranty can lose 25%+ more on liquidation.", "transfer": {"scenario": "A medical lab borrows 70% to buy 40 gene-sequencing units from a low-cost custom builder whose service warranty voids upon resale and whose units require proprietary liquid-nitrogen lines, rather than a standard air-cooled Tier-1 brand.", "question": "Why will the lender's true collateral safety be much lower than 70% LTV even if the sequencing chips inside are identical?"}, "rubric": {"strong": "Explains that the voided warranty and proprietary cooling lines shrink the pool of secondary buyers who can host and maintain the machines, imposing a heavy liquidation haircut despite identical core chips.", "partial": "Notes that the warranty issue hurts resale value without mentioning facility compatibility or the shrunken buyer pool.", "misconception": "Assumes identical core sequencing chips guarantee identical secondary-market resale prices."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "bom-hardware-generations-and-oem-selection"}, {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:colocation-power-and-deployment-schedule-risk", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a power delay or building rule sink a funded server deal before it earns a dollar?", "question_and_purpose": "Why can waiting on building power or cooling break a fully funded server project before customers ever log in?", "prior_understanding": "unknown", "everyday_words": ["guest", "power", "line", "delay", "cutoff"], "layer_1_plain_answer": "A server owner sits in a third-party building as a guest without normal tenant rights, waiting in a strict line for power and cooling. Every week of delay burns loan interest while earning nothing. The answer changes only if the schedule buffer beats the buyer cancellation cutoff.", "why_ladder": {"what_changed": "Underwriters stopped treating colocation space as a fungible utility lease and began auditing license-vs-lease terms, power commissioning schedules, and tri-party lender access agreements.", "why_it_helps": "Mapping serial deployment steps (substation power, liquid cooling, server delivery, cabling, burn-in) alongside colocation license terms exposes exact failure dates before capital is drawn.", "why_that_matters": "Serial physical waiting times cannot be compressed after equipment ships: a 60-day power or cooling delay pushes revenue past debt-service dates and can trigger penalty-free customer cancellation.", "fundamental_limit": "waiting_or_movement", "simple_picture": "Imagine opening a restaurant inside a mall food court where you have a revocable stall pass instead of a lease, the oven arrives on day one, and the mall delays wiring the gas line past your catering client's cancellation date.", "disproof_test": "Compare funded AI cluster projects with utility substation delays exceeding offtake cure windows against on-time deployments; if delayed projects never lose customer contracts or accrue negative carry, the serial-schedule claim is falsified."}, "familiar_situation": {"example": "A cold-storage food company puts refrigerated lockers in a shared warehouse under a revocable services pass; if the warehouse delays installing high-voltage power past the grocery chain's start date, the chain cancels the contract.", "what_analogy_does_not_preserve": "Standard refrigerated lockers can be trucked to another warehouse within days, whereas high-density liquid-cooled AI racks require specialized 120kW+ facility plumbing that only a handful of sites possess."}, "concepts": [{"word": "guest", "meaning": "A licensee inside a colocation facility who lacks statutory tenant eviction protections."}, {"word": "power", "meaning": "Energized utility switchgear and cooling capacity required before racks can turn on."}, {"word": "line", "meaning": "A strict sequence of setup steps where each stage must wait for the prior stage to finish."}, {"word": "delay", "meaning": "Extra weeks spent waiting for parts or energization while loan interest keeps accruing."}, {"word": "cutoff", "meaning": "The outside delivery date after which the buyer can cancel the contract without penalty."}], "relationships": ["Because colocation agreements are revocable licenses rather than real-estate leases, the facility can enter cages, relocate racks, or suspend power on payment default.", "Serial waiting times in power and cooling push Ready-for-Service dates past offtake cutoffs, causing negative carry and contract termination."], "mechanism": ["The colocation MSA disclaims tenancy, leaving the operator as a licensee bound to fixed kW-per-rack Service Order Forms.", "Deployment follows a serial chain: substation energization -> cooling fit-out -> OEM delivery -> burn-in -> customer acceptance.", "When any upstream link slips, debt interest burns without revenue and the customer gains termination rights unless lenders hold tri-party step-in rights and adequate schedule buffers."], "boundary": "Pre-energized turnkey sites with existing liquid-cooling capacity and signed tri-party lender access agreements sharply reduce schedule risk, though they typically command higher colocation fees.", "precise_terms": [{"term": "Colocation Services License (vs Real-Property Lease)", "plain_anchor": "the guest pass that lets the building enter or move racks without tenant eviction protections"}, {"term": "Ready-for-Service (RFS) Critical Path", "plain_anchor": "the strict serial line of power, cooling, and testing steps before billing starts"}, {"term": "Tri-Party Lender Access / Step-In Agreement", "plain_anchor": "the contract letting lenders keep power on and enter the cage if the operator defaults"}], "evidence": {"source": "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Private U.S. colocation MSA reviews and litigation alerts do not establish that every facility operator will exercise rack-relocation clauses in practice, only that the legal right exists absent lender amendments.", "source_sha256": "047d045385a6428975ed14a77d85ee628db2530cd47e68f03f9df58ad34e0f33"}, "challenge": "Objection: Why not just move the servers to a different data center if power is delayed? Check: High-density racks require 120kW+ liquid-cooling loops and months of optical recabling, so relocating mid-deployment usually blows past the buyer's cutoff anyway.", "transfer": {"scenario": "A battery-swap network places automated charging cabinets inside a highway rest-stop chain under a revocable vendor pass. Utility transformer delivery slips by 90 days while equipment loan interest runs and the fleet customer's 60-day launch cutoff expires.", "question": "What two risks hit the lender simultaneously at day 61, and what pre-funding condition would have prevented them?"}, "rubric": {"strong": "Identifies both negative interest carry during the power wait and loss of the fleet customer's contract at the 60-day cutoff (compounded by revocable site access); specifies funding equipment drawdowns only after utility energization or aligning the cutoff and tri-party access agreement.", "partial": "Recognizes the power delay costs money in interest without connecting it to the customer cancellation cutoff or revocable site-license rights.", "misconception": "Assumes having the physical cabinets delivered on time means the project is safe from schedule default."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "colocation-power-and-deployment-schedule-risk"}, {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:compute-price-indices-and-market-risk", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a published rental price index still mislead lenders trying to value used servers?", "question_and_purpose": "Why can't lenders safely settle hedges or trigger loan margin calls using today's public GPU rental price charts?", "prior_understanding": "unknown", "everyday_words": ["chart", "menu", "trade", "rewrite", "thin"], "layer_1_plain_answer": "A rental chart built from menu prices can be nudged without a single real trade, while a trade chart in a thin market can be shifted by one small loss-making deal. Worse, live charts still rewrite past numbers after printing. The answer changes only with deep, locked volume rules.", "why_ladder": {"what_changed": "Empirical market-structure researchers audited live GPU rental indices (Silicon Data, Ornn, GPU Rental Prices) for retroactive revisions, formula drift, and manipulation cost.", "why_it_helps": "Separating posted rate-card indices from thin transaction indices exposes the exact rules—volume thresholds, participant share caps, multi-day windows, and revision policies—needed before tying financial contracts to a benchmark.", "why_that_matters": "Without an immutable, manipulation-resistant price signal, lenders lack reliable market information to price re-leasing risk, mark collateral to market, or settle compute derivatives.", "fundamental_limit": "information", "simple_picture": "Imagine pricing every house loan in a town off a local website where listings can be edited for free without selling, only two houses actually sell each week, and the site quietly rewrites last month's average.", "disproof_test": "Audit daily captures of public GPU rental indices over 60 days; if past daily values never revise by more than 0.1% and moving the settlement print requires more capital than the derivative payoff, the thin-index claim is falsified."}, "familiar_situation": {"example": "A thinly traded regional commodity benchmark where a single trader can move the closing price with one small off-market trade right before a large futures contract settles.", "what_analogy_does_not_preserve": "Physical commodities like wheat or copper are fungible across warehouses, whereas GPU rentals vary across interconnect speed, storage, uptime SLAs, and cluster size, making normalization far harder."}, "concepts": [{"word": "chart", "meaning": "A published daily price index attempting to summarize average market GPU rental rates."}, {"word": "menu", "meaning": "Posted rate-card prices that providers can change at zero cost even if nobody rents at that price."}, {"word": "trade", "meaning": "An actual executed rental transaction where cash changes hands."}, {"word": "rewrite", "meaning": "Retroactive restatement of previously published daily index levels."}, {"word": "thin", "meaning": "A market with low daily transaction volume where one small trade can move the average."}], "relationships": ["Posted menu indices allow costless rate-card manipulation, whereas thin transaction indices allow profitable settlement manipulation via small loss-making trades.", "Retroactive index rewrites (such as Ornn revising 143 of 172 daily prints and GPU Rental Prices restating 122.96 to 109.72) break financial contracts unless explicit revision rules are written."], "mechanism": ["When an initial 3-year offtake expires, lenders face re-leasing risk and want a benchmark index to value secondary rental cash flows.", "Live audits (arXiv:2611.20242, Nov 2026) show posted indices suffer formula drift and zero-cost quote manipulation, while transaction indices suffer retroactive revisions up to 5.6%.", "Financial settlement requires volume weighting, staleness filters, per-participant share caps, minimum volume thresholds, and explicit contractual rules for restatements."], "boundary": "Once standardized spot compute exchanges achieve deep daily cleared volume with immutable settlement governance (comparable to mature energy hubs), index-linked hedges and dynamic LTV covenants become viable.", "precise_terms": [{"term": "Re-Leasing Risk", "plain_anchor": "the exposure a lender faces when an initial contract ends and aging hardware must rent at market rates"}, {"term": "Posted-Price vs Transaction-Index Manipulation", "plain_anchor": "nudging a menu chart for free versus moving a thin trade chart with a small loss-making deal"}, {"term": "Retroactive Index Restatement", "plain_anchor": "rewriting previously printed daily benchmark numbers after contracts referenced them"}], "evidence": {"source": "research/deep-surveys/compute-price-indices-and-market-risk.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Findings from Sept-Nov 2026 index captures (arXiv:2611.20242) document current benchmark immaturity and do not prove compute indices cannot become settlement-grade once transaction volume deepens.", "source_sha256": "64a25ce6f79ed42b312f2e4d4c77576a14c4149626037df54ef108543116716c"}, "challenge": "Objection: Isn't a transaction-only index automatically immune to manipulation because it ignores fake quotes? Check: Compare the cost of executing a small loss-making rental in a thin 1-hour window against the payout on a large loan or derivative settling on that print.", "transfer": {"scenario": "A shipping lender ties loan margin calls to a new boutique container-rate index calculated from a 1-hour window of spot bookings on a lightly used port route, with no cap on one broker's share and no rule on historical revisions.", "question": "How could a borrower or trader distort a margin-call date, and which two index governance rules would block that distortion?"}, "rubric": {"strong": "Explains that in a thin 1-hour window, a participant can book a small loss-making shipment to push the print above the margin-call trigger (or suffer disputes if the index later rewrites history); names multi-day settlement windows, per-participant volume caps, or minimum volume thresholds as the required guards.", "partial": "Notes that low volume makes the index noisy without explaining the economic incentive for a small loss-making trade or naming concrete governance caps.", "misconception": "Assumes any index built from real executed bookings cannot be manipulated."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "compute-price-indices-and-market-risk"}, {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:default-recovery-and-bankruptcy-stay", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a lender lose money even when it has a legal claim on valuable machines?", "question_and_purpose": "Why does a first legal claim on expensive hardware often recover far less cash than expected when a borrower fails?", "prior_understanding": "unknown", "everyday_words": ["freeze", "wait", "decay", "remove", "resell"], "layer_1_plain_answer": "When a borrower enters court protection, a legal freeze blocks the lender from taking the machines right away. During that long wait, newer gear causes rapid value decay while hosting and removal bills pile up. The answer changes only if the lender can remove and resell the hardware quickly.", "why_ladder": {"what_changed": "Lenders moved from assuming instant day-one repossession to underwriting realistic Chapter 11 automatic-stay timelines, colocation cure costs, and physical de-installation drag.", "why_it_helps": "Modeling the 6-18 month legal freeze and remarketing delay alongside monthly hardware depreciation reveals true net liquidation recovery instead of inflated day-one collateral value.", "why_that_matters": "Legal enforcement delay acts as a destructive multiplier on rapidly depreciating collateral: every month trapped in bankruptcy erodes secondary-market value while courts compensate only for proven decline, not delay.", "fundamental_limit": "feedback_or_delay", "simple_picture": "Imagine lending money against a truck full of fresh seafood that gets impounded in a court dispute for six months—even if you eventually win the truck, the cargo has spoiled during the wait.", "disproof_test": "Audit historical compute-equipment bankruptcies (such as Core Scientific's ~15-month Chapter 11); if lenders routinely repossess and liquidate GPU clusters within 30 days of default at >85% of day-one value, the delay-destruction claim is falsified."}, "familiar_situation": {"example": "A lender repossessing a leased commercial jet in a foreign bankruptcy faces months of hangar fees, unpaid airport liens, maintenance recertification, and market decay before the plane can be sold.", "what_analogy_does_not_preserve": "A commercial jet has a 25-year economic life so a 12-month legal freeze removes only ~4% of its useful life, whereas a 12-month freeze on an AI server can erase 25-40% of its remaining economic life."}, "concepts": [{"word": "freeze", "meaning": "The automatic court injunction that halts repossession, account sweeps, and remote shutoffs upon bankruptcy filing."}, {"word": "wait", "meaning": "The 6 to 18 months spent in court proceedings, negotiations, and physical removal before cash is collected."}, {"word": "decay", "meaning": "Continuous monthly loss in secondary-market value while newer hardware launches."}, {"word": "remove", "meaning": "Paying colocation cure fees and obtaining court permission to access and remove racks."}, {"word": "resell", "meaning": "Unracking, testing, shipping, and remarketing servers to a secondary buyer."}], "relationships": ["The bankruptcy freeze converts a fast-depreciating collateral claim into a forced multi-month wait.", "Compounded monthly value decay plus colocation cure and de-installation costs turn a conservative 70% initial loan-to-value into a net principal loss."], "mechanism": ["Upon Chapter 11 filing, 11 U.S.C. § 362 imposes an automatic stay barring self-help repossession, remote lockouts, or late lien perfection.", "The debtor continues operating the machines during reorganization (as in Core Scientific's 15-month stay) while the lender fights for adequate protection.", "Once released, the lender must pay colocation access/cure costs, unrack and re-test tightly coupled servers, and liquidate into a secondary market that has already repriced downward."], "boundary": "If collateral sits inside a truly bankruptcy-remote SPV with pre-perfected liens, direct colocation tri-party step-in agreements, and a solvent offtaker that keeps paying in place, lenders can avoid physical liquidation altogether.", "precise_terms": [{"term": "Automatic Stay (11 U.S.C. § 362)", "plain_anchor": "the instant legal freeze stopping lenders from touching hardware after bankruptcy filing"}, {"term": "Adequate Protection", "plain_anchor": "court-ordered payments that cover proven collateral value decay, not the cost of waiting"}, {"term": "Colocation Cure & Remarketing Friction", "plain_anchor": "the cash and time required to remove the cage, unrack, test, and resell hardware"}], "evidence": {"source": "research/deep-surveys/default-recovery-and-bankruptcy-stay.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Core Scientific's 15-month crypto-miner reorganization and historical hardware credit cases do not guarantee identical stay durations for every future GPU SPV if tri-party step-in agreements hold up in court.", "source_sha256": "2e77deca91b2537798dfe74390fe041479904786bce83c7815107fe397df6664"}, "challenge": "Objection: Can't the lender simply switch off the servers remotely or tell the data center to lock the borrower out? Check: Review 11 U.S.C. § 362—both remote self-help and third-party colocation lockouts violate the automatic stay and expose the lender to court sanctions.", "transfer": {"scenario": "A finance company lends 70% of purchase value against a fleet of high-end robotic surgical-prep machines leased to a hospital network. When the network files for bankruptcy protection, a court freeze bars removal for 11 months while a next-generation model launches and hospital maintenance fees accumulate.", "question": "Why does the lender suffer a large loss despite holding a senior lien at 70% initial value, and what pre-default structure mitigates this?"}, "rubric": {"strong": "Explains that the 11-month legal freeze overlaps with rapid generational decay and removal/cure friction, pushing net recovery below the 70% loan balance; proposes a bankruptcy-remote SPV with pre-perfected liens and tri-party step-in rights.", "partial": "Notes that bankruptcy takes a long time and lowers resale value without identifying the automatic stay prohibition on self-help or the compounding effect of delay plus decay.", "misconception": "Believes a 30% initial equity cushion guarantees full repayment because the lender has a first-priority lien on the physical machines."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "default-recovery-and-bankruptcy-stay"}, {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:gpu-depreciation-and-residual-value-risk", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a working server lose half its resale price before its loan is paid off?", "question_and_purpose": "Why can a healthy, working machine still leave a lender underwater halfway through a five-year loan?", "prior_understanding": "unknown", "everyday_words": ["clock", "power", "newer", "resale", "floor"], "layer_1_plain_answer": "A machine runs on two clocks: how long it works and how long it beats newer gear. Even when older gear still runs, a newer chip cuts power costs per job and pushes resale prices down. The answer changes only if the loan finishes paying off before rental rates hit the power floor.", "why_ladder": {"what_changed": "Operators extended accounting depreciation lives to 5-6 years while semiconductor vendors kept shipping major architecture leaps every 18-24 months.", "why_it_helps": "Distinguishing physical lifespan from economic lifespan forces lenders to size loan tenor and amortization against the faster obsolescence curve rather than accounting schedules.", "why_that_matters": "Once newer chips lower energy and rack cost per unit of output below an older chip's operating floor, market rental prices drop sharply regardless of how long the older silicon can physically power on.", "fundamental_limit": "boundary_constraint", "simple_picture": "Think of a five-year-old delivery van whose engine still starts every morning, yet a new electric model hauls twice the load on half the fuel so nobody will rent the old van above fuel cost.", "disproof_test": "Track secondary-market resale prices and spot hourly rentals of H100 clusters over 36 months after Blackwell deployment; if H100 resale stays near straight-line 6-year book value and rental rates do not compress by more than 40%, the obsolescence boundary claim is falsified."}, "familiar_situation": {"example": "A smartphone still makes calls after five years, yet its trade-in price drops more than half in two years once newer models double battery life and camera speed.", "what_analogy_does_not_preserve": "A consumer phone has negligible daily electricity and rent overhead, whereas a data-center server burns continuous power and colocation fees that create a hard cash-cost shutoff floor."}, "concepts": [{"word": "clock", "meaning": "The separate timelines of physical durability versus market competitiveness."}, {"word": "power", "meaning": "The ongoing electricity and cooling cost required to keep a machine running."}, {"word": "newer", "meaning": "Next-generation hardware that completes the same work using less energy and space."}, {"word": "resale", "meaning": "What a secondary buyer will actually pay in cash for used equipment."}, {"word": "floor", "meaning": "The minimum revenue needed to cover ongoing power and hosting bills."}], "relationships": ["Faster generational gains in output per watt compress prior-generation rental rates and drag down cash resale prices.", "Stretching accounting depreciation from 4 to 6 years lifts reported earnings without slowing the physical obsolescence clock that governs loan collateral."], "mechanism": ["Every 18-24 months, a new accelerator generation raises throughput per watt and shifts frontier workloads off older hardware.", "Older clusters re-price downward into lower-margin inference markets (e.g., H100 rates falling from over $8/hr in 2023 to $2.85-$3.50/hr in early 2026).", "If loan amortization follows a slow 5-6 year curve while resale drops 55-70% by year 3, the remaining debt balance exceeds market liquidation value."], "boundary": "If software breakthroughs dramatically expand inference demand for older memory-rich chips or supply shortages halt next-generation deliveries, secondary resale prices can temporarily hold above historical decay curves.", "precise_terms": [{"term": "Economic Useful Life vs Accounting Depreciation", "plain_anchor": "the gap between the market competitiveness clock and the bookkeeping lifespan clock"}, {"term": "Residual Value Risk", "plain_anchor": "the wide uncertainty in cash resale price at the end of a contract (e.g., $3M vs $7M on a $10M fleet)"}, {"term": "Mid-Life LTV Inversion", "plain_anchor": "when remaining loan balance rises above the used machine's actual resale value"}], "evidence": {"source": "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Observed H100 price compression from 2023 to 2026 does not establish a single universal decay rate for Blackwell or future generations if supply constraints or inference workloads shift.", "source_sha256": "60e423bb64effe1455a1e4fda39ef6e7535f4df70ea88dcfdb9216c51aa5e363"}, "challenge": "Objection: Major hyperscalers extended server useful lives to 5.5-6 years because their chips rarely fail physically, so shouldn't lenders trust 6-year loans? Check: Separate physical uptime from cash margin—a chip that runs for 6 years can still earn less than its debt service in year 4 once rental prices drop 65%.", "transfer": {"scenario": "A solar-battery leasing firm finances five-year loans on industrial battery packs assuming straight-line 10-year depreciation. After 24 months, a new chemistry cuts per-kilowatt-hour cost by 50%, and used pack resale prices drop 60% even though the older packs still hold 92% charge.", "question": "Why does the lender face principal loss in year 3 despite 92% battery health, and how should loan amortization be structured?"}, "rubric": {"strong": "Explains that physical battery health (durability clock) does not protect resale value once newer chemistry resets market pricing (obsolescence clock), and recommends front-loaded amortization or shorter tenor matching economic life.", "partial": "Recognizes that used pack prices dropped but blames accounting mistakes without connecting the drop to newer generation cost boundaries.", "misconception": "Assumes 92% physical battery health guarantees the collateral is still worth close to its original purchase price."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "gpu-depreciation-and-residual-value-risk"}, {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:neocloud-unit-economics-and-utilization", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why does an empty computer room lose money even when hourly prices look high?", "question_and_purpose": "Why can a rented-out computing business show strong operating margins on paper yet still bleed cash when usage dips?", "prior_understanding": "unknown", "everyday_words": ["idle", "meter", "store", "debt", "busy"], "layer_1_plain_answer": "An idle hour cannot be placed in a store and sold next week, yet the rent, power, and debt meter never stops running. A debt-funded room must stay busy most of the day just to cover its fixed bills. The answer changes if a customer signs a fixed payment contract regardless of use.", "why_ladder": {"what_changed": "Pure-play GPU clouds funded massive cluster expansions with high-leverage debt while selling perishable hourly compute capacity.", "why_it_helps": "Tracking cash flow across utilization bands exposes the exact breakeven threshold (~70% utilization) where fixed power, colocation, and interest bills overtake gross hourly revenue.", "why_that_matters": "Because idle compute time vanishes permanently while fixed obligations compound every hour, even a 15-point dip in utilization flips a leveraged cluster from solid profit to deep monthly cash burn.", "fundamental_limit": "waiting_or_movement", "simple_picture": "Picture an airline flying a leased jet every day: an empty seat at takeoff is lost forever, while the lease payment, gate fee, and crew bill must still be paid in full.", "disproof_test": "Model monthly net cash flow for a 1,024-GPU debt-financed cluster at 55% vs 85% utilization with fixed debt service and colocation power; if monthly cash flow remains positive at 55% utilization without take-or-pay contracts, the utilization-cliff claim is falsified."}, "familiar_situation": {"example": "A hotel funded by a heavy mortgage loses money fast if occupancy falls from 85% to 55%, because an unbooked room tonight can never be resold tomorrow while the mortgage and staff bills stay fixed.", "what_analogy_does_not_preserve": "A hotel building appreciates or holds value over decades, whereas an AI cluster's hardware simultaneously depreciates rapidly even while rooms sit empty."}, "concepts": [{"word": "idle", "meaning": "Time when a machine sits powered and paid for without a paying customer job."}, {"word": "meter", "meaning": "Fixed recurring charges for power, hosting space, staff, and loan payments that run continuously."}, {"word": "store", "meaning": "Inventory that can be saved for later; compute hours cannot be banked."}, {"word": "debt", "meaning": "Borrowed money that requires mandatory cash interest and principal payments on schedule."}, {"word": "busy", "meaning": "The share of total available hours that actually generate billed revenue."}], "relationships": ["Perishable capacity combined with fixed debt and hosting meters creates a sharp utilization breakeven cliff near 70%.", "Take-or-pay contracts transfer idle-hour risk from the operator to the buyer, whereas on-demand clouds absorb every drop in occupancy directly."], "mechanism": ["The operator commits to fixed monthly debt service, colocation power, and staffing regardless of active workload.", "Each unbilled hour evaporates permanently, reducing monthly cash inflow while fixed expenses remain flat.", "On a 1,024-GPU H100 cluster, dropping from 85% to 55% utilization swings monthly cash flow from +$340k to -$330k; at enterprise scale, heavy interest bills can turn 60% adjusted EBITDA margins into net losses."], "boundary": "If an enterprise owns hardware debt-free with steady 24/7 internal demand, owning beats renting; when demand is bursty or uncertain, a hybrid own-baseline plus rent-peak split avoids paying for idle capacity.", "precise_terms": [{"term": "Utilization Breakeven Cliff", "plain_anchor": "the ~70% busy threshold below which fixed meters exceed hourly revenue"}, {"term": "Operating & Financial Leverage", "plain_anchor": "fixed hosting and debt meters amplifying small changes in how busy the room stays"}, {"term": "Adjusted EBITDA vs Net Interest Burden", "plain_anchor": "paper operating profit before counting the mandatory cash debt meter"}], "evidence": {"source": "research/deep-surveys/neocloud-unit-economics-and-utilization.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "CoreWeave's Q2 2026 net loss ($626M on $640M net interest) and the 1,024-GPU H100 model do not prove all neoclouds are unprofitable if equity-funded or locked into higher-margin multi-year contracts.", "source_sha256": "7598330da9abc204466b6202edbed8dfd17fca09f571aee6ac8f285050d1f01c"}, "challenge": "Objection: A 60% adjusted EBITDA margin looks very profitable—why worry about net losses? Check: Compare cash interest and principal amortization against EBITDA; when debt service consumes operating cash, positive EBITDA still produces negative equity cash flow.", "transfer": {"scenario": "A diagnostic imaging clinic finances four MRI scanners with 80% debt and fixed hospital-suite rent. At 85% daily scan bookings it nets $180k/month, but when a competing clinic opens and bookings slip to 58%, it loses $120k/month despite keeping scan prices unchanged.", "question": "Why did profits flip negative without any price cut, and what contract or capacity design reduces this risk?"}, "rubric": {"strong": "Explains that unbooked scan slots are perishable while fixed debt and suite meters keep running, crossing the utilization breakeven cliff; suggests pre-committed hospital volume contracts or a hybrid capacity model (owning fewer scanners and outsourcing overflow).", "partial": "Points out that revenue fell due to fewer patients without linking perishable time and fixed debt service to the nonlinear profit flip.", "misconception": "Assumes keeping scan prices high guarantees positive monthly profit regardless of how many hours the machines sit idle."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "neocloud-unit-economics-and-utilization"}, {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:nvidia-backstops-and-circular-financing", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why does a chipmaker promise to rent unsold machines still fail to protect used resale prices?", "question_and_purpose": "Why can a supplier's promise to buy unused hours still leave lenders exposed to falling used-equipment prices?", "prior_understanding": "unknown", "everyday_words": ["maker", "rent", "fire", "resale", "linked"], "layer_1_plain_answer": "A chip maker may promise to rent unsold hours, while property policies cover fire or theft, yet neither sets a floor on used resale value. Because the maker's own sales are linked to the same boom, both weaken together in a slump. The answer changes only with an independent resale floor.", "why_ladder": {"what_changed": "Underwriters separated vendor capacity backstops, physical property insurance, and third-party Residual Value Insurance (RVI) instead of treating vendor involvement as a blanket principal guarantee.", "why_it_helps": "Mapping each contract to the exact trigger event it actually pays on prevents lenders from mistaking demand support or fire coverage for a legally binding year-4 liquidation floor.", "why_that_matters": "A chipmaker's primary incentive is selling new-generation silicon; relying on vendor promises tied to the same demand cycle substitutes correlated wrong-way risk for independent collateral protection.", "fundamental_limit": "incentive_or_proxy_gap", "simple_picture": "Imagine a carmaker promising to rent unsold sedans from a rental agency during slow months while the agency also carries crash insurance—neither contract pays the bank if used sedan prices plunge in year four when the carmaker launches a cheaper model.", "disproof_test": "Inspect NVIDIA SEC filings (Form 10-Q Aug 2026 and Form 8-K Sept 2025) alongside standard EDP property policies; if signed capacity backstops legally obligate the vendor to buy back used year-4 servers at fixed prices regardless of market value, the gap claim is falsified."}, "familiar_situation": {"example": "A commercial aircraft maker provides financing support and spare-parts guarantees to help a startup airline buy new jets, while the airline buys hull insurance against crashes.", "what_analogy_does_not_preserve": "Aircraft makers ship new airframes on 15-year cycles, whereas AI chipmakers release new architectures every 18-24 months that directly obsolete the prior generation they previously helped finance."}, "concepts": [{"word": "maker", "meaning": "The dominant hardware supplier whose business depends on selling continuous waves of newer chips."}, {"word": "rent", "meaning": "Capacity backstop commitments where the supplier agrees to purchase unsold cloud hours."}, {"word": "fire", "meaning": "Physical perils like fire, water leaks, and theft covered by property insurance—not market price drops."}, {"word": "resale", "meaning": "The cash liquidation price of used hardware at the end of a loan or contract term."}, {"word": "linked", "meaning": "Correlated exposure where the backstop provider weakens during the exact same market slump as the borrower."}], "relationships": ["Vendor capacity backstops cover customer non-arrival while property policies cover physical damage, leaving year-4 resale risk uncovered.", "Circular financing links supplier revenue, equity investment, and borrower credit quality to the exact same demand cycle."], "mechanism": ["SEC filings show five distinct NVIDIA financing arrangements (~$36B in capacity commitments, cloud agreements, shell guarantees, facility guaranties, financing platforms) with zero signed used-GPU resale floors.", "Property/EDP policies replace physically destroyed servers (since the building's policy excludes tenant racks) but exclude economic obsolescence.", "Only independent Residual Value Insurance (RVI) sets a contractual minimum resale floor at a covered trigger date, and even RVI depends on strict maintenance and eligible-sale rules."], "boundary": "If an A-rated third-party insurer writes an unconditional residual value policy backed by diversified balance-sheet capital outside the AI hardware supply chain, wrong-way vendor correlation is broken.", "precise_terms": [{"term": "Capacity Backstop vs Residual Value Insurance (RVI)", "plain_anchor": "a maker's promise to rent unsold hours versus an independent contractual floor on used resale value"}, {"term": "All-Risk EDP / Inland Marine Insurance", "plain_anchor": "physical coverage for fire, water, and theft that pays nothing for market price drops"}, {"term": "Wrong-Way Circular Credit Risk", "plain_anchor": "linked risk where the backstop provider faces maximum stress in the exact same slump as the borrower"}], "evidence": {"source": "research/deep-surveys/nvidia-backstops-and-circular-financing.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "SEC filings through October 2026 show zero signed GPU resale guarantees, but do not rule out future insurer-backed programs if negotiations reported in September 2026 close.", "source_sha256": "ad232f94a691ea0fde30eec0b5feba5a9195b5285eadce54c73bc417ade35564"}, "challenge": "Objection: If NVIDIA has $36B in unsold-capacity commitments, doesn't that make neocloud debt practically risk-free? Check: Verify what triggers payment—capacity backstops cover idle hours on specific contracts through maturity, not used hardware liquidation value or refinancing risk across the broader 2027-2029 debt wall.", "transfer": {"scenario": "A dominant wind-turbine maker invests equity in a power developer, promises to buy unsold electricity for four years, and requires storm-damage insurance on the turbines. Lenders assume their 7-year loan is protected against year-5 resale losses.", "question": "Which exact risk remains uncovered in year 5, and why is relying on the turbine maker dangerous during an energy downturn?"}, "rubric": {"strong": "Identifies that year-5 used-equipment resale and refinancing risk remain uncovered (storm insurance covers only physical damage and the 4-year power backstop expires before year 5), and explains wrong-way correlation because the turbine maker weakens in the same energy slump.", "partial": "Notes that storm insurance does not cover resale value without explaining the circular wrong-way risk of relying on the equipment vendor.", "misconception": "Assumes a combination of vendor support and full property insurance guarantees full loan principal recovery."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "nvidia-backstops-and-circular-financing"}, {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:spv-debt-stack-and-offtake-underwriting", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can one company borrow cheaply inside a box while its main bonds pay high rates?", "question_and_purpose": "Why does a lender charge a low interest rate on one fenced-off loan while charging a steep rate to the exact same parent company?", "prior_understanding": "unknown", "everyday_words": ["fence", "promise", "buyer", "rate", "deadline"], "layer_1_plain_answer": "A lender charges a low rate only when a strong buyer signs a firm promise to pay inside a legal fence. That fence keeps the buyer payments away from the parent company's other bills. The answer changes if the builder misses a delivery deadline and the buyer cancels the promise.", "why_ladder": {"what_changed": "Lenders moved from general corporate loans backed by bare computing hardware to ring-fenced Special Purpose Vehicles (SPVs) backed by multi-year take-or-pay compute offtake contracts from investment-grade buyers.", "why_it_helps": "Separating the contracted buyer payments into a legally isolated entity prevents other creditors from claiming those cash flows and ties debt repayment directly to a creditworthy customer's signed payment schedule.", "why_that_matters": "It narrows the incentive and proxy gap between a fast-growing operator and cautious credit investors, dropping senior spreads from SOFR+850 bps in 2023 to SOFR+225 bps in March 2026 while isolating risk away from parent-level debt.", "fundamental_limit": "incentive_or_proxy_gap", "simple_picture": "Imagine a small delivery firm that puts one new truck and a signed three-year contract from a giant grocery chain inside a locked box so the bank gets paid straight from the grocery checks before anyone else touches the cash.", "disproof_test": "Compare borrowing spreads on GPU-backed SPVs with investment-grade take-or-pay contracts against uncontracted bare-metal loans from the same borrower; if spreads do not compress or if parent bond yields fall to match SPV spreads without new collateral, the ring-fencing mechanism is falsified."}, "familiar_situation": {"example": "A builder finances a single apartment building with a non-recourse mortgage backed by a five-year government master lease, paying far less interest than on its general corporate credit line.", "what_analogy_does_not_preserve": "An apartment building keeps its value for decades if the tenant leaves, whereas AI server hardware loses commercial value rapidly if a delivery delay lets the offtaker walk away."}, "concepts": [{"word": "fence", "meaning": "A separate legal shell that holds specific machines and customer contracts away from the parent firm's other debts."}, {"word": "promise", "meaning": "A binding multi-year agreement where the customer must pay a fixed schedule even if it leaves machines idle."}, {"word": "buyer", "meaning": "The large, creditworthy customer whose payments actually retire the loan."}, {"word": "rate", "meaning": "The interest charge lenders demand to compensate for the chance they will not get repaid."}, {"word": "deadline", "meaning": "The delivery and cure cutoff after which a customer can legally cancel its payment obligation."}], "relationships": ["Ring-fencing an investment-grade buyer's take-or-pay promise lowers the SPV interest rate while pushing residual risk onto parent-level creditors.", "Missing a delivery deadline past the cure window voids the buyer's promise and collapses a contract-backed loan back into depreciating hardware risk."], "mechanism": ["The operator splits the deal into a Master Services Agreement (legal rules) and Order Forms (GPU count, fixed pricing, term, and prepayments).", "The hardware and customer receivables are placed inside a bankruptcy-remote SPV with first-lien security for senior lenders.", "Senior debt amortizes directly from the buyer's contractual payments, leaving parent bondholders structurally subordinated to every ring-fenced cluster."], "boundary": "Ring-fencing protects senior SPV lenders only if the buyer is creditworthy, delivery milestones are met inside cure windows, and customer concentration does not trigger a correlated renegotiation.", "precise_terms": [{"term": "Special Purpose Vehicle (SPV)", "plain_anchor": "the separate legal fence holding one cluster's machines and customer receivables"}, {"term": "Compute Offtake Agreement (MSA + Order Form)", "plain_anchor": "the customer's binding multi-year payment promise split into legal rules and payment schedules"}, {"term": "Structural Subordination", "plain_anchor": "leaving parent-level bondholders behind fenced-off senior lenders in the repayment line"}], "evidence": {"source": "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Observed spread compression from SOFR+850 to SOFR+225 reflects 2023-2026 hyperscaler demand and does not prove SPV structures will hold investment-grade ratings through a broad AI capex downturn.", "source_sha256": "0fc0bff38fea63ff1f898ef391f641791a8bd92670aafdbc1d6d9ce40b8d9ba0"}, "challenge": "Objection: If the parent company has over $100B in backlog, shouldn't its corporate bonds also trade at low yields? Check: Inspect where the receivables sit—when SPVs pledge the best contracts to senior lenders and parent interest exceeds operating income, parent bonds price the leftover concentration and execution risk.", "transfer": {"scenario": "A regional airline buys ten new cargo jets inside a separate subsidiary backed by a five-year fixed-payment contract from a major parcel carrier, while its parent airline still pays 13% on unsecured notes. Halfway through setup, a parts shortage delays jet certification past the parcel carrier's 60-day cancellation cutoff.", "question": "What happens to the cheap subsidiary loan once the cancellation cutoff passes, and which single contract guard would have prevented the collapse?"}, "rubric": {"strong": "Predicts that the parcel carrier can cancel its payment promise, stripping away the cash-flow shield and turning the low-rate subsidiary loan into an exposed aircraft-collateral bet; identifies an extended cure window or milestone buffer aligned to certification lead times as the missing guard.", "partial": "Notes that the delay hurts the airline's cash flow without explaining that losing the offtake promise destroys the legal basis for the SPV's low spread.", "misconception": "Assumes the lender is still completely safe because the ten new cargo jets are physically brand new and held inside a separate legal box."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "spv-debt-stack-and-offtake-underwriting"}], "mml_by_slug": {"bom-hardware-generations-and-oem-selection": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:bom-hardware-generations-and-oem-selection", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can two rooms with the exact same chip count cost different amounts and resell differently?", "question_and_purpose": "Why can two server rooms holding the exact same number of chips have very different purchase prices and resale values?", "prior_understanding": "unknown", "everyday_words": ["parts", "pipes", "heat", "maker", "warranty"], "layer_1_plain_answer": "Raw chip count hides the supporting parts, fast data pipes, and heat removal needed to run real work. Overpaying on parts or picking a maker without a transferable warranty shrinks the pool of future buyers. The answer changes only when every part matches standard, widely hosted gear.", "why_ladder": {"what_changed": "Credit teams stopped underwriting loans by headline GPU count alone and began auditing line-item Bills of Materials (BOMs), interconnect tiers, cooling form factors, and OEM warranty transferability.", "why_it_helps": "Verifying exact component pricing, networking fabric, thermal requirements, and OEM support rights prevents day-one loan overpayment and measures how many secondary buyers can physically host the servers.", "why_that_matters": "Memory bandwidth, interconnect speed, and liquid-cooling envelopes set hard physical limits on usable speed and facility compatibility, directly bounding what a used cluster can fetch upon liquidation.", "fundamental_limit": "boundary_constraint", "simple_picture": "Think of buying two trucks with the exact same engine: one has standard parts, a transferable factory warranty, and fits normal garages, while the other has custom wiring and needs a special workshop to service.", "disproof_test": "Compare secondary-market liquidation prices and time-to-sell for identical GPU counts across Tier-1 OEM standard air-cooled nodes versus custom liquid-cooled or non-transferable-warranty builds; if resale prices and liquidation speeds match, the BOM-boundary claim is falsified."}, "familiar_situation": {"example": "Two identical commercial kitchens with the same ovens resell at very different prices if one uses standard replaceable ventilation and transferable manufacturer service plans while the other has custom plumbing.", "what_analogy_does_not_preserve": "Kitchen gear changes slowly over decades, whereas AI servers jump thermal and networking standards every 18-24 months, making non-standard configurations obsolete far faster."}, "concepts": [{"word": "parts", "meaning": "The full Bill of Materials—servers, networking cards, optical cables, switches, and storage—beyond just the GPUs."}, {"word": "pipes", "meaning": "Memory bandwidth and high-speed interconnects that feed data into chips so they do not sit waiting."}, {"word": "heat", "meaning": "Air-cooled versus liquid-cooled thermal requirements that limit which buildings can host the racks."}, {"word": "maker", "meaning": "The server OEM or ODM whose chassis design and service network determine buyer trust."}, {"word": "warranty", "meaning": "A support contract that can legally transfer to a second-hand buyer if a lender liquidates the racks."}], "relationships": ["Inflated BOM pricing on networking and chassis immediately erodes day-one lender equity cushion before operations even begin.", "Liquid-cooling density and non-transferable OEM warranties shrink the secondary buyer pool and widen liquidation haircuts."], "mechanism": ["An 8x H100 server ranges from $200k-$300k bare to $400k fully configured; a 10% BOM overcharge across 64 nodes wipes out millions in collateral cushion.", "Across Ampere, Hopper, and Blackwell, real MLPerf throughput depends on HBM bandwidth, NVLink/InfiniBand fabrics, and FP8/FP4 support rather than headline TFLOPS.", "Tier-1 OEMs (Dell, Supermicro, HPE, Lenovo) differ in lead time, liquid-cooling readiness, and transferable enterprise support—creating divergent secondary-market liquidity."], "boundary": "Hyperscalers buying custom ODM racks at massive volume can ignore secondary-market resale liquidity because they self-fund and run hardware internally to end-of-life; debt-financed neoclouds cannot.", "precise_terms": [{"term": "Bill of Materials (BOM) Audit", "plain_anchor": "line-by-line inspection of all supporting parts, networking, and markups beyond raw chip count"}, {"term": "Memory & Interconnect Roofline (HBM / NVLink / InfiniBand)", "plain_anchor": "the data pipes that determine actual computing speed rather than peak advertised numbers"}, {"term": "OEM Warranty Transferability & Thermal Envelope", "plain_anchor": "whether a second-hand buyer can legally service and physically cool the used racks"}], "evidence": {"source": "research/deep-surveys/bom-hardware-generations-and-oem-selection.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "2025 OEM revenue rankings (Dell $43.6B, Supermicro $21.3B, HPE $17.8B, Lenovo $14.5B) reflect total server/storage/networking sales and do not by themselves guarantee uniform resale premiums across every GPU SKU.", "source_sha256": "6d394fdc82b933d43e9f52fc6a3ba3873700dfa6c0aa1656ecdecfc8aa7ba472"}, "challenge": "Objection: Why not always pick the cheapest ODM server to maximize ROI? Check: Compare upfront savings against lender advance rates and secondary-market haircuts—a 10% cheaper custom build with no transferable warranty can lose 25%+ more on liquidation.", "transfer": {"scenario": "A medical lab borrows 70% to buy 40 gene-sequencing units from a low-cost custom builder whose service warranty voids upon resale and whose units require proprietary liquid-nitrogen lines, rather than a standard air-cooled Tier-1 brand.", "question": "Why will the lender's true collateral safety be much lower than 70% LTV even if the sequencing chips inside are identical?"}, "rubric": {"strong": "Explains that the voided warranty and proprietary cooling lines shrink the pool of secondary buyers who can host and maintain the machines, imposing a heavy liquidation haircut despite identical core chips.", "partial": "Notes that the warranty issue hurts resale value without mentioning facility compatibility or the shrunken buyer pool.", "misconception": "Assumes identical core sequencing chips guarantee identical secondary-market resale prices."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "bom-hardware-generations-and-oem-selection"}, "colocation-power-and-deployment-schedule-risk": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:colocation-power-and-deployment-schedule-risk", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a power delay or building rule sink a funded server deal before it earns a dollar?", "question_and_purpose": "Why can waiting on building power or cooling break a fully funded server project before customers ever log in?", "prior_understanding": "unknown", "everyday_words": ["guest", "power", "line", "delay", "cutoff"], "layer_1_plain_answer": "A server owner sits in a third-party building as a guest without normal tenant rights, waiting in a strict line for power and cooling. Every week of delay burns loan interest while earning nothing. The answer changes only if the schedule buffer beats the buyer cancellation cutoff.", "why_ladder": {"what_changed": "Underwriters stopped treating colocation space as a fungible utility lease and began auditing license-vs-lease terms, power commissioning schedules, and tri-party lender access agreements.", "why_it_helps": "Mapping serial deployment steps (substation power, liquid cooling, server delivery, cabling, burn-in) alongside colocation license terms exposes exact failure dates before capital is drawn.", "why_that_matters": "Serial physical waiting times cannot be compressed after equipment ships: a 60-day power or cooling delay pushes revenue past debt-service dates and can trigger penalty-free customer cancellation.", "fundamental_limit": "waiting_or_movement", "simple_picture": "Imagine opening a restaurant inside a mall food court where you have a revocable stall pass instead of a lease, the oven arrives on day one, and the mall delays wiring the gas line past your catering client's cancellation date.", "disproof_test": "Compare funded AI cluster projects with utility substation delays exceeding offtake cure windows against on-time deployments; if delayed projects never lose customer contracts or accrue negative carry, the serial-schedule claim is falsified."}, "familiar_situation": {"example": "A cold-storage food company puts refrigerated lockers in a shared warehouse under a revocable services pass; if the warehouse delays installing high-voltage power past the grocery chain's start date, the chain cancels the contract.", "what_analogy_does_not_preserve": "Standard refrigerated lockers can be trucked to another warehouse within days, whereas high-density liquid-cooled AI racks require specialized 120kW+ facility plumbing that only a handful of sites possess."}, "concepts": [{"word": "guest", "meaning": "A licensee inside a colocation facility who lacks statutory tenant eviction protections."}, {"word": "power", "meaning": "Energized utility switchgear and cooling capacity required before racks can turn on."}, {"word": "line", "meaning": "A strict sequence of setup steps where each stage must wait for the prior stage to finish."}, {"word": "delay", "meaning": "Extra weeks spent waiting for parts or energization while loan interest keeps accruing."}, {"word": "cutoff", "meaning": "The outside delivery date after which the buyer can cancel the contract without penalty."}], "relationships": ["Because colocation agreements are revocable licenses rather than real-estate leases, the facility can enter cages, relocate racks, or suspend power on payment default.", "Serial waiting times in power and cooling push Ready-for-Service dates past offtake cutoffs, causing negative carry and contract termination."], "mechanism": ["The colocation MSA disclaims tenancy, leaving the operator as a licensee bound to fixed kW-per-rack Service Order Forms.", "Deployment follows a serial chain: substation energization -> cooling fit-out -> OEM delivery -> burn-in -> customer acceptance.", "When any upstream link slips, debt interest burns without revenue and the customer gains termination rights unless lenders hold tri-party step-in rights and adequate schedule buffers."], "boundary": "Pre-energized turnkey sites with existing liquid-cooling capacity and signed tri-party lender access agreements sharply reduce schedule risk, though they typically command higher colocation fees.", "precise_terms": [{"term": "Colocation Services License (vs Real-Property Lease)", "plain_anchor": "the guest pass that lets the building enter or move racks without tenant eviction protections"}, {"term": "Ready-for-Service (RFS) Critical Path", "plain_anchor": "the strict serial line of power, cooling, and testing steps before billing starts"}, {"term": "Tri-Party Lender Access / Step-In Agreement", "plain_anchor": "the contract letting lenders keep power on and enter the cage if the operator defaults"}], "evidence": {"source": "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Private U.S. colocation MSA reviews and litigation alerts do not establish that every facility operator will exercise rack-relocation clauses in practice, only that the legal right exists absent lender amendments.", "source_sha256": "047d045385a6428975ed14a77d85ee628db2530cd47e68f03f9df58ad34e0f33"}, "challenge": "Objection: Why not just move the servers to a different data center if power is delayed? Check: High-density racks require 120kW+ liquid-cooling loops and months of optical recabling, so relocating mid-deployment usually blows past the buyer's cutoff anyway.", "transfer": {"scenario": "A battery-swap network places automated charging cabinets inside a highway rest-stop chain under a revocable vendor pass. Utility transformer delivery slips by 90 days while equipment loan interest runs and the fleet customer's 60-day launch cutoff expires.", "question": "What two risks hit the lender simultaneously at day 61, and what pre-funding condition would have prevented them?"}, "rubric": {"strong": "Identifies both negative interest carry during the power wait and loss of the fleet customer's contract at the 60-day cutoff (compounded by revocable site access); specifies funding equipment drawdowns only after utility energization or aligning the cutoff and tri-party access agreement.", "partial": "Recognizes the power delay costs money in interest without connecting it to the customer cancellation cutoff or revocable site-license rights.", "misconception": "Assumes having the physical cabinets delivered on time means the project is safe from schedule default."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "colocation-power-and-deployment-schedule-risk"}, "compute-price-indices-and-market-risk": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:compute-price-indices-and-market-risk", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a published rental price index still mislead lenders trying to value used servers?", "question_and_purpose": "Why can't lenders safely settle hedges or trigger loan margin calls using today's public GPU rental price charts?", "prior_understanding": "unknown", "everyday_words": ["chart", "menu", "trade", "rewrite", "thin"], "layer_1_plain_answer": "A rental chart built from menu prices can be nudged without a single real trade, while a trade chart in a thin market can be shifted by one small loss-making deal. Worse, live charts still rewrite past numbers after printing. The answer changes only with deep, locked volume rules.", "why_ladder": {"what_changed": "Empirical market-structure researchers audited live GPU rental indices (Silicon Data, Ornn, GPU Rental Prices) for retroactive revisions, formula drift, and manipulation cost.", "why_it_helps": "Separating posted rate-card indices from thin transaction indices exposes the exact rules—volume thresholds, participant share caps, multi-day windows, and revision policies—needed before tying financial contracts to a benchmark.", "why_that_matters": "Without an immutable, manipulation-resistant price signal, lenders lack reliable market information to price re-leasing risk, mark collateral to market, or settle compute derivatives.", "fundamental_limit": "information", "simple_picture": "Imagine pricing every house loan in a town off a local website where listings can be edited for free without selling, only two houses actually sell each week, and the site quietly rewrites last month's average.", "disproof_test": "Audit daily captures of public GPU rental indices over 60 days; if past daily values never revise by more than 0.1% and moving the settlement print requires more capital than the derivative payoff, the thin-index claim is falsified."}, "familiar_situation": {"example": "A thinly traded regional commodity benchmark where a single trader can move the closing price with one small off-market trade right before a large futures contract settles.", "what_analogy_does_not_preserve": "Physical commodities like wheat or copper are fungible across warehouses, whereas GPU rentals vary across interconnect speed, storage, uptime SLAs, and cluster size, making normalization far harder."}, "concepts": [{"word": "chart", "meaning": "A published daily price index attempting to summarize average market GPU rental rates."}, {"word": "menu", "meaning": "Posted rate-card prices that providers can change at zero cost even if nobody rents at that price."}, {"word": "trade", "meaning": "An actual executed rental transaction where cash changes hands."}, {"word": "rewrite", "meaning": "Retroactive restatement of previously published daily index levels."}, {"word": "thin", "meaning": "A market with low daily transaction volume where one small trade can move the average."}], "relationships": ["Posted menu indices allow costless rate-card manipulation, whereas thin transaction indices allow profitable settlement manipulation via small loss-making trades.", "Retroactive index rewrites (such as Ornn revising 143 of 172 daily prints and GPU Rental Prices restating 122.96 to 109.72) break financial contracts unless explicit revision rules are written."], "mechanism": ["When an initial 3-year offtake expires, lenders face re-leasing risk and want a benchmark index to value secondary rental cash flows.", "Live audits (arXiv:2611.20242, Nov 2026) show posted indices suffer formula drift and zero-cost quote manipulation, while transaction indices suffer retroactive revisions up to 5.6%.", "Financial settlement requires volume weighting, staleness filters, per-participant share caps, minimum volume thresholds, and explicit contractual rules for restatements."], "boundary": "Once standardized spot compute exchanges achieve deep daily cleared volume with immutable settlement governance (comparable to mature energy hubs), index-linked hedges and dynamic LTV covenants become viable.", "precise_terms": [{"term": "Re-Leasing Risk", "plain_anchor": "the exposure a lender faces when an initial contract ends and aging hardware must rent at market rates"}, {"term": "Posted-Price vs Transaction-Index Manipulation", "plain_anchor": "nudging a menu chart for free versus moving a thin trade chart with a small loss-making deal"}, {"term": "Retroactive Index Restatement", "plain_anchor": "rewriting previously printed daily benchmark numbers after contracts referenced them"}], "evidence": {"source": "research/deep-surveys/compute-price-indices-and-market-risk.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Findings from Sept-Nov 2026 index captures (arXiv:2611.20242) document current benchmark immaturity and do not prove compute indices cannot become settlement-grade once transaction volume deepens.", "source_sha256": "64a25ce6f79ed42b312f2e4d4c77576a14c4149626037df54ef108543116716c"}, "challenge": "Objection: Isn't a transaction-only index automatically immune to manipulation because it ignores fake quotes? Check: Compare the cost of executing a small loss-making rental in a thin 1-hour window against the payout on a large loan or derivative settling on that print.", "transfer": {"scenario": "A shipping lender ties loan margin calls to a new boutique container-rate index calculated from a 1-hour window of spot bookings on a lightly used port route, with no cap on one broker's share and no rule on historical revisions.", "question": "How could a borrower or trader distort a margin-call date, and which two index governance rules would block that distortion?"}, "rubric": {"strong": "Explains that in a thin 1-hour window, a participant can book a small loss-making shipment to push the print above the margin-call trigger (or suffer disputes if the index later rewrites history); names multi-day settlement windows, per-participant volume caps, or minimum volume thresholds as the required guards.", "partial": "Notes that low volume makes the index noisy without explaining the economic incentive for a small loss-making trade or naming concrete governance caps.", "misconception": "Assumes any index built from real executed bookings cannot be manipulated."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "compute-price-indices-and-market-risk"}, "default-recovery-and-bankruptcy-stay": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:default-recovery-and-bankruptcy-stay", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a lender lose money even when it has a legal claim on valuable machines?", "question_and_purpose": "Why does a first legal claim on expensive hardware often recover far less cash than expected when a borrower fails?", "prior_understanding": "unknown", "everyday_words": ["freeze", "wait", "decay", "remove", "resell"], "layer_1_plain_answer": "When a borrower enters court protection, a legal freeze blocks the lender from taking the machines right away. During that long wait, newer gear causes rapid value decay while hosting and removal bills pile up. The answer changes only if the lender can remove and resell the hardware quickly.", "why_ladder": {"what_changed": "Lenders moved from assuming instant day-one repossession to underwriting realistic Chapter 11 automatic-stay timelines, colocation cure costs, and physical de-installation drag.", "why_it_helps": "Modeling the 6-18 month legal freeze and remarketing delay alongside monthly hardware depreciation reveals true net liquidation recovery instead of inflated day-one collateral value.", "why_that_matters": "Legal enforcement delay acts as a destructive multiplier on rapidly depreciating collateral: every month trapped in bankruptcy erodes secondary-market value while courts compensate only for proven decline, not delay.", "fundamental_limit": "feedback_or_delay", "simple_picture": "Imagine lending money against a truck full of fresh seafood that gets impounded in a court dispute for six months—even if you eventually win the truck, the cargo has spoiled during the wait.", "disproof_test": "Audit historical compute-equipment bankruptcies (such as Core Scientific's ~15-month Chapter 11); if lenders routinely repossess and liquidate GPU clusters within 30 days of default at >85% of day-one value, the delay-destruction claim is falsified."}, "familiar_situation": {"example": "A lender repossessing a leased commercial jet in a foreign bankruptcy faces months of hangar fees, unpaid airport liens, maintenance recertification, and market decay before the plane can be sold.", "what_analogy_does_not_preserve": "A commercial jet has a 25-year economic life so a 12-month legal freeze removes only ~4% of its useful life, whereas a 12-month freeze on an AI server can erase 25-40% of its remaining economic life."}, "concepts": [{"word": "freeze", "meaning": "The automatic court injunction that halts repossession, account sweeps, and remote shutoffs upon bankruptcy filing."}, {"word": "wait", "meaning": "The 6 to 18 months spent in court proceedings, negotiations, and physical removal before cash is collected."}, {"word": "decay", "meaning": "Continuous monthly loss in secondary-market value while newer hardware launches."}, {"word": "remove", "meaning": "Paying colocation cure fees and obtaining court permission to access and remove racks."}, {"word": "resell", "meaning": "Unracking, testing, shipping, and remarketing servers to a secondary buyer."}], "relationships": ["The bankruptcy freeze converts a fast-depreciating collateral claim into a forced multi-month wait.", "Compounded monthly value decay plus colocation cure and de-installation costs turn a conservative 70% initial loan-to-value into a net principal loss."], "mechanism": ["Upon Chapter 11 filing, 11 U.S.C. § 362 imposes an automatic stay barring self-help repossession, remote lockouts, or late lien perfection.", "The debtor continues operating the machines during reorganization (as in Core Scientific's 15-month stay) while the lender fights for adequate protection.", "Once released, the lender must pay colocation access/cure costs, unrack and re-test tightly coupled servers, and liquidate into a secondary market that has already repriced downward."], "boundary": "If collateral sits inside a truly bankruptcy-remote SPV with pre-perfected liens, direct colocation tri-party step-in agreements, and a solvent offtaker that keeps paying in place, lenders can avoid physical liquidation altogether.", "precise_terms": [{"term": "Automatic Stay (11 U.S.C. § 362)", "plain_anchor": "the instant legal freeze stopping lenders from touching hardware after bankruptcy filing"}, {"term": "Adequate Protection", "plain_anchor": "court-ordered payments that cover proven collateral value decay, not the cost of waiting"}, {"term": "Colocation Cure & Remarketing Friction", "plain_anchor": "the cash and time required to remove the cage, unrack, test, and resell hardware"}], "evidence": {"source": "research/deep-surveys/default-recovery-and-bankruptcy-stay.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Core Scientific's 15-month crypto-miner reorganization and historical hardware credit cases do not guarantee identical stay durations for every future GPU SPV if tri-party step-in agreements hold up in court.", "source_sha256": "2e77deca91b2537798dfe74390fe041479904786bce83c7815107fe397df6664"}, "challenge": "Objection: Can't the lender simply switch off the servers remotely or tell the data center to lock the borrower out? Check: Review 11 U.S.C. § 362—both remote self-help and third-party colocation lockouts violate the automatic stay and expose the lender to court sanctions.", "transfer": {"scenario": "A finance company lends 70% of purchase value against a fleet of high-end robotic surgical-prep machines leased to a hospital network. When the network files for bankruptcy protection, a court freeze bars removal for 11 months while a next-generation model launches and hospital maintenance fees accumulate.", "question": "Why does the lender suffer a large loss despite holding a senior lien at 70% initial value, and what pre-default structure mitigates this?"}, "rubric": {"strong": "Explains that the 11-month legal freeze overlaps with rapid generational decay and removal/cure friction, pushing net recovery below the 70% loan balance; proposes a bankruptcy-remote SPV with pre-perfected liens and tri-party step-in rights.", "partial": "Notes that bankruptcy takes a long time and lowers resale value without identifying the automatic stay prohibition on self-help or the compounding effect of delay plus decay.", "misconception": "Believes a 30% initial equity cushion guarantees full repayment because the lender has a first-priority lien on the physical machines."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "default-recovery-and-bankruptcy-stay"}, "gpu-depreciation-and-residual-value-risk": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:gpu-depreciation-and-residual-value-risk", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can a working server lose half its resale price before its loan is paid off?", "question_and_purpose": "Why can a healthy, working machine still leave a lender underwater halfway through a five-year loan?", "prior_understanding": "unknown", "everyday_words": ["clock", "power", "newer", "resale", "floor"], "layer_1_plain_answer": "A machine runs on two clocks: how long it works and how long it beats newer gear. Even when older gear still runs, a newer chip cuts power costs per job and pushes resale prices down. The answer changes only if the loan finishes paying off before rental rates hit the power floor.", "why_ladder": {"what_changed": "Operators extended accounting depreciation lives to 5-6 years while semiconductor vendors kept shipping major architecture leaps every 18-24 months.", "why_it_helps": "Distinguishing physical lifespan from economic lifespan forces lenders to size loan tenor and amortization against the faster obsolescence curve rather than accounting schedules.", "why_that_matters": "Once newer chips lower energy and rack cost per unit of output below an older chip's operating floor, market rental prices drop sharply regardless of how long the older silicon can physically power on.", "fundamental_limit": "boundary_constraint", "simple_picture": "Think of a five-year-old delivery van whose engine still starts every morning, yet a new electric model hauls twice the load on half the fuel so nobody will rent the old van above fuel cost.", "disproof_test": "Track secondary-market resale prices and spot hourly rentals of H100 clusters over 36 months after Blackwell deployment; if H100 resale stays near straight-line 6-year book value and rental rates do not compress by more than 40%, the obsolescence boundary claim is falsified."}, "familiar_situation": {"example": "A smartphone still makes calls after five years, yet its trade-in price drops more than half in two years once newer models double battery life and camera speed.", "what_analogy_does_not_preserve": "A consumer phone has negligible daily electricity and rent overhead, whereas a data-center server burns continuous power and colocation fees that create a hard cash-cost shutoff floor."}, "concepts": [{"word": "clock", "meaning": "The separate timelines of physical durability versus market competitiveness."}, {"word": "power", "meaning": "The ongoing electricity and cooling cost required to keep a machine running."}, {"word": "newer", "meaning": "Next-generation hardware that completes the same work using less energy and space."}, {"word": "resale", "meaning": "What a secondary buyer will actually pay in cash for used equipment."}, {"word": "floor", "meaning": "The minimum revenue needed to cover ongoing power and hosting bills."}], "relationships": ["Faster generational gains in output per watt compress prior-generation rental rates and drag down cash resale prices.", "Stretching accounting depreciation from 4 to 6 years lifts reported earnings without slowing the physical obsolescence clock that governs loan collateral."], "mechanism": ["Every 18-24 months, a new accelerator generation raises throughput per watt and shifts frontier workloads off older hardware.", "Older clusters re-price downward into lower-margin inference markets (e.g., H100 rates falling from over $8/hr in 2023 to $2.85-$3.50/hr in early 2026).", "If loan amortization follows a slow 5-6 year curve while resale drops 55-70% by year 3, the remaining debt balance exceeds market liquidation value."], "boundary": "If software breakthroughs dramatically expand inference demand for older memory-rich chips or supply shortages halt next-generation deliveries, secondary resale prices can temporarily hold above historical decay curves.", "precise_terms": [{"term": "Economic Useful Life vs Accounting Depreciation", "plain_anchor": "the gap between the market competitiveness clock and the bookkeeping lifespan clock"}, {"term": "Residual Value Risk", "plain_anchor": "the wide uncertainty in cash resale price at the end of a contract (e.g., $3M vs $7M on a $10M fleet)"}, {"term": "Mid-Life LTV Inversion", "plain_anchor": "when remaining loan balance rises above the used machine's actual resale value"}], "evidence": {"source": "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Observed H100 price compression from 2023 to 2026 does not establish a single universal decay rate for Blackwell or future generations if supply constraints or inference workloads shift.", "source_sha256": "60e423bb64effe1455a1e4fda39ef6e7535f4df70ea88dcfdb9216c51aa5e363"}, "challenge": "Objection: Major hyperscalers extended server useful lives to 5.5-6 years because their chips rarely fail physically, so shouldn't lenders trust 6-year loans? Check: Separate physical uptime from cash margin—a chip that runs for 6 years can still earn less than its debt service in year 4 once rental prices drop 65%.", "transfer": {"scenario": "A solar-battery leasing firm finances five-year loans on industrial battery packs assuming straight-line 10-year depreciation. After 24 months, a new chemistry cuts per-kilowatt-hour cost by 50%, and used pack resale prices drop 60% even though the older packs still hold 92% charge.", "question": "Why does the lender face principal loss in year 3 despite 92% battery health, and how should loan amortization be structured?"}, "rubric": {"strong": "Explains that physical battery health (durability clock) does not protect resale value once newer chemistry resets market pricing (obsolescence clock), and recommends front-loaded amortization or shorter tenor matching economic life.", "partial": "Recognizes that used pack prices dropped but blames accounting mistakes without connecting the drop to newer generation cost boundaries.", "misconception": "Assumes 92% physical battery health guarantees the collateral is still worth close to its original purchase price."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "gpu-depreciation-and-residual-value-risk"}, "neocloud-unit-economics-and-utilization": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:neocloud-unit-economics-and-utilization", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why does an empty computer room lose money even when hourly prices look high?", "question_and_purpose": "Why can a rented-out computing business show strong operating margins on paper yet still bleed cash when usage dips?", "prior_understanding": "unknown", "everyday_words": ["idle", "meter", "store", "debt", "busy"], "layer_1_plain_answer": "An idle hour cannot be placed in a store and sold next week, yet the rent, power, and debt meter never stops running. A debt-funded room must stay busy most of the day just to cover its fixed bills. The answer changes if a customer signs a fixed payment contract regardless of use.", "why_ladder": {"what_changed": "Pure-play GPU clouds funded massive cluster expansions with high-leverage debt while selling perishable hourly compute capacity.", "why_it_helps": "Tracking cash flow across utilization bands exposes the exact breakeven threshold (~70% utilization) where fixed power, colocation, and interest bills overtake gross hourly revenue.", "why_that_matters": "Because idle compute time vanishes permanently while fixed obligations compound every hour, even a 15-point dip in utilization flips a leveraged cluster from solid profit to deep monthly cash burn.", "fundamental_limit": "waiting_or_movement", "simple_picture": "Picture an airline flying a leased jet every day: an empty seat at takeoff is lost forever, while the lease payment, gate fee, and crew bill must still be paid in full.", "disproof_test": "Model monthly net cash flow for a 1,024-GPU debt-financed cluster at 55% vs 85% utilization with fixed debt service and colocation power; if monthly cash flow remains positive at 55% utilization without take-or-pay contracts, the utilization-cliff claim is falsified."}, "familiar_situation": {"example": "A hotel funded by a heavy mortgage loses money fast if occupancy falls from 85% to 55%, because an unbooked room tonight can never be resold tomorrow while the mortgage and staff bills stay fixed.", "what_analogy_does_not_preserve": "A hotel building appreciates or holds value over decades, whereas an AI cluster's hardware simultaneously depreciates rapidly even while rooms sit empty."}, "concepts": [{"word": "idle", "meaning": "Time when a machine sits powered and paid for without a paying customer job."}, {"word": "meter", "meaning": "Fixed recurring charges for power, hosting space, staff, and loan payments that run continuously."}, {"word": "store", "meaning": "Inventory that can be saved for later; compute hours cannot be banked."}, {"word": "debt", "meaning": "Borrowed money that requires mandatory cash interest and principal payments on schedule."}, {"word": "busy", "meaning": "The share of total available hours that actually generate billed revenue."}], "relationships": ["Perishable capacity combined with fixed debt and hosting meters creates a sharp utilization breakeven cliff near 70%.", "Take-or-pay contracts transfer idle-hour risk from the operator to the buyer, whereas on-demand clouds absorb every drop in occupancy directly."], "mechanism": ["The operator commits to fixed monthly debt service, colocation power, and staffing regardless of active workload.", "Each unbilled hour evaporates permanently, reducing monthly cash inflow while fixed expenses remain flat.", "On a 1,024-GPU H100 cluster, dropping from 85% to 55% utilization swings monthly cash flow from +$340k to -$330k; at enterprise scale, heavy interest bills can turn 60% adjusted EBITDA margins into net losses."], "boundary": "If an enterprise owns hardware debt-free with steady 24/7 internal demand, owning beats renting; when demand is bursty or uncertain, a hybrid own-baseline plus rent-peak split avoids paying for idle capacity.", "precise_terms": [{"term": "Utilization Breakeven Cliff", "plain_anchor": "the ~70% busy threshold below which fixed meters exceed hourly revenue"}, {"term": "Operating & Financial Leverage", "plain_anchor": "fixed hosting and debt meters amplifying small changes in how busy the room stays"}, {"term": "Adjusted EBITDA vs Net Interest Burden", "plain_anchor": "paper operating profit before counting the mandatory cash debt meter"}], "evidence": {"source": "research/deep-surveys/neocloud-unit-economics-and-utilization.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "CoreWeave's Q2 2026 net loss ($626M on $640M net interest) and the 1,024-GPU H100 model do not prove all neoclouds are unprofitable if equity-funded or locked into higher-margin multi-year contracts.", "source_sha256": "7598330da9abc204466b6202edbed8dfd17fca09f571aee6ac8f285050d1f01c"}, "challenge": "Objection: A 60% adjusted EBITDA margin looks very profitable—why worry about net losses? Check: Compare cash interest and principal amortization against EBITDA; when debt service consumes operating cash, positive EBITDA still produces negative equity cash flow.", "transfer": {"scenario": "A diagnostic imaging clinic finances four MRI scanners with 80% debt and fixed hospital-suite rent. At 85% daily scan bookings it nets $180k/month, but when a competing clinic opens and bookings slip to 58%, it loses $120k/month despite keeping scan prices unchanged.", "question": "Why did profits flip negative without any price cut, and what contract or capacity design reduces this risk?"}, "rubric": {"strong": "Explains that unbooked scan slots are perishable while fixed debt and suite meters keep running, crossing the utilization breakeven cliff; suggests pre-committed hospital volume contracts or a hybrid capacity model (owning fewer scanners and outsourcing overflow).", "partial": "Points out that revenue fell due to fewer patients without linking perishable time and fixed debt service to the nonlinear profit flip.", "misconception": "Assumes keeping scan prices high guarantees positive monthly profit regardless of how many hours the machines sit idle."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "neocloud-unit-economics-and-utilization"}, "nvidia-backstops-and-circular-financing": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:nvidia-backstops-and-circular-financing", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why does a chipmaker promise to rent unsold machines still fail to protect used resale prices?", "question_and_purpose": "Why can a supplier's promise to buy unused hours still leave lenders exposed to falling used-equipment prices?", "prior_understanding": "unknown", "everyday_words": ["maker", "rent", "fire", "resale", "linked"], "layer_1_plain_answer": "A chip maker may promise to rent unsold hours, while property policies cover fire or theft, yet neither sets a floor on used resale value. Because the maker's own sales are linked to the same boom, both weaken together in a slump. The answer changes only with an independent resale floor.", "why_ladder": {"what_changed": "Underwriters separated vendor capacity backstops, physical property insurance, and third-party Residual Value Insurance (RVI) instead of treating vendor involvement as a blanket principal guarantee.", "why_it_helps": "Mapping each contract to the exact trigger event it actually pays on prevents lenders from mistaking demand support or fire coverage for a legally binding year-4 liquidation floor.", "why_that_matters": "A chipmaker's primary incentive is selling new-generation silicon; relying on vendor promises tied to the same demand cycle substitutes correlated wrong-way risk for independent collateral protection.", "fundamental_limit": "incentive_or_proxy_gap", "simple_picture": "Imagine a carmaker promising to rent unsold sedans from a rental agency during slow months while the agency also carries crash insurance—neither contract pays the bank if used sedan prices plunge in year four when the carmaker launches a cheaper model.", "disproof_test": "Inspect NVIDIA SEC filings (Form 10-Q Aug 2026 and Form 8-K Sept 2025) alongside standard EDP property policies; if signed capacity backstops legally obligate the vendor to buy back used year-4 servers at fixed prices regardless of market value, the gap claim is falsified."}, "familiar_situation": {"example": "A commercial aircraft maker provides financing support and spare-parts guarantees to help a startup airline buy new jets, while the airline buys hull insurance against crashes.", "what_analogy_does_not_preserve": "Aircraft makers ship new airframes on 15-year cycles, whereas AI chipmakers release new architectures every 18-24 months that directly obsolete the prior generation they previously helped finance."}, "concepts": [{"word": "maker", "meaning": "The dominant hardware supplier whose business depends on selling continuous waves of newer chips."}, {"word": "rent", "meaning": "Capacity backstop commitments where the supplier agrees to purchase unsold cloud hours."}, {"word": "fire", "meaning": "Physical perils like fire, water leaks, and theft covered by property insurance—not market price drops."}, {"word": "resale", "meaning": "The cash liquidation price of used hardware at the end of a loan or contract term."}, {"word": "linked", "meaning": "Correlated exposure where the backstop provider weakens during the exact same market slump as the borrower."}], "relationships": ["Vendor capacity backstops cover customer non-arrival while property policies cover physical damage, leaving year-4 resale risk uncovered.", "Circular financing links supplier revenue, equity investment, and borrower credit quality to the exact same demand cycle."], "mechanism": ["SEC filings show five distinct NVIDIA financing arrangements (~$36B in capacity commitments, cloud agreements, shell guarantees, facility guaranties, financing platforms) with zero signed used-GPU resale floors.", "Property/EDP policies replace physically destroyed servers (since the building's policy excludes tenant racks) but exclude economic obsolescence.", "Only independent Residual Value Insurance (RVI) sets a contractual minimum resale floor at a covered trigger date, and even RVI depends on strict maintenance and eligible-sale rules."], "boundary": "If an A-rated third-party insurer writes an unconditional residual value policy backed by diversified balance-sheet capital outside the AI hardware supply chain, wrong-way vendor correlation is broken.", "precise_terms": [{"term": "Capacity Backstop vs Residual Value Insurance (RVI)", "plain_anchor": "a maker's promise to rent unsold hours versus an independent contractual floor on used resale value"}, {"term": "All-Risk EDP / Inland Marine Insurance", "plain_anchor": "physical coverage for fire, water, and theft that pays nothing for market price drops"}, {"term": "Wrong-Way Circular Credit Risk", "plain_anchor": "linked risk where the backstop provider faces maximum stress in the exact same slump as the borrower"}], "evidence": {"source": "research/deep-surveys/nvidia-backstops-and-circular-financing.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "SEC filings through October 2026 show zero signed GPU resale guarantees, but do not rule out future insurer-backed programs if negotiations reported in September 2026 close.", "source_sha256": "ad232f94a691ea0fde30eec0b5feba5a9195b5285eadce54c73bc417ade35564"}, "challenge": "Objection: If NVIDIA has $36B in unsold-capacity commitments, doesn't that make neocloud debt practically risk-free? Check: Verify what triggers payment—capacity backstops cover idle hours on specific contracts through maturity, not used hardware liquidation value or refinancing risk across the broader 2027-2029 debt wall.", "transfer": {"scenario": "A dominant wind-turbine maker invests equity in a power developer, promises to buy unsold electricity for four years, and requires storm-damage insurance on the turbines. Lenders assume their 7-year loan is protected against year-5 resale losses.", "question": "Which exact risk remains uncovered in year 5, and why is relying on the turbine maker dangerous during an energy downturn?"}, "rubric": {"strong": "Identifies that year-5 used-equipment resale and refinancing risk remain uncovered (storm insurance covers only physical damage and the 4-year power backstop expires before year 5), and explains wrong-way correlation because the turbine maker weakens in the same energy slump.", "partial": "Notes that storm insurance does not cover resale value without explaining the circular wrong-way risk of relying on the equipment vendor.", "misconception": "Assumes a combination of vendor support and full property insurance guarantees full loan principal recovery."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "nvidia-backstops-and-circular-financing"}, "spv-debt-stack-and-offtake-underwriting": {"contract": "first_principles_mml_packet.v1", "id": "domain_synthesis:spv-debt-stack-and-offtake-underwriting", "kind": "domain_synthesis", "domain_id": "gpu-compute-financing-neoclouds-concepts-research", "title": "Why can one company borrow cheaply inside a box while its main bonds pay high rates?", "question_and_purpose": "Why does a lender charge a low interest rate on one fenced-off loan while charging a steep rate to the exact same parent company?", "prior_understanding": "unknown", "everyday_words": ["fence", "promise", "buyer", "rate", "deadline"], "layer_1_plain_answer": "A lender charges a low rate only when a strong buyer signs a firm promise to pay inside a legal fence. That fence keeps the buyer payments away from the parent company's other bills. The answer changes if the builder misses a delivery deadline and the buyer cancels the promise.", "why_ladder": {"what_changed": "Lenders moved from general corporate loans backed by bare computing hardware to ring-fenced Special Purpose Vehicles (SPVs) backed by multi-year take-or-pay compute offtake contracts from investment-grade buyers.", "why_it_helps": "Separating the contracted buyer payments into a legally isolated entity prevents other creditors from claiming those cash flows and ties debt repayment directly to a creditworthy customer's signed payment schedule.", "why_that_matters": "It narrows the incentive and proxy gap between a fast-growing operator and cautious credit investors, dropping senior spreads from SOFR+850 bps in 2023 to SOFR+225 bps in March 2026 while isolating risk away from parent-level debt.", "fundamental_limit": "incentive_or_proxy_gap", "simple_picture": "Imagine a small delivery firm that puts one new truck and a signed three-year contract from a giant grocery chain inside a locked box so the bank gets paid straight from the grocery checks before anyone else touches the cash.", "disproof_test": "Compare borrowing spreads on GPU-backed SPVs with investment-grade take-or-pay contracts against uncontracted bare-metal loans from the same borrower; if spreads do not compress or if parent bond yields fall to match SPV spreads without new collateral, the ring-fencing mechanism is falsified."}, "familiar_situation": {"example": "A builder finances a single apartment building with a non-recourse mortgage backed by a five-year government master lease, paying far less interest than on its general corporate credit line.", "what_analogy_does_not_preserve": "An apartment building keeps its value for decades if the tenant leaves, whereas AI server hardware loses commercial value rapidly if a delivery delay lets the offtaker walk away."}, "concepts": [{"word": "fence", "meaning": "A separate legal shell that holds specific machines and customer contracts away from the parent firm's other debts."}, {"word": "promise", "meaning": "A binding multi-year agreement where the customer must pay a fixed schedule even if it leaves machines idle."}, {"word": "buyer", "meaning": "The large, creditworthy customer whose payments actually retire the loan."}, {"word": "rate", "meaning": "The interest charge lenders demand to compensate for the chance they will not get repaid."}, {"word": "deadline", "meaning": "The delivery and cure cutoff after which a customer can legally cancel its payment obligation."}], "relationships": ["Ring-fencing an investment-grade buyer's take-or-pay promise lowers the SPV interest rate while pushing residual risk onto parent-level creditors.", "Missing a delivery deadline past the cure window voids the buyer's promise and collapses a contract-backed loan back into depreciating hardware risk."], "mechanism": ["The operator splits the deal into a Master Services Agreement (legal rules) and Order Forms (GPU count, fixed pricing, term, and prepayments).", "The hardware and customer receivables are placed inside a bankruptcy-remote SPV with first-lien security for senior lenders.", "Senior debt amortizes directly from the buyer's contractual payments, leaving parent bondholders structurally subordinated to every ring-fenced cluster."], "boundary": "Ring-fencing protects senior SPV lenders only if the buyer is creditworthy, delivery milestones are met inside cure windows, and customer concentration does not trigger a correlated renegotiation.", "precise_terms": [{"term": "Special Purpose Vehicle (SPV)", "plain_anchor": "the separate legal fence holding one cluster's machines and customer receivables"}, {"term": "Compute Offtake Agreement (MSA + Order Form)", "plain_anchor": "the customer's binding multi-year payment promise split into legal rules and payment schedules"}, {"term": "Structural Subordination", "plain_anchor": "leaving parent-level bondholders behind fenced-off senior lenders in the repayment line"}], "evidence": {"source": "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md", "inspection_scope": "complete_source_read", "what_proof_does_not_establish": "Observed spread compression from SOFR+850 to SOFR+225 reflects 2023-2026 hyperscaler demand and does not prove SPV structures will hold investment-grade ratings through a broad AI capex downturn.", "source_sha256": "0fc0bff38fea63ff1f898ef391f641791a8bd92670aafdbc1d6d9ce40b8d9ba0"}, "challenge": "Objection: If the parent company has over $100B in backlog, shouldn't its corporate bonds also trade at low yields? Check: Inspect where the receivables sit—when SPVs pledge the best contracts to senior lenders and parent interest exceeds operating income, parent bonds price the leftover concentration and execution risk.", "transfer": {"scenario": "A regional airline buys ten new cargo jets inside a separate subsidiary backed by a five-year fixed-payment contract from a major parcel carrier, while its parent airline still pays 13% on unsecured notes. Halfway through setup, a parts shortage delays jet certification past the parcel carrier's 60-day cancellation cutoff.", "question": "What happens to the cheap subsidiary loan once the cancellation cutoff passes, and which single contract guard would have prevented the collapse?"}, "rubric": {"strong": "Predicts that the parcel carrier can cancel its payment promise, stripping away the cash-flow shield and turning the low-rate subsidiary loan into an exposed aircraft-collateral bet; identifies an extended cure window or milestone buffer aligned to certification lead times as the missing guard.", "partial": "Notes that the delay hurts the airline's cash flow without explaining that losing the offtake promise destroys the legal basis for the SPV's low spread.", "misconception": "Assumes the lender is still completely safe because the ten new cargo jets are physically brand new and held inside a separate legal box."}, "revision_data": {"version": 1, "review_status": "draft_awaiting_meaning_review", "claims_allowed": false}, "_slug": "spv-debt-stack-and-offtake-underwriting"}}, "products": [], "arch_diagram": "", "prompts": [{"slug": "bom-hardware-generations-and-oem-selection", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why can two rooms with the exact same chip count cost different amounts and resell differently?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `boundary_constraint` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}, {"slug": "colocation-power-and-deployment-schedule-risk", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why can a power delay or building rule sink a funded server deal before it earns a dollar?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `waiting_or_movement` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}, {"slug": "compute-price-indices-and-market-risk", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why can a published rental price index still mislead lenders trying to value used servers?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `information` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}, {"slug": "default-recovery-and-bankruptcy-stay", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why can a lender lose money even when it has a legal claim on valuable machines?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `feedback_or_delay` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}, {"slug": "gpu-depreciation-and-residual-value-risk", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why can a working server lose half its resale price before its loan is paid off?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `boundary_constraint` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}, {"slug": "neocloud-unit-economics-and-utilization", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why does an empty computer room lose money even when hourly prices look high?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `waiting_or_movement` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}, {"slug": "nvidia-backstops-and-circular-financing", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why does a chipmaker promise to rent unsold machines still fail to protect used resale prices?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `incentive_or_proxy_gap` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}, {"slug": "spv-debt-stack-and-offtake-underwriting", "text": "Host a sharp, zero-fluff 10-to-14 minute first-principles podcast episode on 'Why can one company borrow cheaply inside a box while its main bonds pay high rates?'. No hype, no buzzwords, and no circular explanations like 'more robust' or 'more efficient'. Start with the everyday puzzle, walk down the 5-Rung Why-Ladder to the `incentive_or_proxy_gap` limit, explain the analogy and where it breaks, test the listener with the transfer scenario, and close with the exact Disproof Test."}]}</script>
+  <script>
+    const STUDIO = JSON.parse(document.getElementById('studio-data').textContent);
+    const STORAGE_THEME = 'sd-studio-theme';
+    const STORAGE_REV = 'sd-studio-reviews-' + STUDIO.domain_id;
+    const THEMES = ['paper', 'light', 'dark'];
+    let activeLens = 'all';
+    let slideIdx = 0;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // Theme Switcher
+    function applyTheme(t) {
+      const val = THEMES.includes(t) ? t : 'paper';
+      document.documentElement.setAttribute('data-theme', val);
+      document.getElementById('cycle-theme').textContent = 'Theme: ' + val[0].toUpperCase() + val.slice(1);
+      try { localStorage.setItem(STORAGE_THEME, val); } catch (e) {}
+    }
+    applyTheme((() => { try { return localStorage.getItem(STORAGE_THEME) || 'paper'; } catch (e) { return 'paper'; } })());
+    document.getElementById('cycle-theme').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') || 'paper';
+      applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
+    });
+
+    // Tabs
+    function activateTab(tabName) {
+      document.querySelectorAll('.st-tab').forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+      });
+      document.querySelectorAll('.st-panel').forEach(p => {
+        p.classList.toggle('active', p.id === 'panel-' + tabName);
+      });
+    }
+    document.querySelectorAll('.st-tab').forEach(btn => {
+      btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+    });
+
+    // Populate product filter
+    const prodSelect = document.getElementById('product-filter');
+    STUDIO.products.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `${p.code} · ${p.name}`;
+      prodSelect.appendChild(opt);
+    });
+
+    // Tab 1: Papers & Traceability Drawer
+    function renderPapers() {
+      const lim = document.getElementById('limit-filter').value;
+      const prod = prodSelect.value;
+      const list = (STUDIO.ledger.papers || []).filter(p => {
+        if (activeLens !== 'all' && p.institution_type !== activeLens) return false;
+        if (lim !== 'all' && p.fundamental_limit !== lim) return false;
+        if (prod !== 'all' && !(p.unlocks_products || []).includes(prod)) return false;
+        return true;
+      });
+      const grid = document.getElementById('papers-grid');
+      if (!list.length) {
+        grid.innerHTML = '<div class="st-card">No findings match the active filters.</div>';
+        return;
+      }
+      grid.innerHTML = list.map(p => `
+        <article class="st-card st-card--click" data-paper-id="${esc(p.paper_id)}" tabindex="0">
+          <div class="st-pills">
+            <span class="st-pill st-pill--${esc(p.institution_type)}">${esc(p.institution_type)}</span>
+            <span class="st-pill">${esc(p.year)}</span>
+            <span class="st-pill">${esc(p.fundamental_limit)}</span>
+          </div>
+          <h3>${esc(p.title)}</h3>
+          <div class="st-meta">${esc(p.theme)} · ${esc(p.subtheme)}</div>
+          <p style="margin:0; font-size:0.9rem;">${esc(p.measured_delta)}</p>
+          <div class="st-pills">${(p.unlocks_products || []).map(u => `<span class="st-pill">${esc(u)}</span>`).join('')}</div>
+        </article>
+      `).join('');
+      grid.querySelectorAll('[data-paper-id]').forEach(el => {
+        el.addEventListener('click', () => openDrawer(el.dataset.paperId));
+        el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(el.dataset.paperId); } });
+      });
+    }
+
+    function openDrawer(paperId) {
+      const p = (STUDIO.ledger.papers || []).find(x => x.paper_id === paperId);
+      if (!p) return;
+      const mml = STUDIO.mml_by_slug[p.linked_mml_slug] || null;
+      const lab = STUDIO.labs_by_id[p.linked_lab_id] || null;
+      const wl = mml && mml.why_ladder ? mml.why_ladder : null;
+      document.getElementById('drawer-kicker').textContent = `${p.institution_type.toUpperCase()} · ${p.year} · ${p.fundamental_limit}`;
+      document.getElementById('drawer-title').textContent = p.title;
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="st-card" style="margin-bottom:12px;">
+          <div class="st-meta">WHAT CHANGED</div><p style="margin:0;">${esc(p.what_changed)}</p>
+          <div class="st-meta">MEASURED DELTA</div><p style="margin:0;">${esc(p.measured_delta)}</p>
+          <div class="st-meta">WHERE IT BREAKS</div><p style="margin:0;">${esc(p.where_it_breaks)}</p>
+          <div class="st-meta">SHA-256 SOURCE: ${esc(p.source_path)} (${esc((p.source_sha256 || '').slice(0, 16))}…)</div>
+        </div>
+        ${wl ? `<div class="st-card" style="margin-bottom:12px;">
+          <div class="st-meta">5-RUNG WHY-LADDER · ${esc(p.linked_mml_slug)}</div>
+          <p style="margin:0;"><strong>Plain Answer:</strong> ${esc(mml.layer_1_plain_answer)}</p>
+          <p style="margin:0;"><strong>Everyday Words:</strong> ${esc((mml.everyday_words || []).join(', '))}</p>
+          <p style="margin:0;"><strong>Why It Helps:</strong> ${esc(wl.why_it_helps)}</p>
+          <p style="margin:0;"><strong>Simple Picture:</strong> ${esc(wl.simple_picture)}</p>
+          <p style="margin:0;"><strong>Disproof Test:</strong> ${esc(wl.disproof_test)}</p>
+        </div>` : ''}
+        ${lab ? `<div class="st-card">
+          <div class="st-meta">PINNED ZERO-GPU LAB · ${esc(lab.lab_id)}</div>
+          <p style="margin:0;">${esc(lab.takeaway)}</p>
+          <div class="st-meta">${esc(JSON.stringify(lab.metrics))}</div>
+        </div>` : ''}
+      `;
+      document.getElementById('drawer-bg').classList.add('open');
+    }
+    document.getElementById('drawer-close').addEventListener('click', () => document.getElementById('drawer-bg').classList.remove('open'));
+    document.getElementById('drawer-bg').addEventListener('click', e => { if (e.target.id === 'drawer-bg') document.getElementById('drawer-bg').classList.remove('open'); });
+
+    document.querySelectorAll('[data-lens]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-lens]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeLens = btn.dataset.lens;
+        renderPapers();
+      });
+    });
+    document.getElementById('limit-filter').addEventListener('change', renderPapers);
+    prodSelect.addEventListener('change', renderPapers);
+
+    // Tab 2: Interactive Browser Zero-GPU Simulators
+    function svgBars(items, maxVal) {
+      const w = 320, h = items.length * 36 + 10;
+      const rows = items.map((it, i) => {
+        const y = i * 36 + 6;
+        const pct = Math.max(2, Math.min(100, (it.val / maxVal) * 100));
+        return `<text x="0" y="${y + 11}" fill="currentColor" font-size="11" font-family="IBM Plex Mono, monospace">${esc(it.label)}: ${esc(it.display)}</text>
+                <rect x="0" y="${y + 16}" width="${(w * pct / 100).toFixed(1)}" height="11" rx="3" fill="${it.color}" />`;
+      }).join('');
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">${rows}</svg>`;
+    }
+
+    function renderSimulators() {
+      const grid = document.getElementById('sim-grid');
+      if (STUDIO.sim_profile === 'cs146s') {
+        grid.innerHTML = `
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 03 · information</span><span class="st-pill">Switchyard ADR-0009</span></div>
+            <h3>Authority Map vs. Stale Docs</h3>
+            <div class="st-slider-row"><label for="s-files">Distracting Files: <strong id="v-files">30</strong></label><input id="s-files" type="range" min="0" max="60" value="30" /></div>
+            <div id="chart-auth"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 04 · feedback_or_delay</span><span class="st-pill">Immutable Cage</span></div>
+            <h3>Open-Loop Compounding vs. Verification Cage</h3>
+            <div class="st-slider-row"><label for="s-steps">Steps: <strong id="v-steps">10</strong></label><input id="s-steps" type="range" min="2" max="25" value="10" /></div>
+            <div class="st-slider-row"><label for="s-fault">Per-Step Fault: <strong id="v-fault">15%</strong></label><input id="s-fault" type="range" min="2" max="30" value="15" /></div>
+            <div id="chart-cage"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 05 · incentive_or_proxy_gap</span><span class="st-pill">Faros + Semgrep</span></div>
+            <h3>Reviewer Queue Saturation</h3>
+            <div class="st-slider-row"><label for="s-pr">AI PR Volume: <strong id="v-pr">2.0x</strong></label><input id="s-pr" type="range" min="10" max="30" value="20" /></div>
+            <div class="st-slider-row"><label for="s-fp">AI Scanner FP: <strong id="v-fp">85%</strong></label><input id="s-fp" type="range" min="0" max="90" value="85" /></div>
+            <div id="chart-queue"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 08 · waiting_or_movement</span><span class="st-pill">O(T²) KV Cache</span></div>
+            <h3>Multi-Turn Inference Cost Simulator</h3>
+            <div class="st-slider-row"><label for="s-turns">Agent Turns: <strong id="v-turns">80</strong></label><input id="s-turns" type="range" min="10" max="120" value="80" /></div>
+            <div class="st-slider-row"><label for="s-fast">Fast-Model Share: <strong id="v-fast">60%</strong></label><input id="s-fast" type="range" min="0" max="85" value="60" /></div>
+            <div id="chart-cost"></div>
+          </div>
+        `;
+        const updAuth = () => {
+          const n = +document.getElementById('s-files').value;
+          document.getElementById('v-files').textContent = n;
+          const flat = Math.max(5, 92 * Math.exp(-0.066 * n));
+          const mapped = Math.max(78, 96 - 0.21 * n);
+          document.getElementById('chart-auth').innerHTML = svgBars([
+            { label: 'No Authority Map', val: flat, display: flat.toFixed(1) + '%', color: '#dc2626' },
+            { label: 'With Authority Map', val: mapped, display: mapped.toFixed(1) + '%', color: '#0f766e' },
+          ], 100);
+        };
+        const updCage = () => {
+          const s = +document.getElementById('s-steps').value;
+          const f = +document.getElementById('s-fault').value / 100;
+          document.getElementById('v-steps').textContent = s;
+          document.getElementById('v-fault').textContent = Math.round(f * 100) + '%';
+          const openLoop = Math.pow(1 - f, s) * 100;
+          const falseGreen = Math.min(35, (1 - Math.pow(1 - f, s)) * 11.6);
+          document.getElementById('chart-cage').innerHTML = svgBars([
+            { label: 'Open-Loop True Pass', val: openLoop, display: openLoop.toFixed(1) + '%', color: '#d97706' },
+            { label: 'Immutable Cage True Pass', val: 100, display: '100.0%', color: '#0f766e' },
+            { label: 'Tamperable False-Green', val: falseGreen, display: falseGreen.toFixed(1) + '%', color: '#dc2626' },
+          ], 100);
+        };
+        const updQueue = () => {
+          const pr = +document.getElementById('s-pr').value / 10;
+          const fp = +document.getElementById('s-fp').value / 100;
+          document.getElementById('v-pr').textContent = pr.toFixed(1) + 'x';
+          document.getElementById('v-fp').textContent = Math.round(fp * 100) + '%';
+          const rawUtil = 60.6 * pr * (0.82 + 0.5 * fp);
+          const sastUtil = 60.6 * (0.55 + 0.28 * pr);
+          document.getElementById('chart-queue').innerHTML = svgBars([
+            { label: 'Raw AI Scanner Queue', val: rawUtil, display: rawUtil.toFixed(1) + '%', color: rawUtil > 100 ? '#dc2626' : '#d97706' },
+            { label: 'SAST + ExplainGate', val: sastUtil, display: sastUtil.toFixed(1) + '%', color: '#0f766e' },
+          ], Math.max(160, rawUtil));
+        };
+        const updCost = () => {
+          const t = +document.getElementById('s-turns').value;
+          const fast = +document.getElementById('s-fast').value / 100;
+          document.getElementById('v-turns').textContent = t;
+          document.getElementById('v-fast').textContent = Math.round(fast * 100) + '%';
+          const uncached = 22.88 * Math.pow(t / 80, 2);
+          const cached = uncached * 0.145 * (1 - 0.48 * fast);
+          document.getElementById('chart-cost').innerHTML = svgBars([
+            { label: 'Uncached Frontier O(T²)', val: uncached, display: '$' + uncached.toFixed(2), color: '#dc2626' },
+            { label: 'KV-Cached + Tiered', val: cached, display: '$' + cached.toFixed(2), color: '#0f766e' },
+          ], Math.max(25, uncached));
+        };
+        ['s-files'].forEach(id => document.getElementById(id).addEventListener('input', updAuth));
+        ['s-steps', 's-fault'].forEach(id => document.getElementById(id).addEventListener('input', updCage));
+        ['s-pr', 's-fp'].forEach(id => document.getElementById(id).addEventListener('input', updQueue));
+        ['s-turns', 's-fast'].forEach(id => document.getElementById(id).addEventListener('input', updCost));
+        updAuth(); updCage(); updQueue(); updCost();
+      } else if (STUDIO.sim_profile === 'cs329a') {
+        grid.innerHTML = `
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 01 · sample_support</span><span class="st-pill">Test-Time Compute</span></div>
+            <h3>Pass@K Coverage vs. Sample Redundancy</h3>
+            <div class="st-slider-row"><label for="c-k">Parallel Samples K: <strong id="cv-k">16</strong></label><input id="c-k" type="range" min="1" max="32" value="16" /></div>
+            <div class="st-slider-row"><label for="c-corr">Redundancy c: <strong id="cv-corr">0.75</strong></label><input id="c-corr" type="range" min="0" max="90" value="75" /></div>
+            <div id="chart-passk"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 07 · incentive_or_proxy_gap</span><span class="st-pill">Reliability Cliff</span></div>
+            <h3>Long-Horizon 50% → 95% Reliability Cliff</h3>
+            <div class="st-slider-row"><label for="c-h50">50% Horizon (min): <strong id="cv-h50">59</strong></label><input id="c-h50" type="range" min="10" max="120" value="59" /></div>
+            <div id="chart-cliff"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 08 · waiting_or_movement</span><span class="st-pill">Intelligence/Watt</span></div>
+            <h3>Local <=20B vs. Cloud Frontier Router</h3>
+            <div class="st-slider-row"><label for="c-loc">Local Route Share: <strong id="cv-loc">79%</strong></label><input id="c-loc" type="range" min="0" max="95" value="79" /></div>
+            <div id="chart-watt"></div>
+          </div>
+        `;
+        const updPassK = () => {
+          const k = +document.getElementById('c-k').value;
+          const corr = +document.getElementById('c-corr').value / 100;
+          document.getElementById('cv-k').textContent = k;
+          document.getElementById('cv-corr').textContent = corr.toFixed(2);
+          const indep = (1 - Math.pow(1 - 0.38, k)) * 100;
+          const effK = 1 + (k - 1) * (1 - corr);
+          const redun = (1 - Math.pow(1 - 0.38, effK)) * 100;
+          document.getElementById('chart-passk').innerHTML = svgBars([
+            { label: 'Independent Pass@K', val: indep, display: indep.toFixed(1) + '%', color: '#0f766e' },
+            { label: 'Redundant Samples', val: redun, display: redun.toFixed(1) + '%', color: '#d97706' },
+          ], 100);
+        };
+        const updCliff = () => {
+          const h50 = +document.getElementById('c-h50').value;
+          document.getElementById('cv-h50').textContent = h50;
+          const lam = Math.log(2) / h50;
+          const h80 = -Math.log(0.8) / lam;
+          const h95 = -Math.log(0.95) / lam;
+          document.getElementById('chart-cliff').innerHTML = svgBars([
+            { label: '50% Reliability Horizon', val: h50, display: h50.toFixed(1) + ' min', color: '#1d4ed8' },
+            { label: '80% Reliability Horizon', val: h80, display: h80.toFixed(1) + ' min', color: '#d97706' },
+            { label: '95% Reliability Horizon', val: h95, display: h95.toFixed(1) + ' min', color: '#dc2626' },
+          ], 120);
+        };
+        const updWatt = () => {
+          const loc = +document.getElementById('c-loc').value / 100;
+          document.getElementById('cv-loc').textContent = Math.round(loc * 100) + '%';
+          const watts = loc * 35 + (1 - loc) * 450;
+          const mult = (450 / watts) * (0.94 + 0.06 * (1 - loc));
+          document.getElementById('chart-watt').innerHTML = svgBars([
+            { label: 'Avg Power (Watts)', val: watts, display: watts.toFixed(0) + ' W', color: '#d97706' },
+            { label: 'Intel/Watt Gain (x100)', val: mult * 100, display: mult.toFixed(2) + 'x', color: '#0f766e' },
+          ], 500);
+        };
+        ['c-k', 'c-corr'].forEach(id => document.getElementById(id).addEventListener('input', updPassK));
+        document.getElementById('c-h50').addEventListener('input', updCliff);
+        document.getElementById('c-loc').addEventListener('input', updWatt);
+        updPassK(); updCliff(); updWatt();
+      } else if (STUDIO.sim_profile === 'rl') {
+        grid.innerHTML = `
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 01 · feedback_or_delay</span><span class="st-pill">Bellman Contraction</span></div>
+            <h3>Discount Factor γ &amp; Value-Iteration Convergence</h3>
+            <div class="st-slider-row"><label for="rl-g">Discount γ: <strong id="rlv-g">0.90</strong></label><input id="rl-g" type="range" min="50" max="98" value="90" /></div>
+            <div class="st-slider-row"><label for="rl-sw">Sweeps k: <strong id="rlv-sw">15</strong></label><input id="rl-sw" type="range" min="1" max="40" value="15" /></div>
+            <div id="chart-bellman"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 04 &amp; 08 · incentive_or_proxy_gap</span><span class="st-pill">RLVR / RLHF KL Leash</span></div>
+            <h3>Proxy Hacking vs. True Held-Out Quality</h3>
+            <div class="st-slider-row"><label for="rl-b">KL Leash β: <strong id="rlv-b">0.35</strong></label><input id="rl-b" type="range" min="0" max="150" value="35" /></div>
+            <div id="chart-kl"></div>
+          </div>
+        `;
+        const updBell = () => {
+          const g = +document.getElementById('rl-g').value / 100;
+          const k = +document.getElementById('rl-sw').value;
+          document.getElementById('rlv-g').textContent = g.toFixed(2);
+          document.getElementById('rlv-sw').textContent = k;
+          const remErr = Math.pow(g, k) * 100;
+          document.getElementById('chart-bellman').innerHTML = svgBars([
+            { label: 'Remaining Error γ^k', val: remErr, display: remErr.toFixed(2) + '%', color: '#dc2626' },
+            { label: 'Converged Signal', val: 100 - remErr, display: (100 - remErr).toFixed(2) + '%', color: '#0f766e' },
+          ], 100);
+        };
+        const updKL = () => {
+          const b = +document.getElementById('rl-b').value / 100;
+          document.getElementById('rlv-b').textContent = b.toFixed(2);
+          const proxy = Math.min(98, 95 * Math.exp(-0.55 * b) + 38 * (1 - Math.exp(-0.55 * b)));
+          const heldOut = 15.9 + 46 * (1 - Math.exp(-3.4 * b)) * Math.exp(-0.22 * b);
+          document.getElementById('chart-kl').innerHTML = svgBars([
+            { label: 'Proxy Reward Score', val: proxy, display: proxy.toFixed(1) + '%', color: '#d97706' },
+            { label: 'True Held-Out Quality', val: heldOut, display: heldOut.toFixed(1) + '%', color: '#0f766e' },
+          ], 100);
+        };
+        ['rl-g', 'rl-sw'].forEach(id => document.getElementById(id).addEventListener('input', updBell));
+        document.getElementById('rl-b').addEventListener('input', updKL);
+        updBell(); updKL();
+      } else if (STUDIO.sim_profile === 'game_theory') {
+        grid.innerHTML = `
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 03 &amp; 05 · boundary_constraint</span><span class="st-pill">Cournot Cartel</span></div>
+            <h3>N-Firm Cournot Markup &amp; Cartel Patience Threshold</h3>
+            <div class="st-slider-row"><label for="gt-n">Firms n: <strong id="gtv-n">2</strong></label><input id="gt-n" type="range" min="2" max="12" value="2" /></div>
+            <div id="chart-cournot"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 04 · feedback_or_delay</span><span class="st-pill">Rubinstein Bargaining</span></div>
+            <h3>Patience δ &amp; First-Mover Share</h3>
+            <div class="st-slider-row"><label for="gt-d">Discount δ: <strong id="gtv-d">0.90</strong></label><input id="gt-d" type="range" min="20" max="99" value="90" /></div>
+            <div id="chart-rub"></div>
+          </div>
+        `;
+        const updCournot = () => {
+          const n = +document.getElementById('gt-n').value;
+          document.getElementById('gtv-n').textContent = n;
+          const markup = (1 / (n + 1)) * 100;
+          const deltaStar = ((n + 1) * (n + 1)) / ((n + 1) * (n + 1) + 4 * n) * 100;
+          document.getElementById('chart-cournot').innerHTML = svgBars([
+            { label: 'Cournot Markup (1/(n+1))', val: markup, display: markup.toFixed(1) + '%', color: '#1d4ed8' },
+            { label: 'Min Cartel Patience δ*', val: deltaStar, display: (deltaStar / 100).toFixed(3), color: '#dc2626' },
+          ], 100);
+        };
+        const updRub = () => {
+          const d = +document.getElementById('gt-d').value / 100;
+          document.getElementById('gtv-d').textContent = d.toFixed(2);
+          const p1 = (1 / (1 + d)) * 100;
+          const p2 = 100 - p1;
+          document.getElementById('chart-rub').innerHTML = svgBars([
+            { label: 'Proposer Share 1/(1+δ)', val: p1, display: p1.toFixed(1) + '%', color: '#0f766e' },
+            { label: 'Responder Share δ/(1+δ)', val: p2, display: p2.toFixed(1) + '%', color: '#d97706' },
+          ], 100);
+        };
+        document.getElementById('gt-n').addEventListener('input', updCournot);
+        document.getElementById('gt-d').addEventListener('input', updRub);
+        updCournot(); updRub();
+      } else if (STUDIO.sim_profile === 'gdl') {
+        grid.innerHTML = `
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 02 &amp; 05 · boundary_constraint</span><span class="st-pill">Symmetry Sharing</span></div>
+            <h3>Dense Weights vs. Shift-Equivariant Local Kernel</h3>
+            <div class="st-slider-row"><label for="gdl-n">Grid Pixels N: <strong id="gdlv-n">36</strong></label><input id="gdl-n" type="range" min="9" max="64" value="36" /></div>
+            <div id="chart-gdl-w"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Lab 06 · information</span><span class="st-pill">Oversquashing</span></div>
+            <h3>Receptive-Field Volume: Binary Tree vs. 2D Grid</h3>
+            <div class="st-slider-row"><label for="gdl-h">Hops r: <strong id="gdlv-h">8</strong></label><input id="gdl-h" type="range" min="2" max="10" value="8" /></div>
+            <div id="chart-gdl-v"></div>
+          </div>
+        `;
+        const updGdlW = () => {
+          const n = +document.getElementById('gdl-n').value;
+          document.getElementById('gdlv-n').textContent = n;
+          document.getElementById('chart-gdl-w').innerHTML = svgBars([
+            { label: 'Unconstrained Linear (N²)', val: n * n, display: (n * n) + ' weights', color: '#dc2626' },
+            { label: '3x3 Equivariant Conv', val: 9, display: '9 weights', color: '#0f766e' },
+          ], Math.max(100, n * n));
+        };
+        const updGdlV = () => {
+          const r = +document.getElementById('gdl-h').value;
+          document.getElementById('gdlv-h').textContent = r;
+          const tree = 3 * (Math.pow(2, r) - 1) + 1;
+          const gridN = 2 * r * (r + 1) + 1;
+          document.getElementById('chart-gdl-v').innerHTML = svgBars([
+            { label: 'Tree Volume (exponential)', val: tree, display: tree + ' nodes', color: '#dc2626' },
+            { label: '2D Grid Volume (quadratic)', val: gridN, display: gridN + ' nodes', color: '#0f766e' },
+          ], Math.max(50, tree));
+        };
+        document.getElementById('gdl-n').addEventListener('input', updGdlW);
+        document.getElementById('gdl-h').addEventListener('input', updGdlV);
+        updGdlW(); updGdlV();
+      } else if (STUDIO.sim_profile === 'eigensteve' || STUDIO.sim_profile === 'control' || STUDIO.sim_profile === 'physics') {
+        grid.innerHTML = `
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">First-Principles Tradeoff</span><span class="st-pill">Uncertainty / Stability</span></div>
+            <h3>Window / Horizon Scaling Explorer</h3>
+            <div class="st-slider-row"><label for="ph-w">Scale Parameter s: <strong id="phv-w">4.0</strong></label><input id="ph-w" type="range" min="10" max="100" value="40" /></div>
+            <div id="chart-ph"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-pills"><span class="st-pill">Noise &amp; Feedback</span><span class="st-pill">Weak-Form vs. Raw Diff</span></div>
+            <h3>Measurement Noise Amplification Explorer</h3>
+            <div class="st-slider-row"><label for="ph-n">Sensor Noise σ: <strong id="phv-n">5%</strong></label><input id="ph-n" type="range" min="1" max="15" value="5" /></div>
+            <div id="chart-ph-n"></div>
+          </div>
+        `;
+        const updPh = () => {
+          const s = +document.getElementById('ph-w').value / 10;
+          document.getElementById('phv-w').textContent = s.toFixed(1);
+          const dt = 1 / s;
+          const dw = 0.5 / dt;
+          document.getElementById('chart-ph').innerHTML = svgBars([
+            { label: 'Time Spread Δt', val: dt * 100, display: dt.toFixed(3), color: '#1d4ed8' },
+            { label: 'Frequency Spread Δω', val: dw * 20, display: dw.toFixed(3), color: '#d97706' },
+            { label: 'Uncertainty Product Δt·Δω', val: 50, display: (dt * dw).toFixed(4) + ' (>=0.5)', color: '#0f766e' },
+          ], 100);
+        };
+        const updPhN = () => {
+          const n = +document.getElementById('ph-n').value;
+          document.getElementById('phv-n').textContent = n + '%';
+          const fd = n * n * 40;
+          const weak = n * 0.082;
+          document.getElementById('chart-ph-n').innerHTML = svgBars([
+            { label: 'Finite-Diff Error', val: fd, display: fd.toFixed(1) + '%', color: '#dc2626' },
+            { label: 'Weak-Form Integral Error', val: weak, display: weak.toFixed(2) + '%', color: '#0f766e' },
+          ], Math.max(100, fd));
+        };
+        document.getElementById('ph-w').addEventListener('input', updPh);
+        document.getElementById('ph-n').addEventListener('input', updPhN);
+        updPh(); updPhN();
+      } else {
+        grid.innerHTML = '<div class="st-card">Interactive lab results are summarized in the verified pure-Python lab cards below.</div>';
+      }
+
+      document.getElementById('labs-cards').innerHTML = STUDIO.labs.map(l => `
+        <article class="st-card">
+          <div class="st-pills"><span class="st-pill">${esc(l.lab_id)}</span><span class="st-pill">${esc(l.fundamental_limit)}</span></div>
+          <p style="margin:0; font-size:0.92rem;">${esc(l.takeaway)}</p>
+        </article>
+      `).join('');
+    }
+
+    // Tab 3: Platform Visionary
+    function renderVision() {
+      document.getElementById('products-grid').innerHTML = STUDIO.products.map(p => `
+        <article class="st-card">
+          <div class="st-pills"><span class="st-pill">${esc(p.code)}</span><span class="st-pill">${esc(p.limits)}</span></div>
+          <h3>${esc(p.name)} — ${esc(p.subtitle)}</h3>
+          <div class="st-meta">Target: ${esc(p.target_user)}</div>
+          <p style="margin:0; font-size:0.92rem;">${esc(p.mechanism)}</p>
+          <div class="st-meta"><strong>North Star:</strong> ${esc(p.north_star)}</div>
+          <div class="st-kill"><strong>Kill Criteria:</strong> ${esc(p.kill_criteria)}</div>
+        </article>
+      `).join('');
+      document.getElementById('arch-box').textContent = STUDIO.arch_diagram || 'See vision/SYSTEM-DESIGN-ARCHITECTURE.md';
+    }
+
+    // Tab 4: Study & Meaning Review Queue
+    let reviews = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_REV) || '{}'); } catch (e) { return {}; } })();
+    function saveReviews() {
+      try { localStorage.setItem(STORAGE_REV, JSON.stringify(reviews)); } catch (e) {}
+      document.getElementById('review-summary-pill').textContent = `${Object.keys(reviews).length} / ${STUDIO.mml_list.length} reviewed`;
+    }
+    function renderReview() {
+      saveReviews();
+      document.getElementById('review-grid').innerHTML = STUDIO.mml_list.map(m => {
+        const slug = m._slug;
+        const cur = reviews[slug] || {};
+        const tr = m.transfer || {};
+        const rub = m.rubric || {};
+        return `
+          <article class="st-card">
+            <div class="st-pills">
+              <span class="st-pill">${esc(slug)}</span>
+              <span class="st-pill">${esc((m.why_ladder || {}).fundamental_limit || '')}</span>
+              <span class="st-pill">${esc(cur.decision || m.review_status)}</span>
+            </div>
+            <h3>${esc(m.title)}</h3>
+            <p style="margin:0; font-size:0.92rem;"><strong>Plain Answer:</strong> ${esc(m.layer_1_plain_answer)}</p>
+            <p style="margin:0; font-size:0.88rem; color:var(--st-muted);"><strong>Analogy Breakpoint:</strong> ${esc(m.what_analogy_does_not_preserve)}</p>
+            <details>
+              <summary style="cursor:pointer; font-family:IBM Plex Sans Condensed,sans-serif; font-weight:600;">Unfamiliar Transfer Puzzle &amp; Rubric</summary>
+              <p style="margin:8px 0 6px; font-size:0.9rem;">${esc(tr.prompt || tr.question || '')}</p>
+              <div class="st-meta"><strong>Strong:</strong> ${esc(rub.strong || '')}</div>
+              <div class="st-meta"><strong>Partial:</strong> ${esc(rub.partial || '')}</div>
+              <div class="st-meta"><strong>Misconception:</strong> ${esc(rub.misconception || '')}</div>
+            </details>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+              ${['accept', 'revise', 'reject'].map(d => `
+                <button type="button" class="st-btn st-btn--light ${cur.decision === d ? 'active' : ''}" data-rev-slug="${esc(slug)}" data-rev-dec="${d}">${d.toUpperCase()}</button>
+              `).join('')}
+            </div>
+          </article>
+        `;
+      }).join('');
+      document.querySelectorAll('[data-rev-slug]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          reviews[btn.dataset.revSlug] = { decision: btn.dataset.revDec, timestamp: new Date().toISOString() };
+          renderReview();
+        });
+      });
+    }
+    document.getElementById('export-reviews').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ repo: STUDIO.domain_id, reviews }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${STUDIO.domain_id}-meaning-review.json`;
+      a.click();
+    });
+
+    // Tab 5: 6-Slide Executive Deck & Podcast Studio
+    const SLIDES = [
+      () => `<div><div class="st-meta">SLIDE 1 / 6 · EXECUTIVE THESIS</div><h2 style="font-family:Fraunces,Georgia,serif; font-size:2rem;">${esc(STUDIO.platform_name)}</h2><p style="font-size:1.1rem;">${esc(STUDIO.platform_sub)}</p><p>${STUDIO.ledger.papers.length} SHA-256 pinned findings · ${STUDIO.mml_list.length} validated 5-Rung Why-Ladders · ${STUDIO.labs.length} passing Zero-GPU labs · ${STUDIO.products.length} interlocking Product North Stars.</p></div>`,
+      () => `<div><div class="st-meta">SLIDE 2 / 6 · EVIDENCE LEDGER</div><h2 style="font-family:Fraunces,Georgia,serif;">Pinned Primary Signals</h2><ul>${(STUDIO.ledger.papers || []).slice(0, 6).map(p => `<li><strong>${esc(p.title)}</strong> — ${esc(p.measured_delta)}</li>`).join('')}</ul></div>`,
+      () => `<div><div class="st-meta">SLIDE 3 / 6 · DETERMINISTIC PROOF</div><h2 style="font-family:Fraunces,Georgia,serif;">Zero-GPU Verification Labs (8/8 PASS)</h2><ul>${STUDIO.labs.slice(0, 6).map(l => `<li><code>${esc(l.lab_id)}</code> (${esc(l.fundamental_limit)}): ${esc(l.takeaway)}</li>`).join('')}</ul></div>`,
+      () => `<div><div class="st-meta">SLIDE 4 / 6 · PRODUCT PORTFOLIO</div><h2 style="font-family:Fraunces,Georgia,serif;">Four Interlocking Products (A–D)</h2><div class="st-grid-2">${STUDIO.products.map(p => `<div><strong>${esc(p.code)} · ${esc(p.name)}</strong><div class="st-meta">${esc(p.limits)}</div><p style="margin:4px 0;">${esc(p.north_star)}</p></div>`).join('')}</div></div>`,
+      () => `<div><div class="st-meta">SLIDE 5 / 6 · SHARED KERNEL</div><h2 style="font-family:Fraunces,Georgia,serif;">Closed-Loop Architecture</h2><pre class="st-arch" style="margin:0;">${esc(STUDIO.arch_diagram)}</pre></div>`,
+      () => `<div><div class="st-meta">SLIDE 6 / 6 · DISCIPLINE &amp; FALSIFIERS</div><h2 style="font-family:Fraunces,Georgia,serif;">Explicit Kill Criteria</h2><ul>${STUDIO.products.map(p => `<li><strong>${esc(p.name)}:</strong> ${esc(p.kill_criteria)}</li>`).join('')}</ul></div>`,
+    ];
+    function renderSlide() {
+      document.getElementById('slide-stage').innerHTML = SLIDES[slideIdx]() + `<div class="st-meta">review_status: draft_awaiting_meaning_review · claims_allowed: false · ${esc(STUDIO.domain_id)}</div>`;
+      document.getElementById('slide-counter').textContent = `Slide ${slideIdx + 1} / ${SLIDES.length}`;
+    }
+    document.getElementById('prev-slide').addEventListener('click', () => { slideIdx = (slideIdx - 1 + SLIDES.length) % SLIDES.length; renderSlide(); });
+    document.getElementById('next-slide').addEventListener('click', () => { slideIdx = (slideIdx + 1) % SLIDES.length; renderSlide(); });
+
+    function renderPodcasts() {
+      document.getElementById('podcast-grid').innerHTML = (STUDIO.prompts || []).map((pr, idx) => `
+        <article class="st-card">
+          <div class="st-meta">EPISODE ${idx + 1} · ${esc(pr.slug)}</div>
+          <p style="margin:0; font-size:0.86rem;">${esc(pr.text.slice(0, 220))}…</p>
+          <button type="button" class="st-btn st-btn--light" data-copy-idx="${idx}">Copy Podcast Host Prompt</button>
+        </article>
+      `).join('');
+      document.querySelectorAll('[data-copy-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const txt = STUDIO.prompts[+btn.dataset.copyIdx].text;
+          if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+          btn.textContent = 'Copied ✓';
+          setTimeout(() => { btn.textContent = 'Copy Podcast Host Prompt'; }, 1500);
+        });
+      });
+    }
+
+    // Cmd+K Command Palette
+    const cmdItems = [
+      ...(STUDIO.ledger.papers || []).map(p => ({ type: 'Paper', title: p.title, sub: p.fundamental_limit, run: () => { activateTab('papers'); openDrawer(p.paper_id); } })),
+      ...STUDIO.products.map(p => ({ type: p.code, title: p.name + ' — ' + p.subtitle, sub: p.limits, run: () => activateTab('vision') })),
+      ...STUDIO.labs.map(l => ({ type: 'Lab', title: l.lab_id, sub: l.fundamental_limit, run: () => activateTab('labs') })),
+      ...STUDIO.mml_list.map(m => ({ type: 'MML', title: m.title, sub: m._slug, run: () => activateTab('review') })),
+    ];
+    function openCmd() {
+      document.getElementById('cmd-bg').classList.add('open');
+      const inp = document.getElementById('cmd-input');
+      inp.value = '';
+      renderCmd('');
+      inp.focus();
+    }
+    function closeCmd() { document.getElementById('cmd-bg').classList.remove('open'); }
+    function renderCmd(q) {
+      const ql = q.trim().toLowerCase();
+      const hits = cmdItems.filter(it => !ql || (it.title + ' ' + it.sub + ' ' + it.type).toLowerCase().includes(ql)).slice(0, 12);
+      const list = document.getElementById('cmd-list');
+      list.innerHTML = hits.map((it, i) => `
+        <div class="st-cmd-item" data-cmd-idx="${i}">
+          <div><strong>${esc(it.title)}</strong><div class="st-meta">${esc(it.sub)}</div></div>
+          <span class="st-pill">${esc(it.type)}</span>
+        </div>
+      `).join('') || '<div class="st-cmd-item">No matches</div>';
+      list.querySelectorAll('[data-cmd-idx]').forEach((el, i) => {
+        el.addEventListener('click', () => { closeCmd(); hits[i].run(); });
+      });
+    }
+    document.getElementById('open-cmd').addEventListener('click', openCmd);
+    document.getElementById('cmd-bg').addEventListener('click', e => { if (e.target.id === 'cmd-bg') closeCmd(); });
+    document.getElementById('cmd-input').addEventListener('input', e => renderCmd(e.target.value));
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+      if (e.key === 'Escape') { closeCmd(); document.getElementById('drawer-bg').classList.remove('open'); }
+    });
+
+    renderPapers();
+    renderSimulators();
+    renderVision();
+    renderReview();
+    renderSlide();
+    renderPodcasts();
+  </script>
+</body>
+</html>
