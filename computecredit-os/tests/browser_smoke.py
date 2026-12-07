@@ -643,10 +643,12 @@ with sync_playwright() as p:
         first_payment_reference = plan_response.json()["payments"][0]["payment_reference"]
     payout = b"browser synthetic tranche payout receipt; not settlement evidence\n"
     payout_digest = hashlib.sha256(payout).hexdigest()
-    first_payment = settlement.get_by_role("listitem").filter(
-        has_text=first_payment_reference
-    ).locator("form")
+    first_payment = settlement.get_by_role(
+        "button", name="Record independent receipt review"
+    ).first.locator("xpath=ancestor::form")
     assert first_payment.count() == 1, first_payment_reference
+    payment_row = first_payment.locator("xpath=ancestor::li")
+    assert first_payment_reference in payment_row.inner_text()
     page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-two')")
     first_payment.get_by_label("Receipt reference").fill("BROWSER-SYNTHETIC-PAYOUT-1")
     first_payment.get_by_label("Source identity").fill("SYNTHETIC-TEST-SETTLEMENT-RAIL")
