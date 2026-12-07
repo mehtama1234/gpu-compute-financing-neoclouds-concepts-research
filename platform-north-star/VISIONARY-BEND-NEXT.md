@@ -358,5 +358,13 @@ Closed three further repository-side production-operability seams:
 2. **HTTP Security-Header Perimeter, Bounded Rate Limiter & Hardened Production Compose (`apps/api/security/http_perimeter.py`, `apps/api/main.py`, `docker-compose.prod.yml`):** Added pure-ASGI `SecurityHeadersMiddleware` (`nosniff`, `DENY`, `no-referrer`, `Permissions-Policy`, `CSP`, and production HSTS), `RateLimitMiddleware` (`COMPUTECREDIT_RATE_LIMIT_MAX`), and a hardened reference `docker-compose.prod.yml` (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `/health/ready`).
 3. **Unified Institutional Handoff Verifier (`packages/reviewer/institutional_handoff.py`):** Composes rental oracle dossier replays and hash-chained WORM audit segments into a single pre-parse SHA-256-checked, offline-verifiable `computecredit-institutional-handoff-report/1` CLI and programmatic verifier while preserving `institutional_acceptance: false` and all five open external gates.
 
+### December 7, 2026 — Browser-local WebCrypto verifier, `⌘K` command shell & frontend resilience
+
+Extended the Next.js 15 operator workbench across three frontend tracks:
+1. **Zero-Server-Trust Browser-Local Offline Verifier (`/security/verify`):** Added `components/browser-verifier.ts` and `components/offline-verifier-workbench.tsx` using native WebCrypto (`SHA-256` + `Ed25519`) to locally verify exported `computecredit-oracle-index/1`, `computecredit-worm-audit-segment/1` (including multi-segment chains), `computecredit-facility/1`, and `computecredit-abs-trustee/*` JSON artifacts against optional pinned public-key trust bundles without uploading bytes to any server.
+2. **Institutional Session Strip, `⌘K` Command Palette & App Router Boundaries:** Added `components/command-palette.tsx` (global `⌘K`/`Ctrl+K` jump across all workspaces and live facilities, plus `SYNTHETIC / LOCAL MODE` vs. `AUTHENTICATED WORKSPACE` indicator) mounted in `app/layout.tsx`, along with fail-closed `app/error.tsx` and accessible `app/loading.tsx`.
+3. **Node 22 Frontend Unit Tests & Chromium E2E Coverage:** Added zero-dependency `apps/web/tests/frontend.test.mjs` wired into `make verify-web` (`npm --prefix apps/web run test`) and expanded `tests/browser_smoke.py` to exercise `/security/verify` and `⌘K` in headless Chromium. All external institutional gates and GitHub Packages adoption of `@mehtama1234/signal-desk-ui` remain open.
+
+
 
 

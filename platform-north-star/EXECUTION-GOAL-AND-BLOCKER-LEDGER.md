@@ -1,3 +1,7 @@
+## 2026-12-07 — Browser-local WebCrypto verifier, `⌘K` command shell, App Router boundaries & frontend tests
+
+Added `/security/verify` (`components/browser-verifier.ts`, `components/offline-verifier-workbench.tsx`) for zero-upload browser-local WebCrypto `SHA-256` + `Ed25519` verification of exported facility, ABS, oracle, and WORM audit-chain artifacts; added `components/command-palette.tsx` (`⌘K` quick navigation + session/evidence-mode status bar) in `app/layout.tsx`, fail-closed `app/error.tsx`, and `app/loading.tsx`; added zero-dependency Node 22 unit tests (`apps/web/tests/frontend.test.mjs`) wired into `make verify-web`; and expanded `tests/browser_smoke.py` for `/security/verify` and `⌘K`. External institutional gates and `@mehtama1234/signal-desk-ui` package credentials remain open.
+
 ## 2026-12-07 — Admin WORM audit export API/UI, HTTP security perimeter, prod Compose & unified handoff CLI
 
 Wired `POST /api/v1/security/access-audit/worm-segment` (admin-only read-only signed export) into `audit_export.py`, `access.py`, access/audit-link inventories, and `/security/access-audit`; added pure-ASGI `SecurityHeadersMiddleware` and `RateLimitMiddleware` (`apps/api/security/http_perimeter.py`, `main.py`) plus hardened reference `docker-compose.prod.yml`; and added `packages/reviewer/institutional_handoff.py` composing rental oracle replays and WORM audit chains into one offline verifier CLI. All checks remain synthetic/repository-side; the five external institutional readiness gates remain explicitly open.

@@ -1188,6 +1188,36 @@ with sync_playwright() as p:
     ).wait_for()
     print("PASS /oracle permission history input validation", flush=True)
 
+    verify_response = page.goto(
+        web + "/security/verify", wait_until="domcontentloaded", timeout=60000
+    )
+    assert verify_response and verify_response.status == 200, "/security/verify"
+    page.get_by_role(
+        "heading", name="Offline cryptographic verifier"
+    ).wait_for(state="visible", timeout=30000)
+    page.get_by_text("Zero bytes uploaded").first.wait_for(
+        state="visible", timeout=30000
+    )
+    page.locator('input[type="file"]').first.wait_for(
+        state="visible", timeout=30000
+    )
+    print("PASS /security/verify", flush=True)
+
+    palette_button = page.get_by_role("button", name="Command palette")
+    if palette_button.count() > 0:
+        palette_button.first.click()
+    else:
+        page.keyboard.press("Control+k")
+    palette_dialog = page.get_by_role("dialog", name="Command palette")
+    palette_dialog.wait_for(state="visible", timeout=15000)
+    palette_dialog.locator("input").first.fill("Offline verifier")
+    palette_dialog.get_by_text("Offline verifier").first.wait_for(
+        state="visible", timeout=15000
+    )
+    page.keyboard.press("Escape")
+    palette_dialog.wait_for(state="hidden", timeout=15000)
+    print("PASS command-palette", flush=True)
+
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True
