@@ -40,6 +40,11 @@ The lab figures below are deterministic outputs from stated illustrative assumpt
 with every number, its source and where in it, and the kit's own CSS, one script and fonts in `site/sd-kit/`. It makes
 no network request.
 
+The ComputeCredit web app's `/welcome` product page also uses the pinned kit stylesheet and fonts from that export. The
+exported CSS/font copy is stored under `computecredit-os/apps/web/app/welcome/sd-kit/` with a digest manifest. Run
+`scripts/sync_web_sd_kit_assets.sh` after changing the checked-in export; `scripts/build_site_from_kit.sh` runs it after
+each fresh export.
+
 To rebuild it, with a signal-desk-ui checkout beside this one (run `npm ci` there once):
 
 ```bash
