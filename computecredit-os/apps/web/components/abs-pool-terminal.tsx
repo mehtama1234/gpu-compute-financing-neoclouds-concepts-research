@@ -6,6 +6,7 @@ import { parseCents, usd } from "./credit-money";
 import PrimaryNavigation from "./primary-navigation";
 import { Pill, RequestError, useError } from "./shared";
 import { Button } from "./ui/button";
+import CashCorrectionWorkbench from "./cash-correction-workbench";
 
 type Member = { deal_id: string; name: string; contribution_cents: number };
 type Tranche = { name: string; share_pct: number; principal_cents: number; loss_cents: number; recovery_pct: number };
@@ -165,6 +166,7 @@ export default function AbsPoolTerminal({ id }: { id: string }) {
           <DistributionSettlement poolId={id} remittance={r} plan={plans[r.period_index] ?? null} statements={statements[r.period_index] ?? []} onSaved={refresh} run={run} />
         </section>)}
       </div>
+      <CashCorrectionWorkbench poolId={id} />
       <p className="muted">Synthetic rehearsals and internal model results are not external evidence, settlement confirmation, or acceptance.</p>
     </>}
     </main>
