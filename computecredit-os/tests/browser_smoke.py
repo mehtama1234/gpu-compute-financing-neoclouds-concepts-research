@@ -6,8 +6,13 @@ from pathlib import Path
 from urllib.request import urlopen
 from urllib.parse import parse_qs, urlparse
 import json
+import sys
 import httpx
 from playwright.sync_api import sync_playwright
+
+# Executing this file by path puts ``tests/`` at sys.path[0].  Keep the
+# application package imports below resolvable in CI and local smoke runs.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from browser_institutional import (
     exercise_blind_draw_replay,
