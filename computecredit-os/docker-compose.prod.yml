@@ -1,0 +1,70 @@
+# Reference hardened production deployment profile for ComputeCredit OS.
+#
+# Deployment prerequisites (institution-owned outside this Compose file):
+# - TLS-terminating reverse proxy / ingress with mutual-TLS or OIDC gateway
+# - Managed PostgreSQL with least-privilege runtime vs. migration roles
+# - Cloud KMS / HSM keys for all attestation and escrow signing roles
+# - External WORM object-lock audit archive and encrypted database backup policy
+#
+# Zero hardcoded credentials and zero local signing keys are permitted here.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      COMPUTECREDIT_MODE: production
+      APPLICATION_DATABASE_URL: ${APPLICATION_DATABASE_URL:?Set APPLICATION_DATABASE_URL}
+      DATABASE_URL: ${APPLICATION_DATABASE_URL:?Set APPLICATION_DATABASE_URL}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}
+      COMPUTECREDIT_WORKSPACE_ID: ${COMPUTECREDIT_WORKSPACE_ID:?Set COMPUTECREDIT_WORKSPACE_ID}
+      IDENTITY_ASSERTION_ISSUER: ${IDENTITY_ASSERTION_ISSUER:?Set IDENTITY_ASSERTION_ISSUER}
+      IDENTITY_ASSERTION_PUBLIC_KEYS: ${IDENTITY_ASSERTION_PUBLIC_KEYS:?Set IDENTITY_ASSERTION_PUBLIC_KEYS}
+      ATTESTATION_KMS_KEY_ID_CREDIT_OFFICER: ${ATTESTATION_KMS_KEY_ID_CREDIT_OFFICER:?Set ATTESTATION_KMS_KEY_ID_CREDIT_OFFICER}
+      ATTESTATION_KMS_KEY_ID_COLLATERAL_AGENT: ${ATTESTATION_KMS_KEY_ID_COLLATERAL_AGENT:?Set ATTESTATION_KMS_KEY_ID_COLLATERAL_AGENT}
+      ATTESTATION_KMS_KEY_ID_TRUSTEE: ${ATTESTATION_KMS_KEY_ID_TRUSTEE:?Set ATTESTATION_KMS_KEY_ID_TRUSTEE}
+      KMS_KEY_ID: ${KMS_KEY_ID:?Set KMS_KEY_ID}
+      WEB_ORIGINS: ${WEB_ORIGINS:?Set WEB_ORIGINS}
+      COMPUTECREDIT_RATE_LIMIT_MAX: "120"
+      ENABLE_HSTS: "1"
+      CSL_SNAPSHOT: /var/lib/computecredit/screening.json
+    volumes:
+      - credit-screening:/var/lib/computecredit:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL}
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  credit-screening:

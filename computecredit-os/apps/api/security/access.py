@@ -114,6 +114,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/step-in/backup-operator": _OFFICER,
     "/api/v1/deals/{deal_id}/step-in/bind-policy": _OFFICER,
     "/api/v1/portfolio/stress-test": _ANALYST,
+    "/api/v1/security/access-audit/worm-segment": _ADMIN,
 }
 
 # Every API GET route is assigned deliberately. New reads fail closed until
@@ -185,6 +186,7 @@ ROOT_RESOURCE_SCOPE_POLICIES = {
     ("GET", "/api/v1/security/idempotency-status"): "WORKSPACE_SCOPED_SELF_STATUS",
     ("GET", "/api/v1/attestations/public-keys"): "WORKSPACE_ROLE_GLOBAL_PUBLIC_KEYS",
     ("GET", "/api/v1/security/access-audit"): "WORKSPACE_ADMIN_AUDIT_EXPORT",
+    ("POST", "/api/v1/security/access-audit/worm-segment"): "WORKSPACE_ADMIN_AUDIT_EXPORT",
     ("POST", "/api/v1/recovery/tabletop-replay-reviews"): "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
     ("POST", "/api/v1/recovery/lifecycle-custody-bundle-reviews"): "WORKSPACE_SCOPED_REVIEW_AUDIT_LINK",
     ("GET", "/api/v1/deals"): "FILTERED_DEAL_COLLECTION",

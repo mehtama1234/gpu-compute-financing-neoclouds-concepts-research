@@ -42,6 +42,12 @@ type AuditRecord = {
 
 type Cursor = { before: string; before_request_id: string };
 type AuditPage = { records: AuditRecord[]; next_cursor: Cursor | null };
+type WormAuditSegment = {
+  segment_sha256: string;
+  attestation: {
+    key_id: string;
+  };
+};
 
 function timestamp(value: string | null) {
   if (!value) return "Pending";
@@ -61,6 +67,8 @@ export default function AccessAuditPage() {
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [history, setHistory] = useState<(Cursor | null)[]>([]);
   const [filter, setFilter] = useState("all");
+  const [exporting, setExporting] = useState(false);
+  const [wormNotice, setWormNotice] = useState<{ segmentSha256: string; keyId: string } | null>(null);
   const { run, error, retryPath, allowNewAttempt } = useError();
   const runRef = useRef(run);
   runRef.current = run;
@@ -97,6 +105,34 @@ export default function AccessAuditPage() {
     void run(() => load(previous));
   }
 
+  async function exportWormSegment() {
+    setExporting(true);
+    try {
+      const segment = (await api("/security/access-audit/worm-segment", {
+        sequence: 1,
+        limit: 100,
+        ...(cursor ? { before: cursor.before, before_request_id: cursor.before_request_id } : {}),
+      })) as WormAuditSegment;
+      const blob = new Blob([JSON.stringify(segment, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "worm-audit-segment-1.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setWormNotice({
+        segmentSha256: segment.segment_sha256,
+        keyId: segment.attestation.key_id,
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <>
       <header>
@@ -111,10 +147,29 @@ export default function AccessAuditPage() {
             <h1>Access audit</h1>
             <p>Review recorded access attempts, request outcomes, identity provenance, and linked resources.</p>
           </div>
-          <button className="button secondary" onClick={() => void run(() => load(cursor))}>Refresh</button>
+          <div className="row">
+            <button
+              className="button secondary"
+              disabled={exporting}
+              onClick={() => void run(exportWormSegment)}
+            >
+              {exporting ? "Exporting…" : "Export signed WORM segment"}
+            </button>
+            <button className="button secondary" onClick={() => void run(() => load(cursor))}>Refresh</button>
+          </div>
         </div>
 
         {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
+        {wormNotice && (
+          <section className="panel sd-card audit-scope" aria-live="polite">
+            <span className="sd-badge sd-badge--status pill">WORM SEGMENT EXPORTED</span>
+            <p>
+              Downloaded <code>worm-audit-segment-1.json</code> · segment SHA-256{" "}
+              <code>{wormNotice.segmentSha256}</code> · signer key{" "}
+              <code>{wormNotice.keyId}</code>. Hash-chained signed export bytes only; does not establish WORM storage policy or institutional acceptance.
+            </p>
+          </section>
+        )}
         <section className="panel sd-card audit-scope">
           <span className="sd-badge sd-badge--status pill">WORKSPACE SCOPED</span>
           <p>This read-only view is supplied by the backend access-audit export. A pending outcome can mark the current export request; it is not an access decision. Identity and policy digests are provenance references, not proof of a person’s identity or authority.</p>
