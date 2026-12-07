@@ -883,10 +883,13 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Post servicing event").click()
     page.get_by_role("listitem").filter(has_text="WIRE-42").wait_for()
     page.get_by_text("Import lender statement", exact=True).click()
-    page.get_by_label("Statement reference", exact=True).fill(
+    facility_statement = page.get_by_role("group").filter(
+        has_text="Import lender"
+    ).last
+    facility_statement.get_by_label("Statement reference", exact=True).fill(
         "Meridian cash confirmation"
     )
-    page.get_by_label("Statement CSV", exact=True).fill(
+    facility_statement.get_by_label("Statement CSV", exact=True).fill(
         "reference,rack,action,amount_cents\nBANK-17,Q-17,book,75000000\nWIRE-42,Q-17,repay,10000000\n"
     )
     page.get_by_role("button", name="Compare statement").click()
@@ -899,7 +902,7 @@ with sync_playwright() as p:
         "Bank confirms $100,000 settled against WIRE-42."
     )
     page.get_by_label("Supporting evidence reference").fill("Bank confirmation BC-42")
-    page.get_by_label("Officer rationale").fill(
+    page.get_by_label("Officer rationale", exact=True).fill(
         "The posting missed $10,000 of settled cash."
     )
     page.get_by_role("button", name="Post corrective repayment").click()
