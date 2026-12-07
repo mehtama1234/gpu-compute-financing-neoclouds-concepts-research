@@ -1116,6 +1116,78 @@ with sync_playwright() as p:
         "PASS multi-actor correction evidence, proposal, authority review and outstanding balance",
         flush=True,
     )
+    rental_response = page.goto(
+        web + "/oracle/rentals", wait_until="domcontentloaded", timeout=60000
+    )
+    assert rental_response and rental_response.status == 200, "/oracle/rentals"
+    for heading in [
+        "Permissioned rental observations",
+        "Evidence status",
+        "1 · Record source evidence",
+        "2 · Review one observation",
+        "3 · Publish a closed window",
+        "Independent offline replay",
+    ]:
+        page.get_by_role("heading", name=heading, exact=True).wait_for(timeout=30000)
+    page.get_by_label("Grantor-signed permission claim JSON").wait_for()
+    for button_name in [
+        "Record observed source",
+        "Load private review packet",
+        "Verify and publish rental print",
+        "Download signed index",
+        "Download private witness",
+    ]:
+        page.get_by_role("button", name=button_name, exact=True).wait_for()
+    print("PASS /oracle/rentals workbench headings and controls", flush=True)
+
+    custody_response = page.goto(
+        web + "/security/custody-bundle-reviews",
+        wait_until="domcontentloaded",
+        timeout=60000,
+    )
+    assert (
+        custody_response and custody_response.status == 200
+    ), "/security/custody-bundle-reviews"
+    for heading in [
+        "Custody bundle review",
+        "Verify and register an offline review",
+    ]:
+        page.get_by_role("heading", name=heading, exact=True).wait_for(timeout=30000)
+    for label in [
+        "Sealed custody bundle (.zip)",
+        "Offline replay report (.json)",
+        "Signed reviewer attestation (.json)",
+        "Pinned reviewer trust bundle (.json)",
+        "Independently obtained reviewer trust SHA-256 pin",
+    ]:
+        page.get_by_label(label).wait_for()
+    page.get_by_role(
+        "button", name="Verify signature and register", exact=True
+    ).wait_for()
+    print(
+        "PASS /security/custody-bundle-reviews headings and controls", flush=True
+    )
+
+    oracle_response = page.goto(
+        web + "/oracle", wait_until="domcontentloaded", timeout=60000
+    )
+    assert oracle_response and oracle_response.status == 200, "/oracle"
+    page.get_by_role("heading", name="Permission history", exact=True).wait_for(
+        timeout=30000
+    )
+    permission_input = page.get_by_label("Permission SHA-256")
+    permission_input.wait_for()
+    inspect_history_button = page.get_by_role(
+        "button", name="Inspect history", exact=True
+    )
+    inspect_history_button.wait_for()
+    permission_input.fill("not-a-valid-sha256")
+    inspect_history_button.click()
+    page.get_by_role("alert").filter(
+        has_text="Enter a 64-character lowercase SHA-256 digest."
+    ).wait_for()
+    print("PASS /oracle permission history input validation", flush=True)
+
     assert not errors, errors
     print(
         "PASS: no browser console errors, page errors or HTTP 5xx responses", flush=True
