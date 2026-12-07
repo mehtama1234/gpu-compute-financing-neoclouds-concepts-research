@@ -32,6 +32,7 @@ from . import (
 )
 from .security import attestation, audit_export
 from .security.access import WorkspaceAccess
+from .security.http_perimeter import RateLimitMiddleware, SecurityHeadersMiddleware
 from .security.workspace import (
     bind_database_to_workspace,
     validate_production_database_role,
@@ -57,7 +58,9 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="ComputeCredit OS", version="1.0", lifespan=lifespan)
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(WorkspaceAccess)
+app.add_middleware(SecurityHeadersMiddleware)
 allowed_headers = [
     "Content-Type",
     "Authorization",

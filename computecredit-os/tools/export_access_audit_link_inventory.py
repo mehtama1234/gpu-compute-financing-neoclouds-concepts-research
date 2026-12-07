@@ -34,6 +34,8 @@ READ_ONLY_POSTS = {
         "Read-only ABS-pool replay; does not append a business record.",
     "/api/v1/portfolio/stress-test":
         "Pure portfolio stress calculation; does not append a business record.",
+    "/api/v1/security/access-audit/worm-segment":
+        "Read-only signed WORM audit export; does not append a business record.",
 }
 
 # Dynamic helper arguments are accepted only when their complete value set is

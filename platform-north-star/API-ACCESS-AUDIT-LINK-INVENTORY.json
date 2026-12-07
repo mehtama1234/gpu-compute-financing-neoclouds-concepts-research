@@ -1,6 +1,6 @@
 {
   "format": "computecredit-api-audit-link-inventory/1",
-  "route_count": 72,
+  "route_count": 73,
   "routes": [
     {
       "analysis_errors": [],
@@ -1540,6 +1540,18 @@
         }
       ],
       "reachable_link_call_count": 2,
+      "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
+    },
+    {
+      "analysis_errors": [],
+      "classification": "READ_ONLY_POST_EXCEPTION",
+      "dynamic_link_fields": [],
+      "endpoint": "apps.api.security.audit_export.export_worm_audit_segment",
+      "method": "POST",
+      "path": "/api/v1/security/access-audit/worm-segment",
+      "rationale": "Read-only signed WORM audit export; does not append a business record.",
+      "reachable_link_actions": [],
+      "reachable_link_call_count": 0,
       "scope": "STATIC_CALL_PATH_ONLY_RUNTIME_BRANCHES_REQUIRE_INTEGRATION_TESTS"
     }
   ],

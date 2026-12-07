@@ -351,4 +351,12 @@ Added three repository-side production-boundary controls while keeping all exter
 
 All verification remains synthetic/repository-side; live IdP integration, external WORM storage policy, production RPO/RTO measurements, and all five external institutional gates remain open.
 
+### December 7, 2026 — Turnkey HTTP security perimeter, admin WORM export & unified handoff verifier
+
+Closed three further repository-side production-operability seams:
+1. **Admin WORM Audit Export API & UI (`apps/api/security/audit_export.py`, `apps/web/app/security/access-audit/page.tsx`):** Added admin-gated read-only `POST /api/v1/security/access-audit/worm-segment` returning hash-chained, Ed25519-signed `computecredit-worm-audit-segment/1` exports (`Cache-Control: no-store`) and wired a one-click **"Export signed WORM segment"** control into `/security/access-audit`.
+2. **HTTP Security-Header Perimeter, Bounded Rate Limiter & Hardened Production Compose (`apps/api/security/http_perimeter.py`, `apps/api/main.py`, `docker-compose.prod.yml`):** Added pure-ASGI `SecurityHeadersMiddleware` (`nosniff`, `DENY`, `no-referrer`, `Permissions-Policy`, `CSP`, and production HSTS), `RateLimitMiddleware` (`COMPUTECREDIT_RATE_LIMIT_MAX`), and a hardened reference `docker-compose.prod.yml` (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `/health/ready`).
+3. **Unified Institutional Handoff Verifier (`packages/reviewer/institutional_handoff.py`):** Composes rental oracle dossier replays and hash-chained WORM audit segments into a single pre-parse SHA-256-checked, offline-verifiable `computecredit-institutional-handoff-report/1` CLI and programmatic verifier while preserving `institutional_acceptance: false` and all five open external gates.
+
+
 

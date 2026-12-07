@@ -1,12 +1,16 @@
 """Read-only, workspace-scoped access audit and write-reconciliation views."""
 
 import hashlib
+import json
 import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from packages.reviewer.worm_audit_archive import build_worm_audit_segment
 
 from ..db import (
     AccessAuditAttempt,
@@ -15,8 +19,17 @@ from ..db import (
     AccessIdempotencyReservation,
     db,
 )
+from ..schema import RequestModel
 
 router = APIRouter(prefix="/security")
+
+
+class WormAuditSegmentRequest(RequestModel):
+    sequence: int = Field(strict=True, ge=1, default=1)
+    previous_segment_sha256: str | None = Field(default=None)
+    limit: int = Field(strict=True, ge=1, le=200, default=100)
+    before: datetime | None = None
+    before_request_id: str | None = Field(default=None, min_length=36, max_length=36)
 
 
 def _utc_timestamp(value: datetime) -> datetime:
@@ -24,22 +37,16 @@ def _utc_timestamp(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
-@router.get("/access-audit")
-async def access_audit(
-    request: Request,
-    response: Response,
-    limit: int = Query(default=100, ge=1, le=200),
-    before: datetime | None = None,
-    before_request_id: str | None = Query(
-        default=None, min_length=36, max_length=36
-    ),
-    session: AsyncSession = Depends(db),
-):
-    """Export one page of this deployment's attempts, outcomes, and resource links."""
-    workspace_id = getattr(request.state, "workspace_id", None)
-    if not workspace_id:
-        raise HTTPException(404, "Access audit export is unavailable")
-    response.headers["Cache-Control"] = "no-store"
+async def _load_access_audit_page(
+    session: AsyncSession,
+    workspace_id: str,
+    limit: int,
+    before: datetime | None,
+    before_request_id: str | None,
+    *,
+    current_request_id: str | None = None,
+    exclude_self_request: bool = False,
+) -> dict:
     if (before is None) != (before_request_id is None) or (
         before is not None and before.tzinfo is None
     ):
@@ -51,6 +58,8 @@ async def access_audit(
     stmt = select(AccessAuditAttempt).where(
         AccessAuditAttempt.workspace_id == workspace_id
     )
+    if exclude_self_request and current_request_id:
+        stmt = stmt.where(AccessAuditAttempt.request_id != current_request_id)
     if before is not None:
         stmt = stmt.where(
             or_(
@@ -131,7 +140,7 @@ async def access_audit(
         event = events.get(attempt.request_id)
         is_pending_self_export = (
             event is None
-            and attempt.request_id == getattr(request.state, "request_id", None)
+            and attempt.request_id == current_request_id
         )
         identity_provenance = {
             field: getattr(attempt, field)
@@ -155,29 +164,27 @@ async def access_audit(
             else None
         )
         record = {
-                "request_id": attempt.request_id,
-                "principal": attempt.principal,
-                "workspace_id": attempt.workspace_id,
-                "method": attempt.method,
-                "resource": attempt.resource,
-                "decision": attempt.decision,
-                "policy_version": attempt.policy_version,
-                "attempted_at": _utc_timestamp(attempt.occurred_at),
-                "response_status": event.response_status if event else None,
-                "socket_close_code": event.socket_close_code if event else None,
-                "outcome_decision": event.decision if event else None,
-                "outcome_trace": (
-                    outcome_trace
-                ),
-                "completed_at": _utc_timestamp(event.occurred_at) if event else None,
-                # The audit query runs before its own response outcome can be
-                # persisted by middleware. Mark only that exact request so the
-                # offline verifier can distinguish this snapshot boundary from
-                # a genuinely missing outcome on another request.
-                # Export presence only; the key digest is never operator data.
-                "idempotency_reserved": attempt.request_id in reserved_request_ids,
-                "resource_links": links_by_request.get(attempt.request_id, []),
-            }
+            "request_id": attempt.request_id,
+            "principal": attempt.principal,
+            "workspace_id": attempt.workspace_id,
+            "method": attempt.method,
+            "resource": attempt.resource,
+            "decision": attempt.decision,
+            "policy_version": attempt.policy_version,
+            "attempted_at": _utc_timestamp(attempt.occurred_at),
+            "response_status": event.response_status if event else None,
+            "socket_close_code": event.socket_close_code if event else None,
+            "outcome_decision": event.decision if event else None,
+            "outcome_trace": outcome_trace,
+            "completed_at": _utc_timestamp(event.occurred_at) if event else None,
+            # The audit query runs before its own response outcome can be
+            # persisted by middleware. Mark only that exact request so the
+            # offline verifier can distinguish this snapshot boundary from
+            # a genuinely missing outcome on another request.
+            # Export presence only; the key digest is never operator data.
+            "idempotency_reserved": attempt.request_id in reserved_request_ids,
+            "resource_links": links_by_request.get(attempt.request_id, []),
+        }
         record.update(identity_provenance)
         if is_pending_self_export:
             record["outcome_snapshot"] = "PENDING_SELF_EXPORT"
@@ -198,6 +205,68 @@ async def access_audit(
         "records": records,
         "next_cursor": next_cursor,
     }
+
+
+@router.get("/access-audit")
+async def access_audit(
+    request: Request,
+    response: Response,
+    limit: int = Query(default=100, ge=1, le=200),
+    before: datetime | None = None,
+    before_request_id: str | None = Query(
+        default=None, min_length=36, max_length=36
+    ),
+    session: AsyncSession = Depends(db),
+):
+    """Export one page of this deployment's attempts, outcomes, and resource links."""
+    workspace_id = getattr(request.state, "workspace_id", None)
+    if not workspace_id:
+        raise HTTPException(404, "Access audit export is unavailable")
+    response.headers["Cache-Control"] = "no-store"
+    return await _load_access_audit_page(
+        session,
+        workspace_id,
+        limit,
+        before,
+        before_request_id,
+        current_request_id=getattr(request.state, "request_id", None),
+        exclude_self_request=False,
+    )
+
+
+@router.post("/access-audit/worm-segment")
+async def export_worm_audit_segment(
+    body: WormAuditSegmentRequest,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(db),
+):
+    """Build and Ed25519-sign a hash-chained WORM audit segment (read-only export)."""
+    workspace_id = getattr(request.state, "workspace_id", None)
+    if not workspace_id:
+        raise HTTPException(404, "Access audit export is unavailable")
+    response.headers["Cache-Control"] = "no-store"
+    page = await _load_access_audit_page(
+        session,
+        workspace_id,
+        body.limit,
+        body.before,
+        body.before_request_id,
+        current_request_id=getattr(request.state, "request_id", None),
+        exclude_self_request=True,
+    )
+    serialized_page = json.loads(
+        json.dumps(page, default=lambda value: value.isoformat())
+    )
+    try:
+        return build_worm_audit_segment(
+            serialized_page,
+            sequence=body.sequence,
+            previous_segment_sha256=body.previous_segment_sha256,
+            role="trustee",
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get("/idempotency-status")
