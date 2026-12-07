@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://computecredit.invalid/contracts/lifecycle-dossier-custody-evidence-bundle.schema.json",
+  "title": "ComputeCredit portable lifecycle dossier custody evidence bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "evidence_classification", "custody_inputs", "verification_inputs", "artifacts", "scope", "bundle_sha256"],
+  "properties": {
+    "format": {"const": "computecredit-lifecycle-custody-evidence-bundle/1"},
+    "evidence_classification": {"const": "INHERITED_FROM_COMPONENTS; NO_EVIDENCE_UPGRADE"},
+    "custody_inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dossier", "runtime_manifest", "retention_manifest"],
+      "properties": {
+        "dossier": {"$ref": "#/$defs/fileReference"},
+        "runtime_manifest": {"$ref": "#/$defs/fileReference"},
+        "retention_manifest": {"$ref": "#/$defs/fileReference"},
+        "trusted_public_keys": {"$ref": "#/$defs/fileReference"},
+        "trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "disbursement_authorization_trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "servicing_receipt_trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "external_action_attestation": {"$ref": "#/$defs/fileReference"},
+        "external_action_trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "institution_observation_attestation": {"$ref": "#/$defs/fileReference"},
+        "institution_observation_trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "institution_observation_evidence": {"$ref": "#/$defs/fileReference"}
+      }
+    },
+    "verification_inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pins", "artifact_inputs", "recovery_cash_replay_records", "recovery_cash_replay_inputs"],
+      "properties": {
+        "pins": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "trust_bundle_sha256": {"$ref": "#/$defs/sha256"},
+            "disbursement_authorization_trust_bundle_sha256": {"$ref": "#/$defs/sha256"},
+            "servicing_receipt_trust_bundle_sha256": {"$ref": "#/$defs/sha256"},
+            "decision_replay_trust_bundle_sha256": {"$ref": "#/$defs/sha256"},
+            "external_action_trust_bundle_sha256": {"$ref": "#/$defs/sha256"},
+            "institution_observation_trust_bundle_sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        "trusted_public_keys": {"$ref": "#/$defs/fileReference"},
+        "trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "disbursement_authorization_trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "servicing_receipt_trust_bundle": {"$ref": "#/$defs/fileReference"},
+        "artifact_inputs": {"type": "array", "items": {"$ref": "#/$defs/artifactInput"}},
+        "recovery_cash_replay_records": {"type": "array", "items": {"$ref": "#/$defs/fileReference"}},
+        "recovery_cash_replay_inputs": {"type": "array", "items": {"$ref": "#/$defs/replayInput"}}
+      }
+    },
+    "artifacts": {"type": "array", "items": {"$ref": "#/$defs/artifact"}},
+    "scope": {"type": "string", "minLength": 1},
+    "bundle_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "fileReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["member", "sha256"],
+      "properties": {
+        "member": {"type": "string", "pattern": "^artifacts/[a-f0-9]{64}$"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "size_bytes"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^artifacts/[a-f0-9]{64}$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "size_bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "artifactInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["option", "member", "sha256"],
+      "properties": {
+        "option": {"enum": ["--facility-receipt", "--cash-receipt", "--facility-recovery-receipt", "--distribution-receipt", "--distribution-statement", "--cash-correction-evidence", "--cash-correction-authority-document", "--correction-scenario-cash-receipt", "--correction-scenario-distribution-receipt", "--correction-scenario-distribution-statement"]},
+        "member": {"type": "string", "pattern": "^artifacts/[a-f0-9]{64}$"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "replayInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "member", "sha256"],
+      "properties": {
+        "role": {"type": "string", "minLength": 1, "pattern": "^[^=]+$"},
+        "member": {"type": "string", "pattern": "^artifacts/[a-f0-9]{64}$"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}

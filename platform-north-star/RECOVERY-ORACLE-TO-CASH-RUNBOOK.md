@@ -259,3 +259,47 @@ Add these arguments to the same custody command, alongside the provider action a
 ```
 
 The report records the raw institution statement file digest, signed statement digest, pinned institution trust digest, outcome, and whether evidence bytes matched the signed digest. Missing bytes are labeled `SIGNED_DIGEST_RECORDED_BYTES_NOT_SUPPLIED`; supplied mismatched bytes fail closed. An observation without a verified provider statement is rejected, as are provider digest substitution, unpinned/revoked keys, changed statement signatures, and an observation timestamp before the provider's declared observation. Synthetic institution observations remain synthetic, and even an institution-authorized label is only an input claim: key-to-person assignment, institutional authority, trusted time, storage truth, legal effect, and actual deletion remain open.
+
+## Portable offline custody evidence bundle
+
+Use a portable bundle when another reviewer needs the exact lifecycle archive, runtime/retention manifests, provider statement, institutional observation, pinned public trust bytes, and separate observation/receipt evidence together. Create a local `computecredit-lifecycle-custody-evidence-bundle-input/1` JSON spec (schema: [`lifecycle-dossier-custody-evidence-bundle-input.schema.json`](../computecredit-os/contracts/lifecycle-dossier-custody-evidence-bundle-input.schema.json)) with this shape:
+
+```json
+{
+  "format": "computecredit-lifecycle-custody-evidence-bundle-input/1",
+  "custody_inputs": {
+    "dossier": "lifecycle-dossier.zip",
+    "runtime_manifest": "runtime-review.json",
+    "retention_manifest": "retention-review.json",
+    "external_action_attestation": "provider-action.json",
+    "external_action_trust_bundle": "provider-trust.json",
+    "institution_observation_attestation": "institution-observation.json",
+    "institution_observation_trust_bundle": "institution-trust.json",
+    "institution_observation_evidence": "inspection-evidence.bin"
+  },
+  "verification_inputs": {
+    "pins": {
+      "decision_replay_trust_bundle_sha256": "<64-character digest>",
+      "external_action_trust_bundle_sha256": "<64-character digest>",
+      "institution_observation_trust_bundle_sha256": "<64-character digest>"
+    },
+    "artifact_inputs": [
+      {"option": "--facility-receipt", "reference": "<64-character digest>=repayment-receipt.bin"},
+      {"option": "--cash-receipt", "reference": "<64-character digest>=repayment-receipt.bin"}
+    ],
+    "recovery_cash_replay_records": [],
+    "recovery_cash_replay_inputs": []
+  }
+}
+```
+
+Add each required pinned trust bundle path under `verification_inputs` (for example `disbursement_authorization_trust_bundle` and `servicing_receipt_trust_bundle`) and its exact SHA-256 under `pins`. Repeat `artifact_inputs` for every receipt, statement, correction, and authority document referenced by the dossier. For recovery cash replay, add each record path and each `{ "role": "...", "path": "..." }` evidence input. The bundle builder reads the exact bytes, checks any `SHA256=PATH` input immediately, and does not include local source paths in its manifest.
+
+```sh
+python -m packages.reviewer.lifecycle_dossier_custody_bundle create custody-bundle-input.json custody-evidence.zip
+python -m packages.reviewer.lifecycle_dossier_custody_bundle verify custody-evidence.zip
+```
+
+The generated ZIP contains `bundle.json` and one content-addressed file per distinct byte sequence. Its manifest binds every role to its member and digest. The offline verifier rejects duplicate member names, symlinks, unsafe paths, missing or unreferenced files, byte-count/hash mismatch, excess compressed or expanded size, and a changed self-digest. It materializes members only inside a temporary directory and replays the existing lifecycle dossier custody verifier from those bytes; a portable bundle cannot replace the verifier or upgrade an evidence label. The bundle ZIP digest, manifest digest, custody report, and replay report digest are printed so an operator can retain or transmit the result separately.
+
+Keep private keys out of the bundle. Trust inputs are public verification material and their pins must still come from a separate trusted channel. A successful replay proves consistency of this exact archive and its supplied inputs only. It does not authenticate the signers as people, establish policy authority or legal effect, prove provider storage/deletion truth or completeness, or close an institutional acceptance gate.

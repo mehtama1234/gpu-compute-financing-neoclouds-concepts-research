@@ -107,6 +107,11 @@ their author, reviewer, source, or acceptance.
    retained copy. Its trust bundle is pinned independently; a signature does
    not establish key-to-person assignment, institutional authority, storage
    truth, trusted time, or legal effect.
+   `lifecycle-dossier-custody-evidence-bundle-input.schema.json` and
+   `lifecycle-dossier-custody-evidence-bundle.schema.json` define the local
+   input and portable output contracts for replaying a complete custody packet
+   offline. The bundle preserves exact bytes and evidence classifications; it
+   does not prove source authority, provider custody, deletion, or acceptance.
    `runtime-data-surface-review.md` is the blank deployment worksheet for
    actual provider resources, temporary storage, backups, logs, KMS, and
    recipient copies. Complete it only in the institution's approved restricted
@@ -331,6 +336,12 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
     retention_action_observation_trust_schema_raw = (
         REPOSITORY_ROOT / "computecredit-os" / "contracts" / "retention-action-observation-trust.schema.json"
     ).read_bytes()
+    lifecycle_custody_bundle_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-dossier-custody-evidence-bundle.schema.json"
+    ).read_bytes()
+    lifecycle_custody_bundle_input_schema_raw = (
+        REPOSITORY_ROOT / "computecredit-os" / "contracts" / "lifecycle-dossier-custody-evidence-bundle-input.schema.json"
+    ).read_bytes()
     runtime_deployment_schema_raw = (
         json.dumps(RuntimeDeploymentReview.model_json_schema(), indent=2, sort_keys=True) + "\n"
     ).encode()
@@ -405,6 +416,8 @@ def create_packet(output_dir: Path, *, env: dict[str, str] | None = None) -> dic
         "retention-action-trust.schema.json": retention_action_trust_schema_raw,
         "retention-action-observation.schema.json": retention_action_observation_schema_raw,
         "retention-action-observation-trust.schema.json": retention_action_observation_trust_schema_raw,
+        "lifecycle-dossier-custody-evidence-bundle.schema.json": lifecycle_custody_bundle_schema_raw,
+        "lifecycle-dossier-custody-evidence-bundle-input.schema.json": lifecycle_custody_bundle_input_schema_raw,
         "runtime-data-surface-deployment-review.schema.json": runtime_deployment_schema_raw,
         "identity-lifecycle-review.schema.json": identity_lifecycle_schema_raw,
         "servicing-feed.schema.json": servicing_feed_schema_raw,
