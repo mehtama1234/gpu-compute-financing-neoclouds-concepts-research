@@ -61,6 +61,16 @@ with sync_playwright() as p:
         response = page.goto(web + route, wait_until="domcontentloaded", timeout=60000)
         assert response.ok, route
         page.get_by_text(marker, exact=True).first.wait_for(timeout=30000)
+        if route == "/":
+            for workflow in [
+                "Origination & underwriting",
+                "Draws & servicing",
+                "Collateral & monitoring",
+                "Recovery & disposition",
+                "ABS collection & payout",
+                "Market data & oracle",
+            ]:
+                page.get_by_role("heading", name=workflow, exact=True).wait_for()
         if route == "/radar":
             page.get_by_role("status").filter(
                 has_text="Telemetry freshness:"
@@ -591,7 +601,11 @@ with sync_playwright() as p:
     assert recovery_sources[0]["evidence_sha256"] == receipt_digest
     assert recovery_sources[0]["receipt_status"] == "REVIEWER_ATTESTATION_RECORDED"
     pool_id = recovery_pool.json()["id"]
-    page.goto(web + "/portfolio/abs-pools/" + pool_id)
+    page.goto(web + "/portfolio/abs-pools")
+    page.get_by_role("heading", name="ABS pool ledger").wait_for()
+    page.get_by_role(
+        "link", name="BROWSER-RECOVERY-RECEIPT-ABS", exact=False
+    ).click()
     page.get_by_role("heading", name="BROWSER-RECOVERY-RECEIPT-ABS").wait_for()
     page.get_by_role("heading", name="Servicing remittance ledger").wait_for()
     page.get_by_text("REVIEWER_ATTESTATION_RECORDED", exact=False).first.wait_for()
