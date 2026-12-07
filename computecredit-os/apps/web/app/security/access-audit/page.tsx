@@ -115,6 +115,17 @@ export default function AccessAuditPage() {
         </div>
 
         {error && <RequestError error={error} retryPath={retryPath} allowNewAttempt={allowNewAttempt} />}
+        {error === "Workspace access required" && (
+          <form className="panel" onSubmit={(event) => {
+            event.preventDefault();
+            const assertion = new FormData(event.currentTarget).get("assertion");
+            sessionStorage.setItem("credit.workspace", String(assertion));
+            location.reload();
+          }}>
+            <label>Identity gateway assertion <input type="password" name="assertion" required autoComplete="off" /></label>{" "}
+            <button className="button primary">Sign in</button>
+          </form>
+        )}
 
         <section className="panel audit-scope">
           <span className="pill">WORKSPACE SCOPED</span>
