@@ -395,7 +395,7 @@ with sync_playwright() as p:
         page.get_by_label("Supporting evidence reference").fill(
             "Simulated default notice N-17"
         )
-        page.get_by_label("Officer rationale").fill(
+        page.get_by_label("Officer rationale", exact=True).fill(
             "Default independently confirmed in the simulated notice; retain the disputed repayment line."
         )
         page.get_by_role("button", name="Record disposition").click()
