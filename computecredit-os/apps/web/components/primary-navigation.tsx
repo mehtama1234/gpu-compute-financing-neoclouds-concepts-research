@@ -8,7 +8,8 @@ type Workspace =
   | "Radar"
   | "Recovery"
   | "ABS pools"
-  | "Oracle";
+  | "Oracle"
+  | "Access audit";
 
 export default function PrimaryNavigation({
   current,
@@ -33,6 +34,7 @@ export default function PrimaryNavigation({
     { label: "Recovery", href: recoveryHref },
     { label: "ABS pools", href: "/portfolio/abs-pools" },
     { label: "Oracle", href: "/oracle" },
+    { label: "Access audit", href: "/security/access-audit" },
   ];
 
   return (
