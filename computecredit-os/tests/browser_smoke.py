@@ -635,25 +635,33 @@ with sync_playwright() as p:
     # Use a timestamp after the plan commit but safely behind current wall time;
     # the API correctly rejects both pre-plan and future settlement timestamps.
     page.wait_for_timeout(3000)
+    with httpx.Client(base_url=api, timeout=15) as backend:
+        plan_response = backend.get(
+            f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/1/distribution-plan"
+        )
+        plan_response.raise_for_status()
+        first_payment_reference = plan_response.json()["payments"][0]["payment_reference"]
     payout = b"browser synthetic tranche payout receipt; not settlement evidence\n"
     payout_digest = hashlib.sha256(payout).hexdigest()
-    first_payment = settlement.get_by_role("listitem").first.locator("form")
-    if first_payment.count():
-        page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-two')")
-        first_payment.get_by_label("Receipt reference").fill("BROWSER-SYNTHETIC-PAYOUT-1")
-        first_payment.get_by_label("Source identity").fill("SYNTHETIC-TEST-SETTLEMENT-RAIL")
-        first_payment.get_by_label("Authority basis").fill("SYNTHETIC-TEST-FIXTURE")
-        first_payment.get_by_label("Evidence SHA-256").fill(payout_digest)
-        first_payment.get_by_label("Settlement time").fill(
-            (datetime.now().astimezone() - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S")
-        )
-        with page.expect_response(
-            lambda response: response.url.endswith("/verify-receipt")
-            and response.request.method == "POST"
-        ) as payout_review_response:
-            first_payment.get_by_role("button", name="Record independent receipt review").click()
-        assert payout_review_response.value.status == 201, payout_review_response.value.text()
-        settlement.get_by_text("BROWSER-SYNTHETIC-PAYOUT-1", exact=False).wait_for()
+    first_payment = settlement.get_by_role("listitem").filter(
+        has_text=first_payment_reference
+    ).locator("form")
+    assert first_payment.count() == 1, first_payment_reference
+    page.evaluate("sessionStorage.setItem('credit.testActor', 'browser-two')")
+    first_payment.get_by_label("Receipt reference").fill("BROWSER-SYNTHETIC-PAYOUT-1")
+    first_payment.get_by_label("Source identity").fill("SYNTHETIC-TEST-SETTLEMENT-RAIL")
+    first_payment.get_by_label("Authority basis").fill("SYNTHETIC-TEST-FIXTURE")
+    first_payment.get_by_label("Evidence SHA-256").fill(payout_digest)
+    first_payment.get_by_label("Settlement time").fill(
+        (datetime.now().astimezone() - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S")
+    )
+    with page.expect_response(
+        lambda response: response.url.endswith("/verify-receipt")
+        and response.request.method == "POST"
+    ) as payout_review_response:
+        first_payment.get_by_role("button", name="Record independent receipt review").click()
+    assert payout_review_response.value.status == 201, payout_review_response.value.text()
+    settlement.get_by_text("BROWSER-SYNTHETIC-PAYOUT-1", exact=False).wait_for()
     with httpx.Client(base_url=api, timeout=15) as backend:
         payout_package = backend.get(
             f"/api/v1/portfolio/abs-pools/{pool_id}/remittances/investor-package"
