@@ -1203,6 +1203,21 @@ with sync_playwright() as p:
     )
     print("PASS /security/verify", flush=True)
 
+    boards_response = page.goto(
+        web + "/boards", wait_until="domcontentloaded", timeout=60000
+    )
+    assert boards_response and boards_response.status == 200, "/boards"
+    page.get_by_role(
+        "heading", name="Institutional credit boards"
+    ).wait_for(state="visible", timeout=30000)
+    page.get_by_text("Evidence-continuity lifecycle flow").first.wait_for(
+        state="visible", timeout=30000
+    )
+    page.get_by_text("Signal Desk evidence claim grammar").first.wait_for(
+        state="visible", timeout=30000
+    )
+    print("PASS /boards", flush=True)
+
     palette_button = page.get_by_role("button", name="Command palette")
     if palette_button.count() > 0:
         palette_button.first.click()
