@@ -1,0 +1,96 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:gpu-loan-spread-compression-and-rated-abs",
+  "kind": "domain_synthesis",
+  "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
+  "title": "Why do identical GPU servers borrow at 6% for one customer and 9% to 12% for another?",
+  "question_and_purpose": "Why can the exact same servers carry a low loan rate when rented to a giant tech buyer, yet pay a much steeper rate with a smaller buyer?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "buyer",
+    "track",
+    "gap",
+    "rate",
+    "cushion"
+  ],
+  "layer_1_plain_answer": "Lenders price a server loan mainly on the buyer who signs the rent check, not the metal itself. A giant buyer with a long payment track lets banks lend a bigger cushion at a lower rate. A smaller or unrated buyer leaves an information gap, so lenders charge a steeper rate. The answer changes if a few giant buyers cut spending at the same time.",
+  "why_ladder": {
+    "what_changed": "Between August 2023 and late 2026, GPU debt pricing split sharply by offtaker credit quality and agency ratings: investment-grade-backed floating GPU loans compressed to SOFR + 2.25%–3.00% (6.36% all-in median), while non-IG customer loans priced at SOFR + 4.00%–5.50% (8.73% all-in) and fixed facilities without IG customers priced at 9.00%–10.00%.",
+    "why_it_helps": "Rating agencies and banks look through the neocloud operator to the creditworthiness of the take-or-pay offtaker, allowing a Moody's A3 rating on CoreWeave DDTL 4.0—six notches above CoreWeave's own Ba3 rating—and unlocking 75%–80% advance rates under Basel strong slotting.",
+    "why_that_matters": "It resolves an information limit about cash-flow repayment certainty: when the offtaker's balance sheet is publicly rated and legally bound by take-or-pay terms, lenders replace uncertain hardware resale guesses with observable investment-grade default probabilities (<=0.15% one-year PD).",
+    "fundamental_limit": "information",
+    "simple_picture": "Imagine two identical cargo trucks: one has a locked five-year route for the national postal service and gets a cheap bank loan, while the other hauls for an unrated startup and must pay a high private loan rate.",
+    "disproof_test": "Compare floating spreads of two GPU loans issued in the same quarter by the same neocloud—one backed by an A-rated hyperscaler take-or-pay contract and one backed by unrated customers; if their spreads converge without a change in offtaker credit, the offtaker-rating pricing mechanism is falsified."
+  },
+  "familiar_situation": {
+    "example": "A small landlord gets a much cheaper mortgage on a strip mall leased to a national pharmacy chain than on an identical building leased to an unrated new restaurant.",
+    "what_analogy_does_not_preserve": "In GPU finance, just three buyers—Anthropic, Microsoft, and Meta—accounted for about three-quarters of disclosed contract value in October 2026, creating extreme buyer concentration that ordinary commercial real estate rarely faces."
+  },
+  "concepts": [
+    {
+      "word": "buyer",
+      "meaning": "The compute customer whose signed contract payments actually retire the loan."
+    },
+    {
+      "word": "track",
+      "meaning": "The public credit history and agency rating showing how reliably the buyer pays its bills."
+    },
+    {
+      "word": "gap",
+      "meaning": "The missing credit proof when a buyer is unrated, private, or undisclosed."
+    },
+    {
+      "word": "rate",
+      "meaning": "The interest spread over SOFR or fixed coupon demanded by lenders."
+    },
+    {
+      "word": "cushion",
+      "meaning": "The share of equipment cost the lender will finance (75%–80% for strong buyers vs. <=50% for weak buyers)."
+    }
+  ],
+  "relationships": [
+    "Higher offtaker credit quality simultaneously lowers the interest spread (by ~237.5 bps median in 2026) and raises the allowable advance rate from <=50% to 75%–80%.",
+    "When the offtaker is unrated or weak, pricing snaps back toward depreciating hardware collateral risk (9%–15% fixed/onchain)."
+  ],
+  "mechanism": [
+    "Lenders map the offtaker onto five rating bands (BBB-/Baa3+ Strong at <=0.15% 1-year PD down to B/B- Weak at 3%–8% PD).",
+    "Rating agencies rate the ring-fenced SPV debt multiple notches above the neocloud parent (e.g., A3 vs. Ba3 on CoreWeave DDTL 4.0) when take-or-pay cash flows match amortization.",
+    "Unrated or sub-IG offtakers trigger higher spreads (SOFR + 4.50%–5.50% on CoreWeave DDTL 5.0/5.5) and lower advance rates."
+  ],
+  "boundary": "Rating-through-the-offtaker holds only while the take-or-pay contract has no easy termination-for-convenience exit and hyperscaler demand remains uncorrelated with collateral resale drops.",
+  "precise_terms": [
+    {
+      "term": "Rating-Through-the-Offtaker (Notch Uplift)",
+      "plain_anchor": "rating a fenced server loan higher than its operator based on the buyer's credit track"
+    },
+    {
+      "term": "Basel Slotting Advance Rate",
+      "plain_anchor": "the maximum share of server cost a bank will lend for each buyer credit tier"
+    },
+    {
+      "term": "SOFR Spread Compression",
+      "plain_anchor": "the narrowing of extra interest charged above benchmark rates from +9.62% in 2023 to +2.25% in 2026"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/gpu-loan-spread-compression-and-rated-abs.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Observed 2023–2026 public prints exclude upfront fees, OID, and undrawn fees, and do not prove that 2026 spreads will survive a simultaneous pullback by the top three hyperscaler buyers.",
+    "source_sha256": "e271f0f9029fefe1523acf676d9692af1819cfef744df6df6e5bb259485e5413"
+  },
+  "challenge": "Objection: Didn't spreads compress simply because banks got comfortable with NVIDIA hardware resale values? Check: In the exact same quarter (May–Aug 2026), CoreWeave's Meta-backed DDTL 4.0 priced at SOFR + 2.25% (A3) while its non-IG DDTL 5.5 priced at SOFR + 5.50% (Ba2)—proving offtaker credit still drives a 325 bps gap on similar hardware.",
+  "transfer": {
+    "scenario": "A new medical-imaging operator wants to finance $100M of identical MRI scanners across two SPVs: SPV-A has a five-year fixed-payment contract with an AA-rated hospital network, while SPV-B rents hourly to unrated local clinics.",
+    "question": "How should the lender differentiate the advance rate and interest spread between SPV-A and SPV-B, and what hidden risk remains even inside SPV-A?"
+  },
+  "rubric": {
+    "strong": "Assigns SPV-A a higher advance rate (75%–80%) and tight IG spread because repayment tracks the AA-rated hospital's low default probability, while capping SPV-B at <=50%–65% advance and a much wider spread; notes SPV-A still carries single-buyer concentration and SLA/termination-clause risk.",
+    "partial": "States that SPV-A should get a lower interest rate than SPV-B without connecting advance-rate sizing to buyer default probability or noting concentration/contract exit risk.",
+    "misconception": "Prices both SPVs at the exact same spread and 80% advance rate because the underlying MRI scanners have identical manufacturer list prices."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}

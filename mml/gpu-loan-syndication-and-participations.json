@@ -1,0 +1,96 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:gpu-loan-syndication-and-participations",
+  "kind": "domain_synthesis",
+  "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
+  "title": "Why can two lenders fund the exact same server loan yet have completely different voting power?",
+  "question_and_purpose": "Why can a smaller bank that buys a slice of a big server loan lose its vote when the borrower asks to bend the rules?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "lead",
+    "slice",
+    "vote",
+    "rules",
+    "record"
+  ],
+  "layer_1_plain_answer": "When one lead bank splits a giant loan, each buyer can sign the main contract directly or only buy a quiet slice from the lead. A buyer on the main record keeps a direct vote on rule changes. A quiet slice buyer depends on the lead bank's choice. The answer changes if the slice contract gives the buyer a veto before the lead can change the rules.",
+  "why_ladder": {
+    "what_changed": "Large GPU financings above $1B shifted from single-lender or small private-credit clubs to multi-bank syndicates and sub-participations, where banks hold 105 lead seats and 70 participant seats while 32 of 73 named lenders only take participant tickets.",
+    "why_it_helps": "Syndicating a single SPV facility lets lead arrangers share multi-billion-dollar exposure across banks, asset managers, and insurers without forcing the borrower to negotiate separate liens and collection accounts with every funder.",
+    "why_that_matters": "It exposes an incentive and proxy gap: lead arrangers earn upfront structuring fees and manage ongoing borrower relationships, while minority syndicate members or sub-participants can be outvoted on covenant waivers or lack direct borrower privity when collateral values drop.",
+    "fundamental_limit": "incentive_or_proxy_gap",
+    "simple_picture": "Imagine ten neighbors splitting the cost of a shared delivery van; if nine sign the title and one only hands cash to the organizer on a side note, the side-note payer has no seat at the table when the organizer lets the driver skip oil changes.",
+    "disproof_test": "Track recovery outcomes and waiver votes across direct syndicate lenders versus sub-participants in distressed equipment loans; if sub-participants exercise identical blocking rights and suffer zero incremental loss when lead banks grant maturity extensions, the voting-asymmetry mechanism is falsified."
+  },
+  "familiar_situation": {
+    "example": "Buying a direct share of a neighborhood apartment building gives you a seat at owner meetings, whereas lending money privately to one of the owners gives you a claim only against that person.",
+    "what_analogy_does_not_preserve": "In a syndicated GPU loan, even direct lenders of record share one collateral agent and can be bound by a majority waiver vote unless the change touches a unanimous sacred right."
+  },
+  "concepts": [
+    {
+      "word": "lead",
+      "meaning": "The main bank that designs the loan, inspects the data room, and sells pieces to other lenders."
+    },
+    {
+      "word": "slice",
+      "meaning": "A partial share of the loan bought either directly on the borrower contract or indirectly from another lender."
+    },
+    {
+      "word": "vote",
+      "meaning": "The legal power to approve or block changes to payment dates, rules, or collateral."
+    },
+    {
+      "word": "rules",
+      "meaning": "The safety promises the borrower must keep so the loan stays healthy."
+    },
+    {
+      "word": "record",
+      "meaning": "The official list of lenders that have a direct legal contract with the borrower."
+    }
+  ],
+  "relationships": [
+    "Signing directly onto the borrower's credit agreement grants lender-of-record privity and direct voting weight, whereas buying a sub-participation routes all rights through the selling bank.",
+    "Trading direct control for a smaller ticket exposes a participant to lead-arranger fee incentives and majority waiver votes."
+  ],
+  "mechanism": [
+    "Lead arrangers underwrite and structure one SPV facility, appointing an administrative agent for payments and a collateral agent for shared first-priority liens.",
+    "Direct syndicate lenders sign the credit agreement and vote by majority on operational waivers and unanimously on sacred rights.",
+    "Sub-participants contract only with the selling lender, requiring independent verification of the six-item participant checklist (data room, appraisal, security, insurance, backup operator, and voting pass-through)."
+  ],
+  "boundary": "Syndication distributes balance-sheet concentration cleanly only when participants receive full lead-level data room access, independent collateral appraisals, and explicit pass-through voting on material waivers.",
+  "precise_terms": [
+    {
+      "term": "Lender of Record (Syndication)",
+      "plain_anchor": "a lender signed directly onto the main borrower record with its own vote"
+    },
+    {
+      "term": "Loan Participation",
+      "plain_anchor": "a quiet slice bought from an existing lender with no direct contract with the borrower"
+    },
+    {
+      "term": "Collateral Agent & Administrative Agent",
+      "plain_anchor": "the shared keeper of the hardware liens and the router of borrower payments for all lenders"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/gpu-loan-syndication-and-participations.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Public deal tables name lead and participant banks across 88 GPU financings, but individual dollar ticket allocations and private sub-participation agreements are not publicly disclosed.",
+    "source_sha256": "578cf24c479c455fff54a5c6969c094a21b3ada72a360d40fa1f8d8f81dbc26a"
+  },
+  "challenge": "Objection: If five top global banks are leading the syndicate, why shouldn't a smaller insurer just rely on their underwriting? Check: Banks earn upfront arrangement fees and cross-sell corporate debt, whereas a late-stage participant holding a non-voting slice cannot block a relationship-driven waiver if utilization drops.",
+  "transfer": {
+    "scenario": "A regional pension fund buys a 10% sub-participation from a lead bank inside a $600M cold-storage warehouse loan, relying on a two-page summary instead of the engineer's refrigeration report. Six months later, the warehouse misses a cooling milestone and the lead bank grants a 90-day waiver without asking the pension fund.",
+    "question": "Why could the lead bank grant the waiver without the pension fund's consent, and which two checks before closing would have protected the pension fund?"
+  },
+  "rubric": {
+    "strong": "Explains that a sub-participation creates privity only with the selling bank rather than the borrower, leaving voting control with the lead; identifies demanding full lead data-room access (the independent engineering report) and explicit voting pass-through or direct lender-of-record status as the two missing protections.",
+    "partial": "Notes that the pension fund should have read the engineering report without explaining the legal difference between lender-of-record syndication and a non-voting sub-participation.",
+    "misconception": "Assumes the pension fund can directly seize 10% of the warehouse or sue the borrower to reverse the lead bank's waiver."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}
