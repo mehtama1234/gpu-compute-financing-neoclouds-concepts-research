@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-07T22:08:44+00:00",
-  "lab_count": 8,
+  "generated_at": "2026-12-08T08:35:34+00:00",
+  "lab_count": 12,
   "labs": [
     {
       "lab_id": "lab01_spv_debt_stack",
@@ -195,6 +195,62 @@
         "share_capped_10pct_lift_pct": 2.0
       },
       "takeaway": "Real GPU indices revised up to 10.77% (GPU Rental Prices) and 83.1% of days (Ornn); in a thin 1-hour window, just $480 of overpaying lifts an uncapped index by 5.71% versus 2.0% under a 10% participant share cap."
+    },
+    {
+      "lab_id": "lab09_syndicate_voting_and_participation",
+      "topic": "GPU Loan Syndication, Majority Waivers, and Sub-Participation Asymmetry",
+      "fundamental_limit": "incentive_or_proxy_gap",
+      "metrics": {
+        "bank_lead_seat_share_pct": 72.41,
+        "insurer_lead_seats": 0,
+        "insurer_participant_seats": 4,
+        "leads_record_vote_pct": 60.0,
+        "majority_waiver_passes_over_objection": true,
+        "sub_participant_direct_vote_pct": 0.0,
+        "sub_participant_extra_loss_usd": 27750000
+      }
+    },
+    {
+      "lab_id": "lab10_ddtl_commitment_and_covenant_breach",
+      "topic": "DDTL Undrawn Fee Carry vs. Quote-Released Stranded Exposure",
+      "fundamental_limit": "feedback_or_delay",
+      "metrics": {
+        "facility_usd": 725000000,
+        "lump_sum_90d_idle_interest_usd": 8020684,
+        "ddtl_90d_undrawn_fee_usd": 476712,
+        "carry_saved_by_ddtl_usd": 7543972,
+        "offtaker_termination_triggered": true,
+        "stranded_debt_quote_draw_usd": 241666666,
+        "stranded_debt_lta_gated_usd": 0
+      }
+    },
+    {
+      "lab_id": "lab11_spread_compression_and_offtaker_rating",
+      "topic": "2023-2026 Spread Compression & Offtaker Credit-Tier Advance Rates",
+      "fundamental_limit": "information",
+      "metrics": {
+        "compression_2023_to_2026_ig_bps": 737,
+        "ig_vs_other_median_gap_bps": 237,
+        "ig_all_in_rate_pct": 6.36,
+        "other_all_in_rate_pct": 8.73,
+        "ig_equity_required_on_100m_usd": 20000000,
+        "weak_equity_required_on_100m_usd": 50000000,
+        "annual_interest_penalty_per_100m_debt_usd": 2370000
+      }
+    },
+    {
+      "lab_id": "lab12_colo_step_in_and_backup_servicer",
+      "topic": "Colocation Step-In & Warm Backup Operator vs. Forced Liquidation",
+      "fundamental_limit": "boundary_constraint",
+      "metrics": {
+        "loan_balance_usd": 100000000,
+        "step_in_net_recovery_usd": 89500000,
+        "step_in_recovery_pct": 89.5,
+        "forced_liq_net_recovery_usd": 45000000,
+        "forced_liq_recovery_pct": 45.0,
+        "recovery_advantage_usd": 44500000,
+        "matches_empirical_precedent_bands": true
+      }
     }
   ]
 }

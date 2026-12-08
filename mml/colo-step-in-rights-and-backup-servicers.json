@@ -1,0 +1,96 @@
+{
+  "contract": "first_principles_mml_packet.v1",
+  "id": "domain_synthesis:colo-step-in-rights-and-backup-servicers",
+  "kind": "domain_synthesis",
+  "domain_id": "gpu-compute-financing-neoclouds-concepts-research",
+  "title": "Why does owning the legal lien on GPUs still lose half the loan if the power gets cut?",
+  "question_and_purpose": "Why can a lender with first legal claim on a room full of servers still lose half its money when the operator goes broke?",
+  "prior_understanding": "unknown",
+  "everyday_words": [
+    "power",
+    "keys",
+    "landlord",
+    "switch",
+    "pause"
+  ],
+  "layer_1_plain_answer": "Servers earn zero cash without steady power, network access, and someone holding the keys to run them. If an operator goes broke, a court pause freezes repossession and the landlord can cut power or claim the gear. A pre-signed switch to a backup team keeps the buyer paying. The answer changes if the landlord never waived its claim before closing.",
+  "why_ladder": {
+    "what_changed": "Institutional GPU lenders now wire tripartite Collateral Access Agreements (waiving landlord liens, requiring 2-day default notice, and granting step-in cure rights), DACA payment splits, and named Backup Operators with escrowed credentials before funding.",
+    "why_it_helps": "Keeping power on and handing control to a pre-approved backup operator preserves the offtaker's live workload and cash flow instead of forcing a bankruptcy stay and distressed hardware sale.",
+    "why_that_matters": "It addresses a hard physical and legal boundary constraint: GPU lenders have no Section 1110 aircraft carve-out from the 11 U.S.C. §362 automatic stay, and 2022–2023 mining precedents show operating recoveries of 80%–100% versus only 37%–65% when machines are pulled and sold.",
+    "fundamental_limit": "boundary_constraint",
+    "simple_picture": "Imagine financing a fleet of refrigerated trucks parked inside a locked yard; if the trucking firm fails and the yard owner chains the gate and unplugs the power, the cargo spoils before you ever get a court order to tow the trucks away.",
+    "disproof_test": "Compare debt recovery rates in distressed compute defaults where clusters remain energized under a backup operator versus defaults where power is shut off and servers are de-installed for UCC Article 9 auction; if de-installed auctions match or beat operating recoveries net of stay duration, the step-in mechanism is falsified."
+  },
+  "familiar_situation": {
+    "example": "A solar-farm lender names a backup maintenance company at closing with keys to the substation so electricity keeps flowing to the utility if the original developer goes bankrupt.",
+    "what_analogy_does_not_preserve": "Unlike a solar farm connected to one utility grid, a GPU cluster relies on a third-party colocation landlord who may hold a competing contractual lien and on sensitive customer data requiring NIST SP 800-88 drive wiping and BIS export screening if sold."
+  },
+  "concepts": [
+    {
+      "word": "power",
+      "meaning": "The continuous electricity and cooling needed to keep servers earning revenue."
+    },
+    {
+      "word": "keys",
+      "meaning": "Escrowed controller, network, and orchestration passwords needed to run the cluster."
+    },
+    {
+      "word": "landlord",
+      "meaning": "The colocation data center owner who controls physical cage access and power."
+    },
+    {
+      "word": "switch",
+      "meaning": "The pre-signed step-in right handing operations to a backup team without waiting for borrower permission."
+    },
+    {
+      "word": "pause",
+      "meaning": "The bankruptcy court automatic stay that freezes repossession for months."
+    }
+  ],
+  "relationships": [
+    "Pre-closing landlord waivers and 2-day cure notices stop the colocation provider from cutting power or seizing hardware ahead of the lender.",
+    "Pairing DACA cash routing with a warm backup operator keeps the cluster inside the 80%–100% operating recovery regime rather than the 37%–65% forced-liquidation regime."
+  ],
+  "mechanism": [
+    "Before funding, borrower, lender, and colocation landlord sign a Collateral Access Agreement waiving colo liens, mandating 2-day default notice and 30-day termination notice, and granting cure and 120-day removal rights.",
+    "Offtaker payments flow directly into a lender-controlled DACA account with automated debt-service splits.",
+    "On operator failure, the named Backup Operator logs in with escrowed credentials within target handover windows (30 days in Sunrun precedent; 2 business days in CoreWeave/OpenAI MSA §10(c)) to preserve offtaker billing; only if liquidation is forced does the lender execute UCC §9-610/9-612 sale with NIST SP 800-88 wiping, NVIDIA DCGM tests, BIS screening, and RVI floor claims."
+  ],
+  "boundary": "Step-in rights work cleanly before a bankruptcy filing; once Chapter 11 is filed, 11 U.S.C. §362 halts unilateral self-help and requires debtor agreement or a court order for backup handover.",
+  "precise_terms": [
+    {
+      "term": "Collateral Access Agreement (Landlord Waiver)",
+      "plain_anchor": "the pre-signed landlord deal waiving building liens and giving the lender notice and power-cure rights"
+    },
+    {
+      "term": "Backup Operator & Escrowed Credentials",
+      "plain_anchor": "the standby team holding the keys to keep servers running if the borrower fails"
+    },
+    {
+      "term": "11 U.S.C. §362 Automatic Stay (No §1110 Carve-Out)",
+      "plain_anchor": "the bankruptcy pause that stops server repossession without the 60-day rule aircraft lenders get"
+    }
+  ],
+  "evidence": {
+    "source": "research/deep-surveys/colo-step-in-rights-and-backup-servicers.md",
+    "inspection_scope": "complete_source_read",
+    "what_proof_does_not_establish": "Empirical recovery bands (80%–100% operating vs. 37%–65% repossessed) come from 2022–2023 bitcoin-mining defaults and non-GPU securitizations because no public GPU-backed loan foreclosure auction had been completed through October 2026.",
+    "source_sha256": "4262488f7a783b763106d9f869271e3db96c1ee4c174b5cea82bd6d19a858cc5"
+  },
+  "challenge": "Objection: Doesn't a perfected first-priority UCC-1 filing legally defeat the colocation landlord anyway? Check: Even if the lender wins a lien dispute months later, a landlord who cuts power or locks the cage immediately breaches the offtaker's SLA and destroys the take-or-pay cash flow that repays the loan.",
+  "transfer": {
+    "scenario": "A lender finances $40M of automated vertical-farming racks inside a leased industrial warehouse with a five-year grocery supply contract, filing a first-priority UCC-1 on the racks but skipping a landlord waiver and backup grower. When the farming startup runs out of cash and misses warehouse rent, the landlord threatens to shut off electricity in 72 hours.",
+    "question": "Why does the lender's UCC-1 fail to protect its recovery here, and what three pre-closing controls would have preserved the grocery contract?"
+  },
+  "rubric": {
+    "strong": "Explains that cutting power kills the crops and breaches the grocery contract immediately, forcing a distressed rack sale (and a bankruptcy filing would freeze repossession); identifies a pre-signed landlord waiver with cure/step-in rights, a named backup operator with escrowed controls, and a DACA collection account as the three missing protections.",
+    "partial": "Recognizes that the lender needs to pay the warehouse rent to keep power on, without identifying the pre-closing landlord lien waiver, backup operator, or DACA payment split.",
+    "misconception": "Assumes the lender can simply walk into the warehouse with its UCC-1 filing, unbolt the racks, and sell them for full loan value."
+  },
+  "revision_data": {
+    "version": 1,
+    "review_status": "draft_awaiting_meaning_review",
+    "claims_allowed": false
+  }
+}
