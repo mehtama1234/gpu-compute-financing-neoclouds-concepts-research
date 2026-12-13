@@ -29,6 +29,13 @@ const STATIC_WORKSPACES: PaletteItem[] = [
     detail: "Sense-to-Silicon lifecycle floor, 6 SOTA pillars, 12 Why-Ladders & Zero-GPU labs",
   },
   {
+    id: "ws:tabletop",
+    label: "Tabletop studio",
+    href: "/tabletop",
+    group: "Workspaces",
+    detail: "Gate 1 & Gate 4 integer-cent Wave 2 draw, waiver, spread & colo step-in rehearsals",
+  },
+  {
     id: "ws:boards",
     label: "Credit boards",
     href: "/boards",

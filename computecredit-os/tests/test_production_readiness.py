@@ -59,7 +59,7 @@ def test_build_engine_options_dialects_and_testing():
 
 def test_modular_domain_registry_has_no_duplicates():
     assert len(DOMAIN_SLICES) == 7
-    assert len(API_ROUTER_MODULES) == 20
+    assert len(API_ROUTER_MODULES) == 21
     assert len(set(API_ROUTER_MODULES)) == len(API_ROUTER_MODULES)
     inv = domain_inventory()
     assert sum(d["module_count"] for d in inv) == len(API_ROUTER_MODULES)
@@ -89,7 +89,7 @@ def test_observability_headers_and_health_endpoints():
         assert r_mods.status_code == 200
         mods = r_mods.json()
         assert mods["domain_count"] == 7
-        assert mods["router_module_count"] == 20
+        assert mods["router_module_count"] == 21
 
 
 def test_multiworker_rate_limit_scaling_and_header(monkeypatch):

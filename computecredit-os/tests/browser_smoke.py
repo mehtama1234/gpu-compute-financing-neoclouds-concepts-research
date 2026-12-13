@@ -1238,6 +1238,19 @@ with sync_playwright() as p:
     )
     print("PASS /atlas Breadth & Depth Field Atlas Studio", flush=True)
 
+    tabletop_response = page.goto(
+        web + "/tabletop", wait_until="domcontentloaded", timeout=60000
+    )
+    assert tabletop_response and tabletop_response.status == 200, "/tabletop"
+    page.get_by_role(
+        "heading", name="Institutional Tabletop & Replay Studio"
+    ).wait_for(state="visible", timeout=30000)
+    page.get_by_role("button", name="Run Sealed Rehearsal").click()
+    page.get_by_text("Artifact SHA-256:").first.wait_for(
+        state="visible", timeout=15000
+    )
+    print("PASS /tabletop integer-cent sealed rehearsal", flush=True)
+
     palette_button = page.get_by_role("button", name="Command palette")
     if palette_button.count() > 0:
         palette_button.first.click()
