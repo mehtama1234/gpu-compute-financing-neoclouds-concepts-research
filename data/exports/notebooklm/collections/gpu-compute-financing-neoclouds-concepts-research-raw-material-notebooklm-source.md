@@ -1,6 +1,6 @@
 # gpu-compute-financing-neoclouds-concepts-research — Collection: raw-material
 
-> Auto-compiled by Signal-Desk Backfill Engine (`2026-12-07`) | Files: 42
+> Auto-compiled by Signal-Desk Backfill Engine (`2026-12-13`) | Files: 47
 
 ## Source: `raw-material/auto-ingested/https-amcompute-com-deck.txt`
 

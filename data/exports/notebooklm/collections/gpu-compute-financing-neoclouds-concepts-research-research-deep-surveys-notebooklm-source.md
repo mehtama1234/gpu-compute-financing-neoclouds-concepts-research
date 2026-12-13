@@ -1,6 +1,6 @@
 # gpu-compute-financing-neoclouds-concepts-research — Collection: research-deep-surveys
 
-> Auto-compiled by Signal-Desk Backfill Engine (`2026-12-07`) | Files: 8
+> Auto-compiled by Signal-Desk Backfill Engine (`2026-12-13`) | Files: 12
 
 ## Source: `research/deep-surveys/bom-hardware-generations-and-oem-selection.md`
 
@@ -38,6 +38,47 @@ Matrix multiplications represent **80%–90%** of neural network training and in
 2. **Multi-Die Packaging & Scale-Up Domains:** Blackwell fuses two dies across a **10 TB/s NV-HBI link** (208B transistors vs Hopper's 80B); Rubin Ultra (2027) moves to four dies + 1 TB HBM4e. Rack-scale **NVL72** unifies **72 GPUs in one coherent NVLink domain** (vs 8-GPU HGX nodes), while **MIG** (up to 7 isolated instances/GPU) underpins multi-tenant inference unit economics.
 3. **SXM vs. PCIe Lock-In:** Starting with Blackwell, NVIDIA ships data-center chips almost exclusively in **SXM/HGX** (plus Grace Blackwell Arm+2xGPU modules with 900 GB/s link), ending the era of drop-in PCIe upgrades except for the RTX PRO 6000 Blackwell Server Edition.
 4. **The Thermal Wall:** Legacy pre-2020 data centers support 5–10 kW/
+
+## Source: `research/deep-surveys/colo-step-in-rights-and-backup-servicers.md`
+
+# Deep Survey: Colocation Step-In Rights, Backup Servicers, and the GPU Loan Default Playbook
+
+- **Primary Local Sources:**
+  - `raw-material/frontier-sources/amcompute-default-playbook-and-step-in-2026-12.md`
+  - `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
+- **Fundamental Limit:** `boundary_constraint`
+- **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
+
+## 1. Why a First-Lien UCC-1 Alone Fails in Neocloud Default
+A GPU cluster generates zero cash without continuous megawatt power, liquid cooling, network transit, a valid colocation lease, and live orchestration. Under **11 U.S.C. §362**, a borrower bankruptcy petition immediately imposes an automatic stay halting repossession, lockouts, and account sweeps—and unlike aircraft lenders under **11 U.S.C. §1110** (60-day return unless cured), GPU lenders have no statutory carve-out (`amcompute-default-playbook-and-step-in-2026-12.md`).
+
+Empirical precedent from the 2022–2023 bitcoin-mining defaults (closest proxy, as no public GPU loan foreclosure auction was recorded through Oct 2026) demonstrates a sharp recovery bifurcation:
+- **Kept collateral operating:** **80–100% debt recovery** (Argo/NYDIG 100%, Core Scientific 2024 reorganization notes 80%; comparable to Moody's 1987–2008 defaulted bank loan average of 81%).
+- **Repossessed or forced cash liquidation:** **37–65% debt recovery** (Core Scientific/NYDIG 2023 ~65%, Stronghold/NYDIG <59%, Bitfarms/BlockFi 37%), with Core Scientific equipment lenders waiting **6 weeks to 13 months** under bankruptcy stay.
+
+## 2. Colocation Contract Traps & Tripartite Step-In Rights
+Many colocation contracts grant the datacenter landlord a **UCC Article 9 security interest** over customer servers with a right to sell within ~3 weeks of cutting power for unpaid rent. Once the colo contract is signed, the landlord has little incentive to waive that lien.
+
+Lenders therefore require a pre-closing tripartite **Collateral Access Agreement (landlord waiver)** (precedent: Beau Se Jour / Foothill Capital SEC Ex. 10.10, 2003) that:
+1. Waives the colocation provider's statutory/contractual landlord lien on financed GPUs.
+2. Requires written default notice to the lender within **2 days** and **30 days** before lease termination.
+3. Grants the lender cure rights to pay current colo invoices so power stays on, plus **120 days** post-stay occupation/removal at per diem rent.
+4. Grants **step-in rights** to assume the colo contract or assign it to a named replacement operator without fresh borrower consent.
+
+## 3. Warm Backup Operators, Escrowed Credentials, and DACA Routing
+To keep a take-or-pay offtaker paying during borrower failure, lenders combine three pre-wired controls:
+- **DACA (Deposit Account Control Agreement):** Offtaker wires payments directly into a lender-controlled account; a payment split routes debt service first before releasing operating surplus.
+- **Named Backup Operator with escrowed credentials:** Pre-funded access to BMC/management controllers, network switches, and orchestration planes so the backup operator can instruct colo remote hands and preserve SLA uptime.
+- **Contractual handover deadlines:** Sunrun Hera Portfolio 2015-A (SEC Ex. 10.2, 2017) makes a handover >**30 days** an event of default; CoreWeave / OpenAI MSA §10(c) (SEC Ex. 10.24, 2025) lets OpenAI require assignment to a substitute operator within **2 business days** of insolvency.
+
+## 4. Worst-Case UCC Article 9 Liquidation & RVI Floor Discipline
+If the offtaker defaults (30–45 day cure; Compute Default Protection pays up to 1 year; H100 spot rentals fell from >$8/hr in 2023 to $1–2/hr in Aug 2024) and the cluster must be liquidated:
+- **UCC §9-610 / §9-612:** Commercially reasonable sale with >=10 days notice.
+- **Verification & readiness:** Serial reconciliation against UCC-1 (note Dec 2025 Tricolor auto ABS fraud: $2.2B pledged vs. ~$1.4B real), **NIST SP 800-88 Rev 2** drive sanitization certificates, **NVIDIA DCGM** diagnostics (up to 2.25h per 8-GPU Hopper node), and **BIS May 13, 2025** export-control buyer screening.
+- **RVI claims:** Residual value insurance pays the shortfall below the insured floor (e.g., 20% floor minus 5% sale = 15% claim) only if every maintenance and disposal requirement is satisfied.
+
+## 5. Evidence Boundaries
+Recovery percentages (37–65% vs. 80–100%) are drawn from 2022–2023 crypto-mining defaults and non-GPU securitizations (Sunrun, TGI Fridays, Hanjin/Textainer), not 
 
 ## Source: `research/deep-surveys/colocation-power-and-deployment-schedule-risk.md`
 
@@ -143,6 +184,40 @@ As of October 2026, there is **no public record of a GPU-backed loan being forec
 | **Bitfarms / BlockFi (2023)** | $21M remaining (of $32M) | Distressed lender (BlockFi in Ch. 11) took quick cash payoff | **37%** ($7.75M cash) | Forced cash exit at bottom destroys principal |
 | **IREN SPVs / NYDIG (2022–2025)** | $107.8M across 3 
 
+## Source: `research/deep-surveys/delayed-draw-term-loans-and-covenants.md`
+
+# Deep Survey: Delayed-Draw Term Loans (DDTLs), LTA Gates, and Covenants in GPU Facilities
+
+- **Primary Local Sources:**
+  - `raw-material/frontier-sources/amcompute-ddtl-covenants-lta-2026-12.md`
+  - `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
+  - `raw-material/frontier-sources/amcompute-gpu-debt-pricing-2026-12.md`
+- **Fundamental Limit:** `feedback_or_delay`
+- **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
+
+## 1. Why GPU Facilities Use Delayed-Draw Term Loans (DDTLs)
+GPU clusters are not delivered in one lump sum: racks arrive in staged OEM tranches tied to colocation power energization and liquid-cooling commissioning. A DDTL lets the SPV draw debt tranche-by-tranche over an availability period instead of paying full interest on idle cash before servers arrive (`amcompute-ddtl-covenants-lta-2026-12.md`).
+- **Commitment / undrawn fees:** Borrowers pay an unused commitment fee while tranches await delivery—e.g., **0.20% rising to 0.40% after 6 months** on DigitalOcean's Sep 2026 $725M facility, and **0.25%–0.50%** across CoreWeave DDTLs (`amcompute-gpu-loan-syndication-2026-12.md`).
+- **Bridge step-ups:** Short-term DDTL bridges enforce takeout discipline through scheduled margin step-ups—e.g., Core Scientific's Nov 2026 $1.1B DDTL (Term SOFR + 3.50% with step-ups from day 90) and Nebius's Oct 2026 $3.5B bridge (Term SOFR + 2.75%, stepping up 0.25% every 90 days to a 3.50% cap) (`amcompute-gpu-debt-pricing-2026-12.md`).
+
+## 2. The Feedback & Delay Trap: Quote-Based Draws vs. Serial-Gated Draws
+Over one-third of 110 data center projects due in 2025 missed their target dates, and GPUs represent roughly **77% of a cluster's bill of materials (BOM)** (`amcompute-ddtl-covenants-lta-2026-12.md`). Because BOMs can change right up to delivery—and building-only independent engineer reports often ignore server pricing (one reviewed quote priced GPU boards at 2.8x market)—releasing a DDTL draw against a pre-delivery quote creates an immediate feedback failure:
+- Cash leaves the syndicate before verified collateral exists on site.
+- If energization or burn-in slips past the offtaker's ready-for-service **30–45 day cure window**, the offtaker can terminate the contract, stranding already-drawn debt.
+
+**Lender's Technical Advisor (LTA) Draw Controls:**
+1. **Pre-close:** Written energization schedule uniting hardware allocation, colo power date, and offtaker ready-for-service date; hardware priced separately from non-collateral freight/support/installation.
+2. **Per-tranche draw gate:** Release cash only against servers physically received and installed, matched by serial number to OEM invoices and the UCC-1 schedule.
+3. **Witnessed acceptance:** Sustained full-load burn-in (**24–72 hours**) listing tested serials, witnessed and signed by a named independent party and aligned to the offtaker's acceptance test.
+
+## 3. Financial & Use-of-Proceeds Covenants
+- **Strict hardware-only use of proceeds:** Covenants prohibit using loan proceeds for opex (salaries, admin, insurance, software) because opex creates no seizable collateral. In American Compute's 1,024-GPU B200 model ($79M capex, 70% LTV), hardware equity + 3% origination + $2.5M colo/storage/closing requires **$27.8M at close** plus **~$10M operating-loss equity buffer** (~$38M total equity).
+- **DSCR & DSRA:** Minimum DSCR commonly **1.15x–1.25x**, paired with a closing Debt Service Reserve Account (DSRA) covering ~3 months of debt service.
+- **Post-close LTV & lien monitoring:** Quarterly equipment appraisals against the LTV covenant (ASIC prices dropped 85% in 2022, putting 70% LTV mining loans underwater within months), serial-to-UCC-1 reconciliation, SLA uptime checks, and confirmation of zero unpaid power/colo invoices.
+
+## 4. Evidence Boundaries
+Specific covenant thresholds (1.15x–1.25x DSCR, 3-month DSRA, 24–72h burn-in) reflect market norms documented by American Compute rather than a single universal legal standard; individual SEC-filed credit agreements vary by sponsor and offtaker strength.
+
 ## Source: `research/deep-surveys/gpu-depreciation-and-residual-value-risk.md`
 
 # GPU Depreciation, Useful Life vs Economic Obsolescence, and Residual Value Risk
@@ -176,113 +251,41 @@ The closest historical precedent to 2026 GPU leasing is **IBM System/370 leasing
 - Facing mounting competition and an *"overly healthy"* secondary market, IBM launched the **IBM 4300 series** delivering **4x performance per dollar** and slashing published entry mainframe pricing by **69%** ($233,900 -> $71,650) in a single announcement.
 - Secondary-market values repriced overnight: **Itel** (which had written $1.7B of leases on IBM-compatible mainframes) lost **$443.3M** in 1979 owing $1.3
 
-## Source: `research/deep-surveys/neocloud-unit-economics-and-utilization.md`
+## Source: `research/deep-surveys/gpu-loan-spread-compression-and-rated-abs.md`
 
-# Neocloud Business Models, Utilization Breakeven, and Own-vs-Rent TCO
+# Deep Survey: GPU Loan Spread Compression, Offtaker Ratings, and Rated ABS/Private Credit
 
-> **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/16`, `17`, `27`, `28`; `raw-material/frontier-sources/moduledge-neocloud-unit-economics-2026.md`, `newmarketpitch-ai-infrastructure-debt-boom-2026.md`).
+- **Primary Local Sources:**
+  - `raw-material/frontier-sources/amcompute-gpu-debt-pricing-2026-12.md`
+  - `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
+- **Fundamental Limit:** `information`
+- **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
----
+## 1. The 737 bps Spread Compression (2023–2026)
+Across 13 floating-rate GPU loans (14 priced tranches) since August 2023 (`amcompute-gpu-debt-pricing-2026-12.md`), margins over SOFR compressed dramatically as bank syndicates and rating agencies learned to underwrite contracted hyperscaler cash flows separately from bare-metal neocloud risk:
+- **Aug 2023 (CoreWeave DDTL 1.0, $2.3B):** SOFR + **9.62%** (14.92% all-in on day).
+- **May 2024 (CoreWeave DDTL 2.0, $7.5B):** Split pricing inside one facility—SOFR + **6.00%** on investment-grade (IG) contracts vs. SOFR + **13.00%** on non-IG contracts.
+- **Jul 2025 (CoreWeave DDTL 3.0, $2.6B, OpenAI):** SOFR + **4.00%**.
+- **Mar–Aug 2026 (IG-backed bank syndicates):** CoreWeave DDTL 4.0 ($8.5B, Meta take-or-pay, Moody's A3 / DBRS A low) at SOFR + **2.25%** (5.90% fixed tranche); IREN Microsoft DDTL ($1.54B, Fitch A / DBRS A low) at SOFR + **2.25%**; Nscale Ward County DDTL ($1.85B, Moody's Baa1) at SOFR + **2.375%**; Lambda TLB ($926M, Moody's Baa2) at SOFR + **3.00%**.
 
-## 1. The 2026 Neocloud Landscape: 536 Operators Across 45 Countries
-As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across **45 home countries**, generating **over $25 billion in 2025 revenue** (~$9B in Q4 2025 alone, up 223% YoY; Synergy Research forecasts ~$400B by 2031) (`17-state-of-the-neoclouds-2026.txt`, `moduledge-neocloud-unit-economics-2026.md`).
+## 2. Offtaker Credit Quality Dominates Hardware Pricing
+With FRBNY SOFR at **3.98%** (Nov 27, 2026), observed market medians separate cleanly by offtaker credit quality (`amcompute-gpu-debt-pricing-2026-12.md`):
+- **IG-backed floating GPU loans (5 deals):** Range SOFR + 2.25–3.00%, median **SOFR + 2.375%** (**6.36% all-in**).
+- **IG-backed fixed GPU loans (3 deals):** Range 5.90–6.78%, median **5.96%**.
+- **Other-customer floating GPU loans (6 deals):** Range SOFR + 4.00–5.50%, median **SOFR + 4.75%** (**8.73% all-in**)—a **237.5 bps** spread penalty for identical server collateral.
+- **No-IG fixed facilities / leases / vendor finance (6 deals):** Range 9.00–10.00%, median **9.505%**.
+- **Onchain GPU loans (USD.AI, 17 deals, $0.2M–$98M):** Range 6.50–15.00%, median **12.00%**.
 
-### Market Segmentation & Structural Concentration (`17-state-of-the-neoclouds-2026.txt`)
-- **399 GPU-Native Operators (74%):** Built specifically to rent GPUs (231 GPU cloud / bare-metal operators, 147 pure neoclouds, 12 serverless inference platforms, 6 compute marketplaces). **53% employ 50 people or fewer** (only 27 employ >500), making key-person risk and backup-operator covenants mandatory for lenders.
-- **137 Incumbents Adding GPUs (26%):** Telcos, national HPC AI factories, bitcoin miners, and power developers. **41% employ >500 people**, but for lenders, other business lines mean **competing creditors and cross-collateralized cash flows**.
-- **Extreme Capital Concentration:** **10 operators hold 87% of disclosed equity funding** ($16.0B across 63 reporting firms; median raise **$26M**, with 47 of 63 raising under $100M). Geographically, **51% (226 of 439 known)** are U.S.-based, followed by Canada (20), India (19), UK (18), France (12), and Germany (11).
-- **Sovereign AI Clouds & National AI Factories (91 operators across 37 countries):** NVIDIA's sovereign AI revenue tripled in FY26 to **>$30B**. Europe hosts 25 of 27 national AI factories (EuroHPC selected 19 AI Factories by March 2026 and opened calls for up to 7 AI Gigafactories); Asia-Pacific hosts 29 of 64 sovereign clouds (South Korea announced >260,000 NVIDIA GPUs; IndiaAI Mission onboarded >38,000 GPUs).
+**Rating-through-the-offtaker:** CoreWeave DDTL 4.0 earned **Moody's A3**, six notches above CoreWeave's own **Ba3** corporate rating, because the SPV isolates Meta's take-or-pay payments. Conversely, CoreWeave's own May/Aug 2026 DDTL 5.0/5.5 backed by non-IG customers rated **Ba2 / BB+** and priced at SOFR + 4.50%–5.50%.
 
-### Bitcoin Miners Pivoting to AI Landlords ($192B in Disclosed Contracts)
-After the April 2024 Bitcoin halving crushed hashprice to $49.44/PH/day (and a record low of **$27.74** on June 6, 2026), **34 operators with mining roots** monetized the one asset AI labs could not buy fast: **energized substations and signed utility power** (`17-state-of-the-neoclouds-2026.txt`). Disclosed AI leases total **~$192B across 28 deals**:
+## 3. Basel Slotting Advance Rates & Concentration Risk
+Under American Compute's Offtaker Credit Score bands (`amcompute-gpu-debt-pricing-2026-12.md`):
+- **BBB- / Baa3+ (Strong, <=0.15% 1-yr PD):** **75–80%** advance rate.
+- **BB+ to BB (Good, 0.3–0.6% PD):** **65–75%** advance rate.
+- **BB- to B+ (Satisfactory, 0.6–3% PD):** **55–65%** advance rate.
+- **B to B- (Weak, 3–8% PD):** Up to **50%** advance rate; **CCC+ or below** is generally unbankable.
 
-| Miner / Landlord | Counterparty | Date | Value | Terms & Structure |
-|---|---|---|---|---|
-| **Riot Platforms** | Anthropic | Oct 2026 | **$28B** (~$54B w/ ext.) | 15-yr triple-net powered land lease, 910 MW critical IT (Corsicana), $130/kW/mo, 3% escalator |
-| **TeraWulf** | Anthropic | Jul 2026 | **$19B** (up to $33B) | 20-yr lease, 401 MW critical IT (Hawesville, KY); **Google rent backstop** signed Nov 2026 |
-| **Applied Digital** | CoreWeave | 2025 | **$11B** | Leases covering all 400 MW at Polaris Forge 1 |
-| **Core Scientific** | CoreWeave | 2024–2025 | **$10.2B** | 12-yr colocation, ~590 MW HPC infrastructure |
-| **Hut 8** | Unnamed IG tenant | May & Jul 2026 | **$19.6B** ($9.8B x 2) | Beacon Point Phases 1 & 2, 15-yr leases totaling 704 MW |
-| **IREN** | Microsoft | Nov 2025 | **$9.7B** | 5-yr AI cloud contract, NVIDIA GB300s at Childress |
-| **TeraWulf** | Fluidstack (Google backstop) | Oct 2025 | **$9.5B** | Abernathy, TX JV campus, 168 MW critical IT |
+**Concentration caveat:** In October 2026 Offtake Tracker data, just three buyers—**Anthropic, Microsoft, and Meta**—accounted for roughly **three-quarters of disclosed GPU contract value**. Meanwhile, Stability AI's cloud suppliers forgave ~$100M in 2024 without repossessing hardware, underscoring that weak offtakers collapse contract value faster than hardware can be redeployed.
 
----
-
-## 2. Commercial Pricing Tiers: Contract vs. On-Demand vs. Marketplace
-Every neocloud earns the spread between realized $/GPU-hour and its all-in ownership cost (depreciation + colocation/power + operations + interest). Published H100 SXM rates in early 2026 (`16-the-neocloud-business-model.txt`, 2,326 pricing observations across 8 providers) span a **4.5x spread**:
-
-| Provider | Model | Early-2026 H100 SXM Rate | Annual Gross / 8-GPU Node (100% Util) | Key Characteristic |
-|---|---|---|---|---|
-| **CoreWeave** | Multi-year Take-or-Pay | **$6.16/hr** (PCIe held flat at $4.25/hr for 3 yrs) | **$432,000** | Fixed rate card ceiling; $66.8B FY25 backlog (~$104B Jun 2026) |
-| **Crusoe** | Energy-backed / Contract | **$3.90/hr** | **$273,312** | Stranded natural gas + Stargate ($11.6B funding May 2025) |
-| **Lambda** | Market-priced On-Demand | **$3.44/hr** (swung $2.59 -> $3.49 -> $2.99 -> $3.44) | **$241,000** | 
-
-## Source: `research/deep-surveys/nvidia-backstops-and-circular-financing.md`
-
-# NVIDIA Financing Backstops, Residual Value Insurance, and Circular Credit Risk
-
-> **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/14`, `22`, `26`; `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`).
-
----
-
-## 1. Dissecting NVIDIA's Five SEC-Filed Financing Mechanisms (October 2026)
-A dangerous shorthand in 2026 AI credit markets is assuming that "NVIDIA-backed" means a loan's principal or hardware resale value is guaranteed by a multi-trillion-dollar balance sheet. Primary SEC filings through October 2026 (`22-nvidia-s-financing-backstops.txt`) prove that NVIDIA supports AI infrastructure through **three major signed dollar buckets** across five structures—and **zero signed agreements guarantee used GPU resale prices**:
-
-| Mechanism | Disclosed Scale (SEC Filings, Oct 2026) | Exact Trigger & Who Gets Paid | What It Does NOT Cover |
-|---|---|---|---|
-| **1. Unsold Capacity Backstops** | **$36 billion** in commitments (typically 6-year terms; e.g., CoreWeave Form 8-K Sept 9, 2025: **$6.3B** order through April 13, 2032) | NVIDIA buys AI cloud capacity the neocloud cannot sell to third parties; neocloud can reclaim capacity to sell at higher rates (sharing revenue with NVIDIA) | Does **not** guarantee loan principal directly or used GPU liquidation value in year 4 |
-| **2. AI Cloud Data Center Lease Guarantees** | **$3.5 billion maximum** (NVIDIA Form 10-Q, quarter ended July 26, 2026, Notes 8, 10, 12) | Guarantees select AI clouds' data-center rent obligations to facility landlords | Covers building rent default—zero payout for hardware depreciation |
-| **3. PORTS Campus Residual Value Guaranties (SB Energy / OpenAI)** | Capped at **$105 billion** (NVIDIA Form 8-K, Aug 17, 2026, ~4.25 GW Ohio campus leased to OpenAI affiliate) | If OpenAI defaults on campus rent, NVIDIA covers shortfall between guaranteed minimum **lease/power value** and re-lease/sale recovery | Explicitly covers **real-estate lease & power payments**—**does NOT cover GPUs** |
-| **4. AI Cloud Agreements** | Embedded in 10-Q commitments | NVIDIA rents cloud compute for its own R&D / enterprise cloud services | Commercial customer revenue, not collateral insurance |
-| **5. Vendor Financing Platforms** | Structured credit channels | Facilitates buyer credit access | Not a used-hardware put option |
-
-*Note:* The Financial Times reported on September 29, 2026 that NVIDIA held early talks with insurers regarding resale shortfall cover for neocloud defaults, but no signed GPU resale guarantee existed as of October 2026 (`22-nvidia-s-financing-backstops.txt`). Similarly, **AMD** operates an offtake backstop leveraging its A credit rating (`03-gpu-financing-101.txt`), and **Google** backstopped up to **$1.8B** of Fluidstack's lease obligations to TeraWulf in August 2025 (for 8% warrants) plus TeraWulf's Anthropic Hawesville lease in November 2026 (`08-what-lenders-recover-when-gpu-loans-default.txt`, `17-state-of-the-neoclouds-2026.txt`).
-
-**Advance-Rate Rule:** A pledged NVIDIA capacity backstop can raise a loan's **cash-flow (DSCR) limit** if it matches loan tenor and covers debt service—but it does **nothing** for **collateral liquidation value at default**, which requires independent Residual Value Insurance (`22-nvidia-s-financing-backstops.txt`).
-
----
-
-## 2. The Four-Layer GPU Cluster Insurance Stack & Hidden Coverage Gaps
-Because a colocation facility's property policy covers **only the building shell and never tenant servers**, every financed cluster requires four distinct, non-overlapping protections (`26-insurance-for-gpu-clusters.txt`):
-
-1. **All-Risk Property / EDP / Inland Marine Insurance:**
-   - *Terminology precision:* **Inland Marine** is the insurance class; **EDP (Electronic Data Processing)** is the form written for computers; **All-Risk** means *every physical cause of loss is covered unless explicitly excluded* (fire, burst liquid-cooling pipe, sprinkler discharge, power surge, theft)—putting the burden of proof on the insurer.
-   - *Surplus Lines & "Crypto Mining" Classification:* Because many carriers still lack an AI-cluster SIC code, policies are frequently placed on **surplus lines** (non-admitted, no state guaranty fund—requiring A.M. Best / Moody's strength checks plus state surplus lines tax, e.g., ~3% in CA) under a *"Crypto Mining Operation"* underwriting class.
-   - *Replacement Cost vs. ACV:* Alw
-
-## Source: `research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md`
-
-# SPV Debt Stack, Private Credit vs ABS, and Compute Offtake Underwriting
-
-> **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/03`, `11`, `12`, `15`, `17`, `18`, `19`; `raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md`, `peony-neocloud-capital-raise-2026.md`, `newmarketpitch-ai-infrastructure-debt-boom-2026.md`, `quinn-emanuel-ai-datacenter-litigation-2026.md`).
-
----
-
-## 1. First-Principles Mechanism: Why Bare Metal Cannot Carry Cheap Debt
-A single 8-GPU H100 server costs **$200,000–$400,000**, an 8-GPU B200 server runs roughly **$600,000** including networking, and a 576-GPU training cluster costs **$35–$36 million** (`03-gpu-financing-101.txt`, `18-private-credit-and-abs-for-gpus.txt`). Scaling to tens of thousands of GPUs requires billions of dollars—capital that hyperscalers fund from operating cash flow (Microsoft $80B, Amazon $100B, Google $75B AI CapEx in 2025) while independent neoclouds must raise externally.
-
-Why do institutional lenders refuse to lend cheaply against uncontracted GPU hardware?
-- **Asymmetric payoff cap:** Equity investors capture 5x–10x upside if spot AI demand surges, whereas debt lenders are capped at their contractual coupon (typically 7%–15% depending on credit quality) while facing 100% downside if spot rates crash (`03-gpu-financing-101.txt`).
-- **Two-factor underwriting rule:** Consequently, lenders underwrite GPU debt primarily against **contracted cash flows (Debt Service Coverage Ratio, DSCR)** held inside a bankruptcy-remote **Special Purpose Vehicle (SPV)**—not against projected on-demand or token-inference revenue. As `03-gpu-financing-101.txt` emphasizes, without signed offtake, a new operator must hold ~150% of equipment value in cash/funding and put up 50%–60% equity.
-
----
-
-## 2. The Capital-Stack Ladder & 2023–2026 Spread Compression
-Between 2023 and late 2026, GPU-backed credit matured from bespoke high-yield private credit (SOFR+850 bps) into rated investment-grade delayed-draw term loans (SOFR+225 bps), high-yield senior secured notes, mixed equipment ABS pools, and multi-billion-dollar **UCC § 2A-407 hell-or-high-water finance leases**.
-
-### Verified 2023–2026 Institutional Deal Ledger (SEC Filings & Market Reports)
-
-| Borrower | Date | Amount | Instrument | Pricing / Rating / Key Collateral | Pinned Source |
-|---|---|---|---|---|---|
-| **CoreWeave** | 2023 | Initial facility | Private credit GPU loan (Blackstone TacOpps) | **SOFR + 850 bps** | `houlihan-lokey-digital-infra-q1-2026.md` |
-| **Lambda** | Apr 2024 | $500M | Dedicated GPU SPV (Macquarie) | First-of-its-kind SPV GPU-backed vehicle | `peony-neocloud-capital-raise-2026.md` |
-| **CoreWeave** | May 2024 | $7.5B | GPU + customer contract secured debt (Blackstone-led) | **~11% avg variable**; IG + spec-grade tranches; repayments started Jan 2026 | `quinn-emanuel-ai-datacenter-litigation-2026.md` |
-| **Galaxy (Helios)** | Aug 2025 | $1.4B | Bank project term loan (Deutsche Bank) | **SOFR (2.50% floor) + 475 bps**; up to 80% LTC; matures Aug 2028 | `17-state-of-the-neoclouds-2026.txt` |
-| **TeraWulf** | Oct 2025 | $3.2B | Senior secured notes | **7.75%** due 2030; secured in part by Fluidstack lockbox | `17-state-of-the-neoclouds-2026.txt` |
-| **Cipher Mining** | Nov 2025 | $1.4B | Senior secured notes | **7.125%** due 2030 (Barber Lake site) | `17-state-of-the-neoclouds-2026.txt` |
-| **Applied Digital** | Nov 2025–Jun 2026 | $6.1B (3 issues) | Senior secured notes | $2.35B @ **9.25%**, $2.15B @ **6.75%**, $1.59B @ **7.00%** | `17-state-of-the-neoclouds-2026.txt` |
-| **xAI / Valor** | Jan 2026 | $5.4B | Compute SPV (Apollo) | Dedicated SPV infrastructure transaction | `18-private-credit-and-abs-for-gpus.txt` |
-| **Nscale** | Feb 2026 | $1.4B | Delayed-draw term loan (DDTL) | GPU-backed DDTL | `18-private-credit-and-abs-for-gpus.txt` |
-| **CoreWeave** | Mar 31, 2026 | Up to $8.5B | First IG-rated GPU DDTL (MUFG-led) | **Moody's A3 / DBRS A (low)**; floating **SOFR + 225 bps**, fixed ~5.9%; matures Mar 2032 | `peony-neocloud-capital-raise-2026.md`, `houlihan-lokey-digital-infra-q1-2026.md` |
-| **CoreWeave** | May 18, 2026 | $3.1B | Delayed-draw term loan | **Moody's Ba2**; **SOFR + 450 bps** | `17-state-of-the-neoclouds-2026.txt` |
-| **Nebius** | Jul 17, 2026 | $775M | Senior secured GPU facility | **SOFR + 250 bps**; matures Oct 2030; backed by IG customer contract | `17-state-of-the-neoclouds-2026.t
+## 4. Evidence Boundaries
+Observed 2026 pricing bands exclude upfront fees, OID (e.g., 98.5–99.5), and undrawn commitment fees, and represent public deal prints rather than executable lender quotes.

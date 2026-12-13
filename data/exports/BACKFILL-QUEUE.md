@@ -1,7 +1,7 @@
 # Signal-Desk Backfill & New-Content Queue — `gpu-compute-financing-neoclouds-concepts-research`
 
-Generated: `2026-12-07` | Source type: `course` | Drive subfolder: `Signal-Desk-NotebookLM/gpu-compute-financing-neoclouds-concepts-research/`
-Files scanned: **53** (`0` new, `0` changed, `53` unchanged) | Existing MML packets: **8** | Clusters: **4**
+Generated: `2026-12-13` | Source type: `course` | Drive subfolder: `Signal-Desk-NotebookLM/gpu-compute-financing-neoclouds-concepts-research/`
+Files scanned: **62** (`9` new, `0` changed, `53` unchanged) | Existing MML packets: **12** | Clusters: **4**
 
 ## Bounded Promotion Waves (4 Topics per Wave)
 
@@ -11,7 +11,7 @@ Files scanned: **53** (`0` new, `0` changed, `53` unchanged) | Existing MML pack
 
 | Cluster | Files | New/Changed | Size (KB) | MML Packet? | Sample Files |
 | --- | ---: | ---: | ---: | :---: | --- |
-| `raw-material` | 42 | 0 | 1137.1 | pending | `raw-material/auto-ingested/https-amcompute-com-deck.txt`, `raw-material/auto-ingested/https-www-amcompute-com-deck.txt` |
-| `research-deep-surveys` | 8 | 0 | 72.2 | pending | `research/deep-surveys/bom-hardware-generations-and-oem-selection.md`, `research/deep-surveys/colocation-power-and-deployment-schedule-risk.md` |
+| `raw-material` | 47 | 5 | 1156.4 | pending | `raw-material/auto-ingested/https-amcompute-com-deck.txt`, `raw-material/auto-ingested/https-www-amcompute-com-deck.txt` |
+| `research-deep-surveys` | 12 | 4 | 88.7 | pending | `research/deep-surveys/bom-hardware-generations-and-oem-selection.md`, `research/deep-surveys/colo-step-in-rights-and-backup-servicers.md` |
 | `research-papers-and-findings` | 2 | 0 | 16.9 | pending | `research/papers-and-findings/PAPERS-AND-FILINGS-LEDGER.md`, `research/papers-and-findings/THEME-SUBTHEME-TAXONOMY.md` |
 | `analysis` | 1 | 0 | 17.5 | pending | `analysis/survey/themes-and-3-lens-survey.md` |

@@ -19,7 +19,7 @@ When a borrower enters court protection, a legal freeze blocks the lender from t
 - **Where it breaks:** A commercial jet has a 25-year economic life so a 12-month legal freeze removes only ~4% of its useful life, whereas a 12-month freeze on an AI server can erase 25-40% of its remaining economic life.
 
 ## 4. Active-Recall Transfer Check
-- **Scenario:** A finance company lends 70% of purchase value against a fleet of high-end robotic surgical-prep machines leased to a hospital network. When the network files for bankruptcy protection, a court freeze bars removal for 11 months while a next-generation model launches and hospital maintenance fees accumulate.
+- **Scenario:** A finance company lends 70% of purchase value against a fleet of high-end robotic surgical-prep machines leased to a hospital network. When the network files for bankruptcy protection, a court freeze bars removal for 11 months while a newer model launches and hospital maintenance fees accumulate.
 - **Question:** *Why does the lender suffer a large loss despite holding a senior lien at 70% initial value, and what pre-default structure mitigates this?*
 - **Strong answer:** Explains that the 11-month legal freeze overlaps with rapid generational decay and removal/cure friction, pushing net recovery below the 70% loan balance; proposes a bankruptcy-remote SPV with pre-perfected liens and tri-party step-in rights.
 - **Common misconception:** Believes a 30% initial equity cushion guarantees full repayment because the lender has a first-priority lien on the physical machines.
