@@ -97,9 +97,9 @@ Compute capacity cannot be inventoried: every idle waiting hour is permanently d
 An idle hour cannot be placed in a store and sold next week, yet the rent, power, and debt meter never stops running. A debt-funded room must stay busy most of the day just to cover its fixed bills. The answer changes if a customer signs a fixed payment contract regardless of use.
 
 ## 5-Rung Why-Ladder (Fundamental Limit: `waiting_or_movement`)
-1. **What changed:** Pure-play GPU clouds funded massive cluster expansions with high-leverage debt while selling perishable hourly compute capacity.
+1. **What changed:** Pure-play GPU clouds funded massive cluster expansions with heavy borrowed debt while selling perishable hourly compute capacity.
 2. **Why it helps:** Tracking cash flow across utilization bands exposes the exact breakeven threshold (~70% utilization) where fixed power, colocation, and interest bills overtake gross hourly revenue.
-3. **Why that matters:** Because idle compute time vanishes permanently while fixed obligations compound every hour, even a 15-point dip in utilization flips a leveraged cluster from solid profit to deep monthly cash burn.
+3. **Why that matters:** Because idle compute time vanishes permanently while fixed obligations compound every hour, even a 15-point dip in utilization flips a debt-funded cluster from solid profit to deep monthly cash burn.
 4. **Simple picture:** Picture an airline flying a leased jet every day: an empty seat at takeoff is lost forever, while the lease payment, gate fee, and crew bill must still be paid in full.
 5. **What would disprove it:** Model monthly net cash flow for a 1,024-GPU debt-financed cluster at 55% vs 85% utilization with fixed debt service and colocation power; if monthly cash flow remains positive at 55% utilization without take-or-pay contracts, the utilization-cliff claim is falsified.
 
