@@ -144,8 +144,8 @@ export default function TabletopWorkbench() {
     setError(null);
     try {
       const res = (await api("/tabletop/rehearse", {
-        method: "POST",
-        body: JSON.stringify({ scenario_id: selectedId, params }),
+        scenario_id: selectedId,
+        params,
       })) as RehearsalArtifact;
       setArtifact(res);
     } catch (err) {
