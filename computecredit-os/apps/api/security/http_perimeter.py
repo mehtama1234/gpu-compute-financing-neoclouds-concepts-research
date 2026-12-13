@@ -180,12 +180,21 @@ def _extract_rate_limit_key(scope: Scope) -> str:
     return f"{method}:{workspace_id}:{actor}"
 
 
+def effective_per_worker_limit(max_requests: int, workers: int) -> int:
+    """Split a global rate-limit budget evenly across Uvicorn worker processes."""
+    if max_requests <= 0:
+        return 0
+    return max(1, int(max_requests) // max(1, int(workers)))
+
+
 class RateLimitMiddleware:
     """Pure ASGI middleware enforcing per-principal rate limits on POST requests.
 
     Activates ONLY when ``max_requests > 0`` (reading
     ``COMPUTECREDIT_RATE_LIMIT_MAX`` with default ``0`` when not explicitly
     supplied), so existing test suites are never throttled unless configured.
+    When ``UVICORN_WORKERS > 1`` and using env configuration, the global budget
+    is divided evenly per worker so multi-worker scaling does not multiply burst.
     """
 
     def __init__(
@@ -228,6 +237,8 @@ class RateLimitMiddleware:
         )
         if max_req <= 0:
             return None
+        workers = max(1, _parse_non_negative_int(os.getenv("UVICORN_WORKERS"), 1))
+        per_worker_max = effective_per_worker_limit(max_req, workers)
         win_sec = (
             self._explicit_window_seconds
             if self._explicit_window_seconds is not None
@@ -238,12 +249,12 @@ class RateLimitMiddleware:
                 ),
             )
         )
-        cfg = (max_req, win_sec)
+        cfg = (per_worker_max, win_sec)
         with self._config_lock:
             if self._cached_config != cfg or self._cached_limiter is None:
                 self._cached_config = cfg
                 self._cached_limiter = PrincipalRateLimiter(
-                    max_requests=max_req,
+                    max_requests=per_worker_max,
                     window_seconds=win_sec,
                     max_buckets=self._max_buckets,
                 )
@@ -266,6 +277,10 @@ class RateLimitMiddleware:
         key = _extract_rate_limit_key(scope)
         now = self._clock() if self._clock is not None else None
         allowed, retry_after = limiter.check(key, now=now)
+        limit_header = (
+            b"x-ratelimit-limit",
+            str(limiter.max_requests).encode("ascii"),
+        )
         if not allowed:
             body = json.dumps({"detail": "Rate limit exceeded"}).encode("utf-8")
             await send(
@@ -276,6 +291,7 @@ class RateLimitMiddleware:
                         (b"content-type", b"application/json"),
                         (b"content-length", str(len(body)).encode("ascii")),
                         (b"retry-after", str(retry_after).encode("ascii")),
+                        limit_header,
                     ],
                 }
             )
@@ -288,4 +304,11 @@ class RateLimitMiddleware:
             )
             return
 
-        await self.app(scope, receive, send)
+        async def send_with_limit(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                raw_headers = list(message.get("headers", []))
+                raw_headers.append(limit_header)
+                message = {**message, "headers": raw_headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_limit)

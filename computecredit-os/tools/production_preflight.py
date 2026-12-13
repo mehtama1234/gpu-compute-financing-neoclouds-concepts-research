@@ -221,6 +221,33 @@ def evaluate(env: dict[str, str]) -> dict:
         failures,
     )
 
+    for var_name, min_val in (
+        ("UVICORN_WORKERS", 1),
+        ("DATABASE_POOL_SIZE", 1),
+        ("DATABASE_MAX_OVERFLOW", 0),
+        ("DATABASE_POOL_TIMEOUT", 1),
+        ("DATABASE_POOL_RECYCLE", 60),
+    ):
+        raw = env.get(var_name)
+        if raw is not None and raw != "":
+            try:
+                parsed = int(raw)
+                _check(
+                    parsed >= min_val,
+                    f"{var_name} must be an integer >= {min_val}",
+                    failures,
+                )
+            except ValueError:
+                failures.append(f"{var_name} must be an integer >= {min_val}")
+
+    log_format = env.get("LOG_FORMAT")
+    if log_format is not None and log_format != "":
+        _check(
+            log_format in {"json", "text"},
+            "LOG_FORMAT must be 'json' or 'text'",
+            failures,
+        )
+
     return {
         "format": "computecredit-production-preflight/1",
         "status": "CONFIGURATION_READY_FOR_CONTROL_REVIEW" if not failures else "CONFIGURATION_BLOCKED",
