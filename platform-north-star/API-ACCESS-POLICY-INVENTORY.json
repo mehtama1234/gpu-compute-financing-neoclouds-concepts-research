@@ -2465,5 +2465,42 @@
     ],
     "scope": "WORKSPACE_SCOPED_SELF_STATUS",
     "scope_kind": "WORKSPACE_SCOPED_SELF_SERVICE"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "method": "GET",
+    "path": "/api/v1/tabletop/presets",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "method": "HEAD",
+    "path": "/api/v1/tabletop/presets",
+    "roles": [
+      "admin",
+      "analyst",
+      "credit_officer",
+      "officer"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
+  },
+  {
+    "classification": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "method": "POST",
+    "path": "/api/v1/tabletop/rehearse",
+    "roles": [
+      "admin",
+      "analyst"
+    ],
+    "scope": "ROLE_SCOPED_GLOBAL_CALCULATION",
+    "scope_kind": "ROLE_SCOPED_GLOBAL_OR_ADMIN_EXCEPTION"
   }
 ]
