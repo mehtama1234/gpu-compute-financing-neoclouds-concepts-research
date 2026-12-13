@@ -36,6 +36,12 @@ services:
       WEB_ORIGINS: ${WEB_ORIGINS:?Set WEB_ORIGINS}
       COMPUTECREDIT_RATE_LIMIT_MAX: "120"
       ENABLE_HSTS: "1"
+      LOG_FORMAT: "json"
+      DATABASE_POOL_SIZE: "${DATABASE_POOL_SIZE:-10}"
+      DATABASE_MAX_OVERFLOW: "${DATABASE_MAX_OVERFLOW:-20}"
+      DATABASE_POOL_TIMEOUT: "${DATABASE_POOL_TIMEOUT:-30}"
+      DATABASE_POOL_RECYCLE: "${DATABASE_POOL_RECYCLE:-1800}"
+      UVICORN_WORKERS: "${UVICORN_WORKERS:-2}"
       CSL_SNAPSHOT: /var/lib/computecredit/screening.json
     volumes:
       - credit-screening:/var/lib/computecredit:ro
@@ -65,6 +71,12 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL}
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/welcome').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 20s
 
 volumes:
   credit-screening:
