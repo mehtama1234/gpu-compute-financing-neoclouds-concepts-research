@@ -37,7 +37,7 @@
     },
     {
       "word": "newer",
-      "meaning": "Next-generation hardware that completes the same work using less energy and space."
+      "meaning": "Newer hardware that completes the same work using less energy and space."
     },
     {
       "word": "resale",
@@ -57,7 +57,7 @@
     "Older clusters re-price downward into lower-margin inference markets (e.g., H100 rates falling from over $8/hr in 2023 to $2.85-$3.50/hr in early 2026).",
     "If loan amortization follows a slow 5-6 year curve while resale drops 55-70% by year 3, the remaining debt balance exceeds market liquidation value."
   ],
-  "boundary": "If software breakthroughs dramatically expand inference demand for older memory-rich chips or supply shortages halt next-generation deliveries, secondary resale prices can temporarily hold above historical decay curves.",
+  "boundary": "If software breakthroughs dramatically expand inference demand for older memory-rich chips or supply shortages halt newer deliveries, secondary resale prices can temporarily hold above historical decay curves.",
   "precise_terms": [
     {
       "term": "Economic Useful Life vs Accounting Depreciation",

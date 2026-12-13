@@ -80,7 +80,7 @@
   },
   "challenge": "Objection: Can't the lender simply switch off the servers remotely or tell the data center to lock the borrower out? Check: Review 11 U.S.C. \u00a7 362\u2014both remote self-help and third-party colocation lockouts violate the automatic stay and expose the lender to court sanctions.",
   "transfer": {
-    "scenario": "A finance company lends 70% of purchase value against a fleet of high-end robotic surgical-prep machines leased to a hospital network. When the network files for bankruptcy protection, a court freeze bars removal for 11 months while a next-generation model launches and hospital maintenance fees accumulate.",
+    "scenario": "A finance company lends 70% of purchase value against a fleet of high-end robotic surgical-prep machines leased to a hospital network. When the network files for bankruptcy protection, a court freeze bars removal for 11 months while a newer model launches and hospital maintenance fees accumulate.",
     "question": "Why does the lender suffer a large loss despite holding a senior lien at 70% initial value, and what pre-default structure mitigates this?"
   },
   "rubric": {
