@@ -300,7 +300,10 @@ export default function CreditBoards() {
         <section className="panel sd-card" aria-label="Lifecycle close flow">
           <div className="row between" style={{ alignItems: "baseline" }}>
             <h2>Evidence-continuity lifecycle flow</h2>
-            <Link href="/security/verify">Open offline verifier ↗</Link>
+            <div className="row" style={{ gap: "12px" }}>
+              <Link href="/atlas">Open Field Atlas (SOTA) ↗</Link>
+              <Link href="/security/verify">Open offline verifier ↗</Link>
+            </div>
           </div>
           <CloseFlow
             stages={lifecycleStages}
