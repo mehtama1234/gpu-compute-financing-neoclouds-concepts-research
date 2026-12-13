@@ -22,6 +22,13 @@ const STATIC_WORKSPACES: PaletteItem[] = [
     detail: "Portfolio command & active facilities",
   },
   {
+    id: "ws:atlas",
+    label: "Field atlas",
+    href: "/atlas",
+    group: "Workspaces",
+    detail: "Sense-to-Silicon lifecycle floor, 6 SOTA pillars, 12 Why-Ladders & Zero-GPU labs",
+  },
+  {
     id: "ws:boards",
     label: "Credit boards",
     href: "/boards",
