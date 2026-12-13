@@ -114,6 +114,7 @@ WRITE_ROLE_POLICIES = {
     "/api/v1/deals/{deal_id}/step-in/backup-operator": _OFFICER,
     "/api/v1/deals/{deal_id}/step-in/bind-policy": _OFFICER,
     "/api/v1/portfolio/stress-test": _ANALYST,
+    "/api/v1/tabletop/rehearse": _ANALYST,
     "/api/v1/security/access-audit/worm-segment": _ADMIN,
 }
 
@@ -167,6 +168,7 @@ READ_ROLE_POLICIES = {
     "/api/v1/portfolio/abs-pools/{pool_id}": _ABS_READ,
     "/api/v1/deals/{deal_id}/step-in/readiness": _OFFICER,
     "/api/v1/portfolio/stress-test/presets": _CREDIT_READ,
+    "/api/v1/tabletop/presets": _CREDIT_READ,
 }
 
 WEBSOCKET_ROLE_POLICIES = {
@@ -206,6 +208,8 @@ ROOT_RESOURCE_SCOPE_POLICIES = {
     ("POST", "/api/v1/portfolio/abs-pools"): "BODY_MEMBER_AND_PEER_DEAL_GRANTS",
     ("GET", "/api/v1/portfolio/stress-test/presets"): "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
     ("POST", "/api/v1/portfolio/stress-test"): "GRANT_FILTERED_PORTFOLIO_CALCULATION",
+    ("GET", "/api/v1/tabletop/presets"): "ROLE_SCOPED_GLOBAL_REFERENCE_DATA",
+    ("POST", "/api/v1/tabletop/rehearse"): "ROLE_SCOPED_GLOBAL_CALCULATION",
     ("GET", "/api/v1/health"): "PUBLIC_HEALTH_CHECK",
 }
 

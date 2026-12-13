@@ -28,6 +28,7 @@ from . import (
     securitization,
     step_in_readiness,
     stress_engine,
+    tabletop,
 )
 from .security import attestation, audit_export
 
@@ -57,8 +58,8 @@ DOMAIN_SLICES: tuple[DomainSlice, ...] = (
     ),
     DomainSlice(
         name="collateral_and_recovery",
-        summary="GPU collateral lifecycle, landlord step-in readiness, and recovery",
-        modules=(collateral, collateral_lifecycle, recovery, step_in_readiness),
+        summary="GPU collateral lifecycle, landlord step-in readiness, recovery, and tabletop rehearsal",
+        modules=(collateral, collateral_lifecycle, recovery, step_in_readiness, tabletop),
     ),
     DomainSlice(
         name="capital_markets",
