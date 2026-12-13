@@ -2,6 +2,7 @@ import Link from "next/link";
 
 type Workspace =
   | "Overview"
+  | "Field atlas"
   | "Credit boards"
   | "Deal room"
   | "Draw review"
@@ -30,6 +31,7 @@ export default function PrimaryNavigation({
     : dealHref;
   const links: { label: Workspace; href: string }[] = [
     { label: "Overview", href: "/" },
+    { label: "Field atlas", href: "/atlas" },
     { label: "Credit boards", href: "/boards" },
     { label: "Deal room", href: dealHref },
     { label: "Draw review", href: drawHref },

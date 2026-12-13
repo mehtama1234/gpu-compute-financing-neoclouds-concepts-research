@@ -60,6 +60,7 @@ export default function WelcomePage() {
         <nav aria-label="Product navigation" className="welcome-nav">
           <a href="#lifecycle">Lifecycle</a>
           <a href="#controls">Controls</a>
+          <Link href="/atlas">Field Atlas (SOTA)</Link>
           <Link className="sd-btn sd-btn--secondary" href="/">Open workspace <ArrowRight size={15} /></Link>
         </nav>
       </header>
