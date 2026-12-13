@@ -1218,6 +1218,26 @@ with sync_playwright() as p:
     )
     print("PASS /boards", flush=True)
 
+    atlas_response = page.goto(
+        web + "/atlas", wait_until="domcontentloaded", timeout=60000
+    )
+    assert atlas_response and atlas_response.status == 200, "/atlas"
+    page.get_by_text("CCOS-000 FLOOR").first.wait_for(
+        state="visible", timeout=30000
+    )
+    page.get_by_role("button", name="Depth · 12 Why-Ladders & Labs").click()
+    page.get_by_role("tab", name="Layer 2 · Analogy & Transfer Puzzle").click()
+    page.get_by_text("Where the analogy breaks").first.wait_for(
+        state="visible", timeout=15000
+    )
+    page.get_by_role(
+        "tab", name="Layer 3 · Formal Terms, Provenance & Lab Proof"
+    ).click()
+    page.get_by_text("Pinned source provenance").first.wait_for(
+        state="visible", timeout=15000
+    )
+    print("PASS /atlas Breadth & Depth Field Atlas Studio", flush=True)
+
     palette_button = page.get_by_role("button", name="Command palette")
     if palette_button.count() > 0:
         palette_button.first.click()
