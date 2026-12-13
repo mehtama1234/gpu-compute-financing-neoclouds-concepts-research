@@ -978,7 +978,14 @@ class WorkspaceAccess:
         if (
             not self.production
             or scope["type"] not in {"http", "websocket"}
-            or scope["path"] in {"/health", "/api/v1/health", "/health/ready"}
+            or scope["path"]
+            in {
+                "/health",
+                "/api/v1/health",
+                "/health/ready",
+                "/health/metrics",
+                "/health/modules",
+            }
         ):
             return await self.app(scope, receive, send)
         # Router mounts can rewrite scope['path'] before response middleware

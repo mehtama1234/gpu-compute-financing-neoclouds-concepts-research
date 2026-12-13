@@ -1812,6 +1812,8 @@ def test_every_api_read_and_write_route_has_an_explicit_policy():
             "/health",
             "/api/v1/health",
             "/health/ready",
+            "/health/metrics",
+            "/health/modules",
         }:
             assert roles_for_read(path) is not None, path
     assert roles_for_write("/api/v1/unregistered/write") is None

@@ -23,15 +23,30 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import DeclarativeBase
 
-engine_options = {"pool_pre_ping": True}
-if os.environ.get("COMPUTECREDIT_TESTING") == "1":
-    # TestClient creates a short-lived event loop per isolated client. Never
-    # retain async driver connections across those loops in the test harness.
-    engine_options["poolclass"] = NullPool
-engine = create_async_engine(
-    os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db"),
-    **engine_options,
-)
+def build_engine_options(
+    database_url: str | None = None,
+    env: dict[str, str] | None = None,
+) -> dict:
+    """Build SQLAlchemy async engine options with PostgreSQL pool tuning."""
+    environ = env if env is not None else os.environ
+    url = database_url or environ.get("DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db")
+    options: dict = {"pool_pre_ping": True}
+    if environ.get("COMPUTECREDIT_TESTING") == "1":
+        # TestClient creates a short-lived event loop per isolated client. Never
+        # retain async driver connections across those loops in the test harness.
+        options["poolclass"] = NullPool
+        return options
+    if not url.startswith("sqlite"):
+        options["pool_size"] = max(1, int(environ.get("DATABASE_POOL_SIZE", "10")))
+        options["max_overflow"] = max(0, int(environ.get("DATABASE_MAX_OVERFLOW", "20")))
+        options["pool_timeout"] = max(1, int(environ.get("DATABASE_POOL_TIMEOUT", "30")))
+        options["pool_recycle"] = max(60, int(environ.get("DATABASE_POOL_RECYCLE", "1800")))
+    return options
+
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///./computecredit.db")
+engine_options = build_engine_options(DATABASE_URL)
+engine = create_async_engine(DATABASE_URL, **engine_options)
 Session = async_sessionmaker(engine, expire_on_commit=False)
 
 

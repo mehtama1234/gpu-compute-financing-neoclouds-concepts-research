@@ -10,29 +10,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from . import (
-    abs_trustee,
-    collateral,
-    collateral_lifecycle,
-    covenant_breach,
-    deals,
-    draw_gate,
-    draws,
-    holds,
-    facility,
-    facility_file,
-    portfolio,
-    reconciliation,
-    oracle,
-    radar,
-    recovery,
-    securitization,
-    step_in_readiness,
-    stress_engine,
-)
-from .security import attestation, audit_export
+from .registry import API_ROUTER_MODULES, domain_inventory
+from .security import attestation
 from .security.access import WorkspaceAccess
 from .security.http_perimeter import RateLimitMiddleware, SecurityHeadersMiddleware
+from .security.observability import ObservabilityMiddleware, get_metrics_snapshot
 from .security.workspace import (
     bind_database_to_workspace,
     validate_production_database_role,
@@ -61,6 +43,7 @@ app = FastAPI(title="ComputeCredit OS", version="1.0", lifespan=lifespan)
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(WorkspaceAccess)
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(ObservabilityMiddleware)
 allowed_headers = [
     "Content-Type",
     "Authorization",
@@ -80,29 +63,7 @@ app.add_middleware(
     ).split(","),
     allow_methods=["GET", "POST"],
     allow_headers=allowed_headers,
-    expose_headers=["X-Request-ID", "X-Original-Request-ID"],
-)
-API_ROUTER_MODULES = (
-    abs_trustee,
-    attestation,
-    audit_export,
-    deals,
-    collateral,
-    collateral_lifecycle,
-    covenant_breach,
-    draws,
-    draw_gate,
-    holds,
-    facility,
-    facility_file,
-    portfolio,
-    reconciliation,
-    radar,
-    recovery,
-    oracle,
-    securitization,
-    step_in_readiness,
-    stress_engine,
+    expose_headers=["X-Request-ID", "X-Original-Request-ID", "X-Response-Time-Ms"],
 )
 for module in API_ROUTER_MODULES:
     app.include_router(module.router, prefix="/api/v1")
@@ -127,3 +88,25 @@ async def readiness():
     if revision != schema_head():
         return JSONResponse(status_code=503, content={"status": "not_ready"})
     return {"status": "ok"}
+
+
+@app.get("/health/metrics")
+def health_metrics():
+    """Non-sensitive operational telemetry for production monitoring."""
+    return {
+        "status": "ok",
+        "schema_head": schema_head(),
+        "metrics": get_metrics_snapshot(),
+    }
+
+
+@app.get("/health/modules")
+def health_modules():
+    """Bounded domain module inventory for ComputeCredit OS."""
+    domains = domain_inventory()
+    return {
+        "status": "ok",
+        "domain_count": len(domains),
+        "router_module_count": len(API_ROUTER_MODULES),
+        "domains": domains,
+    }
