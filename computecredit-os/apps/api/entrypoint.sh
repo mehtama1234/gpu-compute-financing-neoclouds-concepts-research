@@ -29,4 +29,18 @@ else
   alembic upgrade head
 fi
 
-exec uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+WORKERS="${UVICORN_WORKERS:-1}"
+GRACEFUL_TIMEOUT="${UVICORN_GRACEFUL_TIMEOUT:-30}"
+case "$WORKERS" in
+  ''|*[!0-9]*|0)
+    echo "UVICORN_WORKERS must be a positive integer" >&2
+    exit 1
+    ;;
+esac
+
+exec uvicorn apps.api.main:app \
+  --host 0.0.0.0 \
+  --port 8000 \
+  --workers "$WORKERS" \
+  --proxy-headers \
+  --timeout-graceful-shutdown "$GRACEFUL_TIMEOUT"
