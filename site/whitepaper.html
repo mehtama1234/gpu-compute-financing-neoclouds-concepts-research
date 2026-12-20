@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conference Whitepaper: GPU Compute Financing (2023–2026) · First-Principles Analysis</title>
+<link rel="stylesheet" href="sd-kit/site.css">
+<style>
+  .wp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .wp-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 7px; border: 1.5px solid var(--ink, #1f1916); background: var(--ink, #1f1916); color: var(--page, #faf7f2); font: 600 13px/1.2 var(--font-sans, system-ui, sans-serif); text-decoration: none; cursor: pointer; }
+  .wp-btn--ghost { background: var(--paper, #fff); color: var(--ink, #1f1916); border-color: var(--line-strong, #c8bbae); }
+  .wp-btn--rust { background: var(--rust, #b54726); border-color: var(--rust, #b54726); color: #fff; }
+  .wp-btn:hover { opacity: 0.92; }
+
+  .wp-toc { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px; border-radius: 9px; border: 1px solid var(--line, #e2d8cc); background: var(--paper, #fff); margin: 18px 0 24px; position: sticky; top: 8px; z-index: 20; box-shadow: 0 2px 10px rgba(31, 25, 22, 0.05); }
+  .wp-toc a { font: 600 12px/1.2 var(--font-mono, monospace); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-strong, #c8bbae); color: var(--ink, #1f1916); text-decoration: none; background: var(--page, #faf7f2); }
+  .wp-toc a:hover { border-color: var(--rust, #b54726); color: var(--rust, #b54726); }
+
+  .wp-section { margin: 34px 0; padding-top: 10px; border-top: 1.5px solid var(--line, #e2d8cc); }
+  .wp-section:first-of-type { border-top: 0; margin-top: 12px; }
+  .wp-kicker { font: 700 11.5px/1.2 var(--font-mono, monospace); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rust, #b54726); margin: 0 0 6px; }
+  .wp-h2 { font-family: var(--font-serif, Georgia, serif); font-size: clamp(1.45rem, 2.5vw, 1.95rem); line-height: 1.2; margin: 0 0 12px; color: var(--ink, #1f1916); }
+  .wp-lead { font-size: 1.04rem; line-height: 1.62; color: var(--ink, #1f1916); max-width: 74ch; }
+
+  .wp-plate { margin: 22px 0; border-radius: 10px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--paper, #fff); overflow: hidden; }
+  .wp-plate__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line, #e2d8cc); background: var(--page, #faf7f2); }
+  .wp-plate__title { font: 700 12px/1.2 var(--font-mono, monospace); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink, #1f1916); }
+  .wp-plate__art { padding: 14px; background: #fcfaf6; }
+  .wp-plate__svg { width: 100%; height: auto; display: block; }
+  .wp-plate__cap { padding: 10px 16px 13px; margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--muted, #655952); border-top: 1px solid var(--line, #e2d8cc); }
+
+  .wp-tri { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin: 16px 0; }
+  .wp-box { padding: 14px 16px; border-radius: 9px; border: 1px solid var(--line, #e2d8cc); background: var(--paper, #fff); }
+  .wp-box--works { border-top: 3.5px solid #2c221e; }
+  .wp-box--problem { border-top: 3.5px solid var(--rust, #b54726); }
+  .wp-box--hard { border-top: 3.5px solid #8a6d4b; }
+  .wp-box h3 { margin: 0 0 8px; font: 700 12px/1.2 var(--font-mono, monospace); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink, #1f1916); }
+  .wp-box--problem h3 { color: var(--rust, #b54726); }
+  .wp-box p { margin: 0; font-size: 0.95rem; line-height: 1.56; color: var(--ink, #1f1916); }
+
+  .wp-whys { margin: 16px 0; padding: 16px 18px; border-radius: 9px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--page, #faf7f2); }
+  .wp-whys__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .wp-whys__title { font: 700 12px/1.2 var(--font-mono, monospace); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink, #1f1916); }
+  .wp-limit { font: 700 11.5px/1.1 var(--font-mono, monospace); padding: 4px 10px; border-radius: 999px; background: rgba(181, 71, 38, 0.12); color: var(--rust, #b54726); border: 1px solid var(--rust, #b54726); }
+  .wp-whys ol { margin: 0; padding-left: 20px; }
+  .wp-whys li { margin-bottom: 7px; font-size: 0.94rem; line-height: 1.52; color: var(--ink, #1f1916); }
+  .wp-disproof { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-strong, #c8bbae); font-size: 0.9rem; color: var(--muted, #655952); }
+  .wp-disproof strong { color: var(--rust, #b54726); }
+
+  .wp-limits-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 11px; margin: 16px 0; }
+  .wp-limit-card { padding: 13px 15px; border-radius: 8px; border: 1px solid var(--line, #e2d8cc); background: var(--paper, #fff); }
+  .wp-limit-card code { font: 700 12px/1.2 var(--font-mono, monospace); color: var(--rust, #b54726); }
+  .wp-limit-card p { margin: 6px 0 0; font-size: 0.92rem; line-height: 1.5; color: var(--ink, #1f1916); }
+
+  .wp-gates { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 11px; margin: 16px 0; }
+  .wp-gate { padding: 13px 15px; border-radius: 8px; border: 1.5px dashed var(--rust, #b54726); background: #fff9f6; }
+  .wp-gate__tag { font: 700 11px/1.1 var(--font-mono, monospace); color: var(--rust, #b54726); text-transform: uppercase; }
+  .wp-gate h3 { margin: 6px 0 5px; font-size: 0.98rem; color: var(--ink, #1f1916); }
+  .wp-gate p { margin: 0; font-size: 0.89rem; line-height: 1.48; color: var(--muted, #655952); }
+
+  @media print {
+    .wp-toc, .wp-actions, .sd-cu__strip { display: none !important; }
+    .wp-plate, .wp-whys, .wp-box { break-inside: avoid; }
+    body { background: #fff !important; }
+  }
+</style>
+</head>
+<body class="sx-page">
+<div class="sd-board"><div data-sd-part="UnitPage" class="sd-cu sd-cu--theme">
+
+<header class="sd-cu__band">
+  <div class="sd-cu__bandin">
+    <div class="sd-cu__lab">Conference Whitepaper · December 2026 · Plain-Language First-Principles Edition</div>
+    <h1 class="sd-cu__h1">GPU Compute Financing (2023–2026): <em>Who gets paid, when, and why</em></h1>
+    <p class="sd-cu__dek">An end-to-end big-picture whitepaper explaining every pillar of GPU infrastructure credit in plain everyday words—why each structure works, why it breaks, why it is hard to fix, and the deep 5-Whys verified by 12 deterministic labs.</p>
+    <div class="wp-actions">
+      <a class="wp-btn wp-btn--rust" href="deck.html">Open 12-Slide Conference Deck →</a>
+      <button class="wp-btn wp-btn--ghost" type="button" onclick="window.print()">Print / Save Whitepaper PDF</button>
+      <a class="wp-btn wp-btn--ghost" href="sota.html">Field Map (6 Pillars · 24 Subtopics)</a>
+      <a class="wp-btn wp-btn--ghost" href="learn.html">Interactive 12-Packet Lab</a>
+    </div>
+    <ol class="sd-cu__strip" aria-label="Navigation across GPU compute financing">
+      <li><a class="sd-cu__tab" href="index.html"><span class="sd-cu__no">Home</span><b>Overview</b></a></li>
+      <li class="is-on"><a class="sd-cu__tab" href="whitepaper.html" aria-current="page"><span class="sd-cu__no">Whitepaper · here</span><b>2026 Analysis</b></a></li>
+      <li><a class="sd-cu__tab" href="deck.html"><span class="sd-cu__no">Conference</span><b>12-Slide Deck</b></a></li>
+      <li><a class="sd-cu__tab" href="sota.html"><span class="sd-cu__no">Field Map</span><b>Topics &amp; Solutions</b></a></li>
+      <li><a class="sd-cu__tab" href="wave-2.html"><span class="sd-cu__no">Wave 2</span><b>Syndication &amp; Step-In</b></a></li>
+      <li><a class="sd-cu__tab" href="theme-1.html"><span class="sd-cu__no">Themes 1–6</span><b>Wave 1 Plates</b></a></li>
+      <li><a class="sd-cu__tab" href="learn.html"><span class="sd-cu__no">Interactive</span><b>12-Packet Lab</b></a></li>
+    </ol>
+  </div>
+</header>
+
+<main class="sd-cu__wrap sd-cu__main">
+
+  <nav class="wp-toc" aria-label="Whitepaper sections">
+    <a href="#big-picture">1. Big Picture</a>
+    <a href="#six-limits">2. Six Limits</a>
+    <a href="#pillar-1">Pillar 1: SPVs &amp; Pricing</a>
+    <a href="#pillar-2">Pillar 2: Syndicate &amp; DDTL</a>
+    <a href="#pillar-3">Pillar 3: BOM &amp; Decay</a>
+    <a href="#pillar-4">Pillar 4: Hours &amp; Indices</a>
+    <a href="#pillar-5">Pillar 5: Power &amp; Step-In</a>
+    <a href="#pillar-6">Pillar 6: Backstops &amp; Stay</a>
+    <a href="#platform">ComputeCredit OS &amp; Gates</a>
+  </nav>
+
+  <!-- SECTION 1: BIG PICTURE -->
+  <section id="big-picture" class="wp-section">
+    <p class="wp-kicker">Section 1 · Executive Big Picture</p>
+    <h2 class="wp-h2">What is actually going on in GPU compute financing (2023–2026)?</h2>
+    <p class="wp-lead">Between 2023 and 2026, financing AI server clusters grew from bespoke private loans into tens of billions of dollars of structured debt. On the surface, lending against graphics processing units (GPUs) looks like lending against commercial airplanes or shipping containers. Underneath, four physical and legal facts make GPU racks behave completely differently: silicon ages faster than accounting books, unsold compute hours vanish forever, racks depend on a third-party landlord's power cage, and bankruptcy courts have no 60-day fast-return lane for servers.</p>
+
+    <dl class="sd-stats" aria-label="Headline numbers verified by deterministic labs">
+      <div class="sd-stats__cell">
+        <dt class="sd-stats__label">2023→2026 IG Spread Drop</dt>
+        <dd class="sd-stats__value">−737 bps</dd>
+        <dd class="sd-stats__tag">6.36% IG vs 8.73% weak buyer (lab11)</dd>
+      </div>
+      <div class="sd-stats__cell">
+        <dt class="sd-stats__label">Year-2 Economic Peak LTV</dt>
+        <dd class="sd-stats__value">93.5%</dd>
+        <dd class="sd-stats__tag">on a 70% Day-1 loan as resale drops (lab02)</dd>
+      </div>
+      <div class="sd-stats__cell">
+        <dt class="sd-stats__label">H100 Busy Cliff</dt>
+        <dd class="sd-stats__value">69.79%</dd>
+        <dd class="sd-stats__tag">$1.565M/mo fixed meter (lab03)</dd>
+      </div>
+      <div class="sd-stats__cell">
+        <dt class="sd-stats__label">Step-In vs Fire Sale</dt>
+        <dd class="sd-stats__value">+$44.5M</dd>
+        <dd class="sd-stats__tag">89.5% vs 45.0% per $100M loan (lab12)</dd>
+      </div>
+    </dl>
+  </section>
+
+  <!-- SECTION 2: SIX FUNDAMENTAL LIMITS -->
+  <section id="six-limits" class="wp-section">
+    <p class="wp-kicker">Section 2 · First-Principles Foundation</p>
+    <h2 class="wp-h2">The six fundamental limits every GPU deal eventually hits</h2>
+    <p class="wp-lead">Every complex deal structure—SPVs, delayed-draw loans, capacity backstops, residual insurance, and step-in rights—either moves one of these six physical and contractual walls or quietly leaves the lender standing behind it.</p>
+
+    <div class="wp-limits-grid">
+      <div class="wp-limit-card"><code>1 · information</code><p>What you cannot prove before wiring cash—buyer credit, invoice truth, contract enforceability—you end up paying for later (lab01, lab07, lab11).</p></div>
+      <div class="wp-limit-card"><code>2 · incentive_or_proxy_gap</code><p>The party holding the waiver vote or writing a capacity backstop does not bear the same loss as a silent lender (lab06, lab09).</p></div>
+      <div class="wp-limit-card"><code>3 · feedback_or_delay</code><p>Waiting destroys principal directly when interest ticks daily and silicon drops in value every month (lab04, lab05, lab10).</p></div>
+      <div class="wp-limit-card"><code>4 · sample_support</code><p>Thin secondary markets with few verified trades cannot support a trustworthy resale or rental price screen (lab02, lab08).</p></div>
+      <div class="wp-limit-card"><code>5 · waiting_or_movement</code><p>Fixed monthly power and debt meters collide with perishable GPU-hours that vanish if unsold (lab03, lab05).</p></div>
+      <div class="wp-limit-card"><code>6 · boundary_constraint</code><p>Physical cage doors, power licences, OEM warranty borders, and bankruptcy stays decide who controls the hardware (lab04, lab07, lab12).</p></div>
+    </div>
+  </section>
+
+  <!-- PILLAR 1 -->
+  <section id="pillar-1" class="wp-section">
+    <p class="wp-kicker">Pillar 1 · Capital Structure, SPVs &amp; Credit-Tier Pricing (lab01, lab11)</p>
+    <h2 class="wp-h2">Why ring-fencing one strong buyer cuts borrowing costs in half—until delivery slips</h2>
+
+    <figure class="wp-plate">
+      <div class="wp-plate__head">
+        <span class="wp-plate__title">Plate 1 · 2.5D Isometric Credit Fence &amp; Rate Split</span>
+        <span class="sd-tag sd-tag--reading">lab01 · lab11</span>
+      </div>
+      <div class="wp-plate__art">
+        <svg class="wp-plate__svg" viewBox="0 0 960 320" role="img" aria-label="2.5D isometric drawing comparing an uncontracted parent neocloud borrowing at 14.04 percent against a walled ring-fenced SPV backed by an investment-grade buyer borrowing at 6.36 to 6.50 percent, alongside zero-based equity and interest rate bars.">
+          <!-- Isometric base slab -->
+          <polygon points="560,238 300,308 300,315 560,245" fill="#d9cfc2" stroke="#2c221e" stroke-width="1.2"/>
+          <polygon points="40,228 300,308 300,315 40,235" fill="#e7ded2" stroke="#2c221e" stroke-width="1.2"/>
+          <polygon points="300,158 560,238 300,308 40,228" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.2"/>
+
+          <!-- Parent Company 2.5D block (left, tall ink/muted) -->
+          <polygon points="220,104 162,130 162,216 220,190" fill="#cbbda9" stroke="#2c221e" stroke-width="1.3"/>
+          <polygon points="104,104 162,130 162,216 104,190" fill="#e2d7c7" stroke="#2c221e" stroke-width="1.3"/>
+          <polygon points="162,78 220,104 162,130 104,104" fill="#f3ece2" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="162" y="64" text-anchor="middle" fill="#1f1916" font-size="12" font-weight="700">Parent Neocloud</text>
+          <text x="162" y="80" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">14.04% unsecured</text>
+
+          <!-- Dashed unsigned capacity ghost blocks -->
+          <polygon points="266,184 236,198 236,222 266,208" fill="none" stroke="#8a7c70" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <polygon points="206,184 236,198 236,222 206,208" fill="none" stroke="#8a7c70" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <polygon points="236,170 266,184 236,198 206,184" fill="none" stroke="#8a7c70" stroke-width="1.2" stroke-dasharray="4 3"/>
+
+          <!-- Walled SPV Yard (right) -->
+          <polygon points="484,210 388,256 292,210 388,164" fill="#efe6da" stroke="#2c221e" stroke-width="2"/>
+          <!-- SPV Core Rust Tower -->
+          <polygon points="424,158 388,176 388,236 424,218" fill="#9c3b1e" stroke="#2c221e" stroke-width="1.3"/>
+          <polygon points="352,158 388,176 388,236 352,218" fill="#b54726" stroke="#2c221e" stroke-width="1.3"/>
+          <polygon points="388,140 424,158 388,176 352,158" fill="#cf6544" stroke="#2c221e" stroke-width="1.3"/>
+          <!-- IG Buyer Box feeding SPV -->
+          <polygon points="508,116 472,134 472,172 508,154" fill="#2c221e" stroke="#1f1916" stroke-width="1.2"/>
+          <polygon points="436,116 472,134 472,172 436,154" fill="#463832" stroke="#1f1916" stroke-width="1.2"/>
+          <polygon points="472,98 508,116 472,134 436,116" fill="#655952" stroke="#1f1916" stroke-width="1.2"/>
+          <path d="M454,162 L408,184" stroke="#b54726" stroke-width="2.2" stroke-dasharray="5 3"/>
+          <text x="472" y="88" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700">IG Buyer Rent</text>
+          <text x="388" y="280" text-anchor="middle" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">Ring-Fenced SPV · 6.36%–6.50%</text>
+
+          <!-- Right-side Zero-Based Comparison Chart -->
+          <rect x="590" y="26" width="348" height="272" rx="8" fill="#ffffff" stroke="#c8bbae" stroke-width="1.2"/>
+          <text x="610" y="52" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">BORROWING COST &amp; EQUITY REQUIRED</text>
+          <text x="610" y="72" fill="#1f1916" font-size="13" font-weight="700">Zero-based comparison (lab01 &amp; lab11)</text>
+
+          <!-- Bar 1: IG SPV -->
+          <text x="610" y="102" fill="#1f1916" font-size="11" font-weight="600">IG Buyer SPV (2026)</text>
+          <rect x="610" y="109" width="128" height="20" rx="3" fill="#2c221e"/>
+          <text x="746" y="123" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">6.36% · $20M eq.</text>
+
+          <!-- Bar 2: Weaker buyer -->
+          <text x="610" y="150" fill="#1f1916" font-size="11" font-weight="600">Weaker Buyer (+237 bps)</text>
+          <rect x="610" y="157" width="176" height="20" rx="3" fill="#8a6d4b"/>
+          <text x="794" y="171" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">8.73% · $50M eq.</text>
+
+          <!-- Bar 3: Parent unsecured -->
+          <text x="610" y="198" fill="#1f1916" font-size="11" font-weight="600">Parent Unsecured Bond</text>
+          <rect x="610" y="205" width="282" height="20" rx="3" fill="#b54726"/>
+          <text x="618" y="219" fill="#ffffff" font-size="11" font-weight="700" font-family="monospace">14.04% (−737 bps IG compression)</text>
+
+          <!-- DSCR Shock Callout -->
+          <rect x="610" y="242" width="308" height="40" rx="5" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
+          <text x="622" y="259" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CANCELLATION SHOCK (lab01)</text>
+          <text x="622" y="274" fill="#1f1916" font-size="11.5">Missed delivery drops DSCR from 1.29x → 0.58x</text>
+        </svg>
+      </div>
+      <p class="wp-plate__cap">Left: 2.5D isometric view of the legal fence separating one signed investment-grade contract from parent-level debt. Right: zero-based rate and equity comparison from <code>lab01</code> and <code>lab11</code>.</p>
+    </figure>
+
+    <div class="wp-tri">
+      <div class="wp-box wp-box--works">
+        <h3>Why it works</h3>
+        <p>Putting one signed rent contract and its GPUs inside a separate legal box lets lenders underwrite the buyer's credit instead of the startup operator. Borrowing drops from <strong>14.04%</strong> to <strong>6.36%–6.50%</strong> (saving <strong>$11.25M–$13.57M</strong> per $100M), and required equity drops from <strong>$50M</strong> to <strong>$20M</strong> on a $100M cluster.</p>
+      </div>
+      <div class="wp-box wp-box--problem">
+        <h3>Why it is a problem</h3>
+        <p>The fence only works while the buyer must keep paying. If power or server delivery misses the contract deadline, the buyer can cancel—crashing debt service coverage from <strong>1.29x</strong> down to <strong>0.58x</strong> overnight.</p>
+      </div>
+      <div class="wp-box wp-box--hard">
+        <h3>Why it is challenging</h3>
+        <p>Keeping the box legally separate during stress requires strict single-purpose covenants, locked cash accounts, and proof that the parent cannot pull hardware out or mix revenues across customers.</p>
+      </div>
+    </div>
+
+    <div class="wp-whys">
+      <div class="wp-whys__head">
+        <span class="wp-whys__title">Deep 5-Whys · Pillar 1</span>
+        <span class="wp-limit">Fundamental Limit: information</span>
+      </div>
+      <ol>
+        <li><strong>Why does an SPV borrow 625–737 bps cheaper than its parent?</strong> Because lenders are pricing the buyer's signed payment promise, not the operator's balance sheet.</li>
+        <li><strong>Why does the buyer's promise matter more than the GPUs?</strong> Because used GPUs have no guaranteed resale floor, while an investment-grade buyer has deep liquid cash flows.</li>
+        <li><strong>Why can that protection vanish overnight?</strong> Because late power or hardware delivery triggers contract walk-away clauses (<code>DSCR 1.29x → 0.58x</code>).</li>
+        <li><strong>Why can't the SPV quickly replace a lost buyer at the same rate?</strong> Because negotiating a new multi-year contract takes months while fixed debt bills keep coming due.</li>
+        <li><strong>Fundamental limit:</strong> Loan pricing tracks verifiable contract enforceability and buyer credit truth (<code>information</code>), not chip sticker price.</li>
+      </ol>
+      <p class="wp-disproof"><strong>Disproof test:</strong> Falsified if uncontracted merchant GPU clusters routinely borrow at 6.36%–6.50% with 80% advance rates and zero investment-grade buyer.</p>
+    </div>
+  </section>
+
+  <!-- PILLAR 2 -->
+  <section id="pillar-2" class="wp-section">
+    <p class="wp-kicker">Pillar 2 · Loan Syndication &amp; Serial-Gated DDTLs (lab09, lab10)</p>
+    <h2 class="wp-h2">Who holds the waiver vote—and why cash must wait for verified serial numbers</h2>
+
+    <figure class="wp-plate">
+      <div class="wp-plate__head">
+        <span class="wp-plate__title">Plate 2 · 2.5D Isometric LTA Draw Gate &amp; Syndicate Voting Split</span>
+        <span class="sd-tag sd-tag--reading">lab09 · lab10</span>
+      </div>
+      <div class="wp-plate__art">
+        <svg class="wp-plate__svg" viewBox="0 0 960 300" role="img" aria-label="Left panel shows syndicate voting power: banks hold 72.41 percent of lead seats, 60 percent lead vote passes waivers over silent sub-participants with 0 percent vote causing 27.75 million extra loss. Right panel shows 2.5D isometric serial-gated DDTL checkpoint preventing 241.67 million of stranded quote-released debt while saving 7.54 million in 90-day carry.">
+          <!-- Left panel: Syndicate Voting -->
+          <rect x="16" y="18" width="452" height="264" rx="8" fill="#ffffff" stroke="#c8bbae" stroke-width="1.2"/>
+          <text x="34" y="44" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">SYNDICATE VOTING ASYMMETRY (lab09)</text>
+          <text x="34" y="64" fill="#1f1916" font-size="13.5" font-weight="700">Lead banks decide; silent sub-participants absorb loss</text>
+
+          <text x="34" y="96" fill="#1f1916" font-size="11" font-weight="600">Bank Share of Lead Arranger Seats</text>
+          <rect x="34" y="103" width="290" height="22" rx="3" fill="#2c221e"/>
+          <text x="332" y="118" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">72.41%</text>
+
+          <text x="34" y="146" fill="#1f1916" font-size="11" font-weight="600">Required-Lender Waiver Threshold</text>
+          <rect x="34" y="153" width="240" height="22" rx="3" fill="#8a6d4b"/>
+          <text x="282" y="168" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">60.0% (passes)</text>
+
+          <text x="34" y="196" fill="#b54726" font-size="11" font-weight="700">Silent Sub-Participant Direct Vote</text>
+          <rect x="34" y="203" width="400" height="22" rx="3" fill="none" stroke="#b54726" stroke-width="1.8" stroke-dasharray="5 3"/>
+          <text x="44" y="218" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">0.0% direct vote · Insurer leads: 0 vs 4 participant seats</text>
+
+          <rect x="34" y="236" width="414" height="32" rx="5" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
+          <text x="46" y="256" fill="#b54726" font-size="11.5" font-weight="700">Extra loss from delayed waiver recovery: $27.75M</text>
+
+          <!-- Right panel: 2.5D Isometric Serial-Gated DDTL -->
+          <rect x="488" y="18" width="456" height="264" rx="8" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="506" y="44" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D SERIAL-GATED DDTL CHECKPOINT (lab10)</text>
+          <text x="506" y="64" fill="#1f1916" font-size="13.5" font-weight="700">Quote release strands $241.67M; LTA gate strands $0</text>
+
+          <!-- Isometric platform -->
+          <polygon points="908,194 716,262 524,194 716,126" fill="#efe6da" stroke="#2c221e" stroke-width="1.2"/>
+          <!-- Lane 1: Quote Draw (Red/Stranded) -->
+          <polygon points="640,148 594,166 594,202 640,184" fill="#9c3b1e" stroke="#2c221e" stroke-width="1.2"/>
+          <polygon points="548,148 594,166 594,202 548,184" fill="#b54726" stroke="#2c221e" stroke-width="1.2"/>
+          <polygon points="594,130 640,148 594,166 548,148" fill="#cf6544" stroke="#2c221e" stroke-width="1.2"/>
+          <text x="594" y="114" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">Quote Draw</text>
+          <text x="594" y="220" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700">$241.67M stranded</text>
+
+          <!-- LTA Gate Barrier in middle -->
+          <polygon points="736,134 716,144 716,204 736,194" fill="#2c221e" stroke="#1f1916" stroke-width="1.2"/>
+          <polygon points="696,134 716,144 716,204 696,194" fill="#463832" stroke="#1f1916" stroke-width="1.2"/>
+          <polygon points="716,124 736,134 716,144 696,134" fill="#655952" stroke="#1f1916" stroke-width="1.2"/>
+          <text x="716" y="112" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">LTA SERIAL GATE</text>
+
+          <!-- Lane 2: Verified Serial Draw (Safe) -->
+          <polygon points="884,148 838,166 838,202 884,184" fill="#c7b8a6" stroke="#2c221e" stroke-width="1.2"/>
+          <polygon points="792,148 838,166 838,202 792,184" fill="#e2d7c7" stroke="#2c221e" stroke-width="1.2"/>
+          <polygon points="838,130 884,148 838,166 792,148" fill="#fcfaf6" stroke="#2c221e" stroke-width="1.2"/>
+          <text x="838" y="114" text-anchor="middle" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">Serial-Gated</text>
+          <text x="838" y="220" text-anchor="middle" fill="#1f1916" font-size="11" font-weight="700">$0 stranded · $7.54M saved</text>
+
+          <text x="716" y="274" text-anchor="middle" fill="#655952" font-size="10.5" font-family="monospace">90-day DDTL fee ($476,712) vs lump-sum idle interest ($8,020,684) on $725M</text>
+        </svg>
+      </div>
+      <p class="wp-plate__cap">Left: Syndicate seat and vote split from <code>lab09</code>. Right: 2.5D isometric view of the Lender Technical Advisor (LTA) serial-number draw gate from <code>lab10</code>.</p>
+    </figure>
+
+    <div class="wp-tri">
+      <div class="wp-box wp-box--works">
+        <h3>Why it works</h3>
+        <p>Syndication spreads $500M–$1B loans across banks and insurers, while Delayed Draw Term Loans (DDTLs) avoid paying full interest on idle cash—saving <strong>$7.54M</strong> in 90-day carry on a <strong>$725M</strong> facility (<strong>$476,712</strong> undrawn fee vs. <strong>$8,020,684</strong> lump-sum interest).</p>
+      </div>
+      <div class="wp-box wp-box--problem">
+        <h3>Why it is a problem</h3>
+        <p>Banks hold <strong>72.41%</strong> of lead seats and can pass a <strong>60.0%</strong> waiver over objections while silent sub-participants hold <strong>0.0%</strong> direct vote (<strong>$27.75M</strong> extra loss). Worse, releasing DDTL cash on vendor quotes strands <strong>$241.67M</strong> if racks stall.</p>
+      </div>
+      <div class="wp-box wp-box--hard">
+        <h3>Why it is challenging</h3>
+        <p>Chip suppliers push for fast deposits while lead banks earn upfront fees that reward extending waivers. Inspecting physical serial numbers, customs receipts, and burn-in logs before every wire takes real engineering discipline.</p>
+      </div>
+    </div>
+
+    <div class="wp-whys">
+      <div class="wp-whys__head">
+        <span class="wp-whys__title">Deep 5-Whys · Pillar 2</span>
+        <span class="wp-limit">Fundamental Limits: incentive_or_proxy_gap · feedback_or_delay</span>
+      </div>
+      <ol>
+        <li><strong>Why do silent sub-participants suffer $27.75M extra loss in a workout?</strong> Because they own cash-flow exposure without a direct vote at the waiver table (<code>0.0%</code>).</li>
+        <li><strong>Why do lead banks sometimes vote for waivers that delay recovery?</strong> Because relationship fees and avoiding immediate writedowns tilt lead incentives toward waiting while chips decay.</li>
+        <li><strong>Why does wiring cash on a vendor quote strand $241.67M?</strong> Because a price quote is not proof that serialized GPUs are delivered and bolted into a powered rack.</li>
+        <li><strong>Why can't lenders easily fix a bad draw after the wire?</strong> Because once escrow releases cash, the borrower and vendor already hold the funds while collateral does not exist yet.</li>
+        <li><strong>Fundamental limits:</strong> Split voting rights misalign who decides vs. who pays (<code>incentive_or_proxy_gap</code>), and unverified draws turn delivery lag into unbacked debt (<code>feedback_or_delay</code>).</li>
+      </ol>
+      <p class="wp-disproof"><strong>Disproof test:</strong> Falsified if silent sub-participants recover identically to direct voting lenders across distressed waivers, or if quote-released facilities suffer zero stranded debt during delivery stalls.</p>
+    </div>
+  </section>
+
+  <!-- PILLAR 3 & 4 -->
+  <section id="pillar-3" class="wp-section">
+    <p class="wp-kicker">Pillar 3 · Book vs. Market Depreciation, BOM Bloat &amp; OEM Warranties (lab02, lab07)</p>
+    <h2 class="wp-h2">Why a 70% Day-1 loan silently climbs to 93.5% LTV by Year 2</h2>
+
+    <figure class="wp-plate">
+      <div class="wp-plate__head">
+        <span class="wp-plate__title">Plate 3 · 2.5D Isometric Book-vs-Market Staircase &amp; 69.79% Utilization Cliff</span>
+        <span class="sd-tag sd-tag--reading">lab02 · lab03 · lab07 · lab08</span>
+      </div>
+      <div class="wp-plate__art">
+        <svg class="wp-plate__svg" viewBox="0 0 960 320" role="img" aria-label="Left panel shows a 2.5D isometric staircase comparing 6-year straight-line accounting book value at 5.0 million in Year 3 against steep market resale value at 3.01 million, pushing economic LTV to 93.5 percent, plus 12.5 percent BOM bloat and 3.05 million OEM warranty gap. Right panel shows the 69.79 percent H100 utilization cliff flipping cash from +341,176 to -331,592 dollars per month and thin-index VWAP distortion.">
+          <!-- Left panel: 2.5D Depreciation Staircase -->
+          <rect x="14" y="16" width="460" height="288" rx="8" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="32" y="42" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D BOOK VS. MARKET STAIRCASE (lab02 · lab07)</text>
+          <text x="32" y="62" fill="#1f1916" font-size="13" font-weight="700">Year-3 book $5.0M vs resale $3.01M (93.5% peak LTV)</text>
+
+          <!-- Book Value Staircase (Ink, 4 steps Y0..Y3) -->
+          <polygon points="74,98 118,98 118,224 74,224" fill="#2c221e"/>
+          <polygon points="118,98 130,90 130,216 118,224" fill="#463832"/>
+          <polygon points="74,98 86,90 130,90 118,98" fill="#655952"/>
+
+          <polygon points="146,120 190,120 190,224 146,224" fill="#2c221e"/>
+          <polygon points="190,120 202,112 202,216 190,224" fill="#463832"/>
+          <polygon points="146,120 158,112 202,112 190,120" fill="#655952"/>
+
+          <polygon points="218,142 262,142 262,224 218,224" fill="#2c221e"/>
+          <polygon points="262,142 274,134 274,216 262,224" fill="#463832"/>
+          <polygon points="218,142 230,134 274,134 262,142" fill="#655952"/>
+
+          <polygon points="290,162 334,162 334,224 290,224" fill="#2c221e"/>
+          <polygon points="334,162 346,154 346,216 334,224" fill="#463832"/>
+          <polygon points="290,162 302,154 346,154 334,162" fill="#655952"/>
+
+          <!-- Market Resale Overlay Bars (Rust, much steeper) -->
+          <polygon points="154,158 190,158 190,224 154,224" fill="#b54726"/>
+          <polygon points="226,180 262,180 262,224 226,224" fill="#b54726"/>
+          <polygon points="298,192 334,192 334,224 298,224" fill="#b54726"/>
+
+          <!-- Gap bracket at Year 3 -->
+          <line x1="354" y1="162" x2="354" y2="192" stroke="#b54726" stroke-width="2.2" stroke-dasharray="3 2"/>
+          <text x="362" y="176" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">$1.99M gap</text>
+          <text x="362" y="191" fill="#655952" font-size="10">per $10M fleet</text>
+
+          <text x="96" y="242" text-anchor="middle" fill="#655952" font-size="10.5" font-family="monospace">Yr 0</text>
+          <text x="168" y="242" text-anchor="middle" fill="#655952" font-size="10.5" font-family="monospace">Yr 1</text>
+          <text x="240" y="242" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">Yr 2 (93.5%)</text>
+          <text x="312" y="242" text-anchor="middle" fill="#655952" font-size="10.5" font-family="monospace">Yr 3 ($3.01M)</text>
+
+          <rect x="32" y="256" width="424" height="34" rx="5" fill="#ffffff" stroke="#c8bbae" stroke-width="1"/>
+          <text x="44" y="277" fill="#1f1916" font-size="11"><strong>lab07:</strong> 12.5% BOM bloat → 78.7% Day-1 LTV · Lost OEM warranty: −$3.05M</text>
+
+          <!-- Right panel: Utilization Cliff & Thin Index -->
+          <rect x="490" y="16" width="456" height="288" rx="8" fill="#ffffff" stroke="#c8bbae" stroke-width="1.2"/>
+          <text x="508" y="42" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">PERISHABLE HOURS &amp; THIN INDICES (lab03 · lab08)</text>
+          <text x="508" y="62" fill="#1f1916" font-size="13" font-weight="700">1,024 H100s: 69.79% breakeven cliff ($1.565M/mo meter)</text>
+
+          <!-- Zero line -->
+          <line x1="510" y1="154" x2="928" y2="154" stroke="#2c221e" stroke-width="1.5"/>
+          <text x="514" y="147" fill="#655952" font-size="10" font-family="monospace">$0 monthly net cash</text>
+
+          <!-- 85% Busy Bar (+341k) -->
+          <rect x="560" y="88" width="110" height="66" rx="4" fill="#2c221e"/>
+          <text x="615" y="114" text-anchor="middle" fill="#faf7f2" font-size="12" font-weight="700" font-family="monospace">+$341,176</text>
+          <text x="615" y="131" text-anchor="middle" fill="#e2d7c7" font-size="10">at 85% busy</text>
+
+          <!-- 69.79% Cliff marker -->
+          <circle cx="718" cy="154" r="6" fill="#b54726"/>
+          <text x="718" y="136" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">69.79% cliff</text>
+
+          <!-- 55% Busy Bar (-332k) -->
+          <rect x="768" y="154" width="110" height="64" rx="4" fill="#b54726"/>
+          <text x="823" y="184" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700" font-family="monospace">−$331,592</text>
+          <text x="823" y="201" text-anchor="middle" fill="#ffe6df" font-size="10">at 55% busy</text>
+
+          <!-- Thin Index Box -->
+          <rect x="508" y="232" width="420" height="58" rx="5" fill="#faf7f2" stroke="#c8bbae" stroke-width="1"/>
+          <text x="520" y="250" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">THIN RENTAL INDEX RISK (lab08)</text>
+          <text x="520" y="266" fill="#1f1916" font-size="11">Ornn revised 83.1% of days (5.6% max) · Rental Prices restated −10.77%</text>
+          <text x="520" y="281" fill="#1f1916" font-size="11">$480 trade moves uncapped 1-hr VWAP +5.71% vs +2.0% at 10% cap</text>
+        </svg>
+      </div>
+      <p class="wp-plate__cap">Left: 2.5D depreciation staircase showing the $1.99M Year-3 gap between straight-line accounting books and market resale (<code>lab02</code>) plus BOM bloat and OEM warranty decay (<code>lab07</code>). Right: 69.79% utilization cliff (<code>lab03</code>) and thin-index distortion (<code>lab08</code>).</p>
+    </figure>
+
+    <div class="wp-tri">
+      <div class="wp-box wp-box--works">
+        <h3>Why it works</h3>
+        <p>Straight-line 6-year depreciation smooths reported profits, and bundling GPUs, switches, cables, and installation into one equipment loan lets operators deploy full clusters without draining Day-1 cash.</p>
+      </div>
+      <div class="wp-box wp-box--problem">
+        <h3>Why it is a problem</h3>
+        <p>Year-3 book reads <strong>$5.0M</strong> while resale is <strong>$3.01M</strong> (peak economic LTV hits <strong>93.5%</strong> in Year 2). A <strong>12.5%</strong> BOM overcharge ($20.16M vs $17.92M) lifts true Day-1 LTV from <strong>70.0%</strong> to <strong>78.7%</strong>, and losing a transferable Tier-1 OEM warranty wipes out <strong>$3.05M</strong> of Year-2 resale ($9.86M → $6.81M).</p>
+      </div>
+      <div class="wp-box wp-box--hard">
+        <h3>Why it is challenging</h3>
+        <p>Used enterprise GPUs do not trade on a deep public exchange, vendor invoices bundle soft installation costs inside hardware totals, and OEMs restrict warranty transfers unless negotiated before funding.</p>
+      </div>
+    </div>
+
+    <div class="wp-whys">
+      <div class="wp-whys__head">
+        <span class="wp-whys__title">Deep 5-Whys · Pillar 3</span>
+        <span class="wp-limit">Fundamental Limits: sample_support · boundary_constraint</span>
+      </div>
+      <ol>
+        <li><strong>Why does a safe-looking 70% Day-1 loan hit 93.5% economic LTV in Year 2?</strong> Because loan principal pays down slower than real resale prices fall after a new chip launch.</li>
+        <li><strong>Why does resale drop 30%–60% faster than the 6-year accounting line?</strong> Because faster successor chips cut cost per compute job, instantly repricing older silicon downward.</li>
+        <li><strong>Why does 12.5% BOM bloat permanently hurt the lender?</strong> Because cash advanced against inflated soft costs has zero liquidation value.</li>
+        <li><strong>Why does a lost OEM warranty erase $3.05M on 64 nodes?</strong> Because secondary buyers refuse to pay full price for liquid-cooled servers that cannot be serviced by the manufacturer.</li>
+        <li><strong>Fundamental limits:</strong> Sparse resale prints hide true collateral decay (<code>sample_support</code>), and warranty transfer terms form a hard legal wall around resale value (<code>boundary_constraint</code>).</li>
+      </ol>
+      <p class="wp-disproof"><strong>Disproof test:</strong> Falsified if 3-year-old enterprise GPUs routinely resell at or above their 6-year straight-line accounting book value even without transferable OEM warranties.</p>
+    </div>
+  </section>
+
+  <!-- PILLAR 4 -->
+  <section id="pillar-4" class="wp-section">
+    <p class="wp-kicker">Pillar 4 · Perishable GPU-Hours &amp; Thin Rental Indices (lab03, lab08)</p>
+    <h2 class="wp-h2">Why an idle GPU hour disappears forever—and why thin price screens mislead lenders</h2>
+
+    <div class="wp-tri">
+      <div class="wp-box wp-box--works">
+        <h3>Why it works</h3>
+        <p>At high occupancy (<strong>85%</strong> busy), a 1,024-H100 fleet generates <strong>+$341,176/month</strong> in net cash after paying power, colocation rent, staff, and debt service. Price indices aim to give lenders a live mark-to-market screen.</p>
+      </div>
+      <div class="wp-box wp-box--problem">
+        <h3>Why it is a problem</h3>
+        <p>Because the monthly fixed meter is <strong>$1.565M/month</strong>, breakeven sits at <strong>69.79%</strong>. Dropping to <strong>55%</strong> busy flips net cash to <strong>−$331,592/month</strong> (a <strong>$672,768/month</strong> swing). Meanwhile, public rental indices suffer severe thin-market noise: GPU Rental Prices restated <strong>−10.77%</strong>, Ornn revised <strong>83.1%</strong> of days, and a <strong>$480</strong> trade moves uncapped 1-hr VWAP by <strong>5.71%</strong> (vs <strong>2.0%</strong> under a 10% cap).</p>
+      </div>
+      <div class="wp-box wp-box--hard">
+        <h3>Why it is challenging</h3>
+        <p>Accounting EBITDA masks the cliff by omitting principal payments, while building a tamper-resistant index requires verified, permissioned arm's-length sales that private neoclouds rarely publish.</p>
+      </div>
+    </div>
+
+    <div class="wp-whys">
+      <div class="wp-whys__head">
+        <span class="wp-whys__title">Deep 5-Whys · Pillar 4</span>
+        <span class="wp-limit">Fundamental Limits: waiting_or_movement · sample_support</span>
+      </div>
+      <ol>
+        <li><strong>Why does a 30-point utilization drop flip cash by $672,768/month?</strong> Because power, colocation rent, and debt service ($1.565M/mo) stay fixed even when racks sit idle.</li>
+        <li><strong>Why can't an operator store unused GPU-hours for next quarter?</strong> Because compute time is perishable—an unsold hour tonight vanishes permanently.</li>
+        <li><strong>Why do public GPU rental indices revise 83.1% of days?</strong> Because sparse verified trade feeds force continuous retroactive smoothing and restatement.</li>
+        <li><strong>Why can a single $480 print lift uncapped VWAP by 5.71%?</strong> Because low hourly volume makes moving a settlement screen cheap unless participant share caps (10%) are enforced.</li>
+        <li><strong>Fundamental limits:</strong> Perishable capacity hits fixed time-meters (<code>waiting_or_movement</code>), and thin trade volume breaks price discovery (<code>sample_support</code>).</li>
+      </ol>
+      <p class="wp-disproof"><strong>Disproof test:</strong> Falsified if clusters can pause power and debt payments during idle hours, or if public GPU indices show zero restatements and sub-0.1% price impact on $480 trades.</p>
+    </div>
+  </section>
+
+  <!-- PILLAR 5 & 6 -->
+  <section id="pillar-5" class="wp-section">
+    <p class="wp-kicker">Pillar 5 · Colocation Power, Delays &amp; Landlord Step-In Rights (lab05, lab12)</p>
+    <h2 class="wp-h2">Why keeping power on inside the cage recovers +$44.5M more than a hardware pull-out</h2>
+
+    <figure class="wp-plate">
+      <div class="wp-plate__head">
+        <span class="wp-plate__title">Plate 4 · 2.5D Isometric Recovery Comparison: Step-In, Chapter 11 Stay &amp; RVI Floor</span>
+        <span class="sd-tag sd-tag--reading">lab04 · lab05 · lab06 · lab12</span>
+      </div>
+      <div class="wp-plate__art">
+        <svg class="wp-plate__svg" viewBox="0 0 960 320" role="img" aria-label="Left panel shows 2.5D isometric recovery pillars on a 100 million defaulted loan: pre-signed landlord step-in recovers 89.5 million versus 45.0 million in forced liquidation, a 44.5 million advantage. Center panel shows 2-month step-in recovery at 88.0 percent versus 15-month Chapter 11 stay at 56.6 percent losing 9.41 million on a 30 million loan. Right panel shows Year-3 resale crash losses: EDP and vendor backstop pay 0 dollars while 4.5 million RVI floor cuts loss from 1.2 million to 0.05 million.">
+          <!-- Panel A: Step-In vs Fire Sale (lab12) -->
+          <rect x="14" y="16" width="302" height="288" rx="8" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="28" y="42" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">COLO STEP-IN VS PULL-OUT (lab12)</text>
+          <text x="28" y="60" fill="#1f1916" font-size="12.5" font-weight="700">Recovery per $100M default</text>
+
+          <!-- 2.5D Tall Pillar: 89.5% Step-In -->
+          <polygon points="62,92 126,92 126,238 62,238" fill="#2c221e"/>
+          <polygon points="126,92 140,82 140,228 126,238" fill="#463832"/>
+          <polygon points="62,92 76,82 140,82 126,92" fill="#655952"/>
+          <text x="94" y="148" text-anchor="middle" fill="#faf7f2" font-size="14" font-weight="700" font-family="monospace">89.5%</text>
+          <text x="94" y="166" text-anchor="middle" fill="#e2d7c7" font-size="11">$89.5M</text>
+          <text x="94" y="256" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700">Landlord Step-In</text>
+
+          <!-- 2.5D Short Pillar: 45.0% Fire Sale -->
+          <polygon points="184,164 248,164 248,238 184,238" fill="#b54726"/>
+          <polygon points="248,164 262,154 262,228 248,238" fill="#9c3b1e"/>
+          <polygon points="184,164 198,154 262,154 248,164" fill="#cf6544"/>
+          <text x="216" y="200" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700" font-family="monospace">45.0%</text>
+          <text x="216" y="218" text-anchor="middle" fill="#ffe6df" font-size="11">$45.0M</text>
+          <text x="216" y="256" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700">Forced Pull-Out</text>
+
+          <text x="165" y="288" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">+$44.5M advantage · $0.9M licence cap</text>
+
+          <!-- Panel B: Bankruptcy Stay (lab04) & Delay (lab05) -->
+          <rect x="330" y="16" width="302" height="288" rx="8" fill="#ffffff" stroke="#c8bbae" stroke-width="1.2"/>
+          <text x="344" y="42" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHAPTER 11 STAY (lab04 · lab05)</text>
+          <text x="344" y="60" fill="#1f1916" font-size="12.5" font-weight="700">No 60-day aircraft lane for GPUs</text>
+
+          <!-- 2-month step-in -->
+          <text x="344" y="96" fill="#1f1916" font-size="11" font-weight="600">2-Month Step-In ($30M loan)</text>
+          <rect x="344" y="103" width="234" height="22" rx="3" fill="#2c221e"/>
+          <text x="354" y="118" fill="#faf7f2" font-size="11" font-weight="700" font-family="monospace">88.0% ($26.39M recovered)</text>
+
+          <!-- 15-month Ch. 11 stay -->
+          <text x="344" y="148" fill="#b54726" font-size="11" font-weight="700">15-Month Chapter 11 Stay</text>
+          <rect x="344" y="155" width="150" height="22" rx="3" fill="#b54726"/>
+          <text x="502" y="170" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">56.6% ($16.98M)</text>
+
+          <rect x="344" y="192" width="272" height="42" rx="5" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
+          <text x="356" y="210" fill="#b54726" font-size="11" font-weight="700">−$9.41M delay-driven principal loss</text>
+          <text x="356" y="226" fill="#1f1916" font-size="10.5">Chips melt in court without Section 1110</text>
+
+          <rect x="344" y="244" width="272" height="44" rx="5" fill="#faf7f2" stroke="#c8bbae" stroke-width="1"/>
+          <text x="356" y="262" fill="#1f1916" font-size="10.5" font-weight="700">45-day substation slip (lab05):</text>
+          <text x="356" y="278" fill="#655952" font-size="10.5">120→165d (&gt;150d cutoff) · +$1.57M burn</text>
+
+          <!-- Panel C: Backstops vs RVI Floor (lab06) -->
+          <rect x="646" y="16" width="300" height="288" rx="8" fill="#ffffff" stroke="#c8bbae" stroke-width="1.2"/>
+          <text x="660" y="42" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">RESALE CRASH PAYOUTS (lab06)</text>
+          <text x="660" y="60" fill="#1f1916" font-size="12.5" font-weight="700">Year-3 crash to $3.0M on $10M fleet</text>
+
+          <text x="660" y="96" fill="#1f1916" font-size="11" font-weight="600">EDP Property Insurance Payout</text>
+          <rect x="660" y="103" width="268" height="22" rx="3" fill="none" stroke="#b54726" stroke-width="1.6" stroke-dasharray="4 3"/>
+          <text x="670" y="118" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">$0.0M (covers fire, not obsolescence)</text>
+
+          <text x="660" y="148" fill="#1f1916" font-size="11" font-weight="600">Chip-Maker Capacity Backstop</text>
+          <rect x="660" y="155" width="268" height="22" rx="3" fill="none" stroke="#b54726" stroke-width="1.6" stroke-dasharray="4 3"/>
+          <text x="670" y="170" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">$0.0M resale · $1.2M lender loss</text>
+
+          <text x="660" y="200" fill="#1f1916" font-size="11" font-weight="700">Residual Value Insurance ($4.5M Floor)</text>
+          <rect x="660" y="207" width="244" height="22" rx="3" fill="#2c221e"/>
+          <text x="670" y="222" fill="#faf7f2" font-size="11" font-weight="700" font-family="monospace">Cuts net lender loss to $0.05M</text>
+
+          <rect x="660" y="244" width="268" height="44" rx="5" fill="#faf7f2" stroke="#c8bbae" stroke-width="1"/>
+          <text x="672" y="262" fill="#1f1916" font-size="10.5" font-weight="700">Catastrophe deductibles ($36M fleet):</text>
+          <text x="672" y="278" fill="#655952" font-size="10.5">Hurricane $0.72–1.8M · Quake $3.6–5.4M</text>
+        </svg>
+      </div>
+      <p class="wp-plate__cap">Three-panel recovery comparison from <code>lab04</code>, <code>lab05</code>, <code>lab06</code>, and <code>lab12</code>: physical cage continuity, court delay drag, and resale crash coverage.</p>
+    </figure>
+
+    <div class="wp-tri">
+      <div class="wp-box wp-box--works">
+        <h3>Why it works</h3>
+        <p>Colocation lets neoclouds deploy in months instead of waiting years to build substations. Pre-signing a tri-party landlord step-in agreement with a warm backup operator keeps racks earning cash during default—recovering <strong>89.5% ($89.5M)</strong> per $100M loan.</p>
+      </div>
+      <div class="wp-box wp-box--problem">
+        <h3>Why it is a problem</h3>
+        <p>Colocation is a <em>licence</em>, not a lease: provider liability caps sit around <strong>$0.9M</strong> on <strong>$25M</strong> of racks. A <strong>45-day</strong> substation slip pushes launch from <strong>120</strong> to <strong>165 days</strong> (breaching a <strong>150-day</strong> buyer cutoff and burning <strong>+$1,566,986</strong> at <strong>$34,821.92/day</strong>). Without step-in rights, forced liquidation drops recovery to <strong>45.0% ($45.0M)</strong>.</p>
+      </div>
+      <div class="wp-box wp-box--hard">
+        <h3>Why it is challenging</h3>
+        <p>Landlords holding scarce megawatts resist giving lenders free cure windows or assignment rights unless negotiated before closing.</p>
+      </div>
+    </div>
+
+    <div class="wp-whys">
+      <div class="wp-whys__head">
+        <span class="wp-whys__title">Deep 5-Whys · Pillar 5</span>
+        <span class="wp-limit">Fundamental Limits: boundary_constraint · feedback_or_delay</span>
+      </div>
+      <ol>
+        <li><strong>Why does keeping racks powered in place recover +$44.5M more than pulling them out?</strong> Because powered clusters keep collecting contracted rent while unplugged servers sell at fire-sale discounts.</li>
+        <li><strong>Why can a landlord block a lender from entering the server cage?</strong> Because a colocation licence lacks statutory tenant rights and lets landlords lock doors on unpaid power bills.</li>
+        <li><strong>Why does a 45-day power delay threaten the entire loan?</strong> Because pre-revenue interest ($34,821.92/day) drains cash while crossing the 150-day cutoff lets the buyer cancel.</li>
+        <li><strong>Why won't the data center pay for damaged hardware?</strong> Because standard licences cap provider liability at three months of fees ($0.9M on $25M of racks).</li>
+        <li><strong>Fundamental limits:</strong> Cage access and power borders decide collateral survival (<code>boundary_constraint</code>), and construction lag triggers buyer walk-away (<code>feedback_or_delay</code>).</li>
+      </ol>
+      <p class="wp-disproof"><strong>Disproof test:</strong> Falsified if lenders routinely unbolt defaulted GPU clusters and recover 85%+ of loan principal with zero pre-signed landlord step-in agreements.</p>
+    </div>
+  </section>
+
+  <!-- PILLAR 6 -->
+  <section id="pillar-6" class="wp-section">
+    <p class="wp-kicker">Pillar 6 · Chip-Maker Backstops, Insurance Gaps &amp; Bankruptcy Stays (lab04, lab06)</p>
+    <h2 class="wp-h2">Why $36B in capacity backstops still leaves an empty plot for used-GPU resale</h2>
+
+    <div class="wp-tri">
+      <div class="wp-box wp-box--works">
+        <h3>Why it works</h3>
+        <p>Headline commitments—<strong>$36B</strong> unsold capacity, <strong>$3.5B</strong> data center rent guarantees, and a <strong>$105B</strong> campus lease cap—signal strong frontier compute demand, while an explicit <strong>$4.5M</strong> Residual Value Insurance (RVI) floor cuts a Year-3 crash loss from <strong>$1.2M</strong> to <strong>$0.05M</strong>.</p>
+      </div>
+      <div class="wp-box wp-box--problem">
+        <h3>Why it is a problem</h3>
+        <p>Filings contain <strong>zero</strong> signed used-GPU resale guarantees. In a Year-3 crash to <strong>$3.0M</strong> on a $10M fleet, EDP property insurance pays <strong>$0.0M</strong> and vendor capacity backstops pay <strong>$0.0M</strong>. Worse, without an aircraft-style 60-day Section 1110 rule, a <strong>15-month</strong> Chapter 11 stay cuts recovery on a $30M loan from <strong>88.0% ($26.39M)</strong> down to <strong>56.6% ($16.98M)</strong>—erasing <strong>$9.41M</strong>.</p>
+      </div>
+      <div class="wp-box wp-box--hard">
+        <h3>Why it is challenging</h3>
+        <p>True RVI is scarce because a new chip generation obsoletes every older cluster simultaneously (correlated risk), and bankruptcy stays can only be avoided through bankruptcy-remote SPVs and pre-signed step-in contracts.</p>
+      </div>
+    </div>
+
+    <div class="wp-whys">
+      <div class="wp-whys__head">
+        <span class="wp-whys__title">Deep 5-Whys · Pillar 6</span>
+        <span class="wp-limit">Fundamental Limits: incentive_or_proxy_gap · feedback_or_delay</span>
+      </div>
+      <ol>
+        <li><strong>Why do $36B capacity backstops pay $0.0M in a used-GPU resale crash?</strong> Because they rent idle compute hours while racks operate; they do not buy used hardware at a floor price.</li>
+        <li><strong>Why does EDP property insurance pay $0.0M when resale drops 70%?</strong> Because property policies insure fire and flood, never silicon obsolescence.</li>
+        <li><strong>Why does a 15-month bankruptcy stay destroy $9.41M on a $30M loan?</strong> Because GPUs lose value every month they sit frozen in court.</li>
+        <li><strong>Why don't GPU lenders get 60-day repossession like aircraft lenders?</strong> Because federal Section 1110 covers planes, ships, and railcars—not AI servers.</li>
+        <li><strong>Fundamental limits:</strong> Headline backstops do not match lender resale risk (<code>incentive_or_proxy_gap</code>), and court stays turn calendar delay into permanent principal loss (<code>feedback_or_delay</code>).</li>
+      </ol>
+      <p class="wp-disproof"><strong>Disproof test:</strong> Falsified if EDP property insurance or vendor capacity agreements pay out during pure market resale crashes, or if Chapter 11 courts routinely return GPUs within 60 days.</p>
+    </div>
+  </section>
+
+  <!-- PLATFORM & GATES -->
+  <section id="platform" class="wp-section">
+    <p class="wp-kicker">Section 4 · Platform Architecture &amp; Honest Boundaries</p>
+    <h2 class="wp-h2">From first-principles research to ComputeCredit OS—and the 5 open institutional gates</h2>
+    <p class="wp-lead"><strong>ComputeCredit OS</strong> operationalizes all six pillars into one reproducible evidence-continuity workflow: exact integer-cent money conservation, append-only SHA-256 sealed evidence bytes, fail-closed holds on missing or withdrawn proofs, offline WebCrypto verification, the interactive Field Atlas (<code>/atlas</code>), and the Wave 2 Institutional Tabletop Replay Studio (<code>/tabletop</code>).</p>
+    <p class="wp-lead">Software and deterministic labs prove internal math and workflow continuity—they do <strong>not</strong> prove legal enforceability or institutional adoption. These five external gates remain explicitly <strong>OPEN</strong>:</p>
+
+    <div class="wp-gates">
+      <div class="wp-gate">
+        <span class="wp-gate__tag">Gate 1 · Open</span>
+        <h3>6 Authorized Historical Replays</h3>
+        <p>Real draw, delay, and waiver replays across at least two participating lending institutions.</p>
+      </div>
+      <div class="wp-gate">
+        <span class="wp-gate__tag">Gate 2 · Open</span>
+        <h3>Live Shadow Workflow</h3>
+        <p>A lender-approved live shadow workflow with repeat operational use or paid deployment.</p>
+      </div>
+      <div class="wp-gate">
+        <span class="wp-gate__tag">Gate 3 · Open</span>
+        <h3>Security &amp; Custody Sign-Off</h3>
+        <p>Written institutional acceptance of identity, tenant isolation, key custody, audit, retention, and incident controls.</p>
+      </div>
+      <div class="wp-gate">
+        <span class="wp-gate__tag">Gate 4 · Open</span>
+        <h3>Partner Recovery Tabletop</h3>
+        <p>A completed recovery rehearsal with named colocation, backup-operator, and legal participants.</p>
+      </div>
+      <div class="wp-gate">
+        <span class="wp-gate__tag">Gate 5 · Open</span>
+        <h3>Permissioned Sales Oracle</h3>
+        <p>An institution-used, offline-verifiable oracle backed by provenance-linked arm's-length sales.</p>
+      </div>
+    </div>
+
+    <div class="wp-actions" style="margin-top:24px;">
+      <a class="wp-btn wp-btn--rust" href="deck.html">Present the 12-Slide Conference Deck →</a>
+      <a class="wp-btn wp-btn--ghost" href="sota.html">Explore Full SOTA Field Map</a>
+      <a class="wp-btn wp-btn--ghost" href="wave-2.html">Read Wave 2 Deep Dive</a>
+      <a class="wp-btn wp-btn--ghost" href="sources.html">Inspect Pinned Sources</a>
+    </div>
+  </section>
+
+</main>
+</div></div>
+</body>
+</html>
