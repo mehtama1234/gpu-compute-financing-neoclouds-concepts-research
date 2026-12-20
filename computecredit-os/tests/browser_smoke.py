@@ -1249,7 +1249,11 @@ with sync_playwright() as p:
     page.get_by_text("Artifact SHA-256:").first.wait_for(
         state="visible", timeout=15000
     )
-    print("PASS /tabletop integer-cent sealed rehearsal", flush=True)
+    page.get_by_role("button", name="Verify Offline in Browser (WebCrypto)").click()
+    page.get_by_text("Browser-local SHA-256 matched").first.wait_for(
+        state="visible", timeout=15000
+    )
+    print("PASS /tabletop integer-cent sealed rehearsal + WebCrypto verify", flush=True)
 
     palette_button = page.get_by_role("button", name="Command palette")
     if palette_button.count() > 0:

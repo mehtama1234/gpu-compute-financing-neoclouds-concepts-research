@@ -19,6 +19,11 @@ ScenarioId = Literal[
 ]
 
 
+TABLETOP_REHEARSAL_FORMAT = "computecredit-tabletop-rehearsal/1"
+EVIDENCE_CLASS = "SYNTHETIC_TABLETOP_REHEARSAL"
+INSTITUTIONAL_GATE_STATUS = "OPEN_AWAITING_AUTHORIZED_EVIDENCE"
+
+
 def _div_round_half_up(numerator: int, denominator: int) -> int:
     if denominator <= 0:
         raise ValueError("denominator must be positive")
@@ -28,7 +33,9 @@ def _div_round_half_up(numerator: int, denominator: int) -> int:
 
 
 def _canonical_sha256(payload: dict[str, Any]) -> str:
-    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    raw = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -185,9 +192,9 @@ def run_tabletop_rehearsal(
         }
 
     body = {
-        "format": "computecredit-tabletop-rehearsal/1",
-        "evidence_class": "SYNTHETIC_TABLETOP_REHEARSAL",
-        "institutional_gate_status": "OPEN_AWAITING_AUTHORIZED_EVIDENCE",
+        "format": TABLETOP_REHEARSAL_FORMAT,
+        "evidence_class": EVIDENCE_CLASS,
+        "institutional_gate_status": INSTITUTIONAL_GATE_STATUS,
         "scenario_id": scenario_id,
         "gate_target": preset["gate_target"],
         "title": preset["title"],
@@ -202,4 +209,61 @@ def run_tabletop_rehearsal(
     return {
         **body,
         "artifact_sha256": _canonical_sha256(body),
+    }
+
+
+def verify_tabletop_rehearsal(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Verify a sealed `computecredit-tabletop-rehearsal/1` artifact offline.
+
+    Checks canonical SHA-256 integrity, synthetic evidence labeling, exact-cent
+    conservation, and deterministic re-execution against the declared inputs.
+    Fails closed on any tampered cent, input, metadata field, or digest.
+    """
+    if not isinstance(artifact, dict):
+        raise ValueError("Tabletop rehearsal artifact must be a JSON object")
+    if artifact.get("format") != TABLETOP_REHEARSAL_FORMAT:
+        raise ValueError(f"Unsupported tabletop rehearsal format: {artifact.get('format')!r}")
+    if artifact.get("evidence_class") != EVIDENCE_CLASS:
+        raise ValueError(f"Unexpected evidence_class: {artifact.get('evidence_class')!r}")
+    if artifact.get("institutional_gate_status") != INSTITUTIONAL_GATE_STATUS:
+        raise ValueError(
+            f"Unexpected institutional_gate_status: {artifact.get('institutional_gate_status')!r}"
+        )
+
+    declared_sha = artifact.get("artifact_sha256")
+    if not isinstance(declared_sha, str) or len(declared_sha) != 64:
+        raise ValueError("Tabletop rehearsal artifact is missing a valid 64-hex artifact_sha256")
+
+    body = {k: v for k, v in artifact.items() if k != "artifact_sha256"}
+    computed_sha = _canonical_sha256(body)
+    if computed_sha != declared_sha:
+        raise ValueError(
+            f"Tabletop rehearsal artifact_sha256 mismatch ({computed_sha} != {declared_sha})"
+        )
+
+    scenario_id = artifact.get("scenario_id")
+    if scenario_id not in PRESETS:
+        raise ValueError(f"Unknown scenario_id in tabletop rehearsal: {scenario_id!r}")
+
+    inputs = artifact.get("inputs")
+    if not isinstance(inputs, dict) or any(
+        isinstance(v, bool) or not isinstance(v, int) for v in inputs.values()
+    ):
+        raise ValueError("Tabletop rehearsal inputs must be a mapping of integer values")
+
+    replayed = run_tabletop_rehearsal(scenario_id, inputs)
+    if replayed != artifact:
+        raise ValueError(
+            "Tabletop rehearsal outcomes or metadata do not match deterministic integer-cent replay"
+        )
+    if replayed["outcomes"].get("conservation_check_passed") is not True:
+        raise ValueError("Tabletop rehearsal failed integer-cent conservation check")
+
+    return {
+        "format": TABLETOP_REHEARSAL_FORMAT,
+        "scenario_id": scenario_id,
+        "gate_target": replayed["gate_target"],
+        "artifact_sha256": computed_sha,
+        "conservation_check_passed": True,
+        "institutional_acceptance": False,
     }

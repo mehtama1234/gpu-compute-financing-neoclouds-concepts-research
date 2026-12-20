@@ -19,6 +19,7 @@ from cryptography.exceptions import InvalidSignature
 
 from apps.api.draws import canonical
 from packages.oracle.permission import load_pinned_trust_bundle as load_permission_bundle
+from packages.quant_kernel.wave2_tabletop import verify_tabletop_rehearsal
 from packages.reviewer.rental_dossier_link import verify_rental_oracle_dossier_entry
 from packages.reviewer.signing_trust import load_pinned_bundle, validate_bundle
 from packages.reviewer.strict_json import loads as strict_json_loads
@@ -124,10 +125,15 @@ def verify_institutional_handoff(
         raise ValueError("worm_audit_segments must be a list when provided")
     worm_entries = raw_worm_segments or []
 
-    if not rental_entries and not worm_entries:
+    raw_tabletop_replays = manifest.get("wave2_tabletop_replays")
+    if raw_tabletop_replays is not None and not isinstance(raw_tabletop_replays, list):
+        raise ValueError("wave2_tabletop_replays must be a list when provided")
+    tabletop_entries = raw_tabletop_replays or []
+
+    if not rental_entries and not worm_entries and not tabletop_entries:
         raise ValueError(
             "Institutional handoff manifest must include at least one non-empty section "
-            "(rental_oracle_replays or worm_audit_segments)"
+            "(rental_oracle_replays, worm_audit_segments, or wave2_tabletop_replays)"
         )
 
     verified_section_count = 0
@@ -176,6 +182,23 @@ def verify_institutional_handoff(
         worm_audit_chain = verify_worm_audit_chain(segments, trust_bundle=signing_trust_bundle)
         verified_section_count += 1
 
+    tabletop_reports: list[dict] = []
+    if tabletop_entries:
+        for index, item in enumerate(tabletop_entries):
+            if not isinstance(item, dict):
+                raise ValueError(
+                    f"wave2_tabletop_replays[{index}] must be an object with path and sha256"
+                )
+            rehearsal = _read_verified_json_object(
+                handoff_root,
+                item.get("path"),
+                item.get("sha256"),
+                f"wave2_tabletop_replays[{index}]",
+            )
+            verified_tabletop = verify_tabletop_rehearsal(rehearsal)
+            tabletop_reports.append(verified_tabletop)
+        verified_section_count += 1
+
     report = {
         "format": REPORT_FORMAT,
         "handoff_id": handoff_id,
@@ -184,6 +207,7 @@ def verify_institutional_handoff(
         "permission_trust_bundle_sha256": verified_permission_sha,
         "rental_oracle_replays": rental_reports,
         "worm_audit_chain": worm_audit_chain,
+        "wave2_tabletop_replays": tabletop_reports,
         "verified_section_count": verified_section_count,
         "institutional_acceptance": False,
         "open_external_gates": list(OPEN_EXTERNAL_GATES),
