@@ -13,6 +13,15 @@ export const WORM_SEGMENT_FORMAT = "computecredit-worm-audit-segment/1";
 export const WORM_CHAIN_VERIFICATION_FORMAT = "computecredit-worm-audit-chain-verification/1";
 export const SIGNING_TRUST_BUNDLE_FORMAT = "computecredit-signing-trust-bundle/1";
 export const TABLETOP_REHEARSAL_FORMAT = "computecredit-tabletop-rehearsal/1";
+export const HANDOFF_MANIFEST_FORMAT = "computecredit-institutional-handoff-manifest/1";
+export const HANDOFF_REPORT_FORMAT = "computecredit-institutional-handoff-report/1";
+export const OPEN_EXTERNAL_GATES = [
+  "historical_replays",
+  "live_shadow_and_repeat_use",
+  "production_control_acceptance",
+  "partner_recovery_tabletop",
+  "institution_used_permissioned_sale_oracle",
+] as const;
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const KEY_ID_HEX_RE = /^[0-9a-f]{16}$/;
@@ -790,5 +799,232 @@ export async function verifyWormChainLocal(
     evidence_boundary: EVIDENCE_BOUNDARY,
     errors,
     segments: results,
+  };
+}
+
+export type LocalHandoffFile = {
+  name: string;
+  fileSha256: string;
+  parsed: unknown;
+};
+
+export type InstitutionalHandoffVerificationResult = {
+  ok: boolean;
+  format: string;
+  handoff_id: string | null;
+  institution_ref: string | null;
+  verified_section_count: number;
+  wave2_tabletop_replays: ArtifactVerificationResult[];
+  worm_audit_chain: WormChainVerificationResult | null;
+  trust_status: string;
+  handoff_report_sha256: string;
+  institutional_acceptance: false;
+  open_external_gates: readonly string[];
+  evidence_boundary: string;
+  errors: string[];
+};
+
+function isSafeRelativePath(relPath: unknown): relPath is string {
+  if (typeof relPath !== "string" || !relPath.trim()) return false;
+  if (relPath.startsWith("/") || relPath.startsWith("\\") || /^[a-zA-Z]:/.test(relPath)) {
+    return false;
+  }
+  const parts = relPath.split(/[\\/]+/);
+  return parts.every((part) => part !== "" && part !== "." && part !== "..");
+}
+
+function findLoadedFile(relPath: string, files: LocalHandoffFile[]): LocalHandoffFile | null {
+  const normalized = relPath.replace(/\\/g, "/");
+  const basename = normalized.split("/").pop() ?? normalized;
+  return (
+    files.find((f) => f.name.replace(/\\/g, "/") === normalized) ??
+    files.find((f) => (f.name.replace(/\\/g, "/").split("/").pop() ?? f.name) === basename) ??
+    null
+  );
+}
+
+/**
+ * Verifies a `computecredit-institutional-handoff-manifest/1` bundle locally in the
+ * browser using WebCrypto SHA-256 and Ed25519 against co-selected files and an
+ * optional pinned signing TrustBundle. Fails closed on path traversal, missing files,
+ * file-byte SHA-256 mismatch, tampered cents, broken WORM chains, or invalid signatures.
+ */
+export async function verifyInstitutionalHandoffLocal(
+  manifest: unknown,
+  files: LocalHandoffFile[],
+  trustBundle?: TrustBundle | null,
+): Promise<InstitutionalHandoffVerificationResult> {
+  const errors: string[] = [];
+  const tabletopResults: ArtifactVerificationResult[] = [];
+  let wormChain: WormChainVerificationResult | null = null;
+  let verifiedSectionCount = 0;
+
+  const isObj = isPlainObject(manifest);
+  const handoffId = isObj && typeof manifest.handoff_id === "string" && manifest.handoff_id.trim()
+    ? manifest.handoff_id.trim()
+    : null;
+  const institutionRef =
+    isObj && typeof manifest.institution_ref === "string" && manifest.institution_ref.trim()
+      ? manifest.institution_ref.trim()
+      : null;
+
+  if (!isObj || manifest.format !== HANDOFF_MANIFEST_FORMAT) {
+    errors.push(`Unsupported handoff manifest format. Expected ${HANDOFF_MANIFEST_FORMAT}.`);
+  }
+  if (!handoffId) errors.push("Handoff manifest is missing a non-empty handoff_id.");
+  if (!institutionRef) errors.push("Handoff manifest is missing a non-empty institution_ref.");
+
+  if (isObj && errors.length === 0) {
+    const rawTabletop = manifest.wave2_tabletop_replays;
+    const rawWorm = manifest.worm_audit_segments;
+    const rawRental = manifest.rental_oracle_replays;
+
+    if (rawTabletop !== undefined && !Array.isArray(rawTabletop)) {
+      errors.push("wave2_tabletop_replays must be an array when provided.");
+    }
+    if (rawWorm !== undefined && !Array.isArray(rawWorm)) {
+      errors.push("worm_audit_segments must be an array when provided.");
+    }
+    if (Array.isArray(rawRental) && rawRental.length > 0) {
+      errors.push(
+        "rental_oracle_replays binary evidence directories require the offline Python CLI (packages.reviewer.institutional_handoff).",
+      );
+    }
+
+    const tabletopEntries = Array.isArray(rawTabletop) ? rawTabletop : [];
+    const wormEntries = Array.isArray(rawWorm) ? rawWorm : [];
+
+    if (tabletopEntries.length === 0 && wormEntries.length === 0 && errors.length === 0) {
+      errors.push(
+        "Handoff manifest must include at least one non-empty wave2_tabletop_replays or worm_audit_segments section.",
+      );
+    }
+
+    if (tabletopEntries.length > 0) {
+      let sectionOk = true;
+      for (let i = 0; i < tabletopEntries.length; i += 1) {
+        const entry = tabletopEntries[i];
+        const label = `wave2_tabletop_replays[${i}]`;
+        if (!isPlainObject(entry)) {
+          errors.push(`${label} must be an object with path and sha256.`);
+          sectionOk = false;
+          continue;
+        }
+        const relPath = entry.path;
+        const expectedSha = entry.sha256;
+        if (!isSafeRelativePath(relPath)) {
+          errors.push(`${label} path is invalid or attempts path traversal: ${String(relPath)}.`);
+          sectionOk = false;
+          continue;
+        }
+        if (typeof expectedSha !== "string" || !SHA256_HEX_RE.test(expectedSha)) {
+          errors.push(`${label} is missing a valid 64-hex sha256.`);
+          sectionOk = false;
+          continue;
+        }
+        const loaded = findLoadedFile(relPath, files);
+        if (!loaded) {
+          errors.push(`${label} referenced file not selected in browser: ${relPath}.`);
+          sectionOk = false;
+          continue;
+        }
+        if (loaded.fileSha256 !== expectedSha) {
+          errors.push(
+            `${label} file SHA-256 mismatch (${loaded.fileSha256} != ${expectedSha}).`,
+          );
+          sectionOk = false;
+          continue;
+        }
+        const verified = await verifyExportedArtifact(loaded.parsed, trustBundle);
+        tabletopResults.push(verified);
+        if (verified.artifact_type !== TABLETOP_REHEARSAL_FORMAT) {
+          errors.push(`${label} is not a ${TABLETOP_REHEARSAL_FORMAT} artifact.`);
+          sectionOk = false;
+        } else if (!verified.ok) {
+          for (const err of verified.errors) errors.push(`${label}: ${err}`);
+          sectionOk = false;
+        }
+      }
+      if (sectionOk) verifiedSectionCount += 1;
+    }
+
+    if (wormEntries.length > 0) {
+      const segments: unknown[] = [];
+      let prepOk = true;
+      for (let i = 0; i < wormEntries.length; i += 1) {
+        const entry = wormEntries[i];
+        const label = `worm_audit_segments[${i}]`;
+        if (!isPlainObject(entry)) {
+          errors.push(`${label} must be an object with path and sha256.`);
+          prepOk = false;
+          continue;
+        }
+        const relPath = entry.path;
+        const expectedSha = entry.sha256;
+        if (!isSafeRelativePath(relPath)) {
+          errors.push(`${label} path is invalid or attempts path traversal: ${String(relPath)}.`);
+          prepOk = false;
+          continue;
+        }
+        if (typeof expectedSha !== "string" || !SHA256_HEX_RE.test(expectedSha)) {
+          errors.push(`${label} is missing a valid 64-hex sha256.`);
+          prepOk = false;
+          continue;
+        }
+        const loaded = findLoadedFile(relPath, files);
+        if (!loaded) {
+          errors.push(`${label} referenced file not selected in browser: ${relPath}.`);
+          prepOk = false;
+          continue;
+        }
+        if (loaded.fileSha256 !== expectedSha) {
+          errors.push(
+            `${label} file SHA-256 mismatch (${loaded.fileSha256} != ${expectedSha}).`,
+          );
+          prepOk = false;
+          continue;
+        }
+        segments.push(loaded.parsed);
+      }
+      if (prepOk && segments.length > 0) {
+        wormChain = await verifyWormChainLocal(segments, trustBundle);
+        if (wormChain.ok) {
+          verifiedSectionCount += 1;
+        } else {
+          for (const err of wormChain.errors) errors.push(`worm_audit_segments: ${err}`);
+        }
+      }
+    }
+  }
+
+  const allSigners = [
+    ...tabletopResults.flatMap((r) => r.signers),
+    ...(wormChain ? wormChain.segments.flatMap((s) => s.signers) : []),
+  ];
+  const trustStatus =
+    errors.length > 0
+      ? "VERIFICATION_FAILED"
+      : allSigners.length > 0
+        ? summarizeTrustStatus(allSigners, trustBundle)
+        : "UNSIGNED_DIGEST_VERIFIED";
+
+  const reportBody = {
+    ok: errors.length === 0 && verifiedSectionCount > 0,
+    format: HANDOFF_REPORT_FORMAT,
+    handoff_id: handoffId,
+    institution_ref: institutionRef,
+    verified_section_count: verifiedSectionCount,
+    wave2_tabletop_replays: tabletopResults,
+    worm_audit_chain: wormChain,
+    trust_status: trustStatus,
+    institutional_acceptance: false as const,
+    open_external_gates: OPEN_EXTERNAL_GATES,
+    evidence_boundary: EVIDENCE_BOUNDARY,
+    errors,
+  };
+  const handoffReportSha = await sha256Hex(canonicalJson(reportBody));
+  return {
+    ...reportBody,
+    handoff_report_sha256: handoffReportSha,
   };
 }

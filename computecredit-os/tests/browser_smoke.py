@@ -1201,7 +1201,35 @@ with sync_playwright() as p:
     page.locator('input[type="file"]').first.wait_for(
         state="visible", timeout=30000
     )
-    print("PASS /security/verify", flush=True)
+    # Exercise browser-local Institutional Handoff Manifest verification with a live signed tabletop packet
+    rehearsal_resp = httpx.post(
+        f"{api}/api/v1/tabletop/rehearse",
+        json={"scenario_id": "colo_step_in_tabletop", "params": {}},
+        timeout=30.0,
+    )
+    assert rehearsal_resp.status_code == 200, rehearsal_resp.text
+    signed_rehearsal = rehearsal_resp.json()
+    rehearsal_bytes = (json.dumps(signed_rehearsal, indent=2) + "\n").encode("utf-8")
+    rehearsal_name = f"colo_step_in_tabletop-{signed_rehearsal['artifact_sha256'][:12]}.json"
+    handoff_manifest = {
+        "format": "computecredit-institutional-handoff-manifest/1",
+        "handoff_id": "smoke-handoff-01",
+        "institution_ref": "synthetic-smoke-lender",
+        "wave2_tabletop_replays": [
+            {"path": rehearsal_name, "sha256": hashlib.sha256(rehearsal_bytes).hexdigest()}
+        ],
+    }
+    manifest_bytes = (json.dumps(handoff_manifest, indent=2) + "\n").encode("utf-8")
+    page.locator('input[type="file"]').first.set_input_files(
+        [
+            {"name": rehearsal_name, "mimeType": "application/json", "buffer": rehearsal_bytes},
+            {"name": "handoff-manifest.json", "mimeType": "application/json", "buffer": manifest_bytes},
+        ]
+    )
+    page.get_by_text("HANDOFF VERIFIED LOCAL").first.wait_for(
+        state="visible", timeout=15000
+    )
+    print("PASS /security/verify (including browser-local handoff manifest)", flush=True)
 
     boards_response = page.goto(
         web + "/boards", wait_until="domcontentloaded", timeout=60000

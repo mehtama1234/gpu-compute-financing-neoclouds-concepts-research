@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
   EVIDENCE_BOUNDARY,
+  HANDOFF_MANIFEST_FORMAT,
   WORM_SEGMENT_FORMAT,
   sha256Hex,
   validateTrustBundle,
   verifyExportedArtifact,
+  verifyInstitutionalHandoffLocal,
   verifyWormChainLocal,
   type ArtifactVerificationResult,
+  type InstitutionalHandoffVerificationResult,
   type TrustBundle,
   type WormChainVerificationResult,
 } from "./browser-verifier";
@@ -55,6 +58,15 @@ function isWormSegment(value: unknown): value is { header: { format: string; seq
   );
 }
 
+function isHandoffManifest(value: unknown): value is { format: string } {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    (value as Record<string, unknown>).format === HANDOFF_MANIFEST_FORMAT
+  );
+}
+
 async function readJsonFile(file: File, limitBytes: number): Promise<{ fileSha256: string; parsed: unknown }> {
   if (file.size > limitBytes) {
     throw new Error(`${file.name} exceeds the ${(limitBytes / (1024 * 1024)).toFixed(0)} MiB browser-local limit.`);
@@ -76,10 +88,24 @@ export default function OfflineVerifierWorkbench() {
   const [pinError, setPinError] = useState<string | null>(null);
   const [cards, setCards] = useState<VerifiedFileCard[]>([]);
   const [wormChain, setWormChain] = useState<WormChainVerificationResult | null>(null);
+  const [handoffReport, setHandoffReport] = useState<InstitutionalHandoffVerificationResult | null>(null);
   const [verifying, setVerifying] = useState(false);
 
   const artifactInputRef = useRef<HTMLInputElement | null>(null);
   const trustInputRef = useRef<HTMLInputElement | null>(null);
+
+  function downloadHandoffReport() {
+    if (!handoffReport) return;
+    const blob = new Blob([JSON.stringify(handoffReport, null, 2) + "\n"], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `handoff-report-${handoffReport.handoff_report_sha256.slice(0, 12)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function handleArtifactFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) {
@@ -145,6 +171,7 @@ export default function OfflineVerifierWorkbench() {
     setPinError(null);
     setCards([]);
     setWormChain(null);
+    setHandoffReport(null);
     if (artifactInputRef.current) artifactInputRef.current.value = "";
     if (trustInputRef.current) trustInputRef.current.value = "";
   }
@@ -184,6 +211,7 @@ export default function OfflineVerifierWorkbench() {
       if (artifactFiles.length === 0) {
         setCards([]);
         setWormChain(null);
+        setHandoffReport(null);
         setVerifying(false);
         return;
       }
@@ -191,6 +219,7 @@ export default function OfflineVerifierWorkbench() {
       setVerifying(true);
       const nextCards: VerifiedFileCard[] = [];
       const wormCandidates: { sequence: number; value: unknown }[] = [];
+      let manifestCandidate: LoadedArtifactFile | null = null;
 
       for (const item of artifactFiles) {
         if (item.parseError || item.parsed === null) {
@@ -212,6 +241,11 @@ export default function OfflineVerifierWorkbench() {
               errors: [item.parseError ?? "File could not be parsed as JSON."],
             },
           });
+          continue;
+        }
+
+        if (isHandoffManifest(item.parsed)) {
+          manifestCandidate = item;
           continue;
         }
 
@@ -242,6 +276,26 @@ export default function OfflineVerifierWorkbench() {
         }
       }
 
+      let nextHandoffReport: InstitutionalHandoffVerificationResult | null = null;
+      if (manifestCandidate && manifestCandidate.parsed !== null) {
+        const companionFiles = artifactFiles
+          .filter((f) => f.id !== manifestCandidate?.id && f.parsed !== null && !f.parseError)
+          .map((f) => ({ name: f.name, fileSha256: f.fileSha256, parsed: f.parsed }));
+        const rawReport = await verifyInstitutionalHandoffLocal(
+          manifestCandidate.parsed,
+          companionFiles,
+          nextPinError ? null : activeTrustBundle,
+        );
+        nextHandoffReport = nextPinError
+          ? {
+              ...rawReport,
+              ok: false,
+              trust_status: "TRUST_PIN_ERROR",
+              errors: [nextPinError, ...rawReport.errors],
+            }
+          : rawReport;
+      }
+
       let nextWormChain: WormChainVerificationResult | null = null;
       if (wormCandidates.length > 1) {
         const orderedSegments = [...wormCandidates]
@@ -264,6 +318,7 @@ export default function OfflineVerifierWorkbench() {
       if (cancelled) return;
       setCards(nextCards);
       setWormChain(nextWormChain);
+      setHandoffReport(nextHandoffReport);
       setVerifying(false);
     }
 
@@ -289,9 +344,12 @@ export default function OfflineVerifierWorkbench() {
         </span>
         <p>
           Verify exported ComputeCredit artifacts (<code>computecredit-oracle-index/1</code>,{" "}
-          <code>computecredit-worm-audit-segment/1</code>, <code>computecredit-facility/1</code>,
-          and <code>computecredit-abs-trustee/*</code>) directly inside this browser tab. No files,
-          digests, or public keys are sent to any server.
+          <code>computecredit-worm-audit-segment/1</code>,{" "}
+          <code>computecredit-tabletop-rehearsal/1</code>,{" "}
+          <code>computecredit-institutional-handoff-manifest/1</code>,{" "}
+          <code>computecredit-facility/1</code>, and <code>computecredit-abs-trustee/*</code>)
+          directly inside this browser tab. No files, digests, or public keys are sent to any
+          server.
         </p>
         <p>
           <strong>Evidence boundary:</strong> {EVIDENCE_BOUNDARY}
@@ -374,6 +432,60 @@ export default function OfflineVerifierWorkbench() {
           </span>
         </div>
       </section>
+
+      {handoffReport && (
+        <section className="panel sd-card custody-review-result" aria-live="polite">
+          <div className="row" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+            <h2>Institutional handoff manifest verification</h2>
+            <div className="row" style={{ alignItems: "center", gap: "8px" }}>
+              <ClaimMark claim={handoffReport.ok ? "VERIFIED" : "UNSUPPORTED"} />
+              <span className={`audit-state ${handoffReport.ok ? "audit-state-good" : "audit-state-bad"}`}>
+                {handoffReport.ok ? "HANDOFF VERIFIED LOCAL" : "HANDOFF INVALID"}
+              </span>
+              <button type="button" onClick={downloadHandoffReport}>
+                Download Offline Handoff Report (.json)
+              </button>
+            </div>
+          </div>
+          <dl className="audit-facts">
+            <div>
+              <dt>Handoff ID</dt>
+              <dd><code>{handoffReport.handoff_id ?? "—"}</code></dd>
+            </div>
+            <div>
+              <dt>Institution ref</dt>
+              <dd><code>{handoffReport.institution_ref ?? "—"}</code></dd>
+            </div>
+            <div>
+              <dt>Verified sections</dt>
+              <dd>{handoffReport.verified_section_count}</dd>
+            </div>
+            <div>
+              <dt>Wave 2 tabletop replays</dt>
+              <dd>{handoffReport.wave2_tabletop_replays.length}</dd>
+            </div>
+            <div>
+              <dt>Trust status</dt>
+              <dd>{handoffReport.trust_status}</dd>
+            </div>
+            <div>
+              <dt>Handoff report SHA-256</dt>
+              <dd><code>{handoffReport.handoff_report_sha256}</code></dd>
+            </div>
+            <div>
+              <dt>Institutional acceptance</dt>
+              <dd>false (5 external gates remain open)</dd>
+            </div>
+          </dl>
+          {handoffReport.errors.length > 0 && (
+            <ul className="audit-links">
+              {handoffReport.errors.map((err, index) => (
+                <li key={`${err}-${index}`}>{err}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {wormChain && (
         <section className="panel sd-card custody-review-result" aria-live="polite">

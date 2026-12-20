@@ -409,3 +409,119 @@ test("browser-verifier: verifies computecredit-tabletop-rehearsal/1 and rejects 
   const signedBad = await verifyExportedArtifact(badSigPacket, trustBundle);
   assert.equal(signedBad.ok, false);
 });
+
+test("browser-verifier: verifyInstitutionalHandoffLocal verifies signed manifests and fails closed on traversal or mismatch", async () => {
+  const {
+    HANDOFF_MANIFEST_FORMAT,
+    HANDOFF_REPORT_FORMAT,
+    TABLETOP_REHEARSAL_FORMAT,
+    verifyInstitutionalHandoffLocal,
+  } = await import("../components/browser-verifier.ts");
+
+  const kp = await subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+  const pubRaw = new Uint8Array(await subtle.exportKey("raw", kp.publicKey));
+  const pubHex = Array.from(pubRaw, (b) => b.toString(16).padStart(2, "0")).join("");
+  const keyId = (await sha256Hex(pubRaw)).slice(0, 16);
+
+  const body = {
+    format: TABLETOP_REHEARSAL_FORMAT,
+    evidence_class: "SYNTHETIC_TABLETOP_REHEARSAL",
+    institutional_gate_status: "OPEN_AWAITING_AUTHORIZED_EVIDENCE",
+    scenario_id: "colo_step_in_tabletop",
+    gate_target: "Gate 4 · Partner Recovery Tabletop",
+    title: "Colocation Landlord Step-In vs. Forced Liquidation",
+    fundamental_limit: "boundary_constraint",
+    inputs: {
+      loan_balance_cents: 10_000_000_000,
+      step_in_recovery_bps: 8950,
+      forced_liq_recovery_bps: 4500,
+    },
+    outcomes: {
+      loan_balance_cents: 10_000_000_000,
+      step_in_net_recovery_cents: 8_950_000_000,
+      forced_liq_net_recovery_cents: 4_500_000_000,
+      recovery_advantage_cents: 4_450_000_000,
+      step_in_principal_loss_cents: 1_050_000_000,
+      forced_liq_principal_loss_cents: 5_500_000_000,
+      conservation_check_passed: true,
+    },
+    scope_boundary: "Deterministic integer-cent rehearsal.",
+  };
+  const digest = await sha256Hex(canonicalJson(body));
+  const sigBytes = await signRoleDigest(kp.privateKey, "credit_officer", digest);
+  const sigHex = Array.from(sigBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
+  const signedPacket = {
+    ...body,
+    artifact_sha256: digest,
+    attestation: {
+      algorithm: "Ed25519",
+      key_id: keyId,
+      public_key_hex: pubHex,
+      signer_role: "credit_officer",
+      signed_digest: digest,
+      signature_hex: sigHex,
+    },
+  };
+  const fileRaw = JSON.stringify(signedPacket, null, 2) + "\n";
+  const fileSha = await sha256Hex(fileRaw);
+  const trustBundle = {
+    format: "computecredit-signing-trust-bundle/1",
+    keys: [
+      {
+        role: "credit_officer",
+        algorithm: "Ed25519",
+        key_id: keyId,
+        public_key_hex: pubHex,
+        status: "active",
+      },
+    ],
+  };
+
+  const manifest = {
+    format: HANDOFF_MANIFEST_FORMAT,
+    handoff_id: "handoff-browser-01",
+    institution_ref: "synthetic-lender-beta",
+    wave2_tabletop_replays: [
+      { path: "tabletop/colo_step_in.json", sha256: fileSha },
+    ],
+  };
+
+  const okReport = await verifyInstitutionalHandoffLocal(
+    manifest,
+    [{ name: "colo_step_in.json", fileSha256: fileSha, parsed: signedPacket }],
+    trustBundle,
+  );
+  assert.equal(okReport.ok, true);
+  assert.equal(okReport.format, HANDOFF_REPORT_FORMAT);
+  assert.equal(okReport.verified_section_count, 1);
+  assert.equal(okReport.institutional_acceptance, false);
+  assert.equal(okReport.handoff_report_sha256.length, 64);
+
+  // Missing referenced file -> fails closed
+  const missingReport = await verifyInstitutionalHandoffLocal(manifest, [], trustBundle);
+  assert.equal(missingReport.ok, false);
+  assert.ok(missingReport.errors.some((e) => e.includes("not selected in browser")));
+
+  // Path traversal -> fails closed
+  const traversalManifest = {
+    ...manifest,
+    wave2_tabletop_replays: [{ path: "../escape.json", sha256: fileSha }],
+  };
+  const traversalReport = await verifyInstitutionalHandoffLocal(
+    traversalManifest,
+    [{ name: "escape.json", fileSha256: fileSha, parsed: signedPacket }],
+    trustBundle,
+  );
+  assert.equal(traversalReport.ok, false);
+  assert.ok(traversalReport.errors.some((e) => e.includes("path traversal")));
+
+  // File byte SHA-256 mismatch -> fails closed
+  const mismatchReport = await verifyInstitutionalHandoffLocal(
+    manifest,
+    [{ name: "colo_step_in.json", fileSha256: "0".repeat(64), parsed: signedPacket }],
+    trustBundle,
+  );
+  assert.equal(mismatchReport.ok, false);
+  assert.ok(mismatchReport.errors.some((e) => e.includes("file SHA-256 mismatch")));
+});
