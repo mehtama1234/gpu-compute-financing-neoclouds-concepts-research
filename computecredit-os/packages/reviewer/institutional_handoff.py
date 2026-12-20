@@ -195,7 +195,10 @@ def verify_institutional_handoff(
                 item.get("sha256"),
                 f"wave2_tabletop_replays[{index}]",
             )
-            verified_tabletop = verify_tabletop_rehearsal(rehearsal)
+            verified_tabletop = verify_tabletop_rehearsal(
+                rehearsal,
+                trust_bundle=signing_trust_bundle,
+            )
             tabletop_reports.append(verified_tabletop)
         verified_section_count += 1
 

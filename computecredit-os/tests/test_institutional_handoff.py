@@ -566,3 +566,39 @@ def test_institutional_handoff_verifies_and_rejects_tampered_wave2_tabletop_repl
             signing_trust_bundle=trust_bundle,
             signing_trust_bundle_sha256=trust_sha,
         )
+
+    # Signed Ed25519 tabletop rehearsal verified against pinned trust bundle
+    import asyncio
+    from apps.api.security.attestation import public_key_info, sign_digest
+
+    live_trust = create_bundle({"keys": [public_key_info(r) for r in ROLES]})
+    live_trust_sha = sha256(json.dumps(live_trust, sort_keys=True).encode("utf-8")).hexdigest()
+    signed_rehearsal = {
+        **rehearsal,
+        "attestation": asyncio.run(sign_digest(rehearsal["artifact_sha256"], role="credit_officer")),
+    }
+    signed_raw = json.dumps(signed_rehearsal, sort_keys=True, indent=2).encode("utf-8")
+    (handoff_dir / "tabletop" / "step_in_signed.json").write_bytes(signed_raw)
+    signed_manifest = deepcopy(manifest)
+    signed_manifest["wave2_tabletop_replays"][0] = {
+        "path": "tabletop/step_in_signed.json",
+        "sha256": sha256(signed_raw).hexdigest(),
+    }
+    signed_report = verify_institutional_handoff(
+        signed_manifest,
+        handoff_dir=handoff_dir,
+        signing_trust_bundle=live_trust,
+        signing_trust_bundle_sha256=live_trust_sha,
+    )
+    assert signed_report["wave2_tabletop_replays"][0]["attestation_verified"] is True
+    assert signed_report["wave2_tabletop_replays"][0]["trust_status"] == "TRUSTED_ACTIVE_KEY"
+    assert signed_report["institutional_acceptance"] is False
+
+    # Same signed rehearsal against an unrelated trust bundle must fail closed
+    with pytest.raises(ValueError, match="not in the signing trust bundle"):
+        verify_institutional_handoff(
+            signed_manifest,
+            handoff_dir=handoff_dir,
+            signing_trust_bundle=trust_bundle,
+            signing_trust_bundle_sha256=trust_sha,
+        )

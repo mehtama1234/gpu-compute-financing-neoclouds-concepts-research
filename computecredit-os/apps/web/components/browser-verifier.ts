@@ -525,7 +525,7 @@ export async function verifyExportedArtifact(
     const declaredSha = typeof artifact.artifact_sha256 === "string" ? artifact.artifact_sha256 : null;
     const body: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(artifact)) {
-      if (k !== "artifact_sha256") body[k] = v;
+      if (k !== "artifact_sha256" && k !== "attestation") body[k] = v;
     }
 
     let computedSha: string | null = null;
@@ -554,11 +554,23 @@ export async function verifyExportedArtifact(
       errors.push("Tabletop rehearsal outcomes failed integer-cent conservation_check_passed.");
     }
 
+    const attestations = collectAttestations(artifact);
+    const signers: VerifiedSigner[] = [];
+    const targetDigest = computedSha ?? declaredSha ?? "";
+    for (const att of attestations) {
+      const result = await verifyEd25519Attestation(targetDigest, att, trustBundle);
+      signers.push(result);
+      if (!result.verified && result.error) {
+        errors.push(result.error);
+      }
+    }
+
     const details: Record<string, unknown> = {
       scenario_id: artifact.scenario_id ?? null,
       gate_target: artifact.gate_target ?? null,
       fundamental_limit: artifact.fundamental_limit ?? null,
       conservation_check_passed: conservationPassed,
+      attestation_present: attestations.length > 0,
     };
 
     if (errors.length > 0) {
@@ -567,7 +579,7 @@ export async function verifyExportedArtifact(
         errors,
         computedSha,
         declaredSha,
-        [],
+        signers,
         null,
         details,
       );
@@ -578,9 +590,12 @@ export async function verifyExportedArtifact(
       artifact_type: TABLETOP_REHEARSAL_FORMAT,
       digest_sha256: computedSha,
       declared_sha256: declaredSha,
-      signers: [],
+      signers,
       quorum_status: null,
-      trust_status: "UNSIGNED_SYNTHETIC_REHEARSAL_DIGEST_VERIFIED",
+      trust_status:
+        signers.length > 0
+          ? summarizeTrustStatus(signers, trustBundle)
+          : "UNSIGNED_SYNTHETIC_REHEARSAL_DIGEST_VERIFIED",
       institutional_acceptance: false,
       evidence_boundary: EVIDENCE_BOUNDARY,
       errors: [],

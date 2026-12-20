@@ -212,12 +212,17 @@ def run_tabletop_rehearsal(
     }
 
 
-def verify_tabletop_rehearsal(artifact: dict[str, Any]) -> dict[str, Any]:
+def verify_tabletop_rehearsal(
+    artifact: dict[str, Any],
+    *,
+    trust_bundle: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Verify a sealed `computecredit-tabletop-rehearsal/1` artifact offline.
 
     Checks canonical SHA-256 integrity, synthetic evidence labeling, exact-cent
-    conservation, and deterministic re-execution against the declared inputs.
-    Fails closed on any tampered cent, input, metadata field, or digest.
+    conservation, deterministic re-execution against the declared inputs, and
+    (when present) Ed25519 attestation signature and pinned signing trust bundle.
+    Fails closed on any tampered cent, input, metadata field, signature, or digest.
     """
     if not isinstance(artifact, dict):
         raise ValueError("Tabletop rehearsal artifact must be a JSON object")
@@ -234,7 +239,7 @@ def verify_tabletop_rehearsal(artifact: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(declared_sha, str) or len(declared_sha) != 64:
         raise ValueError("Tabletop rehearsal artifact is missing a valid 64-hex artifact_sha256")
 
-    body = {k: v for k, v in artifact.items() if k != "artifact_sha256"}
+    body = {k: v for k, v in artifact.items() if k not in ("artifact_sha256", "attestation")}
     computed_sha = _canonical_sha256(body)
     if computed_sha != declared_sha:
         raise ValueError(
@@ -252,12 +257,37 @@ def verify_tabletop_rehearsal(artifact: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Tabletop rehearsal inputs must be a mapping of integer values")
 
     replayed = run_tabletop_rehearsal(scenario_id, inputs)
-    if replayed != artifact:
+    unsigned_artifact = {**body, "artifact_sha256": declared_sha}
+    if replayed != unsigned_artifact:
         raise ValueError(
             "Tabletop rehearsal outcomes or metadata do not match deterministic integer-cent replay"
         )
     if replayed["outcomes"].get("conservation_check_passed") is not True:
         raise ValueError("Tabletop rehearsal failed integer-cent conservation check")
+
+    attestation_verified = False
+    signer_role: str | None = None
+    key_id: str | None = None
+    trust_status = "UNSIGNED_SYNTHETIC_REHEARSAL"
+
+    attestation = artifact.get("attestation")
+    if attestation is not None:
+        if not isinstance(attestation, dict):
+            raise ValueError("Tabletop rehearsal attestation must be a JSON object")
+        from apps.api.security.attestation import verify_attestation
+
+        verified_att = verify_attestation(
+            computed_sha,
+            attestation,
+            trust_bundle=trust_bundle,
+        )
+        attestation_verified = True
+        signer_role = verified_att.get("signer_role")
+        key_id = verified_att.get("key_id")
+        if verified_att.get("trust_status") is not None:
+            trust_status = f"TRUSTED_{str(verified_att['trust_status']).upper()}_KEY"
+        else:
+            trust_status = "SIGNED_UNPINNED_KEY"
 
     return {
         "format": TABLETOP_REHEARSAL_FORMAT,
@@ -265,5 +295,9 @@ def verify_tabletop_rehearsal(artifact: dict[str, Any]) -> dict[str, Any]:
         "gate_target": replayed["gate_target"],
         "artifact_sha256": computed_sha,
         "conservation_check_passed": True,
+        "attestation_verified": attestation_verified,
+        "signer_role": signer_role,
+        "key_id": key_id,
+        "trust_status": trust_status,
         "institutional_acceptance": False,
     }

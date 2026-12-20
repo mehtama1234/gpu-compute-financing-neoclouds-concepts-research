@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { verifyExportedArtifact, type ArtifactVerificationResult } from "./browser-verifier";
+import {
+  sha256Hex,
+  verifyExportedArtifact,
+  type ArtifactVerificationResult,
+} from "./browser-verifier";
 import { usd } from "./credit-money";
 import PrimaryNavigation from "./primary-navigation";
 import { ClaimKey, ClaimMark, FigureRow, StateBanner } from "./sd-finance/finance";
@@ -23,6 +27,15 @@ type Preset = {
   defaults: Record<string, number>;
 };
 
+type RehearsalAttestation = {
+  algorithm: string;
+  key_id: string;
+  public_key_hex: string;
+  signer_role: string;
+  signed_digest: string;
+  signature_hex: string;
+};
+
 type RehearsalArtifact = {
   format: string;
   evidence_class: string;
@@ -35,6 +48,7 @@ type RehearsalArtifact = {
   outcomes: Record<string, number | boolean>;
   scope_boundary: string;
   artifact_sha256: string;
+  attestation?: RehearsalAttestation;
 };
 
 const FALLBACK_PRESETS: Preset[] = [
@@ -167,15 +181,44 @@ export default function TabletopWorkbench() {
     setLocalVerification(res);
   }
 
+  function packetFilename(item: RehearsalArtifact): string {
+    return `${item.scenario_id}-${item.artifact_sha256.slice(0, 12)}.json`;
+  }
+
   function downloadSealedPacket() {
     if (!artifact) return;
-    const blob = new Blob([JSON.stringify(artifact, null, 2) + "\n"], {
+    const raw = JSON.stringify(artifact, null, 2) + "\n";
+    const blob = new Blob([raw], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = packetFilename(artifact);
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function downloadHandoffManifest() {
+    if (!artifact) return;
+    const raw = JSON.stringify(artifact, null, 2) + "\n";
+    const fileSha256 = await sha256Hex(raw);
+    const manifest = {
+      format: "computecredit-institutional-handoff-manifest/1",
+      handoff_id: `tabletop-${artifact.scenario_id}-${artifact.artifact_sha256.slice(0, 12)}`,
+      institution_ref: "synthetic-tabletop-review",
+      wave2_tabletop_replays: [
+        {
+          path: packetFilename(artifact),
+          sha256: fileSha256,
+        },
+      ],
+    };
+    const blob = new Blob([JSON.stringify(manifest, null, 2) + "\n"], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${artifact.scenario_id}-${artifact.artifact_sha256.slice(0, 12)}.json`;
+    a.download = `handoff-manifest-${artifact.artifact_sha256.slice(0, 12)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -363,6 +406,21 @@ export default function TabletopWorkbench() {
                 >
                   Download SHA-256 Sealed Packet (.json)
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void downloadHandoffManifest()}
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: "8px",
+                    border: "1.5px solid var(--border, #c8bbae)",
+                    background: "transparent",
+                    color: "inherit",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Download Handoff Manifest (.json)
+                </button>
               </>
             )}
           </div>
@@ -375,11 +433,19 @@ export default function TabletopWorkbench() {
 
           {localVerification && (
             <StateBanner
-              label={localVerification.ok ? "WebCrypto SHA-256 Verified" : "WebCrypto Verification Failed"}
+              label={
+                localVerification.ok
+                  ? localVerification.signers.length > 0
+                    ? "WebCrypto SHA-256 & Ed25519 Verified"
+                    : "WebCrypto SHA-256 Verified"
+                  : "WebCrypto Verification Failed"
+              }
               meaning={localVerification.trust_status}
               head={
                 localVerification.ok
-                  ? `Browser-local SHA-256 matched (${localVerification.digest_sha256?.slice(0, 16)}...)`
+                  ? localVerification.signers.length > 0
+                    ? `Browser-local SHA-256 & Ed25519 signature matched (${localVerification.signers[0].signer_role} · key ${localVerification.signers[0].key_id})`
+                    : `Browser-local SHA-256 matched (${localVerification.digest_sha256?.slice(0, 16)}...)`
                   : localVerification.errors.join(" ")
               }
               line={localVerification.evidence_boundary}
@@ -390,9 +456,16 @@ export default function TabletopWorkbench() {
           {artifact && (
             <div style={{ display: "grid", gap: "14px", paddingTop: "8px", borderTop: "1px solid var(--border, #e2d8cc)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                <span style={{ fontSize: "12px", fontFamily: "var(--font-mono, monospace)" }}>
-                  <strong>Artifact SHA-256:</strong> {artifact.artifact_sha256}
-                </span>
+                <div style={{ display: "grid", gap: "4px", fontSize: "12px", fontFamily: "var(--font-mono, monospace)" }}>
+                  <span>
+                    <strong>Artifact SHA-256:</strong> {artifact.artifact_sha256}
+                  </span>
+                  {artifact.attestation && (
+                    <span>
+                      <strong>Ed25519 Attestation:</strong> {artifact.attestation.signer_role} · key {artifact.attestation.key_id}
+                    </span>
+                  )}
+                </div>
                 <ClaimMark claim={artifact.outcomes.conservation_check_passed ? "VERIFIED" : "ABSTAINED"}>
                   {artifact.outcomes.conservation_check_passed ? "Cent conservation exact" : "Conservation failed"}
                 </ClaimMark>

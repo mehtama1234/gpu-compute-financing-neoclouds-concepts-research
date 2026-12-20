@@ -76,5 +76,31 @@ def test_tabletop_api_presets_and_rehearse_endpoints():
         assert rehearsal["outcomes"]["stranded_debt_lta_gated_cents"] == 0
         assert rehearsal["outcomes"]["conservation_check_passed"] is True
         assert len(rehearsal["artifact_sha256"]) == 64
-        verified = verify_tabletop_rehearsal(rehearsal)
+        assert rehearsal["attestation"]["algorithm"] == "Ed25519"
+        assert rehearsal["attestation"]["signer_role"] == "credit_officer"
+
+        from apps.api.security.attestation import ROLES, public_key_info
+        from packages.reviewer.signing_trust import create_bundle
+
+        trust_bundle = create_bundle({"keys": [public_key_info(r) for r in ROLES]})
+        verified = verify_tabletop_rehearsal(rehearsal, trust_bundle=trust_bundle)
         assert verified["artifact_sha256"] == rehearsal["artifact_sha256"]
+        assert verified["attestation_verified"] is True
+        assert verified["signer_role"] == "credit_officer"
+        assert verified["trust_status"] == "TRUSTED_ACTIVE_KEY"
+        assert verified["institutional_acceptance"] is False
+
+        # Flip signature bit -> must fail closed
+        bad_sig = deepcopy(rehearsal)
+        sig_hex = bad_sig["attestation"]["signature_hex"]
+        bad_sig["attestation"]["signature_hex"] = ("0" if sig_hex[0] != "0" else "1") + sig_hex[1:]
+        with pytest.raises(Exception):
+            verify_tabletop_rehearsal(bad_sig, trust_bundle=trust_bundle)
+
+        # Revoke credit_officer key in trust bundle -> must fail closed
+        revoked_bundle = deepcopy(trust_bundle)
+        for entry in revoked_bundle["keys"]:
+            if entry["role"] == "credit_officer":
+                entry["status"] = "revoked"
+        with pytest.raises(ValueError, match="revoked|active"):
+            verify_tabletop_rehearsal(rehearsal, trust_bundle=revoked_bundle)
