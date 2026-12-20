@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conference Slide Deck · GPU Compute Financing (2023–2026)</title>
+<title>Conference Slide Deck · How AI Computer Loans Actually Work (2023–2026)</title>
 <style>
   :root {
     --paper: #faf7f2;
@@ -25,7 +25,6 @@
 
   .deck-shell { display: flex; flex-direction: column; min-height: 100vh; }
 
-  /* Top toolbar */
   .deck-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px; background: #14110f; color: #f4eee6; border-bottom: 1px solid #302823; }
   .deck-brand { display: flex; align-items: center; gap: 12px; }
   .deck-brand a { color: #e2d7c7; text-decoration: none; font: 600 12px/1.2 var(--mono); padding: 5px 9px; border: 1px solid #3c322c; border-radius: 6px; }
@@ -38,7 +37,6 @@
   .deck-btn--rust { background: var(--rust); border-color: var(--rust); color: #fff; }
   .deck-counter { font: 700 13px/1 var(--mono); color: #e2d7c7; min-width: 68px; text-align: center; }
 
-  /* Stage */
   .deck-stage-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px 20px 12px; }
   .deck-stage { width: 100%; max-width: 1180px; aspect-ratio: 16 / 9; position: relative; background: var(--paper); border-radius: 12px; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45); overflow: hidden; border: 1.5px solid #3c322c; }
 
@@ -66,7 +64,6 @@
   .s-card p { margin: 0; font-size: 0.92rem; line-height: 1.44; color: var(--ink); }
 
   .s-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .s-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .s-metric { padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card); }
   .s-metric__v { font-family: var(--serif); font-size: 1.55rem; font-weight: 700; color: var(--ink); line-height: 1.1; }
   .s-metric__v--rust { color: var(--rust); }
@@ -75,7 +72,6 @@
 
   .slide-foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; font: 600 11px/1.2 var(--mono); color: var(--muted); }
 
-  /* Dots + Speaker Notes */
   .deck-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 10px 16px 4px; }
   .deck-dot { width: 26px; height: 8px; border-radius: 999px; border: 0; background: #463a33; cursor: pointer; padding: 0; }
   .deck-dot.is-active { background: var(--rust); width: 42px; }
@@ -87,7 +83,7 @@
   @media (max-width: 900px) {
     .deck-stage { aspect-ratio: auto; min-height: 540px; }
     .slide { padding: 20px; }
-    .slide-body, .slide-body--even, .s-grid-3, .s-grid-2 { grid-template-columns: 1fr; }
+    .slide-body, .slide-body--even, .s-grid-3 { grid-template-columns: 1fr; }
   }
 
   @media print {
@@ -107,7 +103,7 @@
       <a href="whitepaper.html">← Whitepaper</a>
       <a href="sota.html">Field Map</a>
       <a href="index.html">Course Home</a>
-      <span class="deck-title-mini">GPU COMPUTE FINANCING (2023–2026) · CONFERENCE DECK</span>
+      <span class="deck-title-mini">HOW AI COMPUTER LOANS ACTUALLY WORK (2023–2026)</span>
     </div>
     <div class="deck-controls">
       <button class="deck-btn" id="btnPrev" type="button" aria-label="Previous slide">← Prev</button>
@@ -122,283 +118,279 @@
   <main class="deck-stage-wrap">
     <div class="deck-stage" id="deckStage" role="region" aria-label="12-slide conference presentation">
 
-      <!-- SLIDE 1: TITLE & BIG PICTURE -->
-      <section class="slide is-active" data-note="Opening: Frame the conference talk around one plain question—who gets paid, and when, if a GPU cluster loses its customer or its resale value? Emphasize that GPUs are not airplanes: they age on a silicon clock, burn fixed monthly power, sit inside a landlord's licence cage, and have no 60-day bankruptcy return rule.">
+      <!-- SLIDE 1 -->
+      <section class="slide is-active" data-note="Start with one plain question: who gets paid, and when, if a room full of AI servers loses its customer or its resale value? Explain the four direct physical and legal facts without analogies.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Conference Keynote · December 2026 · First-Principles Analysis</p>
-            <h1 class="slide-h1">GPU Compute Financing (2023–2026): What Is Actually Going On?</h1>
+            <p class="slide-kicker">Conference Talk · December 2026 · Plain Everyday Words</p>
+            <h1 class="slide-h1">How AI Computer Loans Actually Work (2023–2026)</h1>
           </div>
-          <span class="slide-badge">6 Pillars · 12 Deterministic Labs</span>
+          <span class="slide-badge">6 Parts · 12 Math Checks</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 600 320" role="img" aria-label="2.5D isometric lifecycle floor plate showing the six stations of a GPU compute loan: SPV fence, serial-gated draws, hardware decay, busy-hour cliff, colocation cage, and bankruptcy recovery.">
+          <svg class="slide-svg" viewBox="0 0 600 320" role="img" aria-label="2.5D floor plate showing six steps in an AI server loan: separate company box, serial-number gate, resale drop, busy cliff, power room, and court freeze.">
             <polygon points="564,218 300,304 36,218 300,132" fill="#efe6da" stroke="#2c221e" stroke-width="1.4"/>
             <polygon points="564,218 300,304 300,312 564,226" fill="#d4c7b7" stroke="#2c221e" stroke-width="1.2"/>
             <polygon points="36,218 300,304 300,312 36,226" fill="#e4d9ca" stroke="#2c221e" stroke-width="1.2"/>
-            <!-- Station 1: SPV -->
+
             <polygon points="154,158 118,176 118,214 154,196" fill="#2c221e"/>
             <polygon points="82,158 118,176 118,214 82,196" fill="#463832"/>
             <polygon points="118,140 154,158 118,176 82,158" fill="#655952"/>
-            <text x="118" y="132" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">1. SPV Fence</text>
-            <!-- Station 2: DDTL Gate -->
+            <text x="118" y="132" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">1. Company Box</text>
+
             <polygon points="244,132 208,150 208,194 244,176" fill="#9c3b1e"/>
             <polygon points="172,132 208,150 208,194 172,176" fill="#b54726"/>
             <polygon points="208,114 244,132 208,150 172,132" fill="#cf6544"/>
             <text x="208" y="106" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2. Serial Gate</text>
-            <!-- Station 3: Decay -->
+
             <polygon points="334,116 298,134 298,186 334,168" fill="#2c221e"/>
             <polygon points="262,116 298,134 298,186 262,168" fill="#463832"/>
             <polygon points="298,98 334,116 298,134 262,116" fill="#655952"/>
-            <text x="298" y="90" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">3. Decay/BOM</text>
-            <!-- Station 4: Hours -->
+            <text x="298" y="90" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">3. Resale Drop</text>
+
             <polygon points="424,132 388,150 388,194 424,176" fill="#8a6d4b"/>
             <polygon points="352,132 388,150 388,194 352,176" fill="#a68966"/>
             <polygon points="388,114 424,132 388,150 352,132" fill="#c7ae8e"/>
             <text x="388" y="106" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">4. Busy Cliff</text>
-            <!-- Station 5: Colo -->
+
             <polygon points="514,158 478,176 478,214 514,196" fill="#2c221e"/>
             <polygon points="442,158 478,176 478,214 442,196" fill="#463832"/>
             <polygon points="478,140 514,158 478,176 442,158" fill="#655952"/>
-            <text x="478" y="132" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">5. Colo Cage</text>
-            <!-- Station 6: Stay/Recovery -->
+            <text x="478" y="132" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">5. Power Room</text>
+
             <polygon points="336,214 300,232 300,270 336,252" fill="#9c3b1e"/>
             <polygon points="264,214 300,232 300,270 264,252" fill="#b54726"/>
             <polygon points="300,196 336,214 300,232 264,214" fill="#cf6544"/>
-            <text x="300" y="290" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">6. Backstops, RVI &amp; Ch. 11 Stay</text>
-            <text x="300" y="34" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">Six Stations on One Continuous Credit Track</text>
-            <text x="300" y="54" text-anchor="middle" fill="#655952" font-size="11">Who gets paid, and when, if a GPU cluster loses its buyer or its value?</text>
+            <text x="300" y="290" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">6. Resale Floors &amp; Court Freeze</text>
+            <text x="300" y="34" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">Six Real Steps in Every AI Server Loan</text>
+            <text x="300" y="54" text-anchor="middle" fill="#655952" font-size="11">Who gets paid, and when, if the buyer leaves or chip value drops?</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--ink">
-              <h3>The Two-World Market Split (2023–2026)</h3>
-              <p>Investment-grade buyer contracts inside ring-fenced SPVs compressed <strong>−737 bps</strong> to <strong>6.36%</strong> (20% equity). Uncontracted fleets pay <strong>8.73%–14.04%</strong> with 50% equity.</p>
+              <h3>Two Very Different Loan Prices (2023–2026)</h3>
+              <p>Loans backed by one strong customer contract fell <strong>7.37 percentage points</strong> to <strong>6.36%</strong> (20% owner cash). Weak or unsigned fleets pay <strong>8.73%–14.04%</strong> with 50% owner cash.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Four Reasons GPUs Are Not Airplanes</h3>
-              <p>1) Resale drops 30–60% faster than 6-yr books. 2) Idle GPU-hours vanish forever. 3) Colocation is a licence, not a lease. 4) No 60-day Section 1110 bankruptcy return rule.</p>
+              <h3>Four Direct Physical &amp; Legal Facts</h3>
+              <p>1) Resale drops 30–60% faster than 6-year books. 2) Idle hours vanish while bills run daily. 3) Building hosting is a permission, not a lease. 4) No 60-day court return law.</p>
             </div>
             <div class="s-card">
-              <h3>Evidence Discipline</h3>
-              <p>Every number in this deck comes from 12 deterministic Zero-GPU labs (<code>lab01</code>–<code>lab12</code>) and pinned sources. Zero invented metrics; 5 external institutional gates stay open.</p>
+              <h3>Checked Numbers Only</h3>
+              <p>Every number comes from 12 repeatable math checks (<code>lab01</code>–<code>lab12</code>) and pinned filings. Zero guessed numbers; 5 real-world checks remain open.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>GPU Compute Financing · Big Picture</span>
-          <span>Use ← / → or Space to navigate · N for speaker notes</span>
+          <span>Slide 01 · Big Picture</span>
+          <span>Use ← / → or Space · N for speaker notes</span>
         </div>
       </section>
 
-      <!-- SLIDE 2: SIX FUNDAMENTAL LIMITS -->
-      <section class="slide" data-note="Explain the 5-Why discipline: whenever someone pitches a clever GPU financing structure, ask which of these 6 physical or legal limits it actually moves. If a deal structure doesn't move the underlying limit, it only hides the risk until stress arrives.">
+      <!-- SLIDE 2 -->
+      <section class="slide" data-note="Explain the six real walls: every loss in AI server lending hits one of these six physical, math, time, or legal limits. Never accept a contract label until you know which wall it actually moves.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">First-Principles Framework</p>
-            <h2 class="slide-h2">Every GPU financing failure bottoms out in one of six limits</h2>
+            <p class="slide-kicker">First Principles</p>
+            <h2 class="slide-h2">Every AI loan loss hits one of six real walls</h2>
           </div>
-          <span class="slide-badge">5-Rung Why-Ladder</span>
+          <span class="slide-badge">5-Why Discipline</span>
         </div>
         <div class="slide-body slide-body--full">
           <div class="s-grid-3">
             <div class="s-card s-card--ink">
-              <h3>1 · information</h3>
-              <p>What you cannot verify before wiring cash—buyer credit, invoice BOM truth, contract walk-away clauses—you pay for later (<code>lab01</code>, <code>lab07</code>, <code>lab11</code>).</p>
+              <h3>1 · Missing Truth</h3>
+              <p>Anything a lender does not verify before wiring cash—who pays rent, padded parts bills, walk-away dates—becomes a loss later (<code>lab01</code>, <code>lab07</code>, <code>lab11</code>).</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>2 · incentive_or_proxy_gap</h3>
-              <p>The lead bank holding the waiver vote or the chip maker writing a capacity backstop does not bear the silent lender's resale loss (<code>lab06</code>, <code>lab09</code>).</p>
+              <h3>2 · Split Goals</h3>
+              <p>The lead bank holding the vote or the chip maker writing a capacity promise does not suffer the silent lender's resale loss (<code>lab06</code>, <code>lab09</code>).</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>3 · feedback_or_delay</h3>
-              <p>Waiting destroys principal directly when interest ticks daily ($34.8k/day) and silicon depreciates inside a 15-month court stay (<code>lab04</code>, <code>lab05</code>, <code>lab10</code>).</p>
+              <h3>3 · Cost of Waiting</h3>
+              <p>Delay destroys cash directly when interest ticks daily ($34.8k/day) and chip resale falls during a 15-month court freeze (<code>lab04</code>, <code>lab05</code>, <code>lab10</code>).</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>4 · sample_support</h3>
-              <p>Sparse secondary hardware trades and thin rental markets (83.1% days revised) cannot support a reliable mark-to-market screen (<code>lab02</code>, <code>lab08</code>).</p>
+              <h3>4 · Too Few Real Sales</h3>
+              <p>Few public used-chip sales and thin rental trackers (83.1% of days rewritten) cannot support a reliable price list (<code>lab02</code>, <code>lab08</code>).</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>5 · waiting_or_movement</h3>
-              <p>Fixed monthly power and debt meters ($1.565M/mo) collide with perishable GPU-hours that vanish if unsold (<code>lab03</code>, <code>lab05</code>).</p>
+              <h3>5 · Fixed Bills vs. Expiring Hours</h3>
+              <p>Fixed monthly bills ($1.565M/month) collide with server hours that disappear every night if unused (<code>lab03</code>, <code>lab05</code>).</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>6 · boundary_constraint</h3>
-              <p>Physical cage doors, $0.9M colocation licence caps, OEM warranty transfer walls, and bankruptcy stays decide who controls the racks (<code>lab04</code>, <code>lab07</code>, <code>lab12</code>).</p>
+              <h3>6 · Physical &amp; Legal Walls</h3>
+              <p>Locked server doors, $0.9M building damage caps, repair-plan transfer rules, and court freezes decide who controls the machines (<code>lab04</code>, <code>lab07</code>, <code>lab12</code>).</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 02 · The Six Fundamental Limits</span>
-          <span>Plain everyday words · Zero circular claims</span>
+          <span>Slide 02 · Six Real Walls</span>
+          <span>Simple everyday words · No jargon · No analogies</span>
         </div>
       </section>
 
-      <!-- SLIDE 3: PILLAR 1 — SPVs & CREDIT-TIER PRICING -->
-      <section class="slide" data-note="Pillar 1 5-Why talking point: Why did IG spreads drop 737 bps from 2023 to 2026? Because lenders stopped pricing the startup operator and started pricing the hyperscaler's signed rent inside a ring-fenced SPV. The hidden trap: if late power lets the buyer cancel, DSCR drops from 1.29x to 0.58x overnight.">
+      <!-- SLIDE 3 -->
+      <section class="slide" data-note="Part 1 5-Why: Why did strong-buyer rates drop 7.37 percentage points from 2023 to 2026? Because putting one strong contract in a separate company box lets lenders judge the customer instead of the young operator. If late delivery lets the customer cancel, cash vs. debt bill drops from 1.29x to 0.58x.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Pillar 1 · Capital Structure, SPVs &amp; Credit Tiers</p>
-            <h2 class="slide-h2">Ring-fencing an IG buyer cuts rates −737 bps—until delivery slips</h2>
+            <p class="slide-kicker">Part 1 · Separate Company Boxes &amp; Buyer Credit</p>
+            <h2 class="slide-h2">Separating one strong buyer cuts interest −7.37%—until delivery slips</h2>
           </div>
-          <span class="slide-badge">lab01 · lab11 · Limit: information</span>
+          <span class="slide-badge">lab01 · lab11 · Wall: Missing truth</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Zero-based rate comparison showing IG buyer SPV at 6.36 percent and 20M equity, weaker buyer at 8.73 percent and 50M equity, private credit at 12.75 percent, and parent unsecured at 14.04 percent.">
-            <text x="24" y="34" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">ALL-IN BORROWING COST &amp; EQUITY (PER $100M FLEET)</text>
-            <text x="24" y="68" fill="#1f1916" font-size="11.5" font-weight="600">IG Buyer SPV (2026 · 80% advance)</text>
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Zero-based interest rate bars showing strong customer box at 6.36 percent and 20M owner cash, weaker buyer at 8.73 percent and 50M owner cash, private loan at 12.75 percent, and parent general debt at 14.04 percent.">
+            <text x="24" y="34" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">INTEREST RATE &amp; OWNER CASH (PER $100M FLEET)</text>
+            <text x="24" y="68" fill="#1f1916" font-size="11.5" font-weight="600">Strong Customer Box (2026 · 80% loan)</text>
             <rect x="24" y="76" width="180" height="26" rx="4" fill="#2c221e"/>
-            <text x="214" y="94" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">6.36% · $20M equity</text>
+            <text x="214" y="94" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">6.36% · $20M cash</text>
 
-            <text x="24" y="126" fill="#1f1916" font-size="11.5" font-weight="600">Weaker Buyer (+237 bps · 50% advance)</text>
+            <text x="24" y="126" fill="#1f1916" font-size="11.5" font-weight="600">Weaker Customer (+2.37% · 50% loan)</text>
             <rect x="24" y="134" width="248" height="26" rx="4" fill="#8a6d4b"/>
-            <text x="282" y="152" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">8.73% · $50M equity</text>
+            <text x="282" y="152" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">8.73% · $50M cash</text>
 
-            <text x="24" y="184" fill="#1f1916" font-size="11.5" font-weight="600">Private Credit (No IG Fence)</text>
+            <text x="24" y="184" fill="#1f1916" font-size="11.5" font-weight="600">Private Loan (No Strong Buyer Box)</text>
             <rect x="24" y="192" width="362" height="26" rx="4" fill="#b54726"/>
             <text x="396" y="210" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">12.75%</text>
 
-            <text x="24" y="242" fill="#1f1916" font-size="11.5" font-weight="600">Parent Unsecured Bond</text>
+            <text x="24" y="242" fill="#1f1916" font-size="11.5" font-weight="600">Parent Company General Debt</text>
             <rect x="24" y="250" width="400" height="26" rx="4" fill="#7c2812"/>
             <text x="434" y="268" fill="#7c2812" font-size="12" font-weight="700" font-family="monospace">14.04%</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--ink">
               <h3>Why It Works</h3>
-              <p>Isolating one signed rent contract inside an SPV lets lenders underwrite the buyer, saving <strong>$11.25M–$13.57M</strong> per $100M vs. parent/private debt (<code>lab01</code>).</p>
+              <p>Separating one signed rent contract lets lenders judge the customer's cash, saving <strong>$11.25M–$13.57M</strong> per $100M vs. parent debt (<code>lab01</code>).</p>
             </div>
             <div class="s-card s-card--rust">
               <h3>Why It Breaks</h3>
-              <p>A delivery cancellation drops DSCR from <strong>1.29x → 0.58x</strong>. The fence only holds while the buyer stays legally bound to pay.</p>
+              <p>A delivery cancellation cuts cash coming in vs. debt bill due from <strong>1.29x → 0.58x</strong>. The box only works while the buyer must keep paying.</p>
             </div>
             <div class="s-card">
-              <h3>Deep Why &amp; Disproof</h3>
-              <p>Pricing tracks buyer credit truth, not GPU sticker price. <em>Disproof:</em> uncontracted fleets borrowing at 6.36% with 80% advance.</p>
+              <h3>Test That Proves This Wrong</h3>
+              <p>Wrong if unsigned server fleets routinely borrow at 6.36% with only 20% owner cash.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 03 · Pillar 1: SPVs &amp; Credit-Tier Pricing</span>
-          <span>237 bps = $2.37M/yr spread gap per $100M</span>
+          <span>Slide 03 · Part 1: Separate Company Boxes</span>
+          <span>2.37% rate gap = $2.37M/year per $100M</span>
         </div>
       </section>
 
-      <!-- SLIDE 4: PILLAR 2A — SYNDICATION & SILENT VOTERS -->
-      <section class="slide" data-note="Pillar 2A 5-Why talking point: Banks hold 72.41% of lead seats while insurers hold 0 lead seats vs 4 participant seats. In distress, a 60% lead vote passes a waiver over objection while silent sub-participants have 0% direct vote—absorbing $27.75M in extra loss as silicon keeps aging.">
+      <!-- SLIDE 4 -->
+      <section class="slide" data-note="Part 2A 5-Why: Commercial banks hold 72.41% of lead seats while insurers hold 0 lead seats vs 4 side seats. With a 60% vote, lead banks can delay action while silent side lenders hold 0% direct vote and take $27.75M in extra loss.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Pillar 2A · Loan Syndication Governance</p>
-            <h2 class="slide-h2">Who holds the waiver vote when a GPU syndicate hits distress?</h2>
+            <p class="slide-kicker">Part 2A · Group Loan Voting Rules</p>
+            <h2 class="slide-h2">Who holds the vote when a group loan hits trouble?</h2>
           </div>
-          <span class="slide-badge">lab09 · Limit: incentive_or_proxy_gap</span>
+          <span class="slide-badge">lab09 · Wall: Split goals</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Syndicate voting chart showing 72.41 percent bank lead seats, 60.0 percent waiver pass bar, and 0.0 percent silent sub-participant vote leading to 27.75 million extra loss.">
-            <text x="24" y="34" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">SYNDICATE CONTROL VS. LOSS EXPOSURE (lab09)</text>
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Group voting bars showing 72.41 percent bank lead seats, 60 percent vote passing delays, and 0 percent silent side-lender vote causing 27.75 million extra loss.">
+            <text x="24" y="34" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">VOTING POWER VS. CASH LOSS (lab09)</text>
             <text x="24" y="72" fill="#1f1916" font-size="12" font-weight="600">Commercial Bank Share of Lead Seats</text>
             <rect x="24" y="80" width="362" height="28" rx="4" fill="#2c221e"/>
             <text x="396" y="99" fill="#1f1916" font-size="13" font-weight="700" font-family="monospace">72.41%</text>
 
-            <text x="24" y="136" fill="#1f1916" font-size="12" font-weight="600">Lead Vote Passing Covenant Waiver</text>
+            <text x="24" y="136" fill="#1f1916" font-size="12" font-weight="600">Lead Vote Needed to Delay Action</text>
             <rect x="24" y="144" width="300" height="28" rx="4" fill="#8a6d4b"/>
             <text x="334" y="163" fill="#1f1916" font-size="13" font-weight="700" font-family="monospace">60.0% (Passes)</text>
 
-            <text x="24" y="200" fill="#b54726" font-size="12" font-weight="700">Silent Sub-Participant Direct Vote</text>
+            <text x="24" y="200" fill="#b54726" font-size="12" font-weight="700">Silent Side-Lender Direct Vote</text>
             <rect x="24" y="208" width="490" height="28" rx="4" fill="none" stroke="#b54726" stroke-width="2" stroke-dasharray="6 4"/>
-            <text x="38" y="227" fill="#b54726" font-size="12.5" font-weight="700" font-family="monospace">0.0% direct vote · Insurer leads: 0 vs 4 participant seats</text>
+            <text x="38" y="227" fill="#b54726" font-size="12.5" font-weight="700" font-family="monospace">0.0% direct vote · Insurers: 0 lead seats vs 4 side seats</text>
 
             <rect x="24" y="252" width="490" height="32" rx="5" fill="#fff4f0" stroke="#b54726" stroke-width="1.2"/>
-            <text x="38" y="273" fill="#b54726" font-size="12.5" font-weight="700">Resulting extra loss from waiver delay: $27.75M</text>
+            <text x="38" y="273" fill="#b54726" font-size="12.5" font-weight="700">Extra loss from delayed recovery: $27.75M</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--ink">
-              <h3>Why It Works</h3>
-              <p>Syndication splits $500M–$1B GPU loans across commercial banks, private credit funds, and insurers so no single balance sheet holds concentrated exposure.</p>
+              <h3>Why Group Loans Work</h3>
+              <p>Splitting a $500M–$1B loan across banks and insurers keeps any one lender from holding too much risk.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Why It Is Challenging</h3>
-              <p>Lead banks earn upfront arrangement fees and relationship mandates that can reward extending waivers—even while depreciating GPUs erode principal for silent buyers.</p>
+              <h3>Why It Is Hard to Fix</h3>
+              <p>Lead banks earn upfront fees that can reward delaying action—even while aging AI chips keep losing resale value for silent side lenders.</p>
             </div>
             <div class="s-card">
-              <h3>Solution Approach</h3>
-              <p>Require direct lender-of-record assignment (not silent sub-participation) and sacred-right voting floors on maturity extensions and collateral releases.</p>
+              <h3>Direct Fix</h3>
+              <p>Require a direct voting seat on the loan contract (never silent side participation) and full-group approval for payment extensions.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 04 · Pillar 2A: Syndicate Voting Asymmetry</span>
-          <span>lab09 deterministic verification</span>
+          <span>Slide 04 · Part 2A: Group Loan Voting Split</span>
+          <span>Checked in lab09</span>
         </div>
       </section>
 
-      <!-- SLIDE 5: PILLAR 2B — SERIAL-GATED DDTLs -->
-      <section class="slide" data-note="Pillar 2B 5-Why talking point: A DDTL saves $7.54M in 90-day idle interest on a $725M loan, but only if cash waits behind a Lender Technical Advisor serial-number gate. Releasing money on a vendor quote strands $241.67M if racks stall.">
+      <!-- SLIDE 5 -->
+      <section class="slide" data-note="Part 2B 5-Why: Pulling cash only as racks arrive saves $7.54M in 90-day idle interest on a $725M loan, but wiring cash on a seller's price quote strands $241.67M if shipments stall. An outside inspector must verify real serial numbers first.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Pillar 2B · Delayed Draw Term Loans (DDTLs)</p>
-            <h2 class="slide-h2">Save $7.54M in idle carry—and block $241.67M in stranded quote draws</h2>
+            <p class="slide-kicker">Part 2B · Pay-As-Racks-Arrive Draws</p>
+            <h2 class="slide-h2">Save $7.54M in idle interest—and block $241.67M in stranded wires</h2>
           </div>
-          <span class="slide-badge">lab10 · Limit: feedback_or_delay</span>
+          <span class="slide-badge">lab10 · Wall: Cost of waiting</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="2.5D isometric comparison of quote-released draw stranding 241.67 million versus LTA serial-gated draw stranding 0 dollars while saving 7.54 million in 90-day carry on a 725 million facility.">
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="2.5D comparison of wiring cash on a price quote stranding 241.67 million versus inspector serial-number check stranding 0 dollars while saving 7.54 million in idle interest.">
             <polygon points="528,214 280,286 32,214 280,142" fill="#efe6da" stroke="#2c221e" stroke-width="1.3"/>
-            <!-- Left: Quote Draw -->
             <polygon points="184,126 130,152 130,224 184,198" fill="#9c3b1e" stroke="#2c221e" stroke-width="1.2"/>
             <polygon points="76,126 130,152 130,224 76,198" fill="#b54726" stroke="#2c221e" stroke-width="1.2"/>
             <polygon points="130,100 184,126 130,152 76,126" fill="#cf6544" stroke="#2c221e" stroke-width="1.2"/>
-            <text x="130" y="84" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">Quote-Released</text>
+            <text x="130" y="84" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">Wired on Quote</text>
             <text x="130" y="246" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700">$241.67M stranded</text>
 
-            <!-- Center: LTA Gate -->
             <polygon points="304,116 280,128 280,214 304,202" fill="#2c221e"/>
             <polygon points="256,116 280,128 280,214 256,202" fill="#463832"/>
             <polygon points="280,104 304,116 280,128 256,116" fill="#655952"/>
-            <text x="280" y="92" text-anchor="middle" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">LTA SERIAL GATE</text>
+            <text x="280" y="92" text-anchor="middle" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">INSPECTOR GATE</text>
 
-            <!-- Right: Serial-Gated -->
             <polygon points="484,154 430,180 430,224 484,198" fill="#cbbda9" stroke="#2c221e" stroke-width="1.2"/>
             <polygon points="376,154 430,180 430,224 376,198" fill="#e2d7c7" stroke="#2c221e" stroke-width="1.2"/>
             <polygon points="430,128 484,154 430,180 376,154" fill="#fcfaf6" stroke="#2c221e" stroke-width="1.2"/>
-            <text x="430" y="114" text-anchor="middle" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">Serial-Gated LTA</text>
+            <text x="430" y="114" text-anchor="middle" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">Serial Checked</text>
             <text x="430" y="246" text-anchor="middle" fill="#1f1916" font-size="12" font-weight="700">$0 stranded debt</text>
 
-            <text x="280" y="34" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">Escrow Release Rule on a $725M Facility (lab10)</text>
-            <text x="280" y="54" text-anchor="middle" fill="#655952" font-size="11">90-day undrawn fee ($476,712) vs lump-sum idle interest ($8,020,684) = $7.54M saved</text>
+            <text x="280" y="34" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">Cash Release Rule on a $725M Loan (lab10)</text>
+            <text x="280" y="54" text-anchor="middle" fill="#655952" font-size="11">90-day waiting fee ($476,712) vs idle interest ($8,020,684) = $7.54M saved</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--ink">
-              <h3>Why DDTLs Work</h3>
-              <p>Drawing in tranches as racks ship avoids paying full interest on idle escrow cash—saving <strong>$7.54M</strong> in 90 days on a <strong>$725M</strong> facility.</p>
+              <h3>Why Staged Draws Work</h3>
+              <p>Drawing money only as racks ship avoids paying full interest on unused cash—saving <strong>$7.54M</strong> in 90 days on a <strong>$725M</strong> loan.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Why Quote Draws Break</h3>
-              <p>A vendor quote is not collateral. Releasing cash before serialized delivery strands <strong>$241.67M</strong> if customs, power, or manufacturing stalls.</p>
+              <h3>Why Quote Wires Break</h3>
+              <p>A seller's price quote is not a server. Wiring cash before serial numbers arrive strands <strong>$241.67M</strong> if shipping or power stalls.</p>
             </div>
             <div class="s-card">
-              <h3>Hard Gate Rule</h3>
-              <p>Bind every draw wire to LTA-signed serial numbers, customs receipts, rack photos, and burn-in telemetry.</p>
+              <h3>Hard Release Rule</h3>
+              <p>Hold every cash wire until an outside inspector confirms real serial numbers, shipping receipts, rack photos, and power-on logs.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 05 · Pillar 2B: Serial-Gated DDTLs</span>
-          <span>Fail-closed draw control</span>
+          <span>Slide 05 · Part 2B: Serial-Number Cash Gate</span>
+          <span>Hold cash whenever proof is missing</span>
         </div>
       </section>
 
-      <!-- SLIDE 6: PILLAR 3 — DEPRECIATION, BOM & WARRANTIES -->
-      <section class="slide" data-note="Pillar 3 5-Why talking point: Straight-line 6-year accounting hides real market decay. On a $10M fleet, Year-3 book says $5.0M while market resale is $3.01M—pushing economic LTV to 93.5% in Year 2. Add 12.5% BOM bloat (78.7% Day-1 LTV) and lost OEM warranty (-$3.05M) and equity vanishes.">
+      <!-- SLIDE 6 -->
+      <section class="slide" data-note="Part 3 5-Why: 6-year accounting books show $5.0M in Year 3 while real resale has dropped to $3.01M—pushing a 70% Day-1 loan to 93.5% of real resale value in Year 2. Add a 12.5% padded parts bill (78.7% Day-1 loan) and lost maker repair plan (-$3.05M) and owner cushion disappears.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Pillar 3 · Collateral Valuation, BOM Truth &amp; Warranties</p>
-            <h2 class="slide-h2">Why a 70% Day-1 loan silently climbs to 93.5% economic LTV</h2>
+            <p class="slide-kicker">Part 3 · Resale Drop, Padded Parts Bills &amp; Repair Plans</p>
+            <h2 class="slide-h2">Why a 70% Day-1 loan climbs to 93.5% of real resale value</h2>
           </div>
-          <span class="slide-badge">lab02 · lab07 · Limit: sample_support</span>
+          <span class="slide-badge">lab02 · lab07 · Wall: Too few sales</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="2.5D staircase comparing Year-3 accounting book value of 5.0 million against market resale of 3.01 million with 93.5 percent peak LTV in Year 2, plus BOM bloat and OEM warranty boxes.">
-            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D BOOK VS. MARKET RESALE STAIRCASE ($10M FLEET · lab02)</text>
-            <!-- Y0..Y3 Book (Ink) -->
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="2.5D stairs comparing Year-3 accounting book value of 5.0 million against real used resale price of 3.01 million with 93.5 percent loan share in Year 2.">
+            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D PAPER BOOK VS. REAL RESALE ($10M FLEET · lab02)</text>
             <polygon points="58,64 114,64 114,220 58,220" fill="#2c221e"/>
             <polygon points="114,64 128,54 128,210 114,220" fill="#463832"/>
             <polygon points="58,64 72,54 128,54 114,64" fill="#655952"/>
@@ -414,7 +406,7 @@
             <polygon points="306,116 320,106 320,210 306,220" fill="#463832"/>
             <polygon points="250,116 264,106 320,106 306,116" fill="#655952"/>
             <polygon points="260,164 306,164 306,220 260,220" fill="#b54726"/>
-            <text x="278" y="238" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">Yr 2 (93.5% LTV)</text>
+            <text x="278" y="238" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">Yr 2 (93.5%)</text>
 
             <polygon points="346,142 402,142 402,220 346,220" fill="#2c221e"/>
             <polygon points="402,142 416,132 416,210 402,220" fill="#463832"/>
@@ -422,158 +414,154 @@
             <polygon points="356,174 402,174 402,220 356,220" fill="#b54726"/>
             <text x="374" y="238" text-anchor="middle" fill="#655952" font-size="11" font-family="monospace">Yr 3 ($3.01M)</text>
 
-            <!-- Gap Callout -->
             <line x1="428" y1="142" x2="428" y2="174" stroke="#b54726" stroke-width="2.5" stroke-dasharray="3 2"/>
             <text x="438" y="156" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">$1.99M gap</text>
             <text x="438" y="172" fill="#655952" font-size="10.5">Book $5.0M vs</text>
             <text x="438" y="186" fill="#655952" font-size="10.5">Resale $3.01M</text>
 
-            <!-- Legend -->
             <rect x="24" y="258" width="14" height="14" fill="#2c221e"/>
-            <text x="44" y="269" fill="#1f1916" font-size="11">6-yr Accounting Book</text>
+            <text x="44" y="269" fill="#1f1916" font-size="11">6-yr Paper Book Value</text>
             <rect x="190" y="258" width="14" height="14" fill="#b54726"/>
-            <text x="210" y="269" fill="#b54726" font-size="11" font-weight="700">Secondary Market Resale</text>
+            <text x="210" y="269" fill="#b54726" font-size="11" font-weight="700">Real Used Resale Price</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--rust">
-              <h3>12.5% BOM Bloat (lab07)</h3>
-              <p>Paying <strong>$20.16M</strong> vs. <strong>$17.92M</strong> fair hardware value on 64 nodes lifts true Day-1 LTV from <strong>70.0% → 78.7%</strong> before Day 1 ends.</p>
+              <h3>12.5% Padded Parts Bill (lab07)</h3>
+              <p>Paying <strong>$20.16M</strong> vs. <strong>$17.92M</strong> true hardware cost on 64 servers pushes Day-1 loan share from <strong>70.0% → 78.7%</strong> before Day 1 ends.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Lost OEM Warranty (−$3.05M)</h3>
-              <p>Non-transferable warranties slash Year-2 resale on 64 nodes from <strong>$9.86M → $6.81M</strong> because secondary buyers cannot service liquid-cooled racks.</p>
+              <h3>Lost Maker Repair Plan (−$3.05M)</h3>
+              <p>Non-transferable repair plans cut Year-2 resale on 64 servers from <strong>$9.86M → $6.81M</strong> because buyers will not pay full price for unfixable racks.</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>Solution Approach</h3>
-              <p>Verify line-item OEM invoices, strip soft costs from advance rate, require transferable Tier-1 warranties, and amortize faster than silicon decay.</p>
+              <h3>Direct Fix</h3>
+              <p>Check line-item maker invoices, strip soft setup costs from loan size, lock transferable repair plans, and pay down debt faster than chip resale falls.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 06 · Pillar 3: Depreciation, BOM &amp; Warranties</span>
-          <span>Silicon clock vs. accounting calendar</span>
+          <span>Slide 06 · Part 3: Resale Drop, Parts Bills &amp; Repair Plans</span>
+          <span>Real resale vs. paper calendar</span>
         </div>
       </section>
 
-      <!-- SLIDE 7: PILLAR 4 — UTILIZATION CLIFF & THIN INDICES -->
-      <section class="slide" data-note="Pillar 4 5-Why talking point: A 1,024-H100 fleet carries a fixed $1.565M/mo meter. Drop utilization from 85% to 55% and monthly cash swings $672,768 from +$341k to -$332k. Meanwhile thin public rental indices revise 83.1% of days and move 5.71% on a single $480 trade.">
+      <!-- SLIDE 7 -->
+      <section class="slide" data-note="Part 4 5-Why: 1,024 H100 chips carry a fixed $1.565M/month bill. Drop busy rate from 85% to 55% and monthly cash swings $672,768 from +$341k to -$332k. Thin public rental price lists rewrite 83.1% of past days and jump 5.71% on one $480 trade.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Pillar 4 · Perishable GPU-Hours &amp; Rental Price Indices</p>
-            <h2 class="slide-h2">The 69.79% busy cliff—and why $480 moves an uncapped index 5.71%</h2>
+            <p class="slide-kicker">Part 4 · Vanishing Server Hours &amp; Thin Price Lists</p>
+            <h2 class="slide-h2">The 69.79% busy cliff—and why $480 moves an uncapped price 5.71%</h2>
           </div>
-          <span class="slide-badge">lab03 · lab08 · Limit: waiting_or_movement</span>
+          <span class="slide-badge">lab03 · lab08 · Wall: Fixed bills</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Cash-flow cliff chart for 1,024 H100 GPUs showing +341,176 dollars per month at 85 percent busy, breakeven at 69.79 percent, and -331,592 dollars per month at 55 percent busy.">
-            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">MONTHLY NET CASH ON 1,024 H100s ($1.565M/MO FIXED METER · lab03)</text>
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Monthly cash chart for 1,024 H100 chips showing +341,176 dollars at 85 percent busy, break-even at 69.79 percent, and -331,592 dollars at 55 percent busy.">
+            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">MONTHLY NET CASH ON 1,024 H100s ($1.565M FIXED BILL · lab03)</text>
             <line x1="24" y1="158" x2="536" y2="158" stroke="#2c221e" stroke-width="1.8"/>
             <text x="28" y="148" fill="#655952" font-size="10.5" font-family="monospace">$0 Net Cash</text>
 
             <rect x="82" y="70" width="136" height="88" rx="5" fill="#2c221e"/>
             <text x="150" y="106" text-anchor="middle" fill="#faf7f2" font-size="15" font-weight="700" font-family="monospace">+$341,176</text>
-            <text x="150" y="128" text-anchor="middle" fill="#e2d7c7" font-size="11">85% Utilization</text>
+            <text x="150" y="128" text-anchor="middle" fill="#e2d7c7" font-size="11">85% Busy</text>
 
             <circle cx="286" cy="158" r="8" fill="#b54726"/>
-            <text x="286" y="136" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">69.79% Cliff</text>
+            <text x="286" y="136" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">69.79% Break-Even</text>
 
             <rect x="352" y="158" width="136" height="86" rx="5" fill="#b54726"/>
             <text x="420" y="196" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700" font-family="monospace">−$331,592</text>
-            <text x="420" y="218" text-anchor="middle" fill="#ffe6df" font-size="11">55% Utilization</text>
+            <text x="420" y="218" text-anchor="middle" fill="#ffe6df" font-size="11">55% Busy</text>
 
-            <text x="280" y="278" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700">$672,768/month cash swing across 30 occupancy points</text>
+            <text x="280" y="278" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700">$672,768/month cash swing across 30 busy points</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--rust">
-              <h3>Why Unsold Hours Hurt</h3>
-              <p>Compute time cannot be stored. Fixed power, cooling, rent, and debt service keep running every hour whether a GPU is rented or idle.</p>
+              <h3>Why Empty Hours Hurt</h3>
+              <p>Computing time expires every second. Fixed power, room rent, staff, and loan payments keep running every hour whether servers are busy or idle.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Thin Price Indices (lab08)</h3>
-              <p>GPU Rental Prices restated <strong>−10.77%</strong>; Ornn revised <strong>83.1%</strong> of days (<strong>5.6%</strong> max). One <strong>$480</strong> trade moves uncapped 1-hr VWAP <strong>+5.71%</strong> vs <strong>+2.0%</strong> under a 10% share cap.</p>
+              <h3>Thin Price Lists (lab08)</h3>
+              <p>GPU Rental Prices revised <strong>−10.77%</strong>; Ornn rewrote <strong>83.1%</strong> of days (<strong>5.6%</strong> max). One <strong>$480</strong> trade moves an uncapped 1-hr average <strong>+5.71%</strong> vs <strong>+2.0%</strong> at a 10% cap.</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>Solution Approach</h3>
-              <p>Underwrite cash DSCR (never EBITDA), enforce participant share caps on reference indices, and require permissioned arm's-length trade provenance.</p>
+              <h3>Direct Fix</h3>
+              <p>Measure real cash after debt principal, cap any one trader at 10% of hourly volume, and verify real buyer-and-seller invoices.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 07 · Pillar 4: Perishable Hours &amp; Price Discovery</span>
-          <span>lab03 &amp; lab08 deterministic verification</span>
+          <span>Slide 07 · Part 4: Empty Hours &amp; Thin Price Lists</span>
+          <span>Checked in lab03 &amp; lab08</span>
         </div>
       </section>
 
-      <!-- SLIDE 8: PILLAR 5 — COLOCATION POWER & STEP-IN -->
-      <section class="slide" data-note="Pillar 5 5-Why talking point: A colocation agreement is a service licence, not a real-estate lease. Provider liability caps sit at $0.9M on $25M of hardware. In a default, pre-signed landlord step-in + warm backup operator recovers $89.5M vs $45.0M in a forced pull-out (+$44.5M).">
+      <!-- SLIDE 8 -->
+      <section class="slide" data-note="Part 5 5-Why: A hosting contract is a service permission, not a real building lease. Building damage caps sit at $0.9M on $25M of hardware. In a default, pre-signed landlord step-in + backup operator recovers $89.5M vs $45.0M in a forced pull-out (+$44.5M).">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Pillar 5 · Colocation Power, Delays &amp; Landlord Step-In</p>
-            <h2 class="slide-h2">Keep the power on in place: $89.5M recovery vs. $45.0M fire sale</h2>
+            <p class="slide-kicker">Part 5 · Power Rooms, Building Delays &amp; Landlord Entry</p>
+            <h2 class="slide-h2">Keep the power on in place: $89.5M recovered vs. $45.0M pull-out</h2>
           </div>
-          <span class="slide-badge">lab05 · lab12 · Limit: boundary_constraint</span>
+          <span class="slide-badge">lab05 · lab12 · Wall: Physical walls</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="2.5D isometric recovery pillars comparing 89.5 percent pre-signed landlord step-in recovery against 45.0 percent forced hardware liquidation on a 100 million defaulted loan, a 44.5 million advantage.">
-            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D RECOVERY ON $100M DEFAULTED GPU LOAN (lab12)</text>
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="2.5D recovery pillars comparing 89.5 percent pre-signed landlord step-in against 45.0 percent forced pull-out on a 100 million defaulted loan, a 44.5 million gain.">
+            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D RECOVERY ON $100M DEFAULTED LOAN (lab12)</text>
             <polygon points="520,236 280,288 40,236 280,184" fill="#efe6da" stroke="#2c221e" stroke-width="1.2"/>
 
-            <!-- Tall Step-In Pillar -->
             <polygon points="104,76 204,76 204,234 104,234" fill="#2c221e"/>
             <polygon points="204,76 222,64 222,222 204,234" fill="#463832"/>
             <polygon points="104,76 122,64 222,64 204,76" fill="#655952"/>
             <text x="154" y="146" text-anchor="middle" fill="#faf7f2" font-size="20" font-weight="700" font-family="monospace">89.5%</text>
             <text x="154" y="170" text-anchor="middle" fill="#e2d7c7" font-size="12">$89.5M Recovered</text>
-            <text x="154" y="256" text-anchor="middle" fill="#1f1916" font-size="12" font-weight="700">Pre-Signed Step-In</text>
+            <text x="154" y="256" text-anchor="middle" fill="#1f1916" font-size="12" font-weight="700">Keep Power On</text>
 
-            <!-- Short Fire Sale Pillar -->
             <polygon points="326,154 426,154 426,234 326,234" fill="#b54726"/>
             <polygon points="426,154 444,142 444,222 426,234" fill="#9c3b1e"/>
             <polygon points="326,154 344,142 444,142 426,154" fill="#cf6544"/>
             <text x="376" y="196" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700" font-family="monospace">45.0%</text>
             <text x="376" y="218" text-anchor="middle" fill="#ffe6df" font-size="12">$45.0M Recovered</text>
-            <text x="376" y="256" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700">Forced Liquidation</text>
+            <text x="376" y="256" text-anchor="middle" fill="#b54726" font-size="12" font-weight="700">Forced Pull-Out</text>
 
-            <text x="280" y="286" text-anchor="middle" fill="#b54726" font-size="12.5" font-weight="700" font-family="monospace">+$44.5M recovery advantage per $100M loan</text>
+            <text x="280" y="286" text-anchor="middle" fill="#b54726" font-size="12.5" font-weight="700" font-family="monospace">+$44.5M extra recovery per $100M loan</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--rust">
-              <h3>A Licence, Not a Lease</h3>
-              <p>Standard colocation licences cap provider liability at <strong>$0.9M</strong> (3 months of fees) against <strong>$25M</strong> of hardware—leaving a <strong>$24.1M</strong> owner gap.</p>
+              <h3>A Permission, Not a Lease</h3>
+              <p>Standard hosting permissions cap building owner damage payouts at <strong>$0.9M</strong> (3 months of fees) on <strong>$25M</strong> of servers—leaving a <strong>$24.1M</strong> gap.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>45-Day Substation Slip (lab05)</h3>
-              <p>Pushes Ready-for-Service from <strong>120 → 165 days</strong> (breaching a <strong>150-day</strong> buyer cutoff) and burns <strong>+$1,566,986</strong> extra carry (<strong>$34,821.92/day</strong>).</p>
+              <h3>45-Day Power Delay (lab05)</h3>
+              <p>Pushes launch from <strong>120 → 165 days</strong> (past a <strong>150-day</strong> buyer cutoff) and burns <strong>+$1,566,986</strong> extra interest (<strong>$34,821.92/day</strong>).</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>Solution Approach</h3>
-              <p>Execute tri-party Non-Disturbance &amp; Step-In agreements with the landlord and pre-stage a warm backup operator before Day-1 funding.</p>
+              <h3>Direct Fix</h3>
+              <p>Sign a three-way landlord entry agreement and line up a ready backup operator before wiring Day-1 money.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 08 · Pillar 5: Colocation Power &amp; Step-In Rights</span>
-          <span>Power cage continuity beats hardware pull-out</span>
+          <span>Slide 08 · Part 5: Power Rooms &amp; Landlord Entry</span>
+          <span>Running servers beat unplugged pull-outs</span>
         </div>
       </section>
 
-      <!-- SLIDE 9: PILLAR 6 — BACKSTOPS, INSURANCE & BANKRUPTCY STAY -->
-      <section class="slide" data-note="Pillar 6 5-Why talking point: Billions in chip-maker capacity backstops ($36B) and rent guarantees ($3.5B) leave an empty plot for used-GPU resale. In a Year-3 crash to $3.0M, EDP and capacity backstops pay $0.0M while a $4.5M RVI floor cuts loss to $0.05M. And without Section 1110, a 15-month Chapter 11 stay cuts $30M loan recovery from 88.0% to 56.6% (-$9.41M).">
+      <!-- SLIDE 9 -->
+      <section class="slide" data-note="Part 6 5-Why: $36B in capacity promises and $3.5B in rent guarantees leave zero signed guarantee on used-chip resale. In a Year-3 crash to $3.0M, fire insurance and capacity promises pay $0.0M while a $4.5M resale-price policy cuts loss to $0.05M. And a 15-month bankruptcy freeze cuts $30M loan recovery from 88.0% to 56.6% (-$9.41M).">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Pillar 6 · Chip-Maker Backstops, Insurance &amp; Bankruptcy Stays</p>
-            <h2 class="slide-h2">Zero signed resale guarantees—and the 15-month Chapter 11 freeze</h2>
+            <p class="slide-kicker">Part 6 · Chip-Maker Promises, Insurance &amp; Court Freezes</p>
+            <h2 class="slide-h2">Zero signed resale guarantees—and the 15-month court freeze</h2>
           </div>
-          <span class="slide-badge">lab04 · lab06 · Limit: feedback_or_delay</span>
+          <span class="slide-badge">lab04 · lab06 · Wall: Cost of waiting</span>
         </div>
         <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Comparison showing 2-month step-in recovery at 88.0 percent versus 15-month Chapter 11 bankruptcy stay at 56.6 percent losing 9.41 million on a 30 million loan, plus Year-3 resale crash payout bars.">
-            <text x="24" y="30" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">BANKRUPTCY STAY DRAG ON $30M LOAN (lab04)</text>
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Comparison showing 2-month step-in recovery at 88.0 percent versus 15-month bankruptcy freeze at 56.6 percent losing 9.41 million on a 30 million loan, plus Year-3 resale crash payouts.">
+            <text x="24" y="30" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">BANKRUPTCY COURT FREEZE ON $30M LOAN (lab04)</text>
             <text x="24" y="60" fill="#1f1916" font-size="11.5" font-weight="600">2-Month Step-In Recovery</text>
             <rect x="24" y="67" width="380" height="24" rx="4" fill="#2c221e"/>
             <text x="414" y="83" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">88.0% ($26.39M)</text>
 
-            <text x="24" y="114" fill="#b54726" font-size="11.5" font-weight="700">15-Month Chapter 11 Stay (No Sec. 1110)</text>
+            <text x="24" y="114" fill="#b54726" font-size="11.5" font-weight="700">15-Month Court Freeze (No 60-Day Law)</text>
             <rect x="24" y="121" width="244" height="24" rx="4" fill="#b54726"/>
             <text x="278" y="137" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">56.6% ($16.98M · −$9.41M)</text>
 
@@ -581,168 +569,168 @@
             <text x="24" y="190" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">YEAR-3 RESALE CRASH TO $3.0M ON $10M FLEET (lab06)</text>
 
             <rect x="24" y="204" width="246" height="34" rx="5" fill="none" stroke="#b54726" stroke-width="1.6" stroke-dasharray="5 3"/>
-            <text x="36" y="225" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">EDP &amp; Capacity Backstop: $0.0M</text>
+            <text x="36" y="225" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">Fire Ins. &amp; Capacity Promise: $0.0M</text>
 
             <rect x="284" y="204" width="252" height="34" rx="5" fill="#2c221e"/>
-            <text x="296" y="225" fill="#faf7f2" font-size="11.5" font-weight="700" font-family="monospace">$4.5M RVI Floor: $0.05M net loss</text>
+            <text x="296" y="225" fill="#faf7f2" font-size="11.5" font-weight="700" font-family="monospace">$4.5M Resale Policy: $0.05M loss</text>
 
-            <text x="24" y="268" fill="#655952" font-size="11">Filings: $36B unsold capacity · $3.5B rent · $105B campus cap · <strong>0 signed resale floors</strong></text>
-            <text x="24" y="286" fill="#655952" font-size="11">Physical deductibles ($36M fleet): Hurricane 2–5% ($0.72–1.8M) · Quake 10–15% ($3.6–5.4M)</text>
+            <text x="24" y="268" fill="#655952" font-size="11">Filings: $36B unsold capacity · $3.5B rent · $105B campus cap · <strong>0 resale floors</strong></text>
+            <text x="24" y="286" fill="#655952" font-size="11">Storm deductibles ($36M room): Hurricane 2–5% ($0.72–1.8M) · Quake 10–15% ($3.6–5.4M)</text>
           </svg>
           <div class="slide-cards">
             <div class="s-card s-card--rust">
-              <h3>Why Capacity ≠ Resale</h3>
-              <p>Capacity backstops rent idle compute hours while racks operate; they pay <strong>$0.0M</strong> if used hardware value collapses ($1.2M lender loss without RVI).</p>
+              <h3>Capacity Promise ≠ Resale Floor</h3>
+              <p>Capacity promises rent idle hours while servers run; they pay <strong>$0.0M</strong> if used hardware value collapses ($1.2M loss without a resale policy).</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Why Chapter 11 Hurts</h3>
-              <p>Aircraft lenders get planes back in 60 days under Section 1110. GPU lenders face 13–15 month freezes while chips lose value every month.</p>
+              <h3>Why Court Freezes Hurt</h3>
+              <p>Federal law returns planes in 60 days. AI servers have no such law and sit frozen 13–15 months while resale value drops every month.</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>Solution Approach</h3>
-              <p>Bankruptcy-remote SPVs + explicit RVI floors + pre-signed step-in rights so collateral never enters a parent bankruptcy estate.</p>
+              <h3>Direct Fix</h3>
+              <p>Separate company boxes + written resale-price policies + pre-signed landlord entry rights so servers stay out of a parent bankruptcy.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 09 · Pillar 6: Backstops, Insurance &amp; Bankruptcy Stays</span>
-          <span>lab04 &amp; lab06 deterministic verification</span>
+          <span>Slide 09 · Part 6: Promises, Insurance &amp; Court Freezes</span>
+          <span>Checked in lab04 &amp; lab06</span>
         </div>
       </section>
 
-      <!-- SLIDE 10: THE UNBROKEN CAUSAL CHAIN -->
-      <section class="slide" data-note="Tie all 6 pillars together: risk never disappears in GPU financing—it gets handed from one station to the next. If origination skips BOM verification or landlord step-in, the recovery desk pays $44.5M for that omission two years later.">
+      <!-- SLIDE 10 -->
+      <section class="slide" data-note="Show how all six parts form one unbroken chain: skipping a check on Day 1 (like padded parts bills or landlord entry rights) shows up as tens of millions in lost cash two years later.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">End-to-End Synthesis</p>
-            <h2 class="slide-h2">The Unbroken Causal Chain: Origination to Recovery</h2>
+            <p class="slide-kicker">Putting All Six Parts Together</p>
+            <h2 class="slide-h2">One Unbroken Chain: From Day-1 Signing to Final Cash Back</h2>
           </div>
-          <span class="slide-badge">All 12 Labs Connected</span>
+          <span class="slide-badge">All 12 Math Checks Connected</span>
         </div>
         <div class="slide-body slide-body--full">
           <div class="s-grid-3">
             <div class="s-metric">
-              <div class="s-metric__v">−737 bps</div>
-              <div class="s-metric__l">1. Origination (lab01, lab11)</div>
-              <div class="s-metric__d">IG buyer SPV drops rates to 6.36% and equity to $20M, but walk-away clauses drop DSCR to 0.58x.</div>
+              <div class="s-metric__v">−7.37%</div>
+              <div class="s-metric__l">1. Company Box (lab01, lab11)</div>
+              <div class="s-metric__d">Strong buyer box drops rate to 6.36% and cash to $20M, but walk-away clauses drop coverage to 0.58x.</div>
             </div>
             <div class="s-metric">
               <div class="s-metric__v s-metric__v--rust">$0 vs $241.7M</div>
-              <div class="s-metric__l">2. Draw &amp; Vote (lab09, lab10)</div>
-              <div class="s-metric__d">LTA serial gates prevent stranded draws ($7.54M carry saved); direct voting avoids $27.75M silent loss.</div>
+              <div class="s-metric__l">2. Vote &amp; Draws (lab09, lab10)</div>
+              <div class="s-metric__d">Serial checks stop stranded wires ($7.54M saved); direct votes avoid $27.75M silent loss.</div>
             </div>
             <div class="s-metric">
-              <div class="s-metric__v s-metric__v--rust">93.5% LTV</div>
+              <div class="s-metric__v s-metric__v--rust">93.5% Loan</div>
               <div class="s-metric__l">3. Hardware Truth (lab02, lab07)</div>
-              <div class="s-metric__d">Strip 12.5% BOM bloat (78.7% Day-1 LTV), lock transferable OEM warranties (+$3.05M), track real resale.</div>
+              <div class="s-metric__d">Strip 12.5% parts padding (78.7% Day-1), lock repair plans (+$3.05M), track real resale.</div>
             </div>
             <div class="s-metric">
               <div class="s-metric__v">69.79% Cliff</div>
               <div class="s-metric__l">4. Operations (lab03, lab08)</div>
-              <div class="s-metric__d">Watch $1.565M/mo fixed meter ($673k/mo swing); cap index participants at 10% (2.0% vs 5.71% impact).</div>
+              <div class="s-metric__d">Watch $1.565M/mo fixed bill ($673k/mo swing); cap one trader at 10% in price lists (2.0% vs 5.71%).</div>
             </div>
             <div class="s-metric">
               <div class="s-metric__v">+$44.5M</div>
-              <div class="s-metric__l">5. Power &amp; Cage (lab05, lab12)</div>
-              <div class="s-metric__d">Track substation dates ($34.8k/day burn); pre-sign landlord step-in to recover 89.5% vs 45.0% pull-out.</div>
+              <div class="s-metric__l">5. Power &amp; Room (lab05, lab12)</div>
+              <div class="s-metric__d">Track power dates ($34.8k/day burn); pre-sign landlord step-in to recover 89.5% vs 45.0% pull-out.</div>
             </div>
             <div class="s-metric">
-              <div class="s-metric__v s-metric__v--rust">−$9.41M Stay</div>
+              <div class="s-metric__v s-metric__v--rust">−$9.41M Freeze</div>
               <div class="s-metric__l">6. Worst Case (lab04, lab06)</div>
-              <div class="s-metric__d">Replace $0.0M capacity illusions with explicit RVI floors ($0.05M net loss) and stay-proof SPVs.</div>
+              <div class="s-metric__d">Replace $0.0M capacity illusions with written resale floors ($0.05M loss) and separate company boxes.</div>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 10 · End-to-End Causal Chain</span>
-          <span>Every omission at closing becomes a cash loss in workout</span>
+          <span>Slide 10 · One Unbroken Chain</span>
+          <span>Every skipped check at closing becomes a cash loss later</span>
         </div>
       </section>
 
-      <!-- SLIDE 11: PLATFORM SOLUTION — COMPUTECREDIT OS -->
-      <section class="slide" data-note="Show how ComputeCredit OS turns these first-principles findings into working software: one reproducible evidence-continuity record from underwriting and serial-gated draws through servicing, recovery, and offline WebCrypto verification.">
+      <!-- SLIDE 11 -->
+      <section class="slide" data-note="Explain ComputeCredit OS in plain English: one exact-cent record from Day-1 loan approval through cash wires, monthly rent checks, and recovery—where a second officer can verify every file offline in their own browser.">
         <div class="slide-head">
           <div>
             <p class="slide-kicker">The Software System</p>
-            <h2 class="slide-h2">ComputeCredit OS: Evidence Continuity from Draw to Disposition</h2>
+            <h2 class="slide-h2">ComputeCredit OS: One Checked Record from Day 1 to Final Cash</h2>
           </div>
-          <span class="slide-badge">724 Tests · 17 Routes · Offline Verifier</span>
+          <span class="slide-badge">724 Tests · 17 Screens · Offline Check</span>
         </div>
         <div class="slide-body slide-body--even">
           <div class="slide-cards">
             <div class="s-card s-card--ink">
-              <h3>Exact Integer-Cent Conservation</h3>
-              <p>Every draw, servicing receipt, ABS waterfall allocation, and recovery proceeds entry enforces exact integer-cent conservation—zero floating-point drift.</p>
+              <h3>Exact Whole-Cent Math</h3>
+              <p>Every cash wire, rent payment, fee, and payout is counted in exact whole cents so pennies never drift or vanish.</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>Append-Only Sealed Evidence &amp; Fail-Closed Holds</h3>
-              <p>Each workflow seam binds to prior SHA-256 digests. Missing, mismatched, withdrawn, or unauthorized proofs automatically hold funding instead of passing silently.</p>
+              <h3>Locked Records &amp; Automatic Holds</h3>
+              <p>Every step links to the tamper-evident fingerprint of prior proof. Missing, mismatched, or withdrawn proof holds cash automatically.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Offline WebCrypto Custody Replay</h3>
-              <p>A second authorized officer can reconstruct offline what was known, why each rack was held or funded, how exposure changed, and where cash posted.</p>
+              <h3>Second-Officer Offline Check</h3>
+              <p>A second officer can check every file and signature locally in their own browser with zero bytes uploaded to any server.</p>
             </div>
           </div>
           <div class="slide-cards">
             <div class="s-card">
-              <h3>7-Domain Modular FastAPI Backend</h3>
-              <p>Bounded router registry, PostgreSQL connection pool tuning, multi-worker rate-limit partitioning, and structured JSON observability (<code>/health/metrics</code>, <code>/health/modules</code>).</p>
+              <h3>Built for Real Scale</h3>
+              <p>Split into 7 clean backend modules with multi-worker scaling, database connection pooling, live health metrics, and rate limits.</p>
             </div>
             <div class="s-card">
-              <h3>Signal Desk UI + Sense-to-Silicon Workbenches</h3>
-              <p>17 Next.js routes including <code>/boards</code>, the 6-pillar <code>/atlas</code> Field Atlas Studio, and the Wave 2 <code>/tabletop</code> Institutional Replay Studio.</p>
+              <h3>Live Rehearsal &amp; Field Atlas Screens</h3>
+              <p>17 screens including credit boards, the 6-part Field Atlas, the live tabletop rehearsal screen, and the offline browser verifier.</p>
             </div>
             <div class="s-card">
-              <h3>Authority Boundary Preserved</h3>
-              <p>A cryptographic digest proves byte equality—never source truth, legal authority, permission, settlement, or institutional acceptance.</p>
+              <h3>Clear Proof Boundary</h3>
+              <p>A digital fingerprint proves the file was not altered—never that a claim is legally true, paid by a bank, or accepted by a lender.</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 11 · ComputeCredit OS Architecture</span>
-          <span>Reproducible record · Fail-closed by design</span>
+          <span>Slide 11 · ComputeCredit OS</span>
+          <span>Exact cents · Automatic holds · Offline verification</span>
         </div>
       </section>
 
-      <!-- SLIDE 12: 5 OPEN EXTERNAL GATES -->
-      <section class="slide" data-note="Close with total intellectual honesty: software, deterministic labs, and synthetic rehearsals prove internal math and workflow continuity, not institutional adoption. These 5 external gates remain explicitly open until real partner institutions provide authorized records and written sign-off.">
+      <!-- SLIDE 12 -->
+      <section class="slide" data-note="Close with total honesty: software and math tests prove internal calculations work, not real-world bank adoption. These five external checks remain open until real institutions provide authorized records and written sign-off.">
         <div class="slide-head">
           <div>
-            <p class="slide-kicker">Honest Evidence Boundaries</p>
-            <h2 class="slide-h2">What Software Cannot Close: Five Open Institutional Gates</h2>
+            <p class="slide-kicker">Honest Limits</p>
+            <h2 class="slide-h2">What Software Cannot Prove: Five Real-World Checks Still Open</h2>
           </div>
-          <span class="slide-badge">5 Gates Explicitly Open</span>
+          <span class="slide-badge">5 Checks Explicitly Open</span>
         </div>
         <div class="slide-body slide-body--full">
           <div class="s-grid-3">
             <div class="s-card s-card--rust">
-              <h3>Gate 1 · Open</h3>
-              <p><strong>6 Authorized Historical Replays:</strong> Real draw, delay, and waiver replays across at least two participating lending institutions.</p>
+              <h3>Check 1 · Open</h3>
+              <p><strong>6 Real Past Loan Replays:</strong> Replaying real draw, delay, and rule-change files from at least two real lending institutions.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Gate 2 · Open</h3>
-              <p><strong>Lender-Approved Shadow Workflow:</strong> Live shadow operation alongside a real credit desk with repeat use or paid deployment.</p>
+              <h3>Check 2 · Open</h3>
+              <p><strong>Live Shadow Use:</strong> Running alongside a real lending desk with repeat use or paid deployment.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Gate 3 · Open</h3>
-              <p><strong>Security &amp; Custody Acceptance:</strong> Written institutional sign-off on identity, tenant isolation, key custody, audit, retention, and incident controls.</p>
+              <h3>Check 3 · Open</h3>
+              <p><strong>Security &amp; Custody Sign-Off:</strong> Written institutional approval of login, data separation, key storage, audit logs, and backup/restore rules.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Gate 4 · Open</h3>
-              <p><strong>Partner Recovery Tabletop:</strong> Completed rehearsal with named colocation, backup-operator, and legal participants using real procedures.</p>
+              <h3>Check 4 · Open</h3>
+              <p><strong>Partner Recovery Rehearsal:</strong> Real dry run with named building owners, backup operators, and lawyers using real procedures.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Gate 5 · Open</h3>
-              <p><strong>Permissioned Sales Oracle:</strong> Institution-used, offline-verifiable oracle backed by provenance-linked arm's-length sales.</p>
+              <h3>Check 5 · Open</h3>
+              <p><strong>Real Verified Sales Price Feed:</strong> Price reference built from real, permissioned, independently checked buyer-and-seller sales.</p>
             </div>
             <div class="s-card s-card--ink">
-              <h3>Read the Full Package</h3>
+              <h3>Read the Full Library</h3>
               <p>Whitepaper (<code>whitepaper.html</code>) · Field Map (<code>sota.html</code>) · Wave 2 (<code>wave-2.html</code>) · 12-Packet Lab (<code>learn.html</code>).</p>
             </div>
           </div>
         </div>
         <div class="slide-foot">
-          <span>Slide 12 · Institutional Readiness Gates</span>
+          <span>Slide 12 · Open Real-World Checks</span>
           <span>Thank you · Questions &amp; Discussion</span>
         </div>
       </section>
