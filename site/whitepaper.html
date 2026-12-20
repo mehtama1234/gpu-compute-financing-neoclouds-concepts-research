@@ -94,6 +94,7 @@
 <main class="sd-cu__wrap sd-cu__main">
 
   <nav class="wp-toc" aria-label="Whitepaper sections">
+    <a href="#start-scratch">0. Start From Scratch</a>
     <a href="#big-picture">1. Big Picture</a>
     <a href="#six-limits">2. Six Real Walls</a>
     <a href="#part-1">Part 1: Company Boxes</a>
@@ -105,22 +106,36 @@
     <a href="#platform">Software &amp; Open Checks</a>
   </nav>
 
+  <!-- SECTION 0: START FROM SCRATCH -->
+  <section id="start-scratch" class="wp-section">
+    <p class="wp-kicker">Section 0 · Start From Scratch (No Background Needed)</p>
+    <h2 class="wp-h2">The machines, the rent, and the loan—in five plain facts</h2>
+    <p class="wp-lead">You do not need any background in finance, law, or data centers to understand this entire field. Here is what is physically happening before we look at a single number:</p>
+    <div class="wp-limits-grid">
+      <div class="wp-limit-card"><code>1 · The machines</code><p>Training and running AI software takes thousands of specialized computer chips (GPUs). One room of chips, metal racks, cables, and cooling pipes costs <strong>$10 million to $100 million</strong>.</p></div>
+      <div class="wp-limit-card"><code>2 · The business</code><p>A cloud company buys the room of AI chips and rents out their computing time by the hour or month to AI labs and large tech companies.</p></div>
+      <div class="wp-limit-card"><code>3 · The loan</code><p>Most young cloud companies do not have $100 million in cash. They put in some of their own cash (say <strong>$20M</strong>) and borrow the rest (<strong>$80M</strong>) from banks, paying back a slice every month plus a yearly borrowing fee (interest).</p></div>
+      <div class="wp-limit-card"><code>4 · Question A (Monthly cash)</code><p>Before wiring $80M, a lender asks: will monthly rent coming in stay larger than monthly power, building rent, staff, and loan bills?</p></div>
+      <div class="wp-limit-card"><code>5 · Question B (If unpaid)</code><p>If the borrower runs out of cash and stops paying, can the lender either keep the chips running for another customer or sell the used chips to get its $80M back?</p></div>
+    </div>
+  </section>
+
   <!-- SECTION 1: BIG PICTURE -->
   <section id="big-picture" class="wp-section">
     <p class="wp-kicker">Section 1 · Big Picture</p>
     <h2 class="wp-h2">What is actually happening in AI computer loans (2023–2026)?</h2>
-    <p class="wp-lead">Between 2023 and 2026, companies borrowed tens of billions of dollars to buy AI server racks. Four physical and legal facts decide whether lenders get paid back: used chip prices fall 30% to 60% faster than 6-year accounting books show; unsold server hours disappear every night while power and debt bills stay fixed; servers depend on a building owner's power room under a short permission (not a real lease); and bankruptcy court can freeze machines for 13 to 15 months because AI servers have no 60-day fast-return law.</p>
+    <p class="wp-lead">Four physical and legal facts decide whether lenders get paid back: used chip prices fall 30% to 60% faster than 6-year accounting books show; unsold server hours disappear every night while power and loan bills stay fixed; servers depend on a building owner's power room under a short service permission (not a real building lease); and if a borrower goes to bankruptcy court, a judge freezes the machines for 13 to 15 months because AI servers have no 60-day fast-return law.</p>
 
     <dl class="sd-stats" aria-label="Key verified numbers from the 12 math checks">
       <div class="sd-stats__cell">
-        <dt class="sd-stats__label">Strong-Buyer Rate Drop (2023→2026)</dt>
+        <dt class="sd-stats__label">Strong-Buyer Interest Drop (2023→2026)</dt>
         <dd class="sd-stats__value">−7.37%</dd>
         <dd class="sd-stats__tag">6.36% strong buyer vs 8.73% weaker buyer (lab11)</dd>
       </div>
       <div class="sd-stats__cell">
-        <dt class="sd-stats__label">Year-2 Loan vs. Used Sale Price</dt>
-        <dd class="sd-stats__value">93.5%</dd>
-        <dd class="sd-stats__tag">on a loan starting at 70% of purchase price (lab02)</dd>
+        <dt class="sd-stats__label">Year-2 Debt per $100 of Used Value</dt>
+        <dd class="sd-stats__value">$93.50</dd>
+        <dd class="sd-stats__tag">started at $70 owed per $100 paid on Day 1 (lab02)</dd>
       </div>
       <div class="sd-stats__cell">
         <dt class="sd-stats__label">Break-Even Busy Rate (1,024 H100s)</dt>
@@ -130,7 +145,7 @@
       <div class="sd-stats__cell">
         <dt class="sd-stats__label">Keep Power On vs. Pull-Out Sale</dt>
         <dd class="sd-stats__value">+$44.5M</dd>
-        <dd class="sd-stats__tag">89.5% vs 45.0% recovered per $100M loan (lab12)</dd>
+        <dd class="sd-stats__tag">$89.5M vs $45.0M back per $100M loan (lab12)</dd>
       </div>
     </dl>
   </section>
@@ -211,7 +226,7 @@
 
           <rect x="610" y="242" width="308" height="40" rx="5" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
           <text x="622" y="259" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">LATE DELIVERY SHOCK (lab01)</text>
-          <text x="622" y="274" fill="#1f1916" font-size="11.5">Cash vs. debt bill drops 1.29x → 0.58x</text>
+          <text x="622" y="274" fill="#1f1916" font-size="11.5">Cash drops $1.29 → $0.58 per $1 owed</text>
         </svg>
       </div>
       <p class="wp-plate__cap">Left: 2.5D view of the legal wall keeping one strong customer contract separate from parent company debts. Right: zero-based interest rate and owner cash bars from <code>lab01</code> and <code>lab11</code>.</p>
@@ -220,11 +235,11 @@
     <div class="wp-tri">
       <div class="wp-box wp-box--works">
         <h3>Why it works</h3>
-        <p>Putting one signed rent contract and its servers inside a separate company box lets lenders price the loan on the customer's ability to pay. Interest drops from <strong>14.04%</strong> to <strong>6.36%–6.50%</strong> (saving <strong>$11.25M–$13.57M</strong> per $100M), and owner cash drops from <strong>$50M</strong> to <strong>$20M</strong> per $100M.</p>
+        <p>Creating a separate legal company that holds only one room of chips and one signed rent contract lets lenders judge the customer's cash instead of the young cloud company. Interest drops from <strong>14.04%</strong> to <strong>6.36%–6.50%</strong> (saving <strong>$11.25M–$13.57M</strong> per $100M), and owner cash drops from <strong>$50M</strong> to <strong>$20M</strong> per $100M.</p>
       </div>
       <div class="wp-box wp-box--problem">
         <h3>Why it breaks</h3>
-        <p>The separate box only protects lenders while the customer must keep paying. If power or servers arrive past the promised date, the customer can cancel—cutting cash coming in vs. debt bill due from <strong>1.29x</strong> down to <strong>0.58x</strong>.</p>
+        <p>The separate box only protects lenders while the customer is legally forced to keep paying rent. If power or servers arrive past the promised date, the customer can cancel—cutting incoming cash from <strong>$1.29 per $1.00 owed</strong> down to <strong>$0.58 per $1.00 owed</strong>.</p>
       </div>
       <div class="wp-box wp-box--hard">
         <h3>Why it is hard to fix</h3>
@@ -240,7 +255,7 @@
       <ol>
         <li><strong>Why does a separate company box borrow 6 to 7 percentage points cheaper than its parent?</strong> Because lenders are judging the strong customer's signed promise to pay, not the operator's other debts.</li>
         <li><strong>Why does the customer's promise matter more than the chips?</strong> Because used chips have no guaranteed resale floor, while a large cash-rich customer has steady cash to pay rent.</li>
-        <li><strong>Why can that safety vanish in one day?</strong> Because late power or late servers let the customer walk away, dropping cash coverage from 1.29x to 0.58x.</li>
+        <li><strong>Why can that safety vanish in one day?</strong> Because late power or late servers let the customer walk away, dropping cash from $1.29 per $1.00 owed to $0.58 per $1.00 owed.</li>
         <li><strong>Why can't the box replace a lost customer right away?</strong> Because finding and signing a new large customer takes months while loan bills keep arriving every month.</li>
         <li><strong>Real wall:</strong> The interest rate depends on verified contract strength and buyer payment strength, not chip sticker price.</li>
       </ol>
