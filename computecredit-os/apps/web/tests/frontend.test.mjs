@@ -359,4 +359,53 @@ test("browser-verifier: verifies computecredit-tabletop-rehearsal/1 and rejects 
   assert.equal(badRes.ok, false);
   assert.equal(badRes.institutional_acceptance, false);
   assert.ok(badRes.errors.some((e) => e.includes("does not match canonical SHA-256")));
+
+  // Sign with WebCrypto Ed25519 and verify against a pinned TrustBundle
+  const kp = await subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+  const pubRaw = new Uint8Array(await subtle.exportKey("raw", kp.publicKey));
+  const pubHex = Array.from(pubRaw, (b) => b.toString(16).padStart(2, "0")).join("");
+  const keyId = (await sha256Hex(pubRaw)).slice(0, 16);
+  const sigBytes = await signRoleDigest(kp.privateKey, "credit_officer", digest);
+  const sigHex = Array.from(sigBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
+  const signedPacket = {
+    ...validPacket,
+    attestation: {
+      algorithm: "Ed25519",
+      key_id: keyId,
+      public_key_hex: pubHex,
+      signer_role: "credit_officer",
+      signed_digest: digest,
+      signature_hex: sigHex,
+    },
+  };
+  const trustBundle = {
+    format: "computecredit-signing-trust-bundle/1",
+    keys: [
+      {
+        role: "credit_officer",
+        algorithm: "Ed25519",
+        key_id: keyId,
+        public_key_hex: pubHex,
+        status: "active",
+      },
+    ],
+  };
+
+  const signedOk = await verifyExportedArtifact(signedPacket, trustBundle);
+  assert.equal(signedOk.ok, true);
+  assert.equal(signedOk.signers.length, 1);
+  assert.equal(signedOk.signers[0].verified, true);
+  assert.equal(signedOk.signers[0].key_id, keyId);
+  assert.equal(signedOk.institutional_acceptance, false);
+
+  const badSigPacket = {
+    ...signedPacket,
+    attestation: {
+      ...signedPacket.attestation,
+      signature_hex: (sigHex[0] === "0" ? "1" : "0") + sigHex.slice(1),
+    },
+  };
+  const signedBad = await verifyExportedArtifact(badSigPacket, trustBundle);
+  assert.equal(signedBad.ok, false);
 });

@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from apps.api.security.attestation import sign_digest
 from packages.quant_kernel.wave2_tabletop import (
     PRESETS,
     ScenarioId,
@@ -29,6 +30,11 @@ def get_tabletop_presets():
 
 
 @router.post("/rehearse")
-def post_tabletop_rehearsal(payload: TabletopRehearsalRequest):
-    """Run a deterministic integer-cent tabletop rehearsal and return a SHA-256-sealed packet."""
-    return run_tabletop_rehearsal(payload.scenario_id, payload.params)
+async def post_tabletop_rehearsal(payload: TabletopRehearsalRequest):
+    """Run a deterministic integer-cent tabletop rehearsal and return a SHA-256-sealed, Ed25519-attested packet."""
+    artifact = run_tabletop_rehearsal(payload.scenario_id, payload.params)
+    attestation = await sign_digest(artifact["artifact_sha256"], role="credit_officer")
+    return {
+        **artifact,
+        "attestation": attestation,
+    }
