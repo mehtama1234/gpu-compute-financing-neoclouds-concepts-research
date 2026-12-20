@@ -497,3 +497,72 @@ def test_institutional_handoff_rejects_empty_traversal_tamper_and_broken_chain(
         assert "INVALID:" in captured_bad.err
     finally:
         ev_path.write_bytes(original_ev_bytes)
+
+
+def test_institutional_handoff_verifies_and_rejects_tampered_wave2_tabletop_replays(tmp_path):
+    from packages.quant_kernel.wave2_tabletop import run_tabletop_rehearsal
+    from packages.reviewer.signing_trust import ROLES
+
+    keys = []
+    for idx, role in enumerate(ROLES):
+        priv = Ed25519PrivateKey.from_private_bytes(bytes([0x51 + idx]) * 32)
+        pub = priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        keys.append(
+            {
+                "role": role,
+                "algorithm": "Ed25519",
+                "key_id": sha256(pub).hexdigest()[:16],
+                "public_key_hex": pub.hex(),
+                "status": "active",
+            }
+        )
+    trust_bundle = create_bundle({"keys": keys})
+    trust_sha = sha256(json.dumps(trust_bundle, sort_keys=True).encode("utf-8")).hexdigest()
+
+    handoff_dir = tmp_path / "tabletop-handoff"
+    (handoff_dir / "tabletop").mkdir(parents=True)
+
+    rehearsal = run_tabletop_rehearsal("colo_step_in_tabletop")
+    rehearsal_raw = json.dumps(rehearsal, sort_keys=True, indent=2).encode("utf-8")
+    rehearsal_sha = sha256(rehearsal_raw).hexdigest()
+    (handoff_dir / "tabletop" / "step_in.json").write_bytes(rehearsal_raw)
+
+    manifest = {
+        "format": MANIFEST_FORMAT,
+        "handoff_id": "handoff-tabletop-01",
+        "institution_ref": "synthetic-lender-alpha",
+        "wave2_tabletop_replays": [
+            {"path": "tabletop/step_in.json", "sha256": rehearsal_sha}
+        ],
+    }
+
+    report = verify_institutional_handoff(
+        manifest,
+        handoff_dir=handoff_dir,
+        signing_trust_bundle=trust_bundle,
+        signing_trust_bundle_sha256=trust_sha,
+    )
+    assert report["format"] == REPORT_FORMAT
+    assert report["verified_section_count"] == 1
+    assert report["institutional_acceptance"] is False
+    assert len(report["wave2_tabletop_replays"]) == 1
+    assert report["wave2_tabletop_replays"][0]["scenario_id"] == "colo_step_in_tabletop"
+    assert report["wave2_tabletop_replays"][0]["artifact_sha256"] == rehearsal["artifact_sha256"]
+
+    # Tamper with an outcome cent and update file sha256 — deterministic replay must still fail closed
+    tampered = deepcopy(rehearsal)
+    tampered["outcomes"]["step_in_net_recovery_cents"] += 100
+    tampered_raw = json.dumps(tampered, sort_keys=True, indent=2).encode("utf-8")
+    (handoff_dir / "tabletop" / "step_in_tampered.json").write_bytes(tampered_raw)
+    bad_manifest = deepcopy(manifest)
+    bad_manifest["wave2_tabletop_replays"][0] = {
+        "path": "tabletop/step_in_tampered.json",
+        "sha256": sha256(tampered_raw).hexdigest(),
+    }
+    with pytest.raises(ValueError, match="artifact_sha256 mismatch"):
+        verify_institutional_handoff(
+            bad_manifest,
+            handoff_dir=handoff_dir,
+            signing_trust_bundle=trust_bundle,
+            signing_trust_bundle_sha256=trust_sha,
+        )

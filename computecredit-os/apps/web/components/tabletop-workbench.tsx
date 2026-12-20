@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { verifyExportedArtifact, type ArtifactVerificationResult } from "./browser-verifier";
 import { usd } from "./credit-money";
 import PrimaryNavigation from "./primary-navigation";
 import { ClaimKey, ClaimMark, FigureRow, StateBanner } from "./sd-finance/finance";
@@ -109,6 +110,7 @@ export default function TabletopWorkbench() {
     FALLBACK_PRESETS[3].defaults,
   );
   const [artifact, setArtifact] = useState<RehearsalArtifact | null>(null);
+  const [localVerification, setLocalVerification] = useState<ArtifactVerificationResult | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -136,12 +138,14 @@ export default function TabletopWorkbench() {
     const hit = presets.find((p) => p.scenario_id === id);
     if (hit) setParams({ ...hit.defaults });
     setArtifact(null);
+    setLocalVerification(null);
     setError(null);
   }
 
   async function runRehearsal() {
     setRunning(true);
     setError(null);
+    setLocalVerification(null);
     try {
       const res = (await api("/tabletop/rehearse", {
         scenario_id: selectedId,
@@ -155,6 +159,12 @@ export default function TabletopWorkbench() {
     } finally {
       setRunning(false);
     }
+  }
+
+  async function verifyInBrowser() {
+    if (!artifact) return;
+    const res = await verifyExportedArtifact(artifact);
+    setLocalVerification(res);
   }
 
   function downloadSealedPacket() {
@@ -322,21 +332,38 @@ export default function TabletopWorkbench() {
               {running ? "Running integer-cent rehearsal..." : "Run Sealed Rehearsal"}
             </button>
             {artifact && (
-              <button
-                type="button"
-                onClick={downloadSealedPacket}
-                style={{
-                  padding: "9px 14px",
-                  borderRadius: "8px",
-                  border: "1.5px solid #b54726",
-                  background: "transparent",
-                  color: "inherit",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Download SHA-256 Sealed Packet (.json)
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => void verifyInBrowser()}
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: "8px",
+                    border: "1.5px solid #2c221e",
+                    background: "transparent",
+                    color: "inherit",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Verify Offline in Browser (WebCrypto)
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadSealedPacket}
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: "8px",
+                    border: "1.5px solid #b54726",
+                    background: "transparent",
+                    color: "inherit",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Download SHA-256 Sealed Packet (.json)
+                </button>
+              </>
             )}
           </div>
 
@@ -344,6 +371,20 @@ export default function TabletopWorkbench() {
             <p role="alert" style={{ margin: 0, color: "#b54726", fontWeight: 600 }}>
               {error}
             </p>
+          )}
+
+          {localVerification && (
+            <StateBanner
+              label={localVerification.ok ? "WebCrypto SHA-256 Verified" : "WebCrypto Verification Failed"}
+              meaning={localVerification.trust_status}
+              head={
+                localVerification.ok
+                  ? `Browser-local SHA-256 matched (${localVerification.digest_sha256?.slice(0, 16)}...)`
+                  : localVerification.errors.join(" ")
+              }
+              line={localVerification.evidence_boundary}
+              tone={localVerification.ok ? "calm" : "hold"}
+            />
           )}
 
           {artifact && (

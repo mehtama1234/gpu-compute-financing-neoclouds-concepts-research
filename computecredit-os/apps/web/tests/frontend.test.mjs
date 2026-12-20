@@ -309,3 +309,54 @@ test("crypto: 2-segment WORM hash-chain verification and tamper detection", asyn
   assert.equal(res3.ok, false);
   assert.equal(res3.reason, "signature_invalid_at_1");
 });
+
+test("browser-verifier: verifies computecredit-tabletop-rehearsal/1 and rejects tampered cents", async () => {
+  const { TABLETOP_REHEARSAL_FORMAT, verifyExportedArtifact } = await import(
+    "../components/browser-verifier.ts"
+  );
+  const body = {
+    format: TABLETOP_REHEARSAL_FORMAT,
+    evidence_class: "SYNTHETIC_TABLETOP_REHEARSAL",
+    institutional_gate_status: "OPEN_AWAITING_AUTHORIZED_EVIDENCE",
+    scenario_id: "colo_step_in_tabletop",
+    gate_target: "Gate 4 · Partner Recovery Tabletop",
+    title: "Colocation Landlord Step-In vs. Forced Liquidation",
+    fundamental_limit: "boundary_constraint",
+    inputs: {
+      loan_balance_cents: 10_000_000_000,
+      step_in_recovery_bps: 8950,
+      forced_liq_recovery_bps: 4500,
+    },
+    outcomes: {
+      loan_balance_cents: 10_000_000_000,
+      step_in_net_recovery_cents: 8_950_000_000,
+      forced_liq_net_recovery_cents: 4_500_000_000,
+      recovery_advantage_cents: 4_450_000_000,
+      step_in_principal_loss_cents: 1_050_000_000,
+      forced_liq_principal_loss_cents: 5_500_000_000,
+      conservation_check_passed: true,
+    },
+    scope_boundary:
+      "Deterministic integer-cent rehearsal for second-officer and partner tabletop review.",
+  };
+  const digest = await sha256Hex(canonicalJson(body));
+  const validPacket = { ...body, artifact_sha256: digest };
+
+  const okRes = await verifyExportedArtifact(validPacket);
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.artifact_type, TABLETOP_REHEARSAL_FORMAT);
+  assert.equal(okRes.digest_sha256, digest);
+  assert.equal(okRes.institutional_acceptance, false);
+
+  const tampered = {
+    ...validPacket,
+    outcomes: {
+      ...validPacket.outcomes,
+      step_in_net_recovery_cents: 8_950_000_001,
+    },
+  };
+  const badRes = await verifyExportedArtifact(tampered);
+  assert.equal(badRes.ok, false);
+  assert.equal(badRes.institutional_acceptance, false);
+  assert.ok(badRes.errors.some((e) => e.includes("does not match canonical SHA-256")));
+});

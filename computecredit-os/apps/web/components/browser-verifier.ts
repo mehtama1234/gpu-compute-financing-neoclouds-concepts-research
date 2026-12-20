@@ -12,6 +12,7 @@ export const EVIDENCE_BOUNDARY =
 export const WORM_SEGMENT_FORMAT = "computecredit-worm-audit-segment/1";
 export const WORM_CHAIN_VERIFICATION_FORMAT = "computecredit-worm-audit-chain-verification/1";
 export const SIGNING_TRUST_BUNDLE_FORMAT = "computecredit-signing-trust-bundle/1";
+export const TABLETOP_REHEARSAL_FORMAT = "computecredit-tabletop-rehearsal/1";
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const KEY_ID_HEX_RE = /^[0-9a-f]{16}$/;
@@ -518,7 +519,76 @@ export async function verifyExportedArtifact(
     };
   }
 
-  // Case 2: Record-based sealed exports (`oracle-index/1`, `facility/1`, `abs-trustee/*`)
+  // Case 2: Wave 2 Tabletop Rehearsal packet (`computecredit-tabletop-rehearsal/1`)
+  if (artifact.format === TABLETOP_REHEARSAL_FORMAT) {
+    const errors: string[] = [];
+    const declaredSha = typeof artifact.artifact_sha256 === "string" ? artifact.artifact_sha256 : null;
+    const body: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(artifact)) {
+      if (k !== "artifact_sha256") body[k] = v;
+    }
+
+    let computedSha: string | null = null;
+    try {
+      computedSha = await sha256Hex(canonicalJson(body));
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : "Failed to canonicalize tabletop rehearsal.");
+    }
+
+    if (!declaredSha || !SHA256_HEX_RE.test(declaredSha)) {
+      errors.push("Tabletop rehearsal is missing a valid 64-hex artifact_sha256.");
+    } else if (computedSha && declaredSha !== computedSha) {
+      errors.push("Declared artifact_sha256 does not match canonical SHA-256 of rehearsal body.");
+    }
+
+    if (artifact.evidence_class !== "SYNTHETIC_TABLETOP_REHEARSAL") {
+      errors.push("Tabletop rehearsal must declare evidence_class SYNTHETIC_TABLETOP_REHEARSAL.");
+    }
+    if (artifact.institutional_gate_status !== "OPEN_AWAITING_AUTHORIZED_EVIDENCE") {
+      errors.push("Tabletop rehearsal must keep institutional_gate_status OPEN_AWAITING_AUTHORIZED_EVIDENCE.");
+    }
+
+    const outcomes = isPlainObject(artifact.outcomes) ? artifact.outcomes : null;
+    const conservationPassed = outcomes?.conservation_check_passed === true;
+    if (!conservationPassed) {
+      errors.push("Tabletop rehearsal outcomes failed integer-cent conservation_check_passed.");
+    }
+
+    const details: Record<string, unknown> = {
+      scenario_id: artifact.scenario_id ?? null,
+      gate_target: artifact.gate_target ?? null,
+      fundamental_limit: artifact.fundamental_limit ?? null,
+      conservation_check_passed: conservationPassed,
+    };
+
+    if (errors.length > 0) {
+      return baseFail(
+        TABLETOP_REHEARSAL_FORMAT,
+        errors,
+        computedSha,
+        declaredSha,
+        [],
+        null,
+        details,
+      );
+    }
+
+    return {
+      ok: true,
+      artifact_type: TABLETOP_REHEARSAL_FORMAT,
+      digest_sha256: computedSha,
+      declared_sha256: declaredSha,
+      signers: [],
+      quorum_status: null,
+      trust_status: "UNSIGNED_SYNTHETIC_REHEARSAL_DIGEST_VERIFIED",
+      institutional_acceptance: false,
+      evidence_boundary: EVIDENCE_BOUNDARY,
+      errors: [],
+      details,
+    };
+  }
+
+  // Case 3: Record-based sealed exports (`oracle-index/1`, `facility/1`, `abs-trustee/*`)
   const record = artifact.record;
   const format = isPlainObject(record) ? record.format : artifact.format;
   if (!isPlainObject(record) || !isSupportedRecordFormat(format)) {
@@ -526,7 +596,8 @@ export async function verifyExportedArtifact(
       typeof format === "string" ? format : "unknown",
       [
         "Unsupported artifact format. Expected computecredit-oracle-index/1, " +
-          "computecredit-worm-audit-segment/1, computecredit-facility/1, or computecredit-abs-trustee/*.",
+          "computecredit-worm-audit-segment/1, computecredit-tabletop-rehearsal/1, " +
+          "computecredit-facility/1, or computecredit-abs-trustee/*.",
       ],
     );
   }

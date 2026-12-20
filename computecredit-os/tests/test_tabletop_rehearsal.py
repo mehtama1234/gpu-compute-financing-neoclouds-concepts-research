@@ -1,10 +1,16 @@
 """Deterministic integer-cent and SHA-256 sealing tests for Wave 2 Institutional Tabletop Studio."""
 from __future__ import annotations
 
+from copy import deepcopy
+import pytest
 from fastapi.testclient import TestClient
 
 from apps.api.main import app
-from packages.quant_kernel.wave2_tabletop import PRESETS, run_tabletop_rehearsal
+from packages.quant_kernel.wave2_tabletop import (
+    PRESETS,
+    run_tabletop_rehearsal,
+    verify_tabletop_rehearsal,
+)
 
 
 def test_all_four_wave2_tabletop_scenarios_conserve_cents_and_seal_deterministically():
@@ -18,6 +24,12 @@ def test_all_four_wave2_tabletop_scenarios_conserve_cents_and_seal_deterministic
         assert a["outcomes"]["conservation_check_passed"] is True
         assert len(a["artifact_sha256"]) == 64
 
+        verified = verify_tabletop_rehearsal(a)
+        assert verified["scenario_id"] == scenario_id
+        assert verified["artifact_sha256"] == a["artifact_sha256"]
+        assert verified["conservation_check_passed"] is True
+        assert verified["institutional_acceptance"] is False
+
     # Verify exact Wave 2 default benchmarks
     step_in = run_tabletop_rehearsal("colo_step_in_tabletop")
     assert step_in["outcomes"]["step_in_net_recovery_cents"] == 8_950_000_000
@@ -28,6 +40,20 @@ def test_all_four_wave2_tabletop_scenarios_conserve_cents_and_seal_deterministic
     assert synd["outcomes"]["majority_waiver_passes_over_objection"] is True
     assert synd["outcomes"]["sub_participant_direct_vote_bps"] == 0
     assert synd["outcomes"]["sub_participant_extra_loss_cents"] == 2_775_000_000
+
+
+def test_verify_tabletop_rehearsal_fails_closed_on_tampering():
+    valid = run_tabletop_rehearsal("colo_step_in_tabletop")
+
+    tampered_cent = deepcopy(valid)
+    tampered_cent["outcomes"]["step_in_net_recovery_cents"] += 1
+    with pytest.raises(ValueError, match="artifact_sha256 mismatch"):
+        verify_tabletop_rehearsal(tampered_cent)
+
+    tampered_gate = deepcopy(valid)
+    tampered_gate["institutional_gate_status"] = "CLOSED"
+    with pytest.raises(ValueError, match="Unexpected institutional_gate_status"):
+        verify_tabletop_rehearsal(tampered_gate)
 
 
 def test_tabletop_api_presets_and_rehearse_endpoints():
@@ -50,3 +76,5 @@ def test_tabletop_api_presets_and_rehearse_endpoints():
         assert rehearsal["outcomes"]["stranded_debt_lta_gated_cents"] == 0
         assert rehearsal["outcomes"]["conservation_check_passed"] is True
         assert len(rehearsal["artifact_sha256"]) == 64
+        verified = verify_tabletop_rehearsal(rehearsal)
+        assert verified["artifact_sha256"] == rehearsal["artifact_sha256"]
