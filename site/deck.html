@@ -196,32 +196,75 @@
           <span class="slide-badge">5-Why Discipline</span>
         </div>
         <div class="slide-body slide-body--full">
-          <div class="s-grid-3">
-            <div class="s-card s-card--ink">
-              <h3 style="display:flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>1 · Missing Truth</h3>
-              <p>Anything a lender does not verify before wiring cash—who pays rent, padded parts bills, walk-away dates—becomes a loss later (<code>lab01</code>, <code>lab07</code>, <code>lab11</code>).</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3 style="display:flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v18"/><path d="M5 8h14"/></svg>2 · Split Goals</h3>
-              <p>The lead bank holding the vote or the chip maker writing a capacity promise does not suffer the silent lender's resale loss (<code>lab06</code>, <code>lab09</code>).</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3 style="display:flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>3 · Cost of Waiting</h3>
-              <p>Delay destroys cash directly when interest ticks daily ($34.8k/day) and chip resale falls during a 15-month court freeze (<code>lab04</code>, <code>lab05</code>, <code>lab10</code>).</p>
-            </div>
-            <div class="s-card s-card--ink">
-              <h3 style="display:flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 20h16"/><rect x="6" y="12" width="3" height="8"/><rect x="11" y="8" width="3" height="12"/></svg>4 · Too Few Real Sales</h3>
-              <p>Few public used-chip sales and thin rental trackers (83.1% of days rewritten) cannot support a reliable price list (<code>lab02</code>, <code>lab08</code>).</p>
-            </div>
-            <div class="s-card s-card--ink">
-              <h3 style="display:flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>5 · Fixed Bills vs. Expiring Hours</h3>
-              <p>Fixed monthly bills ($1.565M/month) collide with server hours that disappear every night if unused (<code>lab03</code>, <code>lab05</code>).</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3 style="display:flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>6 · Physical &amp; Legal Walls</h3>
-              <p>Locked server doors, $0.9M building damage caps, repair-plan transfer rules, and court freezes decide who controls the machines (<code>lab04</code>, <code>lab07</code>, <code>lab12</code>).</p>
-            </div>
-          </div>
+          <svg class="slide-svg" viewBox="0 0 1060 320" role="img" aria-label="Bespoke six-wall causal hub showing how missing truth, split goals, cost of waiting, too few real sales, fixed bills versus expiring hours, and physical and legal walls feed directly into AI loan losses.">
+            <defs>
+              <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0 1L8 5L0 9Z" fill="#b54726"/>
+              </marker>
+              <marker id="arr2k" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0 1L8 5L0 9Z" fill="#2c221e"/>
+              </marker>
+            </defs>
+
+            <!-- Connectors Left -> Center Hub -->
+            <line x1="362" y1="62" x2="438" y2="132" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arr2k)"/>
+            <line x1="362" y1="160" x2="424" y2="160" stroke="#b54726" stroke-width="1.8" marker-end="url(#arr2)"/>
+            <line x1="362" y1="258" x2="438" y2="188" stroke="#b54726" stroke-width="1.8" marker-end="url(#arr2)"/>
+
+            <!-- Connectors Right -> Center Hub -->
+            <line x1="698" y1="62" x2="622" y2="132" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arr2k)"/>
+            <line x1="698" y1="160" x2="636" y2="160" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arr2k)"/>
+            <line x1="698" y1="258" x2="622" y2="188" stroke="#b54726" stroke-width="1.8" marker-end="url(#arr2)"/>
+
+            <!-- Center 2.5D Hub -->
+            <polygon points="530,96 626,142 626,184 530,230 434,184 434,142" fill="#2c221e" stroke="#1f1916" stroke-width="1.5"/>
+            <polygon points="530,96 626,142 530,188 434,142" fill="#463832" stroke="#1f1916" stroke-width="1.2"/>
+            <text x="530" y="138" text-anchor="middle" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">EVERY LOSS HITS</text>
+            <text x="530" y="159" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700" font-family="Georgia, serif">6 Real Walls</text>
+            <text x="530" y="206" text-anchor="middle" fill="#e2d7c7" font-size="10.5" font-family="monospace">lab01 – lab12</text>
+
+            <!-- Wall 1 (Top Left) -->
+            <rect x="16" y="18" width="344" height="86" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+            <rect x="16" y="18" width="8" height="86" rx="4" fill="#2c221e"/>
+            <text x="36" y="40" fill="#2c221e" font-size="11" font-weight="700" font-family="monospace">1 · MISSING TRUTH (lab01, lab07, lab11)</text>
+            <text x="36" y="61" fill="#1f1916" font-size="12" font-weight="600">Unchecked rent, parts bills, walk-away dates</text>
+            <text x="36" y="81" fill="#655952" font-size="11">Cash drops $1.29 → $0.58 per $1 owed on late launch</text>
+
+            <!-- Wall 2 (Mid Left) -->
+            <rect x="16" y="117" width="344" height="86" rx="8" fill="#fff9f6" stroke="#b54726" stroke-width="1.5"/>
+            <rect x="16" y="117" width="8" height="86" rx="4" fill="#b54726"/>
+            <text x="36" y="139" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2 · SPLIT GOALS (lab06, lab09)</text>
+            <text x="36" y="160" fill="#1f1916" font-size="12" font-weight="600">Lead bank vote &amp; chip-maker promises</text>
+            <text x="36" y="180" fill="#655952" font-size="11">+$27.75M silent-lender loss; $0.0M resale payout</text>
+
+            <!-- Wall 3 (Bottom Left) -->
+            <rect x="16" y="216" width="344" height="86" rx="8" fill="#fff9f6" stroke="#b54726" stroke-width="1.5"/>
+            <rect x="16" y="216" width="8" height="86" rx="4" fill="#b54726"/>
+            <text x="36" y="238" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">3 · COST OF WAITING (lab04, lab05, lab10)</text>
+            <text x="36" y="259" fill="#1f1916" font-size="12" font-weight="600">Delay burns interest while used value falls</text>
+            <text x="36" y="279" fill="#655952" font-size="11">$34.8k/day power delay; −$9.41M in 15-mo freeze</text>
+
+            <!-- Wall 4 (Top Right) -->
+            <rect x="700" y="18" width="344" height="86" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+            <rect x="1036" y="18" width="8" height="86" rx="4" fill="#2c221e"/>
+            <text x="716" y="40" fill="#2c221e" font-size="11" font-weight="700" font-family="monospace">4 · TOO FEW REAL SALES (lab02, lab08)</text>
+            <text x="716" y="61" fill="#1f1916" font-size="12" font-weight="600">Thin used-chip &amp; rental markets mislead</text>
+            <text x="716" y="81" fill="#655952" font-size="11">83.1% days rewritten; $480 trade moves price 5.71%</text>
+
+            <!-- Wall 5 (Mid Right) -->
+            <rect x="700" y="117" width="344" height="86" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+            <rect x="1036" y="117" width="8" height="86" rx="4" fill="#2c221e"/>
+            <text x="716" y="139" fill="#2c221e" font-size="11" font-weight="700" font-family="monospace">5 · FIXED BILLS VS EXPIRING HOURS (lab03)</text>
+            <text x="716" y="160" fill="#1f1916" font-size="12" font-weight="600">Unsold server hours disappear every night</text>
+            <text x="716" y="180" fill="#655952" font-size="11">$1.565M/mo fixed bills; break-even at 69.79% busy</text>
+
+            <!-- Wall 6 (Bottom Right) -->
+            <rect x="700" y="216" width="344" height="86" rx="8" fill="#fff9f6" stroke="#b54726" stroke-width="1.5"/>
+            <rect x="1036" y="216" width="8" height="86" rx="4" fill="#b54726"/>
+            <text x="716" y="238" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">6 · PHYSICAL &amp; LEGAL WALLS (lab07, lab12)</text>
+            <text x="716" y="259" fill="#1f1916" font-size="12" font-weight="600">Locked doors, damage caps &amp; repair rules</text>
+            <text x="716" y="279" fill="#655952" font-size="11">$0.9M cap on $25M chips; +$44.5M keep-power gain</text>
+          </svg>
         </div>
         <div class="slide-foot">
           <span>Slide 02 · Six Real Walls</span>

@@ -271,6 +271,73 @@
       <div class="wp-limit-card"><div style="display:flex;align-items:center;gap:8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b54726" stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg><code>5 · Fixed bills vs. expiring hours</code></div><p>Monthly power, room rent, and loan bills stay fixed while unsold server hours disappear every night (lab03, lab05).</p></div>
       <div class="wp-limit-card"><div style="display:flex;align-items:center;gap:8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b54726" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><code>6 · Physical &amp; legal walls</code></div><p>Locked server-room doors, power shutoffs, repair-plan transfer rules, and court freezes decide who controls the machines (lab04, lab07, lab12).</p></div>
     </div>
+
+    <figure class="wp-plate" id="plate-0b">
+      <div class="wp-plate__head">
+        <span class="wp-plate__title">Plate 0B · Causal Map: How All Six Real Walls Connect to lab01–lab12</span>
+        <span class="sd-tag sd-tag--reading">First Principles</span>
+      </div>
+      <div class="wp-plate__art">
+        <svg class="wp-plate__svg" viewBox="0 0 960 280" role="img" aria-label="Causal hub showing all six real walls feeding into AI loan loss, each paired with its exact verified math checks from lab01 through lab12.">
+          <defs>
+            <marker id="arr0b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1 L9,5 L0,9 z" fill="#b54726"/>
+            </marker>
+            <marker id="arr0bk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1 L9,5 L0,9 z" fill="#2c221e"/>
+            </marker>
+          </defs>
+
+          <line x1="336" y1="54" x2="404" y2="118" stroke="#2c221e" stroke-width="1.6" marker-end="url(#arr0bk)"/>
+          <line x1="336" y1="140" x2="394" y2="140" stroke="#b54726" stroke-width="1.6" marker-end="url(#arr0b)"/>
+          <line x1="336" y1="226" x2="404" y2="162" stroke="#b54726" stroke-width="1.6" marker-end="url(#arr0b)"/>
+
+          <line x1="624" y1="54" x2="556" y2="118" stroke="#2c221e" stroke-width="1.6" marker-end="url(#arr0bk)"/>
+          <line x1="624" y1="140" x2="566" y2="140" stroke="#2c221e" stroke-width="1.6" marker-end="url(#arr0bk)"/>
+          <line x1="624" y1="226" x2="556" y2="162" stroke="#b54726" stroke-width="1.6" marker-end="url(#arr0b)"/>
+
+          <!-- Center 2.5D Hex -->
+          <polygon points="480,84 562,122 562,158 480,196 398,158 398,122" fill="#2c221e" stroke="#1f1916" stroke-width="1.4"/>
+          <polygon points="480,84 562,122 480,160 398,122" fill="#463832" stroke="#1f1916" stroke-width="1.1"/>
+          <text x="480" y="120" text-anchor="middle" fill="#f2b29b" font-size="9.5" font-weight="700" font-family="monospace">ROOT CAUSE</text>
+          <text x="480" y="140" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700" font-family="Georgia, serif">6 Real Walls</text>
+          <text x="480" y="178" text-anchor="middle" fill="#e2d7c7" font-size="9.5" font-family="monospace">lab01 – lab12</text>
+
+          <!-- Left 3 Walls -->
+          <rect x="20" y="18" width="314" height="72" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="34" y="38" fill="#2c221e" font-size="10" font-weight="700" font-family="monospace">1 · MISSING TRUTH · lab01, lab07, lab11</text>
+          <text x="34" y="56" fill="#1f1916" font-size="11.5" font-weight="600">Unchecked rent, parts bills, walk-away dates</text>
+          <text x="34" y="74" fill="#655952" font-size="10.5">Late launch cuts cash $1.29 → $0.58 per $1 owed</text>
+
+          <rect x="20" y="104" width="314" height="72" rx="7" fill="#fff9f6" stroke="#b54726" stroke-width="1.3"/>
+          <text x="34" y="124" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">2 · SPLIT GOALS · lab06, lab09</text>
+          <text x="34" y="142" fill="#1f1916" font-size="11.5" font-weight="600">Lead bank vote &amp; chip-maker promises</text>
+          <text x="34" y="160" fill="#655952" font-size="10.5">+$27.75M silent-lender loss; $0.0M resale payout</text>
+
+          <rect x="20" y="190" width="314" height="72" rx="7" fill="#fff9f6" stroke="#b54726" stroke-width="1.3"/>
+          <text x="34" y="210" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">3 · COST OF WAITING · lab04, lab05, lab10</text>
+          <text x="34" y="228" fill="#1f1916" font-size="11.5" font-weight="600">Delay burns interest while resale drops</text>
+          <text x="34" y="246" fill="#655952" font-size="10.5">$34.8k/day power delay; −$9.41M in 15-mo freeze</text>
+
+          <!-- Right 3 Walls -->
+          <rect x="626" y="18" width="314" height="72" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="640" y="38" fill="#2c221e" font-size="10" font-weight="700" font-family="monospace">4 · TOO FEW REAL SALES · lab02, lab08</text>
+          <text x="640" y="56" fill="#1f1916" font-size="11.5" font-weight="600">Thin used-chip &amp; rental price lists mislead</text>
+          <text x="640" y="74" fill="#655952" font-size="10.5">83.1% days rewritten; $480 trade moves price 5.71%</text>
+
+          <rect x="626" y="104" width="314" height="72" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="640" y="124" fill="#2c221e" font-size="10" font-weight="700" font-family="monospace">5 · FIXED BILLS VS EXPIRING HOURS · lab03</text>
+          <text x="640" y="142" fill="#1f1916" font-size="11.5" font-weight="600">Unsold server hours disappear every night</text>
+          <text x="640" y="160" fill="#655952" font-size="10.5">$1.565M/mo fixed bills; break-even at 69.79% busy</text>
+
+          <rect x="626" y="190" width="314" height="72" rx="7" fill="#fff9f6" stroke="#b54726" stroke-width="1.3"/>
+          <text x="640" y="210" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">6 · PHYSICAL &amp; LEGAL WALLS · lab07, lab12</text>
+          <text x="640" y="228" fill="#1f1916" font-size="11.5" font-weight="600">Locked doors, damage caps &amp; repair rules</text>
+          <text x="640" y="246" fill="#655952" font-size="10.5">$0.9M cap on $25M chips; +$44.5M keep-power gain</text>
+        </svg>
+      </div>
+      <p class="wp-plate__cap">Every loan loss in the 12 math checks traces back to one of these six physical, math, time, or legal walls.</p>
+    </figure>
   </section>
 
   <!-- PART 1 -->
@@ -576,6 +643,69 @@
     <p class="wp-kicker">Part 4 · Vanishing Server Hours &amp; Thin Rental Price Lists (lab03, lab08)</p>
     <h2 class="wp-h2">Why an unused server hour disappears forever—and why thin price lists mislead lenders</h2>
 
+    <figure class="wp-plate" id="plate-4a">
+      <div class="wp-plate__head">
+        <span class="wp-plate__title">Plate 3B · Busy-Rate Cash Cliff &amp; Thin Rental Price Lists</span>
+        <span class="sd-tag sd-tag--reading">lab03 · lab08</span>
+      </div>
+      <div class="wp-plate__art">
+        <svg class="wp-plate__svg" viewBox="0 0 960 296" role="img" aria-label="Two-panel chart: left shows monthly net cash for 1,024 H100 chips flipping from plus 341,176 dollars at 85 percent busy across the 69.79 percent break-even line to minus 331,592 dollars at 55 percent busy; right shows thin rental price lists where a 480 dollar trade moves an uncapped average 5.71 percent versus 2.00 percent capped, with 83.1 percent of days rewritten.">
+          <!-- Left Panel: Monthly Cash Cliff -->
+          <rect x="20" y="18" width="448" height="260" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="38" y="42" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">MONTHLY NET CASH CLIFF · 1,024 H100s (lab03)</text>
+          <text x="38" y="61" fill="#1f1916" font-size="13" font-weight="700">$1.565M/mo fixed bills vs. expiring server hours</text>
+
+          <!-- Zero axis at x=254 -->
+          <line x1="254" y1="82" x2="254" y2="210" stroke="#2c221e" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <text x="254" y="224" text-anchor="middle" fill="#655952" font-size="10" font-weight="700" font-family="monospace">$0 LINE (69.79% BUSY)</text>
+
+          <!-- 85% Busy (+341,176) -->
+          <text x="38" y="106" fill="#1f1916" font-size="11.5" font-weight="600">85% busy</text>
+          <rect x="254" y="90" width="120" height="24" rx="4" fill="#2e6b3e"/>
+          <text x="382" y="106" fill="#2e6b3e" font-size="11" font-weight="700" font-family="monospace">+$341,176</text>
+
+          <!-- 69.79% Break-even ($0) -->
+          <text x="38" y="148" fill="#655952" font-size="11.5" font-weight="600">69.79% busy</text>
+          <circle cx="254" cy="144" r="5" fill="#2c221e"/>
+          <text x="266" y="148" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">$0 / mo break-even</text>
+
+          <!-- 55% Busy (-331,592) -->
+          <text x="38" y="190" fill="#b54726" font-size="11.5" font-weight="700">55% busy</text>
+          <rect x="138" y="174" width="116" height="24" rx="4" fill="#b54726"/>
+          <text x="144" y="190" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">−$331,592</text>
+
+          <!-- Callout -->
+          <rect x="38" y="236" width="412" height="28" rx="5" fill="#fff5f2" stroke="#b54726" stroke-width="1"/>
+          <text x="244" y="254" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">30-point busy drop = $672,768/month cash swing</text>
+
+          <!-- Right Panel: Thin Rental Price Lists -->
+          <rect x="492" y="18" width="448" height="260" rx="8" fill="#f6f1e9" stroke="#c8bbae" stroke-width="1.3"/>
+          <text x="510" y="42" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">THIN RENTAL PRICE LISTS (lab08)</text>
+          <text x="510" y="61" fill="#1f1916" font-size="13" font-weight="700">Why one $480 trade skews public hourly rates</text>
+
+          <!-- Bar 1: Uncapped 5.71% -->
+          <text x="510" y="92" fill="#1f1916" font-size="11" font-weight="600">Uncapped 1-hr average ($480 trade move)</text>
+          <rect x="510" y="99" width="268" height="22" rx="4" fill="#b54726"/>
+          <text x="786" y="114" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">5.71%</text>
+
+          <!-- Bar 2: Capped 2.00% -->
+          <text x="510" y="142" fill="#1f1916" font-size="11" font-weight="600">10%-capped average (same $480 trade)</text>
+          <rect x="510" y="149" width="94" height="22" rx="4" fill="#8a6d4b"/>
+          <text x="612" y="164" fill="#6b5134" font-size="11.5" font-weight="700" font-family="monospace">2.00%</text>
+
+          <!-- Bar 3: 83.1% Days Rewritten -->
+          <text x="510" y="192" fill="#1f1916" font-size="11" font-weight="600">Historical days rewritten after publishing (Ornn)</text>
+          <rect x="510" y="199" width="332" height="22" rx="4" fill="#2c221e"/>
+          <text x="850" y="214" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">83.1%</text>
+
+          <!-- Callout -->
+          <rect x="510" y="236" width="412" height="28" rx="5" fill="#ffffff" stroke="#2c221e" stroke-width="1"/>
+          <text x="716" y="254" text-anchor="middle" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">GPU Rental Prices revised −10.77% retroactively</text>
+        </svg>
+      </div>
+      <p class="wp-plate__cap">Left: fixed monthly bills ($1.565M/month) create a sharp cash cliff at 69.79% busy (<code>lab03</code>). Right: low public volume lets one $480 trade move an uncapped hourly average 5.71% while 83.1% of past days are rewritten (<code>lab08</code>).</p>
+    </figure>
+
     <div class="wp-tri">
       <div class="wp-box wp-box--works">
         <h3>Why it works</h3>
@@ -721,6 +851,59 @@
   <section id="part-6" class="wp-section">
     <p class="wp-kicker">Part 6 · Chip-Maker Promises, Insurance Gaps &amp; Bankruptcy Freezes (lab04, lab06)</p>
     <h2 class="wp-h2">Why $36B in capacity promises still leaves zero signed guarantee on used-chip resale</h2>
+
+    <figure class="wp-plate" id="plate-6">
+      <div class="wp-plate__head">
+        <span class="wp-plate__title">Plate 4B · Promise vs. Resale Payouts &amp; 15-Month Bankruptcy Freeze</span>
+        <span class="sd-tag sd-tag--reading">lab04 · lab06</span>
+      </div>
+      <div class="wp-plate__art">
+        <svg class="wp-plate__svg" viewBox="0 0 960 296" role="img" aria-label="Two-panel chart: left compares Year-3 resale crash payouts showing fire insurance and 36 billion capacity promises both pay zero dollars while a 4.5 million resale-price policy cuts loss from 1.20 million to 0.05 million; right compares 60-day fast-return recovery at 26.39 million versus 15-month bankruptcy freeze recovery at 16.98 million on a 30 million loan, losing 9.41 million.">
+          <!-- Left Panel: Year-3 Resale Crash Payout Matrix -->
+          <rect x="20" y="18" width="448" height="260" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+          <text x="38" y="42" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">YEAR-3 RESALE CRASH TO $3.0M ON $10M FLEET (lab06)</text>
+          <text x="38" y="61" fill="#1f1916" font-size="13" font-weight="700">Which promise actually pays when used prices fall?</text>
+
+          <rect x="38" y="78" width="412" height="48" rx="5" fill="#fff5f2" stroke="#b54726" stroke-width="1.1"/>
+          <text x="52" y="98" fill="#1f1916" font-size="11.5" font-weight="700">Fire &amp; Storm Hardware Insurance</text>
+          <text x="52" y="115" fill="#655952" font-size="10.5">Covers physical damage only — never newer-chip price drops</text>
+          <text x="436" y="106" text-anchor="end" fill="#b54726" font-size="13" font-weight="700" font-family="monospace">$0.0M</text>
+
+          <rect x="38" y="136" width="412" height="48" rx="5" fill="#fff5f2" stroke="#b54726" stroke-width="1.1"/>
+          <text x="52" y="156" fill="#1f1916" font-size="11.5" font-weight="700">$36B Chip-Maker Capacity Promise</text>
+          <text x="52" y="173" fill="#655952" font-size="10.5">Rents idle hours while racks run — zero used-chip buyback floor</text>
+          <text x="436" y="164" text-anchor="end" fill="#b54726" font-size="13" font-weight="700" font-family="monospace">$0.0M</text>
+
+          <rect x="38" y="194" width="412" height="58" rx="5" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.2"/>
+          <text x="52" y="215" fill="#2e6b3e" font-size="11.5" font-weight="700">Written $4.5M Resale-Price Policy</text>
+          <text x="52" y="232" fill="#1f1916" font-size="10.5">Pays cash directly when Year-3 resale falls below floor</text>
+          <text x="52" y="246" fill="#2e6b3e" font-size="10.5" font-weight="700" font-family="monospace">Cuts lender loss: $1.20M → $0.05M</text>
+
+          <!-- Right Panel: 15-Month Bankruptcy Freeze -->
+          <rect x="492" y="18" width="448" height="260" rx="8" fill="#f6f1e9" stroke="#c8bbae" stroke-width="1.3"/>
+          <text x="510" y="42" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">BANKRUPTCY COURT FREEZE · $30M LOAN (lab04)</text>
+          <text x="510" y="61" fill="#1f1916" font-size="13" font-weight="700">No 60-day fast-return law for AI servers</text>
+
+          <!-- Bar 1: 60-Day / 2-Month Step-In -->
+          <text x="510" y="94" fill="#1f1916" font-size="11.5" font-weight="600">2-month step-in (60-day fast-return benchmark)</text>
+          <rect x="510" y="102" width="324" height="32" rx="4" fill="#2c221e"/>
+          <text x="522" y="123" fill="#ffffff" font-size="12" font-weight="700" font-family="monospace">88.0% · $26.39M recovered</text>
+
+          <!-- Bar 2: 15-Month Chapter 11 Freeze -->
+          <text x="510" y="162" fill="#b54726" font-size="11.5" font-weight="700">15-month Chapter 11 court freeze (AI servers)</text>
+          <rect x="510" y="170" width="208" height="32" rx="4" fill="#b54726"/>
+          <text x="522" y="191" fill="#ffffff" font-size="12" font-weight="700" font-family="monospace">56.6% · $16.98M</text>
+          <rect x="720" y="170" width="114" height="32" rx="4" fill="#fff5f2" stroke="#b54726" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="777" y="190" text-anchor="middle" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">−$9.41M</text>
+
+          <!-- Footer Callout -->
+          <rect x="510" y="220" width="412" height="42" rx="5" fill="#ffffff" stroke="#2c221e" stroke-width="1"/>
+          <text x="522" y="238" fill="#1f1916" font-size="10.5" font-weight="700">Why 13 extra months erase $9.41M:</text>
+          <text x="522" y="253" fill="#655952" font-size="10.5">Used AI chips keep losing resale value every month locked in court.</text>
+        </svg>
+      </div>
+      <p class="wp-plate__cap">Left: headline capacity promises and fire-and-storm policies pay $0.0M in a used-chip price crash, while a written resale-price policy cuts loss from $1.20M to $0.05M (<code>lab06</code>). Right: waiting 15 months in bankruptcy court erases $9.41M on a $30M loan (<code>lab04</code>).</p>
+    </figure>
 
     <div class="wp-tri">
       <div class="wp-box wp-box--works">
