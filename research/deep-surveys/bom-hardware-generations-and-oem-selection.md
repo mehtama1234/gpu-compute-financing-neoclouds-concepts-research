@@ -1,14 +1,14 @@
-# Reading the BOM, Ampere-to-Blackwell Economics, and OEM/ODM Supply Chains
+# Reading the parts bill, Ampere-to-Blackwell Economics, and OEM/ODM Supply Chains
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/05`, `09`, `18`, `29`, `30`; `raw-material/frontier-sources/state-of-ai-gpu-lifetime-2026.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Why "GPU Count" Is a Broken Unit of Collateral
-Underwriting an AI cluster by headline chip count ("512 H100s" or "256 B200s") ignores **~25% of the Bill of Materials (BOM)** and **100% of the hosting, interconnect, and resale-liquidity boundaries** (`05-gpu-residual-value-report-2026.txt`, `09-how-to-read-the-bom.txt`, `30-best-oems-for-gpu-servers.txt`):
-- **BOM Composition:** GPUs represent **~75% of a flagship server's BOM**; DRAM retains value surprisingly well, whereas CPUs, NVMe storage, and networking switches depreciate into the teens or lower (`05-gpu-residual-value-report-2026.txt`).
+## 1. First-Principles Mechanism: Why "GPU Count" Is a Broken Unit of Backed machines
+Underwriting an AI cluster by headline chip count ("512 H100s" or "256 B200s") ignores **~25% of the Bill of Materials (parts bill)** and **100% of the hosting, interconnect, and resale-available cash boundaries** (`05-gpu-residual-value-report-2026.txt`, `09-how-to-read-the-bom.txt`, `30-best-oems-for-gpu-servers.txt`):
+- **parts bill Composition:** GPUs represent **~75% of a flagship server's parts bill**; DRAM retains value surprisingly well, whereas CPUs, NVMe storage, and networking switches depreciate into the teens or lower (`05-gpu-residual-value-report-2026.txt`).
 - **Node Pricing Spread:** An 8x H100 node costs **$200,000–$300,000** bare-bones and up to **$400,000** fully configured with InfiniBand NICs, optics, switches, and storage; an 8x B200 liquid-cooled server (e.g., Dell XE9680L) runs **$500,000–$600,000**; a 72-GPU **GB200 NVL72** rack costs **~$3 million** (`18-private-credit-and-abs-for-gpus.txt`, `30-best-oems-for-gpu-servers.txt`).
-- **Day-1 LTV Distortion:** A 10%–12.5% opaque BOM markup across 64 nodes quietly inflates invoice price by $2M+, pushing a nominal 70% LTV loan to ~79% true market LTV before a single rack powers on. Furthermore, PO quotes typically expire in **30 days** due to volatile HBM/DRAM pricing (`03-gpu-financing-101.txt`).
+- **Day-1 loan share Distortion:** A 10%–12.5% opaque parts bill markup across 64 nodes quietly inflates invoice price by $2M+, pushing a nominal 70% loan-to-value share loan to ~79% true market loan-to-value share before a single rack powers on. Furthermore, PO quotes typically expire in **30 days** due to volatile HBM/DRAM pricing (`03-gpu-financing-101.txt`).
 
 ---
 
@@ -49,4 +49,4 @@ Every H100/B200 die comes off the same **TSMC** fab line and NVIDIA **HGX basebo
 | **Gigabyte / Cisco** | Gigabyte **~$7.3B** (94% growth); Cisco niche | Gigabyte GB200 priority (CoreWeave orders, US line Jul 2025); Cisco UCS C880A/C885A | Gigabyte competitive; Cisco tied to Nexus shops | Lesser-known OEMs carry wider secondary-market resale discounts (~18% below Dell); verify sanctions/Chinese-affiliated OEM exclusions in offtake MSAs. |
 
 ### Fundamental Limit (`boundary_constraint`)
-HBM bandwidth, NVLink fabric domains, 40–600 kW rack thermal envelopes, and transferable Tier-1 OEM warranties impose hard physical and compatibility boundaries on both real-world cluster throughput and the pool of secondary buyers capable of purchasing and hosting liquidated collateral.
+HBM bandwidth, NVLink fabric domains, 40–600 kW rack thermal envelopes, and transferable Tier-1 OEM warranties impose hard physical and compatibility boundaries on both real-world cluster throughput and the pool of secondary buyers capable of purchasing and hosting liquidated backed machines.
