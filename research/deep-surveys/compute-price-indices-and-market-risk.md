@@ -7,9 +7,9 @@
 ## 1. First-Principles Mechanism: Re-Leasing Risk & The Missing Price Oracle
 Every GPU-backed loan or ABS faces a structural cliff the day its initial 2–5 year take-or-pay offtake expires or terminates early: **re-leasing risk** (`04-kbra-on-gpu-re-leasing-risk.txt`). As **KBRA's June 2026 research** (*AI Compute Financings: Evaluating Re-Leasing Risk for GPUs and TPUs*) defines it, the decisive credit question is *"not simply whether GPUs or TPUs remain physically functional,"* but *"whether customers would continue using the capacity at an attractive price."*
 
-Even in the landmark **$29.6B Saturn Funding Trust** (SpaceX Vera Rubin NVL72 5-year triple-net hell-or-high-water finance lease, preliminary KBRA A-, Nov 16, 2026), KBRA emphasized that while lease payments are irrevocable under UCC § 2A-407 during the term, ratings must still weigh *"technological obsolescence and uncertainty surrounding the realizable value of the GPU equipment"* once the contract ends.
+Even in the landmark **$29.6B Saturn Funding Trust** (SpaceX Vera Rubin NVL72 5-year triple-net hell-or-high-water finance lease, preliminary KBRA A-, Nov 16, 2026), KBRA emphasized that while lease payments are irrevocable under UCC § 2A-407 during the term, ratings must still weigh *"technological newer-chip price drops and uncertainty surrounding the realizable value of the GPU equipment"* once the contract ends.
 
-To model re-leasing haircuts, enforce dynamic Loan-to-Value (LTV) margin calls, or settle compute-price hedges, lenders require a **clean, immutable, manipulation-resistant market price signal**. As of late 2026, that signal does not yet exist in settlement-grade form.
+To model re-leasing discounts, enforce dynamic Loan-to-Value (loan-to-value share) margin calls, or settle compute-price hedges, lenders require a **clean, immutable, manipulation-resistant market price signal**. As of late 2026, that signal does not yet exist in settlement-grade form.
 
 ---
 
@@ -28,21 +28,21 @@ The November 2026 academic study *Markets for Compute and Inference: Structure, 
 ## 3. The Two Opposite Manipulation Vectors (`arXiv:2611.20242`)
 Financial contracts settling on an immature index fail via two opposite attack surfaces:
 1. **Posted-Price (Rate-Card) Manipulation (Zero Cost):** A provider can shift a posted-price index **without executing a single transaction**, simply by editing rate cards on capacity it barely sells. Defending against rate-card noise requires **volume weighting** and strict **staleness filters**.
-2. **Thin-Market Transaction Manipulation (Asymmetric Payoff):** A transaction-only index (like Ornn's 1-hour rolling window) requires real trades to move—yet in a **thin spot market**, executing a small loss-making rental trade (e.g., overpaying $0.60/hr across 800 GPU-hours = **$480 total cost**) can lift a 2,000-GPU-hour settlement window by **5.71%**, generating millions in avoided LTV margin calls or derivative payouts.
+2. **Thin-Market Transaction Manipulation (Asymmetric Payoff):** A transaction-only index (like Ornn's 1-hour rolling window) requires real trades to move—yet in a **thin spot market**, executing a small loss-making rental trade (e.g., overpaying $0.60/hr across 800 GPU-hours = **$480 total cost**) can lift a 2,000-GPU-hour settlement window by **5.71%**, generating millions in avoided loan-to-value share margin calls or derivative payouts.
 
 ### Required Governance Rules Before Financial Settlement (`arXiv:2611.20242`)
-Any loan covenant, RVI exclusion clause, or compute derivative referencing a published index MUST explicitly specify:
+Any loan loan rule, resale-price insurance exclusion clause, or compute derivative referencing a published index MUST explicitly specify:
 1. **Revision & Formula-Change Governance:** Lock settlement to the **first-published print** (or defined fallback) so retroactive 5.6%–10.8% restatements do not trigger litigation.
-2. **Minimum Volume Thresholds:** Suppress or roll settlement windows when cleared GPU-hours drop below a liquidity floor.
+2. **Minimum Volume Thresholds:** Suppress or roll settlement windows when cleared GPU-hours drop below a available cash floor.
 3. **Per-Participant Share Caps:** Cap any single provider or buyer (e.g., at **10% of window volume**), cutting the same $480 manipulation lift from **5.71% down to 2.0%**.
-4. **Multi-Day Settlement Windows:** Replace 1-hour windows with multi-day VWAP windows so moving the settlement price becomes prohibitively expensive.
+4. **Multi-Day Settlement Windows:** Replace 1-hour windows with multi-day hourly average rent price windows so moving the settlement price becomes prohibitively expensive.
 
 ---
 
-## 4. Why Rental Indices Cannot Proxy Collateral Resale Value
-Backtesting across 2025–2026 (`05-gpu-residual-value-report-2026.txt`, Exhibit 15) demonstrates a crucial underwriting boundary: **rental rates govern the borrower's cash flow (DSCR), whereas arm's-length hardware transactions govern the lender's recovery (LTV)**—and the two can move in opposite directions for a full year. When H100 spot rentals collapsed from >$8/hr toward $2–$3/hr, H100 secondary resale prices simultaneously rose because air-cooled data centers could not yet host liquid-cooled Blackwells.
+## 4. Why Rental Indices Cannot Proxy Backed machines Resale Value
+Backtesting across 2025–2026 (`05-gpu-residual-value-report-2026.txt`, Exhibit 15) demonstrates a crucial checking and pricing boundary: **rental rates govern the borrower's cash flow (cash-to-debt coverage), whereas arm's-length hardware transactions govern the lender's recovery (loan-to-value share)**—and the two can move in opposite directions for a full year. When H100 spot rentals collapsed from >$8/hr toward $2–$3/hr, H100 secondary resale prices simultaneously rose because air-cooled data centers could not yet host liquid-cooled Blackwells.
 
 Equally dangerous: some market-linked residual protection products embed **hidden index-lapse exclusions** that void coverage if a public GPU index falls past a set threshold—canceling protection in the exact downturn the lender insured against (`05-gpu-residual-value-report-2026.txt`).
 
 ### Fundamental Limit (`information`)
-Because GPU rental and secondary hardware markets remain fragmented, heterogeneous across interconnects/SLAs, and thinly traded, published benchmarks suffer from retroactive revisions, rate-card noise, and low-cost manipulation—leaving lenders without a trustworthy, settlement-grade price oracle for dynamic collateral valuation or re-leasing hedges.
+Because GPU rental and secondary hardware markets remain fragmented, heterogeneous across interconnects/SLAs, and thinly traded, published benchmarks suffer from retroactive revisions, rate-card noise, and low-cost manipulation—leaving lenders without a trustworthy, settlement-grade price oracle for dynamic backed machines valuation or re-leasing hedges.

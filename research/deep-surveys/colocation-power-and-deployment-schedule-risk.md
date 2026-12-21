@@ -50,7 +50,7 @@ Deploying a GPU cluster is a **serial critical path** (`10-gpu-deployment-and-sc
 Because debt drawn for OEM deposits (20%–30% upfront) and fit-out accrues interest daily while colocation standby fees run, a 45–60 day utility slip burns millions in negative carry and can breach the offtake contract's outside delivery cutoff—giving the customer a penalty-free exit (as highlighted in CoreWeave's Nov 2025 developer-delay guidance cut and Quinn Emanuel's March 2026 litigation alert).
 
 ### Non-Negotiable Pre-Signing Checklist for Operators & Lenders (`25-how-to-read-colocation-contracts.txt`, `06-gpu-loan-default-playbook.txt`)
-1. **Collateral Access Agreement (Landlord Waiver):** Signed *before* MSA execution—waives colo's UCC Article 9 lien, requires **2-day default notice** to lender, grants **lender cure & step-in rights** (assignable to a named Backup Operator without borrower consent), and guarantees a 90–120 day removal window at per-diem rent.
+1. **Backed machines Access Agreement (Landlord Waiver):** Signed *before* MSA execution—waives colo's UCC Article 9 lien, requires **2-day default notice** to lender, grants **lender cure & step-in rights** (assignable to a named Backup Operator without borrower consent), and guarantees a 90–120 day removal window at per-diem rent.
 2. **Power Rate Caps & Ratchet Removal:** Cap annual escalators and eliminate permanent upward-only power ratchets.
 3. **Surplus Return & Shorter Notice:** Require return of any foreclosure surplus and shorten auto-renewal notice from 30–60 days to 14 days.
 
