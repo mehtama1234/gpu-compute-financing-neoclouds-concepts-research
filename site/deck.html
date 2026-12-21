@@ -608,38 +608,93 @@
           <span class="slide-badge">All 12 Math Checks Connected</span>
         </div>
         <div class="slide-body slide-body--full">
-          <div class="s-grid-3">
-            <div class="s-metric">
-              <div class="s-metric__v">−7.37%</div>
-              <div class="s-metric__l">1. Company Box (lab01, lab11)</div>
-              <div class="s-metric__d">Strong buyer box drops rate to 6.36% and cash to $20M, but cancellation drops cash to $0.58 per $1 owed.</div>
-            </div>
-            <div class="s-metric">
-              <div class="s-metric__v s-metric__v--rust">$0 vs $241.7M</div>
-              <div class="s-metric__l">2. Vote &amp; Draws (lab09, lab10)</div>
-              <div class="s-metric__d">Serial checks stop stranded wires ($7.54M saved); direct votes avoid $27.75M silent loss.</div>
-            </div>
-            <div class="s-metric">
-              <div class="s-metric__v s-metric__v--rust">$93.50 / $100</div>
-              <div class="s-metric__l">3. Hardware Truth (lab02, lab07)</div>
-              <div class="s-metric__d">Strip 12.5% parts padding ($78.70 owed on Day 1), lock repair plans (+$3.05M), track real resale.</div>
-            </div>
-            <div class="s-metric">
-              <div class="s-metric__v">69.79% Cliff</div>
-              <div class="s-metric__l">4. Operations (lab03, lab08)</div>
-              <div class="s-metric__d">Watch $1.565M/mo fixed bill ($673k/mo swing); cap one trader at 10% in price lists (2.0% vs 5.71%).</div>
-            </div>
-            <div class="s-metric">
-              <div class="s-metric__v">+$44.5M</div>
-              <div class="s-metric__l">5. Power &amp; Room (lab05, lab12)</div>
-              <div class="s-metric__d">Track power dates ($34.8k/day burn); pre-sign landlord step-in to recover 89.5% vs 45.0% pull-out.</div>
-            </div>
-            <div class="s-metric">
-              <div class="s-metric__v s-metric__v--rust">−$9.41M Freeze</div>
-              <div class="s-metric__l">6. Worst Case (lab04, lab06)</div>
-              <div class="s-metric__d">Replace $0.0M capacity illusions with written resale floors ($0.05M loss) and separate company boxes.</div>
-            </div>
-          </div>
+          <svg class="slide-svg" viewBox="0 0 1060 320" role="img" aria-label="Bespoke 6-station connected pipeline showing how Day-1 company box pricing flows through serial-number draw checks, hardware resale truth, busy-rate operations, power room entry, and court-freeze recovery.">
+            <defs>
+              <marker id="arr10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0 1L8 5L0 9Z" fill="#b54726"/>
+              </marker>
+            </defs>
+            <text x="530" y="28" text-anchor="middle" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">EVERY SKIPPED CHECK ON DAY 1 BECOMES A CASH LOSS LATER</text>
+
+            <!-- Connectors -->
+            <line x1="170" y1="154" x2="188" y2="154" stroke="#b54726" stroke-width="2.2" marker-end="url(#arr10)"/>
+            <line x1="344" y1="154" x2="362" y2="154" stroke="#b54726" stroke-width="2.2" marker-end="url(#arr10)"/>
+            <line x1="518" y1="154" x2="536" y2="154" stroke="#b54726" stroke-width="2.2" marker-end="url(#arr10)"/>
+            <line x1="692" y1="154" x2="710" y2="154" stroke="#b54726" stroke-width="2.2" marker-end="url(#arr10)"/>
+            <line x1="866" y1="154" x2="884" y2="154" stroke="#b54726" stroke-width="2.2" marker-end="url(#arr10)"/>
+
+            <!-- Station 1 -->
+            <rect x="16" y="48" width="152" height="248" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+            <rect x="16" y="48" width="152" height="28" rx="8" fill="#2c221e"/>
+            <text x="92" y="67" text-anchor="middle" fill="#faf7f2" font-size="10.5" font-weight="700" font-family="monospace">1 · COMPANY BOX</text>
+            <text x="92" y="108" text-anchor="middle" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">−7.37%</text>
+            <text x="92" y="128" text-anchor="middle" fill="#655952" font-size="10.5">6.36% strong buyer</text>
+            <text x="92" y="144" text-anchor="middle" fill="#655952" font-size="10.5">$20M vs $50M cash</text>
+            <line x1="30" y1="166" x2="154" y2="166" stroke="#dfd5c7"/>
+            <text x="92" y="190" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700">If delivery slips:</text>
+            <text x="92" y="208" text-anchor="middle" fill="#1f1916" font-size="11">$0.58 per $1 owed</text>
+            <text x="92" y="276" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">lab01 · lab11</text>
+
+            <!-- Station 2 -->
+            <rect x="190" y="48" width="152" height="248" rx="8" fill="#ffffff" stroke="#b54726" stroke-width="1.5"/>
+            <rect x="190" y="48" width="152" height="28" rx="8" fill="#b54726"/>
+            <text x="266" y="67" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">2 · VOTE &amp; DRAWS</text>
+            <text x="266" y="108" text-anchor="middle" fill="#b54726" font-size="20" font-weight="700" font-family="Georgia, serif">$0 vs $241.7M</text>
+            <text x="266" y="128" text-anchor="middle" fill="#655952" font-size="10.5">Serial gate vs quote</text>
+            <text x="266" y="144" text-anchor="middle" fill="#655952" font-size="10.5">$7.54M carry saved</text>
+            <line x1="204" y1="166" x2="328" y2="166" stroke="#dfd5c7"/>
+            <text x="266" y="190" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700">If silent voter:</text>
+            <text x="266" y="208" text-anchor="middle" fill="#1f1916" font-size="11">$27.75M extra loss</text>
+            <text x="266" y="276" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">lab09 · lab10</text>
+
+            <!-- Station 3 -->
+            <rect x="364" y="48" width="152" height="248" rx="8" fill="#ffffff" stroke="#b54726" stroke-width="1.5"/>
+            <rect x="364" y="48" width="152" height="28" rx="8" fill="#b54726"/>
+            <text x="440" y="67" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">3 · RESALE TRUTH</text>
+            <text x="440" y="108" text-anchor="middle" fill="#b54726" font-size="20" font-weight="700" font-family="Georgia, serif">$93.50 / $100</text>
+            <text x="440" y="128" text-anchor="middle" fill="#655952" font-size="10.5">Year-2 debt vs used</text>
+            <text x="440" y="144" text-anchor="middle" fill="#655952" font-size="10.5">$1.99M book gap</text>
+            <line x1="378" y1="166" x2="502" y2="166" stroke="#dfd5c7"/>
+            <text x="440" y="190" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700">If bill padded:</text>
+            <text x="440" y="208" text-anchor="middle" fill="#1f1916" font-size="11">−$3.05M repair loss</text>
+            <text x="440" y="276" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">lab02 · lab07</text>
+
+            <!-- Station 4 -->
+            <rect x="538" y="48" width="152" height="248" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+            <rect x="538" y="48" width="152" height="28" rx="8" fill="#2c221e"/>
+            <text x="614" y="67" text-anchor="middle" fill="#faf7f2" font-size="10.5" font-weight="700" font-family="monospace">4 · BUSY CLIFF</text>
+            <text x="614" y="108" text-anchor="middle" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">69.79%</text>
+            <text x="614" y="128" text-anchor="middle" fill="#655952" font-size="10.5">$1.565M/mo fixed</text>
+            <text x="614" y="144" text-anchor="middle" fill="#655952" font-size="10.5">$673k/mo swing</text>
+            <line x1="552" y1="166" x2="676" y2="166" stroke="#dfd5c7"/>
+            <text x="614" y="190" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700">Thin price lists:</text>
+            <text x="614" y="208" text-anchor="middle" fill="#1f1916" font-size="11">83.1% days rewritten</text>
+            <text x="614" y="276" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">lab03 · lab08</text>
+
+            <!-- Station 5 -->
+            <rect x="712" y="48" width="152" height="248" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+            <rect x="712" y="48" width="152" height="28" rx="8" fill="#2c221e"/>
+            <text x="788" y="67" text-anchor="middle" fill="#faf7f2" font-size="10.5" font-weight="700" font-family="monospace">5 · POWER ROOM</text>
+            <text x="788" y="108" text-anchor="middle" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">+$44.5M</text>
+            <text x="788" y="128" text-anchor="middle" fill="#655952" font-size="10.5">89.5% keep power on</text>
+            <text x="788" y="144" text-anchor="middle" fill="#655952" font-size="10.5">vs 45.0% pull-out</text>
+            <line x1="726" y1="166" x2="850" y2="166" stroke="#dfd5c7"/>
+            <text x="788" y="190" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700">If power delayed:</text>
+            <text x="788" y="208" text-anchor="middle" fill="#1f1916" font-size="11">+$34.8k/day burn</text>
+            <text x="788" y="276" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">lab05 · lab12</text>
+
+            <!-- Station 6 -->
+            <rect x="886" y="48" width="158" height="248" rx="8" fill="#ffffff" stroke="#b54726" stroke-width="1.5"/>
+            <rect x="886" y="48" width="158" height="28" rx="8" fill="#b54726"/>
+            <text x="965" y="67" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">6 · COURT FREEZE</text>
+            <text x="965" y="108" text-anchor="middle" fill="#b54726" font-size="22" font-weight="700" font-family="Georgia, serif">−$9.41M</text>
+            <text x="965" y="128" text-anchor="middle" fill="#655952" font-size="10.5">15-mo court freeze</text>
+            <text x="965" y="144" text-anchor="middle" fill="#655952" font-size="10.5">on $30M loan</text>
+            <line x1="900" y1="166" x2="1030" y2="166" stroke="#dfd5c7"/>
+            <text x="965" y="190" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700">Resale crash:</text>
+            <text x="965" y="208" text-anchor="middle" fill="#1f1916" font-size="11">$0.05M loss w/ floor</text>
+            <text x="965" y="276" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">lab04 · lab06</text>
+          </svg>
         </div>
         <div class="slide-foot">
           <span>Slide 10 · One Unbroken Chain</span>
@@ -656,29 +711,40 @@
           </div>
           <span class="slide-badge">724 Tests · 17 Screens · Offline Check</span>
         </div>
-        <div class="slide-body slide-body--even">
+        <div class="slide-body">
+          <svg class="slide-svg" viewBox="0 0 560 300" role="img" aria-label="Bespoke 2.5D 4-layer platform architecture diagram showing Whole-Cent Ledger, Automatic Holds & Fingerprints, Live Rehearsal Studio, and Offline Browser Check.">
+            <text x="280" y="28" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D FOUR-LAYER PROOF ARCHITECTURE</text>
+
+            <!-- Layer 4 (Top): Offline Browser Check -->
+            <polygon points="280,44 494,86 280,128 66,86" fill="#2c221e" stroke="#1f1916" stroke-width="1.2"/>
+            <polygon points="66,86 280,128 280,142 66,100" fill="#463832" stroke="#1f1916" stroke-width="1"/>
+            <polygon points="494,86 280,128 280,142 494,100" fill="#1f1916" stroke="#1f1916" stroke-width="1"/>
+            <text x="280" y="90" text-anchor="middle" fill="#faf7f2" font-size="11.5" font-weight="700" font-family="monospace">4 · OFFLINE BROWSER CHECK (/security/verify)</text>
+
+            <!-- Layer 3: Live Rehearsal & Field Atlas -->
+            <polygon points="280,104 494,146 280,188 66,146" fill="#b54726" stroke="#2c221e" stroke-width="1.2"/>
+            <polygon points="66,146 280,188 280,202 66,160" fill="#cf6544" stroke="#2c221e" stroke-width="1"/>
+            <polygon points="494,146 280,188 280,202 494,160" fill="#9c3b1e" stroke="#2c221e" stroke-width="1"/>
+            <text x="280" y="150" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" font-family="monospace">3 · REHEARSAL STUDIO &amp; ATLAS (/tabletop · /atlas)</text>
+
+            <!-- Layer 2: Automatic Holds & Fingerprints -->
+            <polygon points="280,164 494,206 280,248 66,206" fill="#e2d7c7" stroke="#2c221e" stroke-width="1.2"/>
+            <polygon points="66,206 280,248 280,262 66,220" fill="#efe6da" stroke="#2c221e" stroke-width="1"/>
+            <polygon points="494,206 280,248 280,262 494,220" fill="#cbbda9" stroke="#2c221e" stroke-width="1"/>
+            <text x="280" y="210" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">2 · AUTOMATIC HOLDS &amp; SEALED FINGERPRINTS</text>
+
+            <!-- Layer 1 (Base): Exact Whole-Cent Ledger -->
+            <polygon points="280,224 494,266 280,296 66,266" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.4"/>
+            <text x="280" y="266" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">1 · EXACT WHOLE-CENT LEDGER (ZERO PENNY DRIFT)</text>
+          </svg>
           <div class="slide-cards">
             <div class="s-card s-card--ink">
-              <h3>Exact Whole-Cent Math</h3>
-              <p>Every cash wire, rent payment, fee, and payout is counted in exact whole cents so pennies never drift or vanish.</p>
-            </div>
-            <div class="s-card s-card--ink">
-              <h3>Locked Records &amp; Automatic Holds</h3>
-              <p>Every step links to the tamper-evident fingerprint of prior proof. Missing, mismatched, or withdrawn proof holds cash automatically.</p>
+              <h3>Exact Whole-Cent Math &amp; Automatic Holds</h3>
+              <p>Every cash wire, rent payment, fee, and payout is counted in exact whole cents. Missing, mismatched, or withdrawn proof holds cash automatically.</p>
             </div>
             <div class="s-card s-card--rust">
-              <h3>Second-Officer Offline Check</h3>
-              <p>A second officer can check every file and signature locally in their own browser with zero bytes uploaded to any server.</p>
-            </div>
-          </div>
-          <div class="slide-cards">
-            <div class="s-card">
-              <h3>Built for Real Scale</h3>
-              <p>Split into 7 clean backend modules with multi-worker scaling, database connection pooling, live health metrics, and rate limits.</p>
-            </div>
-            <div class="s-card">
-              <h3>Live Rehearsal &amp; Field Atlas Screens</h3>
-              <p>17 screens including credit boards, the 6-part Field Atlas, the live tabletop rehearsal screen, and the offline browser verifier.</p>
+              <h3>Second-Officer Offline Browser Check</h3>
+              <p>A second officer can drop exported files and handoff manifests into <code>/security/verify</code> and check every fingerprint and signature locally—zero bytes uploaded.</p>
             </div>
             <div class="s-card">
               <h3>Clear Proof Boundary</h3>
@@ -702,32 +768,47 @@
           <span class="slide-badge">5 Checks Explicitly Open</span>
         </div>
         <div class="slide-body slide-body--full">
-          <div class="s-grid-3">
-            <div class="s-card s-card--rust">
-              <h3>Check 1 · Open</h3>
-              <p><strong>6 Real Past Loan Replays:</strong> Replaying real draw, delay, and rule-change files from at least two real lending institutions.</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3>Check 2 · Open</h3>
-              <p><strong>Live Shadow Use:</strong> Running alongside a real lending desk with repeat use or paid deployment.</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3>Check 3 · Open</h3>
-              <p><strong>Security &amp; Custody Sign-Off:</strong> Written institutional approval of login, data separation, key storage, audit logs, and backup/restore rules.</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3>Check 4 · Open</h3>
-              <p><strong>Partner Recovery Rehearsal:</strong> Real dry run with named building owners, backup operators, and lawyers using real procedures.</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3>Check 5 · Open</h3>
-              <p><strong>Real Verified Sales Price Feed:</strong> Price reference built from real, permissioned, independently checked buyer-and-seller sales.</p>
-            </div>
-            <div class="s-card s-card--ink">
-              <h3>Read the Full Library</h3>
-              <p>Whitepaper (<code>whitepaper.html</code>) · Field Map (<code>sota.html</code>) · Wave 2 (<code>wave-2.html</code>) · 12-Packet Lab (<code>learn.html</code>).</p>
-            </div>
-          </div>
+          <svg class="slide-svg" viewBox="0 0 1060 320" role="img" aria-label="Bespoke readiness gate board contrasting internal software verification on the left against five locked open real-world institutional checks on the right.">
+            <!-- Left Box: Proven in Software -->
+            <rect x="16" y="22" width="320" height="276" rx="10" fill="#2c221e"/>
+            <text x="38" y="54" fill="#f09574" font-size="11" font-weight="700" font-family="monospace">PROVEN IN REPOSITORY SOFTWARE</text>
+            <text x="38" y="82" fill="#faf7f2" font-size="18" font-weight="700" font-family="Georgia, serif">Internal Math &amp; Code</text>
+            <text x="38" y="122" fill="#e2d7c7" font-size="13">✓ 724 automated backend tests</text>
+            <text x="38" y="150" fill="#e2d7c7" font-size="13">✓ 12 repeatable math checks (lab01–12)</text>
+            <text x="38" y="178" fill="#e2d7c7" font-size="13">✓ Exact whole-cent conservation</text>
+            <text x="38" y="206" fill="#e2d7c7" font-size="13">✓ Browser-local offline verification</text>
+            <text x="38" y="234" fill="#e2d7c7" font-size="13">✓ 17 live screens + print-ready deck</text>
+            <text x="38" y="276" fill="#f09574" font-size="11" font-family="monospace">Cannot close external checks alone</text>
+
+            <!-- Right Panel: 5 Open Real-World Checks -->
+            <rect x="356" y="22" width="688" height="276" rx="10" fill="#fff9f6" stroke="#b54726" stroke-width="1.8" stroke-dasharray="6 4"/>
+            <text x="378" y="54" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">FIVE REAL-WORLD CHECKS STILL EXPLICITLY OPEN</text>
+
+            <!-- Check 1 -->
+            <rect x="378" y="72" width="310" height="62" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+            <text x="392" y="94" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">CHECK 1 · OPEN · PAST LOAN REPLAYS</text>
+            <text x="392" y="116" fill="#1f1916" font-size="12">6 real draw/delay/rule replays across 2 lenders</text>
+
+            <!-- Check 2 -->
+            <rect x="708" y="72" width="314" height="62" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+            <text x="722" y="94" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">CHECK 2 · OPEN · LIVE SHADOW USE</text>
+            <text x="722" y="116" fill="#1f1916" font-size="12">Repeat use or payment with a live credit desk</text>
+
+            <!-- Check 3 -->
+            <rect x="378" y="148" width="310" height="62" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+            <text x="392" y="170" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">CHECK 3 · OPEN · SECURITY SIGN-OFF</text>
+            <text x="392" y="192" fill="#1f1916" font-size="12">Written approval of login, keys, audit &amp; backups</text>
+
+            <!-- Check 4 -->
+            <rect x="708" y="148" width="314" height="62" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+            <text x="722" y="170" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">CHECK 4 · OPEN · PARTNER DRY RUN</text>
+            <text x="722" y="192" fill="#1f1916" font-size="11.5">Named landlords, backup operators &amp; lawyers</text>
+
+            <!-- Check 5 -->
+            <rect x="378" y="224" width="644" height="54" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+            <text x="392" y="246" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">CHECK 5 · OPEN · REAL VERIFIED SALES PRICE FEED</text>
+            <text x="392" y="266" fill="#1f1916" font-size="12">Price reference backed by real, permissioned, independently checked buyer-and-seller sales</text>
+          </svg>
         </div>
         <div class="slide-foot">
           <span>Slide 12 · Open Real-World Checks</span>
