@@ -5,7 +5,7 @@
 ---
 
 ## 1. The 2026 Neocloud Landscape: 536 Operators Across 45 Countries
-As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across **45 home countries**, generating **over $25 billion in 2025 revenue** (~$9B in Q4 2025 alone, up 223% YoY; Combined benefit Research forecasts ~$400B by 2031) (`17-state-of-the-neoclouds-2026.txt`, `moduledge-neocloud-unit-economics-2026.md`).
+As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across **45 home countries**, generating **over $25 billion in 2025 revenue** (~$9B in Q4 2025 alone, up 223% YoY; Shared benefit Research forecasts ~$400B by 2031) (`17-state-of-the-neoclouds-2026.txt`, `moduledge-neocloud-unit-economics-2026.md`).
 
 ### Market Segmentation & Structural Concentration (`17-state-of-the-neoclouds-2026.txt`)
 - **399 GPU-Native Operators (74%):** Built specifically to rent GPUs (231 GPU cloud / bare-metal operators, 147 pure neoclouds, 12 serverless inference platforms, 6 compute marketplaces). **53% employ 50 people or fewer** (only 27 employ >500), making key-person risk and backup-operator loan rules mandatory for lenders.
@@ -16,7 +16,7 @@ As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across *
 ### Bitcoin Miners Pivoting to AI Landlords ($192B in Disclosed Contracts)
 After the April 2024 Bitcoin halving crushed hashprice to $49.44/PH/day (and a record low of **$27.74** on June 6, 2026), **34 operators with mining roots** monetized the one asset AI labs could not buy fast: **energized substations and signed utility power** (`17-state-of-the-neoclouds-2026.txt`). Disclosed AI leases total **~$192B across 28 deals**:
 
-| Miner / Landlord | Other party | Date | Value | Terms & Structure |
+| Miner / Landlord | Customer or partner | Date | Value | Terms & Structure |
 |---|---|---|---|---|
 | **Riot Platforms** | Anthropic | Oct 2026 | **$28B** (~$54B w/ ext.) | 15-yr triple-net powered land lease, 910 MW critical IT (Corsicana), $130/kW/mo, 3% escalator |
 | **TeraWulf** | Anthropic | Jul 2026 | **$19B** (up to $33B) | 20-yr lease, 401 MW critical IT (Hawesville, KY); **Google rent backstop** signed Nov 2026 |

@@ -14,18 +14,18 @@ GPU clusters are not delivered in one lump sum: racks arrive in staged OEM slice
 
 ## 2. The Feedback & Delay Trap: Quote-Based Draws vs. Serial-Gated Draws
 Over one-third of 110 data center projects due in 2025 missed their target dates, and GPUs represent roughly **77% of a cluster's bill of materials (parts bill)** (`amcompute-ddtl-covenants-lta-2026-12.md`). Because BOMs can change right up to delivery—and building-only independent engineer reports often ignore server pricing (one reviewed quote priced GPU boards at 2.8x market)—releasing a staged draw loan draw against a pre-delivery quote creates an immediate feedback failure:
-- Cash leaves the syndicate before verified backed machines exists on site.
+- Cash leaves the syndicate before verified financed servers exists on site.
 - If energization or burn-in slips past the customer's ready-for-service **30–45 day cure window**, the customer can terminate the contract, stranding already-drawn debt.
 
 **Lender's Technical Advisor (outside inspector) Draw Controls:**
-1. **Pre-close:** Written energization schedule uniting hardware allocation, colo power date, and customer ready-for-service date; hardware priced separately from non-backed machines freight/support/installation.
+1. **Pre-close:** Written energization schedule uniting hardware allocation, colo power date, and customer ready-for-service date; hardware priced separately from non-financed servers freight/support/installation.
 2. **Per-slice draw gate:** Release cash only against servers physically received and installed, matched by serial number to OEM invoices and the UCC-1 schedule.
 3. **Witnessed acceptance:** Sustained full-load burn-in (**24–72 hours**) listing tested serials, witnessed and signed by a named independent party and aligned to the customer's acceptance test.
 
 ## 3. Financial & Use-of-Proceeds Loan rules
-- **Strict hardware-only use of proceeds:** Loan rules prohibit using loan proceeds for opex (salaries, admin, insurance, software) because opex creates no seizable backed machines. In American Compute's 1,024-GPU B200 model ($79M capex, 70% loan-to-value share), hardware equity + 3% origination + $2.5M colo/storage/closing requires **$27.8M at close** plus **~$10M operating-loss equity buffer** (~$38M total equity).
-- **cash-to-debt coverage & DSRA:** Minimum cash-to-debt coverage commonly **1.15x–1.25x**, paired with a closing Debt Service Reserve Account (DSRA) covering ~3 months of debt service.
-- **Post-close loan-to-value share & lien monitoring:** Quarterly equipment appraisals against the loan-to-value share loan rule (ASIC prices dropped 85% in 2022, putting 70% loan-to-value share mining loans underwater within months), serial-to-UCC-1 reconciliation, SLA uptime checks, and confirmation of zero unpaid power/colo invoices.
+- **Strict hardware-only use of proceeds:** Loan rules prohibit using loan proceeds for opex (salaries, admin, insurance, software) because opex creates no seizable financed servers. In American Compute's 1,024-GPU B200 model ($79M capex, 70% loan share of hardware value), hardware equity + 3% origination + $2.5M colo/storage/closing requires **$27.8M at close** plus **~$10M operating-loss equity buffer** (~$38M total equity).
+- **cash coming in vs. debt due & DSRA:** Minimum cash coming in vs. debt due commonly **1.15x–1.25x**, paired with a closing Debt Service Reserve Account (DSRA) covering ~3 months of debt service.
+- **Post-close loan share of hardware value & lien monitoring:** Quarterly equipment appraisals against the loan share of hardware value loan rule (ASIC prices dropped 85% in 2022, putting 70% loan share of hardware value mining loans underwater within months), serial-to-UCC-1 reconciliation, SLA uptime checks, and confirmation of zero unpaid power/colo invoices.
 
 ## 4. Evidence Boundaries
-Specific loan rule thresholds (1.15x–1.25x cash-to-debt coverage, 3-month DSRA, 24–72h burn-in) reflect market norms documented by American Compute rather than a single universal legal standard; individual SEC-filed credit agreements vary by sponsor and customer strength.
+Specific loan rule thresholds (1.15x–1.25x cash coming in vs. debt due, 3-month DSRA, 24–72h burn-in) reflect market norms documented by American Compute rather than a single universal legal standard; individual SEC-filed credit agreements vary by sponsor and customer strength.

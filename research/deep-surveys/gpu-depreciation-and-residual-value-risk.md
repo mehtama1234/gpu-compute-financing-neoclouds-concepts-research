@@ -17,7 +17,7 @@ GPU financing became a standalone asset class only in **2023**, when investors b
 
 | Party | Role of Residual Value | What Happens When Residual Is Overbooked | Appropriate Band |
 |---|---|---|---|
-| **Lender (Debt)** | Worst-case recovery floor; sets advance rate (loan-to-value share). Only hit when **default AND weak resale arrive together** (strongly correlated). | Mid-life loan-to-value share climbs above 100%; principal impairment upon foreclosure. | Conservative-to-low-moderate |
+| **Lender (Debt)** | Worst-case recovery floor; sets advance rate (loan share of hardware value). Only hit when **default AND weak resale arrive together** (strongly correlated). | Mid-life loan share of hardware value climbs above 100%; principal impairment upon foreclosure. | Conservative-to-low-moderate |
 | **Lessor (FMV Lease)** | Embedded in **every single deal** on day 1 (e.g., $30M booked residual lowers monthly rent on $100M gear from $3.33M to $2.5M). | Weak market **alone** (even with zero lessee default) causes immediate balance-sheet insolvency. Overbooked residuals kill lessors first. | **Most conservative** |
 | **Equity Investor** | Optional exit upside (can lift project IRR from ~20% to ~35% on a $100M / $65M debt / $35M equity deal). | Lower realized IRR, no balance-sheet hole unless forced into default. | Moderate-to-upside |
 
@@ -77,9 +77,9 @@ Pinned checking and pricing research (`05-gpu-residual-value-report-2026.txt`) i
 Unlike aircraft (ISTAT appraisals, 2001 Cape Town Convention, EETCs with **0%–3.6% 30-year cumulative loss rates**, Boeing/Marsh AFIC $6B+ program), autos (ALG, Manheim, KBB), or heavy machinery (Ritchie Bros. auctions), used GPUs lack a standardized wholesale price book (`14-residual-value-insurance-primer.txt`).
 
 **GPU resale-price insurance** bridges this gap by placing a rated, reinsured contractual floor under IT equipment (GPUs, InfiniBand/Ethernet switches, NVMe storage — *excluding* facility batteries, generators, and building shells) across three deal structures:
-1. **Balloon-Amortized Loans:** Lender amortizes only down to the insured floor, lowering monthly payments and improving cash-to-debt coverage.
+1. **Balloon-Amortized Loans:** Lender amortizes only down to the insured floor, lowering monthly payments and improving cash coming in vs. debt due.
 2. **Tranched Senior Protection:** Carves out a fully protected 20%–25% super-senior slice covered by the term-end floor.
 3. **Equity / FMV Lessor Exit Floor:** Protects the 20%–30% equity or lessor residual trapped behind 3 years of debt service.
 
 ### Fundamental Limit (`boundary_constraint`)
-Physical silicon longevity (5–8 years) cannot override the semiconductor performance-per-watt frontier advancing every 18–24 months. Once newer architectures lower unit compute cost below an older server's power + colocation + debt-service floor, no accounting schedule can preserve economic backed machines value.
+Physical silicon longevity (5–8 years) cannot override the semiconductor performance-per-watt frontier advancing every 18–24 months. Once newer architectures lower unit compute cost below an older server's power + colocation + debt-service floor, no accounting schedule can preserve economic financed servers value.
