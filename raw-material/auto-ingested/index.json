@@ -10,21 +10,21 @@
     "key": "https-www-amcompute-com-deck",
     "url": "https://www.amcompute.com/deck",
     "file": "raw-material/auto-ingested/https-www-amcompute-com-deck.txt",
-    "sha256": "bb47782d20892a15860e519371afa6db0ba544651c16d605227d800ff1dab5e5",
-    "chars": 4507
+    "sha256": "b46450c253fc029f6542fe3146964bec67b6f8accccbe997625f1f47b23001e1",
+    "chars": 4602
   },
   {
     "key": "https-www-amcompute-com-glossary",
     "url": "https://www.amcompute.com/glossary",
     "file": "raw-material/auto-ingested/https-www-amcompute-com-glossary.txt",
-    "sha256": "0daa3194d37d099f5a6e198719f87ba9a97059d14d86a7203ee59cb3bb9ef5cb",
-    "chars": 42791
+    "sha256": "9bb1b0f96416f5031107add1352dc033cff1ba0fe8bf44cdb0794a98d0f330c3",
+    "chars": 42647
   },
   {
     "key": "https-www-amcompute-com-gpulenders-gpu-financing-101",
     "url": "https://www.amcompute.com/gpulenders/gpu-financing-101",
     "file": "raw-material/auto-ingested/https-www-amcompute-com-gpulenders-gpu-financing-101.txt",
-    "sha256": "6281fa3c08161a1c96f6a5180f91d4251a9ef13425ce495ba41ffd1a64dff3d4",
-    "chars": 35013
+    "sha256": "2888eba336048911c376196cde316ffc191e161a901a87cbac9a7e3108619341",
+    "chars": 35121
   }
 ]

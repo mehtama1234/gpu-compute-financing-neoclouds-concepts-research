@@ -7,10 +7,10 @@
 ---
 
 ## 1. The 2026 Neocloud Landscape: 536 Operators Across 45 Countries
-As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across **45 home countries**, generating **over $25 billion in 2025 revenue** (~$9B in Q4 2025 alone, up 223% YoY; Synergy Research forecasts ~$400B by 2031) (`17-state-of-the-neoclouds-2026.txt`, `moduledge-neocloud-unit-economics-2026.md`).
+As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across **45 home countries**, generating **over $25 billion in 2025 revenue** (~$9B in Q4 2025 alone, up 223% YoY; Shared benefit Research forecasts ~$400B by 2031) (`17-state-of-the-neoclouds-2026.txt`, `moduledge-neocloud-unit-economics-2026.md`).
 
 ### Market Segmentation & Structural Concentration (`17-state-of-the-neoclouds-2026.txt`)
-- **399 GPU-Native Operators (74%):** Built specifically to rent GPUs (231 GPU cloud / bare-metal operators, 147 pure neoclouds, 12 serverless inference platforms, 6 compute marketplaces). **53% employ 50 people or fewer** (only 27 employ >500), making key-person risk and backup-operator covenants mandatory for lenders.
+- **399 GPU-Native Operators (74%):** Built specifically to rent GPUs (231 GPU cloud / bare-metal operators, 147 pure neoclouds, 12 serverless inference platforms, 6 compute marketplaces). **53% employ 50 people or fewer** (only 27 employ >500), making key-person risk and backup-operator loan rules mandatory for lenders.
 - **137 Incumbents Adding GPUs (26%):** Telcos, national HPC AI factories, bitcoin miners, and power developers. **41% employ >500 people**, but for lenders, other business lines mean **competing creditors and cross-collateralized cash flows**.
 - **Extreme Capital Concentration:** **10 operators hold 87% of disclosed equity funding** ($16.0B across 63 reporting firms; median raise **$26M**, with 47 of 63 raising under $100M). Geographically, **51% (226 of 439 known)** are U.S.-based, followed by Canada (20), India (19), UK (18), France (12), and Germany (11).
 - **Sovereign AI Clouds & National AI Factories (91 operators across 37 countries):** NVIDIA's sovereign AI revenue tripled in FY26 to **>$30B**. Europe hosts 25 of 27 national AI factories (EuroHPC selected 19 AI Factories by March 2026 and opened calls for up to 7 AI Gigafactories); Asia-Pacific hosts 29 of 64 sovereign clouds (South Korea announced >260,000 NVIDIA GPUs; IndiaAI Mission onboarded >38,000 GPUs).
@@ -18,7 +18,7 @@ As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across *
 ### Bitcoin Miners Pivoting to AI Landlords ($192B in Disclosed Contracts)
 After the April 2024 Bitcoin halving crushed hashprice to $49.44/PH/day (and a record low of **$27.74** on June 6, 2026), **34 operators with mining roots** monetized the one asset AI labs could not buy fast: **energized substations and signed utility power** (`17-state-of-the-neoclouds-2026.txt`). Disclosed AI leases total **~$192B across 28 deals**:
 
-| Miner / Landlord | Counterparty | Date | Value | Terms & Structure |
+| Miner / Landlord | Customer or partner | Date | Value | Terms & Structure |
 |---|---|---|---|---|
 | **Riot Platforms** | Anthropic | Oct 2026 | **$28B** (~$54B w/ ext.) | 15-yr triple-net powered land lease, 910 MW critical IT (Corsicana), $130/kW/mo, 3% escalator |
 | **TeraWulf** | Anthropic | Jul 2026 | **$19B** (up to $33B) | 20-yr lease, 401 MW critical IT (Hawesville, KY); **Google rent backstop** signed Nov 2026 |
@@ -44,15 +44,15 @@ Every neocloud earns the spread between realized $/GPU-hour and its all-in owner
 
 ---
 
-## 3. CoreWeave FY 2025 & Q2 2026 P&L Anatomy: Why 60% EBITDA Still Produces Net Losses
+## 3. CoreWeave FY 2025 & Q2 2026 P&L Anatomy: Why 60% paper operating profit Still Produces Net Losses
 CoreWeave's audited FY 2025 P&L (`16-the-neocloud-business-model.txt`) and Q2 2026 results (`newmarketpitch-ai-infrastructure-debt-boom-2026.md`) provide the canonical dissection of leveraged neocloud economics:
 
 | Line Item | CoreWeave FY 2025 | % of Revenue | Economic Driver |
 |---|---|---|---|
 | **Revenue** | **$5,131M** | 100.0% | Up from $1.9B in 2024; Microsoft = 67% of 2025 rev (62% in 2024) |
 | Cash Operating Costs (Power, Colo, Ops) | -$2,038M | -39.7% | Dense racks pull 40–80 kW (3–8x legacy IT); stays <40% of rev |
-| **Adjusted EBITDA** | **$3,093M** | **60.3%** | Strong unit cash margin *before* capital cost |
-| Depreciation & Amortization (D&A) | -$2,454M | -47.8% | Dominates cost stack ($30.6B net PP&E on 6-yr straight-line) |
+| **Adjusted paper operating profit** | **$3,093M** | **60.3%** | Strong unit cash margin *before* capital cost |
+| Depreciation & Loan paydown (D&A) | -$2,454M | -47.8% | Dominates cost stack ($30.6B net PP&E on 6-yr straight-line) |
 | Stock-Based Comp & Other | -$685M | -13.4% | $630M SBC + $55M other |
 | **Operating Loss** | **-$46M** | -0.9% | Nearly breakeven after D&A |
 | **Interest Expense** | **-$1,229M** | **-24.0%** | Mandatory cash interest on **$21.4B year-end 2025 debt** |
@@ -64,12 +64,12 @@ CoreWeave's audited FY 2025 P&L (`16-the-neocloud-business-model.txt`) and Q2 20
 ---
 
 ## 4. The ~70% Utilization Cliff & Five Neocloud Killers
-Because GPU-hours are strictly **perishable** (an idle hour vanishes permanently while debt, power, and colocation meters run continuously), leveraged clusters exhibit violent operating leverage:
+Because GPU-hours are strictly **perishable** (an idle hour vanishes permanently while debt, power, and colocation meters run continuously), leveraged clusters exhibit violent operating borrowed money:
 - **Breakeven Threshold:** A debt-financed GPU cluster breaks even near **~70% utilization** (`moduledge-neocloud-unit-economics-2026.md`).
 - **Cash-Flow Swing:** On a **1,024-GPU H100 cluster**, slipping from **85% to 55% utilization** flips monthly net cash flow from **+$340,000/month** to **-$330,000/month**—a **$670,000/month swing** on identical hardware.
 
 ### Five Structural Risks That Kill Neoclouds (`16-the-neocloud-business-model.txt`)
-1. **Spot rate volatility:** Cannot underwrite 5-year debt on spot pricing that swings 35%–75%.
+1. **Spot rate volatility:** Cannot check and price 5-year debt on spot pricing that swings 35%–75%.
 2. **Customer concentration:** CoreWeave's 67% Microsoft concentration faces in-house silicon substitution (Azure Maia 200).
 3. **Power-density upgrade trap:** Moving from H100 (700W) to B200 (1,000W) or B300 (1,400W) requires facility retrofits that take months to years; staying on older gear risks customer churn.
 4. **Hyperscaler cross-subsidy:** AWS cut P5 (H100) on-demand pricing by **up to 45% in June 2025**; hyperscalers monetize storage, databases, and enterprise software, whereas bare-metal neoclouds sell only GPU-hours.
