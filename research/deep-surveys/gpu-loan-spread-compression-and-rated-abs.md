@@ -17,7 +17,7 @@ Across 13 floating-rate GPU loans (14 priced slices) since August 2023 (`amcompu
 With FRBNY SOFR at **3.98%** (Nov 27, 2026), observed market medians separate cleanly by customer credit quality (`amcompute-gpu-debt-pricing-2026-12.md`):
 - **IG-backed floating GPU loans (5 deals):** Range SOFR + 2.25–3.00%, median **SOFR + 2.375%** (**6.36% all-in**).
 - **IG-backed fixed GPU loans (3 deals):** Range 5.90–6.78%, median **5.96%**.
-- **Other-customer floating GPU loans (6 deals):** Range SOFR + 4.00–5.50%, median **SOFR + 4.75%** (**8.73% all-in**)—a **237.5 hundredths of a percent** spread penalty for identical server backed machines.
+- **Other-customer floating GPU loans (6 deals):** Range SOFR + 4.00–5.50%, median **SOFR + 4.75%** (**8.73% all-in**)—a **237.5 basis points (0.01%)** spread penalty for identical server financed servers.
 - **No-IG fixed facilities / leases / vendor finance (6 deals):** Range 9.00–10.00%, median **9.505%**.
 - **Onchain GPU loans (USD.AI, 17 deals, $0.2M–$98M):** Range 6.50–15.00%, median **12.00%**.
 

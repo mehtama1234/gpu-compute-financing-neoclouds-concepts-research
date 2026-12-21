@@ -10,13 +10,13 @@
 A GPU cluster generates zero cash without continuous megawatt power, liquid cooling, network transit, a valid colocation lease, and live orchestration. Under **11 U.S.C. §362**, a borrower bankruptcy petition immediately imposes an automatic stay halting repossession, lockouts, and account sweeps—and unlike aircraft lenders under **11 U.S.C. §1110** (60-day return unless cured), GPU lenders have no statutory carve-out (`amcompute-default-playbook-and-step-in-2026-12.md`).
 
 Empirical precedent from the 2022–2023 bitcoin-mining defaults (closest proxy, as no public GPU loan foreclosure auction was recorded through Oct 2026) demonstrates a sharp recovery bifurcation:
-- **Kept backed machines operating:** **80–100% debt recovery** (Argo/NYDIG 100%, Core Scientific 2024 reorganization notes 80%; comparable to Moody's 1987–2008 defaulted bank loan average of 81%).
+- **Kept financed servers operating:** **80–100% debt recovery** (Argo/NYDIG 100%, Core Scientific 2024 reorganization notes 80%; comparable to Moody's 1987–2008 defaulted bank loan average of 81%).
 - **Repossessed or forced cash liquidation:** **37–65% debt recovery** (Core Scientific/NYDIG 2023 ~65%, Stronghold/NYDIG <59%, Bitfarms/BlockFi 37%), with Core Scientific equipment lenders waiting **6 weeks to 13 months** under bankruptcy stay.
 
 ## 2. Colocation Contract Traps & Tripartite Step-In Rights
 Many colocation contracts grant the datacenter landlord a **UCC Article 9 security interest** over customer servers with a right to sell within ~3 weeks of cutting power for unpaid rent. Once the colo contract is signed, the landlord has little incentive to waive that lien.
 
-Lenders therefore require a pre-closing tripartite **Backed machines Access Agreement (landlord waiver)** (precedent: Beau Se Jour / Foothill Capital SEC Ex. 10.10, 2003) that:
+Lenders therefore require a pre-closing tripartite **Financed servers Access Agreement (landlord waiver)** (precedent: Beau Se Jour / Foothill Capital SEC Ex. 10.10, 2003) that:
 1. Waives the colocation provider's statutory/contractual landlord lien on financed GPUs.
 2. Requires written default notice to the lender within **2 days** and **30 days** before lease termination.
 3. Grants the lender cure rights to pay current colo invoices so power stays on, plus **120 days** post-stay occupation/removal at per diem rent.

@@ -9,7 +9,7 @@ A persistent misconception in private credit is that a first-priority UCC-1 lien
 
 - **Statutory Automatic Stay (11 U.S.C. § 362):** Triggers automatically upon Chapter 11 filing with no court hearing. It immediately prohibits: (1) **self-help** (no remote shut-off, no server removal, no ordering the colocation provider to lock the cage); (2) **account sweeps** (no seizing operating cash without court approval); (3) **late lien perfection** (an unperfected UCC-1 cannot be fixed post-petition); and (4) **colocation lockouts** (the stay binds the facility too, keeping power energized).
 - **No Aircraft-Style 60-Day Repossession Right:** Under **11 U.S.C. § 1110**, aircraft lenders get their planes back **60 days** after an airline files Chapter 11 unless the debtor cures. **GPU lenders have zero statutory equivalent.** True-lease rent begins at day 60 in Chapter 11 unless the court orders otherwise, whereas equipment loan lenders can remain stayed for over a year.
-- **Adequate Protection Pays for Decline, Not Delay:** Under **11 U.S.C. § 361** and the Supreme Court precedent *United Savings Association of Texas v. Timbers of Inwood Forest Associates* (484 U.S. 365, 1988), an undersecured lender receives adequate protection only for proven post-petition **decline in backed machines value**—never for lost interest or the opportunity cost of delay (`06-gpu-loan-default-playbook.txt`). Hence the first rule of petition day: **order a petition-date appraisal immediately** to establish the baseline for adequate-protection motions.
+- **Adequate Protection Pays for Decline, Not Delay:** Under **11 U.S.C. § 361** and the Supreme Court precedent *United Savings Association of Texas v. Timbers of Inwood Forest Associates* (484 U.S. 365, 1988), an undersecured lender receives adequate protection only for proven post-petition **decline in financed servers value**—never for lost interest or the opportunity cost of delay (`06-gpu-loan-default-playbook.txt`). Hence the first rule of petition day: **order a petition-date appraisal immediately** to establish the baseline for adequate-protection motions.
 
 ---
 
@@ -40,10 +40,10 @@ As of October 2026, there is **no public record of a GPU-backed loan being forec
 ## 3. The 72-Hour Default Playbook & Pre-Funding Structural Guards
 A GPU loan breaks in exactly three ways: **hardware damage**, **borrower/operator failure**, or **customer non-payment** (`06-gpu-loan-default-playbook.txt`). Surviving the first 72 hours requires five documents signed **at funding** (plus an **Exposure Map** of overlapping UCC liens and a pre-agreed **Re-Mark Plan**):
 
-1. **Colocation Backed machines Access Agreement (Landlord Waiver):** Waives the facility's UCC Article 9 lien over tenant GPUs (some colos claim the right to cut power and sell servers within ~3 weeks), mandates default notice to lender within **2 days** (30 days before termination), grants lender cure + **step-in rights**, and provides a removal window (e.g., 120 days at per-diem rent per the 2003 Foothill Capital precedent).
+1. **Colocation Financed servers Access Agreement (Landlord Waiver):** Waives the facility's UCC Article 9 lien over tenant GPUs (some colos claim the right to cut power and sell servers within ~3 weeks), mandates default notice to lender within **2 days** (30 days before termination), grants lender cure + **step-in rights**, and provides a removal window (e.g., 120 days at per-diem rent per the 2003 Foothill Capital precedent).
 2. **Pre-Named Backup Operator & Escrowed Credentials:** Named at closing with escrowed BMC, network, and orchestration credentials to assume operations within **30 days** (Sunrun 2017 solar precedent; TGI Fridays 2024 FTI Consulting precedent; OpenAI/CoreWeave 2-business-day assignment right).
 3. **Compute Default Protection & Debt Service Reserve:** Covers up to **12 months** of missed customer payments during a qualifying interruption (modeled on container-leasing lessee-default insurance, where Textainer's insurers paid $75.1M after Hanjin's 2016 collapse) while the operator re-markets capacity starting on pre-registered spot venues.
-4. **Serial-Number UCC-1 Verification:** Prevents double-pledging fraud (e.g., Dec 2025 SDNY Tricolor auto ABS indictment alleging $2.2B pledged on $1.4B real backed machines).
+4. **Serial-Number UCC-1 Verification:** Prevents double-pledging fraud (e.g., Dec 2025 SDNY Tricolor auto ABS indictment alleging $2.2B pledged on $1.4B real financed servers).
 5. **Worst-Case UCC Article 9 Liquidation Protocol:** If servers must be sold:
    - Send commercially reasonable notice at least **10 days before sale** (UCC §§ 9-610, 9-612).
    - Match every serial number to the UCC-1 schedule; sanitize drives under **NIST SP 800-88 Rev. 2** (with per-device certificates) or pull/destroy drives.
@@ -59,9 +59,9 @@ A GPU loan breaks in exactly three ways: **hardware damage**, **borrower/operato
 2. **Customer runway <12 months** against commitments, down round, or acqui-hire.
 3. **Contract edit requests:** Asking to defer delivery, cut reserved capacity, or convert to on-demand.
 4. **Gross profit converging on debt service** (as in IREN's SPVs: $2M vs $7M/mo).
-5. **Quarterly appraisal crossing loan-to-value share loan rule** (act before maturity).
+5. **Quarterly appraisal crossing loan share of hardware value loan rule** (act before maturity).
 6. **Host facility financial distress** (unpaid utility bills or host debt—Compute North precedent).
 7. **Serial/UCC-1 mismatches** or new competing UCC filings.
 
 ### Fundamental Limit (`feedback_or_delay`)
-Because GPU lenders lack a statutory 60-day bankruptcy exit (Section 1110), Chapter 11 automatic stays, colocation cure negotiations, and physical de-installation/testing insert a **6–18 month enforcement delay** on top of a rapidly depreciating asset. Every month trapped in legal freeze compounds resale decay—turning a 70% loan-to-value share loan into severe principal loss unless the cluster is kept running in place via a Backup Operator and tri-party step-in rights.
+Because GPU lenders lack a statutory 60-day bankruptcy exit (Section 1110), Chapter 11 automatic stays, colocation cure negotiations, and physical de-installation/testing insert a **6–18 month enforcement delay** on top of a rapidly depreciating asset. Every month trapped in legal freeze compounds resale decay—turning a 70% loan share of hardware value loan into severe principal loss unless the cluster is kept running in place via a Backup Operator and tri-party step-in rights.

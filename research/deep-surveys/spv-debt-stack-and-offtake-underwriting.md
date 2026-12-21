@@ -9,32 +9,32 @@ A single 8-GPU H100 server costs **$200,000–$400,000**, an 8-GPU B200 server r
 
 Why do institutional lenders refuse to lend cheaply against uncontracted GPU hardware?
 - **Asymmetric payoff cap:** Equity investors capture 5x–10x upside if spot AI demand surges, whereas debt lenders are capped at their contractual coupon (typically 7%–15% depending on credit quality) while facing 100% downside if spot rates crash (`03-gpu-financing-101.txt`).
-- **Two-factor checking and pricing rule:** Consequently, lenders check and price GPU debt primarily against **contracted cash flows (Debt Service Coverage Ratio, cash-to-debt coverage)** held inside a bankruptcy-remote **Special Purpose Vehicle (separate company box)**—not against projected on-demand or token-inference revenue. As `03-gpu-financing-101.txt` emphasizes, without signed offtake, a new operator must hold ~150% of equipment value in cash/funding and put up 50%–60% equity.
+- **Two-factor checking and pricing rule:** Consequently, lenders check and price GPU debt primarily against **contracted cash flows (Debt Service Coverage Ratio, cash coming in vs. debt due)** held inside a bankruptcy-remote **Special Purpose Vehicle (separate company box)**—not against projected on-demand or token-inference revenue. As `03-gpu-financing-101.txt` emphasizes, without signed offtake, a new operator must hold ~150% of equipment value in cash/funding and put up 50%–60% equity.
 
 ---
 
 ## 2. The Capital-Stack Ladder & 2023–2026 Spread Compression
-Between 2023 and late 2026, GPU-backed credit matured from bespoke high-yield private credit (SOFR+850 hundredths of a percent) into rated investment-grade delayed-draw term loans (SOFR+2.25 percentage points), high-yield senior secured notes, mixed equipment ABS pools, and multi-billion-dollar **UCC § 2A-407 hell-or-high-water finance leases**.
+Between 2023 and late 2026, GPU-backed credit matured from bespoke high-yield private credit (SOFR+850 basis points (0.01%)) into rated investment-grade delayed-draw term loans (SOFR+2.25 percentage points), high-yield senior secured notes, mixed equipment ABS pools, and multi-billion-dollar **UCC § 2A-407 hell-or-high-water finance leases**.
 
 ### Verified 2023–2026 Institutional Deal Ledger (SEC Filings & Market Reports)
 
-| Borrower | Date | Amount | Instrument | Pricing / Rating / Key Backed machines | Pinned Source |
+| Borrower | Date | Amount | Instrument | Pricing / Rating / Key Financed servers | Pinned Source |
 |---|---|---|---|---|---|
-| **CoreWeave** | 2023 | Initial facility | Private credit GPU loan (Blackstone TacOpps) | **SOFR + 850 hundredths of a percent** | `houlihan-lokey-digital-infra-q1-2026.md` |
+| **CoreWeave** | 2023 | Initial facility | Private credit GPU loan (Blackstone TacOpps) | **SOFR + 850 basis points (0.01%)** | `houlihan-lokey-digital-infra-q1-2026.md` |
 | **Lambda** | Apr 2024 | $500M | Dedicated GPU separate company box (Macquarie) | First-of-its-kind separate company box GPU-backed vehicle | `peony-neocloud-capital-raise-2026.md` |
 | **CoreWeave** | May 2024 | $7.5B | GPU + customer contract secured debt (Blackstone-led) | **~11% avg variable**; IG + spec-grade slices; repayments started Jan 2026 | `quinn-emanuel-ai-datacenter-litigation-2026.md` |
-| **Galaxy (Helios)** | Aug 2025 | $1.4B | Bank project term loan (Deutsche Bank) | **SOFR (2.50% floor) + 475 hundredths of a percent**; up to 80% LTC; matures Aug 2028 | `17-state-of-the-neoclouds-2026.txt` |
+| **Galaxy (Helios)** | Aug 2025 | $1.4B | Bank project term loan (Deutsche Bank) | **SOFR (2.50% floor) + 475 basis points (0.01%)**; up to 80% LTC; matures Aug 2028 | `17-state-of-the-neoclouds-2026.txt` |
 | **TeraWulf** | Oct 2025 | $3.2B | Senior secured notes | **7.75%** due 2030; secured in part by Fluidstack lockbox | `17-state-of-the-neoclouds-2026.txt` |
 | **Cipher Mining** | Nov 2025 | $1.4B | Senior secured notes | **7.125%** due 2030 (Barber Lake site) | `17-state-of-the-neoclouds-2026.txt` |
 | **Applied Digital** | Nov 2025–Jun 2026 | $6.1B (3 issues) | Senior secured notes | $2.35B @ **9.25%**, $2.15B @ **6.75%**, $1.59B @ **7.00%** | `17-state-of-the-neoclouds-2026.txt` |
 | **xAI / Valor** | Jan 2026 | $5.4B | Compute separate company box (Apollo) | Dedicated separate company box infrastructure transaction | `18-private-credit-and-abs-for-gpus.txt` |
 | **Nscale** | Feb 2026 | $1.4B | Delayed-draw term loan (staged draw loan) | GPU-backed staged draw loan | `18-private-credit-and-abs-for-gpus.txt` |
 | **CoreWeave** | Mar 31, 2026 | Up to $8.5B | First IG-rated GPU staged draw loan (MUFG-led) | **Moody's A3 / DBRS A (low)**; floating **SOFR + 2.25 percentage points**, fixed ~5.9%; matures Mar 2032 | `peony-neocloud-capital-raise-2026.md`, `houlihan-lokey-digital-infra-q1-2026.md` |
-| **CoreWeave** | May 18, 2026 | $3.1B | Delayed-draw term loan | **Moody's Ba2**; **SOFR + 450 hundredths of a percent** | `17-state-of-the-neoclouds-2026.txt` |
-| **Nebius** | Jul 17, 2026 | $775M | Senior secured GPU facility | **SOFR + 250 hundredths of a percent**; matures Oct 2030; backed by IG customer contract | `17-state-of-the-neoclouds-2026.txt` |
+| **CoreWeave** | May 18, 2026 | $3.1B | Delayed-draw term loan | **Moody's Ba2**; **SOFR + 450 basis points (0.01%)** | `17-state-of-the-neoclouds-2026.txt` |
+| **Nebius** | Jul 17, 2026 | $775M | Senior secured GPU facility | **SOFR + 250 basis points (0.01%)**; matures Oct 2030; backed by IG customer contract | `17-state-of-the-neoclouds-2026.txt` |
 | **Lambda** | May–Oct 2026 | $1.0B | Syndicated / fixed-rate senior secured | **Moody's Baa1**; **6.78% fixed** backed by two IG customers | `17-state-of-the-neoclouds-2026.txt` |
-| **Stonebriar / Wingspire** | Oct 2026 | $869M / $407M+ | Mixed equipment ABS pools | GPUs comprise **~15%** (Stonebriar) and **~20%** (Wingspire) of backed machines | `17-state-of-the-neoclouds-2026.txt` |
-| **Saturn Funding Trust (SpaceX)** | Nov 16, 2026 | $29.6B rated ($27.2B sr / $2.4B sub) | 5-yr triple-net **hell-or-high-water** finance lease (Vera Rubin NVL72) | Preliminary **KBRA A-**; largest slice reported at **8.259%** (~332 hundredths of a percent over 7-yr UST) | KBRA / Reuters (Nov 2026) |
+| **Stonebriar / Wingspire** | Oct 2026 | $869M / $407M+ | Mixed equipment ABS pools | GPUs comprise **~15%** (Stonebriar) and **~20%** (Wingspire) of financed servers | `17-state-of-the-neoclouds-2026.txt` |
+| **Saturn Funding Trust (SpaceX)** | Nov 16, 2026 | $29.6B rated ($27.2B sr / $2.4B sub) | 5-yr triple-net **hell-or-high-water** finance lease (Vera Rubin NVL72) | Preliminary **KBRA A-**; largest slice reported at **8.259%** (~332 basis points (0.01%) over 7-yr UST) | KBRA / Reuters (Nov 2026) |
 
 ### The "Missing Middle" in GPU Debt Markets
 While the top 10 operators hold **87% of disclosed equity funding** and access rated A3/Baa1 term loans, **174 mid-sized GPU-native operators** (11–200 employees, $10M–$99M equity raised) sit in a financing gap (`17-state-of-the-neoclouds-2026.txt`): too small for rated public group lending, yet too large for simple bilateral bank lines. They rely on four lender categories (`03-gpu-financing-101.txt`):
@@ -83,7 +83,7 @@ A lender's checking and pricing team audits six exact clauses before issuing a t
 Because most emerging neocloud customers refuse 3-year take-or-pay commitments, **resale-price insurance-based loans** (`03-gpu-financing-101.txt`) bridge the gap:
 - **Months 1–9:** Covered by a 9-month take-or-pay offtake contract (which commands higher $/GPU-hr than 3-year deals).
 - **Months 10–18:** Backed by A- rated Residual Value Insurance covering resale value if the operator stops paying, letting the operator pivot to higher-margin on-demand or token inference from month 10 onward.
-- **Standard Term Sheet Parameters:** 50%–80% loan-to-value share (new operators bring ~50% equity + 6 months OpEx cash reserve; emerging operators 30%–40% equity), 2–3 year traditional term (18 months with resale-price insurance), 7%–10% interest with an S&P investment-grade customer vs ~15% for smaller/unrated deals, and **Compute Default Protection** (surety/contractual liability cover paying up to 12 months of missed payments during a qualifying offtaker interruption).
+- **Standard Term Sheet Parameters:** 50%–80% loan share of hardware value (new operators bring ~50% equity + 6 months OpEx cash reserve; emerging operators 30%–40% equity), 2–3 year traditional term (18 months with resale-price insurance), 7%–10% interest with an S&P investment-grade customer vs ~15% for smaller/unrated deals, and **Compute Default Protection** (surety/contractual liability cover paying up to 12 months of missed payments during a qualifying offtaker interruption).
 
 ---
 

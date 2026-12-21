@@ -12,12 +12,12 @@ A dangerous shorthand in 2026 AI credit markets is assuming that "NVIDIA-backed"
 | **1. Unsold Capacity Backstops** | **$36 billion** in commitments (typically 6-year terms; e.g., CoreWeave Form 8-K Sept 9, 2025: **$6.3B** order through April 13, 2032) | NVIDIA buys AI cloud capacity the neocloud cannot sell to third parties; neocloud can reclaim capacity to sell at higher rates (sharing revenue with NVIDIA) | Does **not** guarantee loan principal directly or used GPU liquidation value in year 4 |
 | **2. AI Cloud Data Center Lease Guarantees** | **$3.5 billion maximum** (NVIDIA Form 10-Q, quarter ended July 26, 2026, Notes 8, 10, 12) | Guarantees select AI clouds' data-center rent obligations to facility landlords | Covers building rent default—zero payout for hardware depreciation |
 | **3. PORTS Campus Residual Value Guaranties (SB Energy / OpenAI)** | Capped at **$105 billion** (NVIDIA Form 8-K, Aug 17, 2026, ~4.25 GW Ohio campus leased to OpenAI affiliate) | If OpenAI defaults on campus rent, NVIDIA covers shortfall between guaranteed minimum **lease/power value** and re-lease/sale recovery | Explicitly covers **real-estate lease & power payments**—**does NOT cover GPUs** |
-| **4. AI Cloud Agreements** | Embedded in 10-Q commitments | NVIDIA rents cloud compute for its own R&D / enterprise cloud services | Commercial customer revenue, not backed machines insurance |
+| **4. AI Cloud Agreements** | Embedded in 10-Q commitments | NVIDIA rents cloud compute for its own R&D / enterprise cloud services | Commercial customer revenue, not financed servers insurance |
 | **5. Vendor Financing Platforms** | Structured credit channels | Facilitates buyer credit access | Not a used-hardware put option |
 
 *Note:* The Financial Times reported on September 29, 2026 that NVIDIA held early talks with insurers regarding resale shortfall cover for neocloud defaults, but no signed GPU resale guarantee existed as of October 2026 (`22-nvidia-s-financing-backstops.txt`). Similarly, **AMD** operates an offtake backstop leveraging its A credit rating (`03-gpu-financing-101.txt`), and **Google** backstopped up to **$1.8B** of Fluidstack's lease obligations to TeraWulf in August 2025 (for 8% warrants) plus TeraWulf's Anthropic Hawesville lease in November 2026 (`08-what-lenders-recover-when-gpu-loans-default.txt`, `17-state-of-the-neoclouds-2026.txt`).
 
-**Advance-Rate Rule:** A pledged NVIDIA capacity backstop can raise a loan's **cash-flow (cash-to-debt coverage) limit** if it matches loan tenor and covers debt service—but it does **nothing** for **backed machines liquidation value at default**, which requires independent Residual Value Insurance (`22-nvidia-s-financing-backstops.txt`).
+**Advance-Rate Rule:** A pledged NVIDIA capacity backstop can raise a loan's **cash-flow (cash coming in vs. debt due) limit** if it matches loan tenor and covers debt service—but it does **nothing** for **financed servers liquidation value at default**, which requires independent Residual Value Insurance (`22-nvidia-s-financing-backstops.txt`).
 
 ---
 
@@ -36,7 +36,7 @@ Because a colocation facility's property policy covers **only the building shell
      - **Ashburn, VA** costs markedly less to insure than Miami or San Jose.
 2. **Transit (Shipper's Interest) Insurance:** Property cover does not begin until servers arrive at the scheduled data center. Per day, transit risk is **4x–6x** property risk (trucks, forklifts, loading docks)—a single shipment often costs **~50% of a full year's property premium**. Always verify **FOB Origin** (buyer bears risk at factory gate) vs. **FOB Destination**, and avoid relying on slow vendor motor-cargo policies.
 3. **OEM Warranty (Not Insurance):** Covers manufacturing defects only (1–3 years); standard RMA takes **7–14 business days**, expedited 3–5 days, advance replacement next business day.
-4. **Residual Value Insurance (resale-price insurance):** The **only** tool that insures against market-driven price drops at covered trigger dates (`14-residual-value-insurance-primer.txt`). Must be distinguished from **price-accuracy warranties** or **ITAD buyback guarantees** (which carry the vendor's balance-sheet other party risk) and from policies containing market-index crash exclusions.
+4. **Residual Value Insurance (resale-price insurance):** The **only** tool that insures against market-driven price drops at covered trigger dates (`14-residual-value-insurance-primer.txt`). Must be distinguished from **price-accuracy warranties** or **ITAD buyback guarantees** (which carry the vendor's balance-sheet customer or partner risk) and from policies containing market-index crash exclusions.
 
 ---
 
@@ -44,7 +44,7 @@ Because a colocation facility's property policy covers **only the building shell
 `newmarketpitch-ai-infrastructure-debt-boom-2026.md` highlights two systemic macro warnings raised in late 2026:
 - **IMF Circularity Warning:** Flags transactions where the same dominant chipmaker acts simultaneously as hardware vendor, equity investor, and capacity backstop—recycling capital into demand for its own chips.
 - **Moody's 2027–2029 Refinancing Wave (Oct 2026):** Warns of a concentrated wall of leveraged private-credit maturities arriving in 2027–2029.
-- **Wrong-Way Risk Mechanics:** In an AI capex slowdown, neocloud utilization, used GPU prices, and chipmaker demand all deteriorate **simultaneously**. A vendor capacity backstop carries maximum wrong-way correlation, whereas an independent, A-rated, reinsured resale-price insurance policy transfers tail risk outside the semiconductor group of companies.
+- **Wrong-Way Risk Mechanics:** In an AI capex slowdown, neocloud utilization, used GPU prices, and chipmaker demand all deteriorate **simultaneously**. A vendor capacity backstop carries maximum wrong-way correlation, whereas an independent, A-rated, reinsured resale-price insurance policy transfers tail risk outside the semiconductor industry group.
 
 ### Fundamental Limit (`incentive_or_proxy_gap`)
 A chipmaker's core economic incentive is maximizing shipments of next-generation silicon—which directly obsoletes prior generations. Mistaking vendor capacity backstops or physical property insurance for independent resale-value protection leaves lenders exposed to correlated wrong-way risk across the exact same demand cycle.
