@@ -21,17 +21,17 @@
 <header class="sd-cu__band">
   <div class="sd-cu__bandin">
     <div class="sd-cu__lab">GPU and compute financing · Wave 2 Deep Dive (December 2026 Primary Sources)</div>
-    <h1 class="sd-cu__h1">Group lending, gated draws, spreads, and <em>colocation step-in</em></h1>
+    <h1 class="sd-cu__h1">Group loans, inspected cash releases, buyer-based rates, and <em>keeping room power on</em></h1>
     <p class="sd-cu__dek">Four plain-language mechanics that decide who holds the vote, when cash leaves the bank, why buyer credit sets the price, and how lenders avoid a fire sale when an operator fails.</p>
     <ol class="sd-cu__strip" aria-label="Navigation across GPU financing themes and Wave 2">
       <li><a class="sd-cu__tab" href="whitepaper.html"><span class="sd-cu__no">Whitepaper</span><b>2026 Analysis</b></a></li>
       <li><a class="sd-cu__tab" href="deck.html"><span class="sd-cu__no">Conference</span><b>12-Slide Deck</b></a></li>
       <li><a class="sd-cu__tab" href="sota.html"><span class="sd-cu__no">Field Map</span><b>Topics &amp; Solutions</b></a></li>
-      <li><a class="sd-cu__tab" href="theme-1.html"><span class="sd-cu__no">Theme 1</span><b>Backstops</b></a></li>
-      <li><a class="sd-cu__tab" href="theme-2.html"><span class="sd-cu__no">Theme 2</span><b>Depreciation</b></a></li>
-      <li><a class="sd-cu__tab" href="theme-3.html"><span class="sd-cu__no">Theme 3</span><b>Utilization</b></a></li>
-      <li><a class="sd-cu__tab" href="theme-4.html"><span class="sd-cu__no">Theme 4</span><b>Defaults</b></a></li>
-      <li><a class="sd-cu__tab" href="theme-5.html"><span class="sd-cu__no">Theme 5</span><b>Colocation</b></a></li>
+      <li><a class="sd-cu__tab" href="theme-1.html"><span class="sd-cu__no">Theme 1</span><b>Promises</b></a></li>
+      <li><a class="sd-cu__tab" href="theme-2.html"><span class="sd-cu__no">Theme 2</span><b>Resale Drop</b></a></li>
+      <li><a class="sd-cu__tab" href="theme-3.html"><span class="sd-cu__no">Theme 3</span><b>Empty Hours</b></a></li>
+      <li><a class="sd-cu__tab" href="theme-4.html"><span class="sd-cu__no">Theme 4</span><b>Unpaid Loans</b></a></li>
+      <li><a class="sd-cu__tab" href="theme-5.html"><span class="sd-cu__no">Theme 5</span><b>Power-room hosting</b></a></li>
       <li><a class="sd-cu__tab" href="theme-6.html"><span class="sd-cu__no">Theme 6</span><b>Company Boxes</b></a></li>
       <li class="is-on"><a class="sd-cu__tab" href="wave-2.html" aria-current="page"><span class="sd-cu__no">Wave 2 · this page</span><b>Group Loans &amp; Step-In</b></a></li>
       <li><a class="sd-cu__tab" href="learn.html"><span class="sd-cu__no">Interactive</span><b>12-Packet Lab</b></a></li>
@@ -41,13 +41,16 @@
 
 <main class="sd-cu__wrap sd-cu__main">
 
+  <section aria-label="Start here in 30 seconds" style="background:#ffffff;border:1.5px solid #2c221e;border-left:5px solid #b54726;border-radius:10px;padding:16px 20px;margin:0 0 22px;"><div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#b54726;margin-bottom:6px;">Start Here in 30 Seconds · No Background Needed</div><p style="margin:0;font-size:14.5px;line-height:1.55;color:#2c221e;"><strong>Why these four mechanics matter:</strong> Large AI server loans ($100M to $725M+) are too big for one bank to hold alone. This page explains four plain rules in everyday words: <strong>(1)</strong> who holds the vote when a group of lenders share one loan, <strong>(2)</strong> why cash should leave only after an inspector verifies chip serial numbers, <strong>(3)</strong> why the customer paying rent sets the interest rate, and <strong>(4)</strong> why keeping power on inside the room recovers nearly double pulling servers out.</p></section>
+
+
   <figure class="sd-cu__hero" aria-label="Wave 2 at a glance, drawn as one plate">
     <div class="sd-cu__head">
       <div class="sd-cu__lab">Wave 2 at a glance</div>
       <span class="sd-tag sd-tag--reading">Deterministic labs 09–12</span>
     </div>
     <div class="sd-cu__art">
-      <svg class="w2-svg" viewBox="0 0 960 280" role="img" aria-label="Four architectural panels comparing Wave 2 GPU financing mechanics: syndicate voting gap ($27.75M extra loss), serial-gated draws ($0 vs $241.67M stranded debt), credit-tier spread compression (7.37 percentage points), and colocation step-in recovery (89.5% vs 45.0%).">
+      <svg class="w2-svg" viewBox="0 0 960 280" role="img" aria-label="Four architectural panels comparing Wave 2 GPU financing mechanics: syndicate voting gap ($27.75M extra loss), serial-gated draws ($0 vs $241.67M stranded debt), credit-tier spread compression (7.37 percentage points), and keeping room power on recovery (89.5% vs 45.0%).">
         <!-- Panel 1: Group lending -->
         <rect x="14" y="20" width="220" height="236" rx="8" fill="#f6f1e9" stroke="#c8bbae" stroke-width="1.5"/>
         <text x="28" y="44" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">1 · GROUP LOAN VOTE</text>
@@ -55,7 +58,7 @@
         <rect x="28" y="88" width="144" height="24" rx="3" fill="#2c221e"/>
         <text x="36" y="104" fill="#faf7f2" font-size="11" font-family="monospace">Bank leads: 72.4%</text>
         <rect x="28" y="122" width="192" height="24" rx="3" fill="none" stroke="#b54726" stroke-width="2" stroke-dasharray="5 3"/>
-        <text x="36" y="138" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">Sub-participant vote: 0%</text>
+        <text x="36" y="138" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">Silent lender vote: 0%</text>
         <text x="28" y="182" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">$27.75M</text>
         <text x="28" y="202" fill="#655952" font-size="11.5">extra loss when a 60% lead</text>
         <text x="28" y="218" fill="#655952" font-size="11.5">waiver delays recovery</text>
@@ -70,7 +73,7 @@
         <rect x="264" y="122" width="188" height="24" rx="3" fill="#e7ded2" stroke="#2c221e" stroke-width="1.5"/>
         <text x="272" y="138" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">Serial check: $0 stranded</text>
         <text x="264" y="182" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">$7.54M</text>
-        <text x="264" y="202" fill="#655952" font-size="11.5">90-day carry saved on a</text>
+        <text x="264" y="202" fill="#655952" font-size="11.5">90-day idle interest saved on</text>
         <text x="264" y="218" fill="#655952" font-size="11.5">$725M facility vs lump sum</text>
         <text x="264" y="242" fill="#b54726" font-size="10.5" font-family="monospace">Limit: feedback or delay</text>
 
@@ -83,14 +86,14 @@
         <rect x="500" y="122" width="174" height="24" rx="3" fill="#b54726"/>
         <text x="508" y="138" fill="#ffffff" font-size="11" font-family="monospace">Weaker buyer: 8.73%</text>
         <text x="500" y="182" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">−7.37%</text>
-        <text x="500" y="202" fill="#655952" font-size="11.5">2023→2026 IG compression;</text>
-        <text x="500" y="218" fill="#655952" font-size="11.5">$20M vs $50M equity needed</text>
+        <text x="500" y="202" fill="#655952" font-size="11.5">2023→2026 strong-buyer drop;</text>
+        <text x="500" y="218" fill="#655952" font-size="11.5">$20M vs $50M owner cash</text>
         <text x="500" y="242" fill="#b54726" font-size="10.5" font-family="monospace">Limit: information</text>
 
         <!-- Panel 4: Colo Step-In -->
         <rect x="722" y="20" width="224" height="236" rx="8" fill="#f6f1e9" stroke="#c8bbae" stroke-width="1.5"/>
-        <text x="736" y="44" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">4 · COLO STEP-IN RIGHTS</text>
-        <text x="736" y="64" fill="#1f1916" font-size="13" font-weight="700">Keep power on or liquidate?</text>
+        <text x="736" y="44" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">4 · KEEPING ROOM POWER ON</text>
+        <text x="736" y="64" fill="#1f1916" font-size="13" font-weight="700">Keep power on or sell used?</text>
         <rect x="736" y="88" width="179" height="24" rx="3" fill="#2c221e"/>
         <text x="744" y="104" fill="#faf7f2" font-size="11" font-family="monospace">Step-in: 89.5% ($89.5M)</text>
         <rect x="736" y="122" width="90" height="24" rx="3" fill="#b54726"/>
@@ -233,7 +236,7 @@
           <li><b>2 · Why does that help?</b><span>It stops borrowers from paying full interest on dark rooms and blocks cash release if a building delay breaches the customer’s cancellation deadline.</span></li>
           <li><b>3 · Why does that matter?</b><span>Because hardware and power schedules slip months after loan signing, feedback arrives too late unless every draw checks physical reality first.</span></li>
           <li><b>4 · What simple picture shows it?</b><span>Paying a home builder after each passed inspection—foundation, roof, wiring—instead of handing over the entire budget when you sign the blueprint.</span></li>
-          <li><b>5 · What test would prove this wrong?</b><span>Compare stranded balances across delayed deployments: if quote-released facilities recover the same principal as serial-gated facilities after an customer walks, gating added no protection.</span></li>
+          <li><b>5 · What test would prove this wrong?</b><span>Compare stranded balances across delayed deployments: if quote-released facilities recover the same original loan amount as serial-gated facilities after an customer walks, gating added no protection.</span></li>
         </ul>
       </div>
       <div class="sd-cu__col">
@@ -257,7 +260,7 @@
         <summary>Reveal Strong / Partial / Misconception guide</summary>
         <div class="w2-rubric">
           <div><strong>Strong:</strong> Gating each draw on verified utility interconnection progress holds back the unspent slices once the slip appears, avoiding both idle interest and stranded debt on panels with no buyer.</div>
-          <div><strong>Partial:</strong> Mentions saving interest on undrawn cash without noticing that gating also prevents wiring principal into a canceled contract.</div>
+          <div><strong>Partial:</strong> Mentions saving interest on undrawn cash without noticing that gating also prevents wiring original loan amount into a canceled contract.</div>
           <div><strong>Misconception:</strong> Believes a signed vendor quote proves the project will earn revenue on time.</div>
         </div>
       </details>
@@ -277,7 +280,7 @@
       <span class="sd-cu__lab" style="margin-right:4px">Everyday words:</span>
       <span class="w2-word">buyer</span><span class="w2-word">proof</span><span class="w2-word">rate</span><span class="w2-word">cushion</span><span class="w2-word">gap</span>
     </div>
-    <p class="sd-cu__answer">Lenders stopped guessing what used chips might sell for and started pricing the signed credit of the tenant renting them. When an investment-grade buyer signs a non-cancelable contract, lenders can verify who pays every bill, cutting interest by 737 basis points since 2023 and lowering the owner’s upfront cash cushion from $50M to $20M on a $100M cluster.</p>
+    <p class="sd-cu__answer">Lenders stopped guessing what used chips might sell for and started pricing the signed credit of the tenant renting them. When an investment-grade buyer signs a non-cancelable contract, lenders can verify who pays every bill, cutting interest by 737 hundredths of a percent since 2023 and lowering the owner’s upfront cash cushion from $50M to $20M on a $100M cluster.</p>
     <figure class="sd-cu__fig" aria-label="Credit tier all-in rates and required equity cushion">
       <figcaption class="sd-cu__fighead"><span class="sd-cu__figtitle">All-in rate and upfront equity cushion by buyer credit tier</span><span class="sd-tag sd-tag--public">Primary source + lab11</span></figcaption>
       <div class="sd-cu__art">
@@ -346,7 +349,7 @@
   </section>
 
   <!-- IDEA 4: COLOCATION STEP-IN -->
-  <section class="sd-cu__card sd-cu__card--key sd-cu__concept" aria-label="Idea 4: Colocation step-in rights and warm backup servicers">
+  <section class="sd-cu__card sd-cu__card--key sd-cu__concept" aria-label="Idea 4: Power-room hosting step-in rights and warm backup servicers">
     <div class="sd-cu__head">
       <div>
         <div class="sd-cu__lab">Idea 4 of 4 · lab12_colo_step_in_and_backup_servicer</div>
@@ -360,9 +363,9 @@
     </div>
     <p class="sd-cu__answer">A GPU cluster earns money only while plugged into power, cooling, and fiber inside someone else’s building. If an operator misses rent and the lender has no pre-signed landlord step-in agreement, the landlord can lock the cage or cut power, forcing a 45% salvage sale. With a pre-signed step-in right and warm backup operator, recovery reaches 89.5%.</p>
     <figure class="sd-cu__fig" aria-label="Step-in recovery vs forced liquidation on a $100M loan">
-      <figcaption class="sd-cu__fighead"><span class="sd-cu__figtitle">Net lender recovery on a $100M defaulted GPU loan</span><span class="sd-tag sd-tag--public">Primary source + lab12</span></figcaption>
+      <figcaption class="sd-cu__fighead"><span class="sd-cu__figtitle">Net lender recovery on a $100M unpaid GPU loan</span><span class="sd-tag sd-tag--public">Primary source + lab12</span></figcaption>
       <div class="sd-cu__art">
-        <svg class="w2-svg" viewBox="0 0 640 155" role="img" aria-label="Bars from zero comparing $89.5M (89.5%) net recovery with pre-signed colocation step-in and warm backup operator against $45.0M (45.0%) net recovery in forced liquidation, a $44.5M gap.">
+        <svg class="w2-svg" viewBox="0 0 640 155" role="img" aria-label="Bars from zero comparing $89.5M (89.5%) net recovery with pre-signed keeping room power on and warm backup operator against $45.0M (45.0%) net recovery in forced liquidation, a $44.5M gap.">
           <rect x="12" y="26" width="616" height="24" rx="3" fill="#e7ded2"/>
           <rect x="12" y="26" width="551" height="24" rx="3" fill="#2c221e"/>
           <text x="12" y="18" fill="#1f1916" font-size="12" font-weight="600">Pre-signed landlord step-in + warm backup operator (power stays on)</text>
@@ -382,23 +385,23 @@
     <div class="sd-cu__det">
       <div class="sd-cu__box">
         <span class="sd-cu__k">Deep Why-Ladder (5 questions)</span>
-        <ul class="sd-cu__rungs" aria-label="Five why questions for colocation step-in">
+        <ul class="sd-cu__rungs" aria-label="Five why questions for keeping room power on">
           <li><b>1 · What actually changed?</b><span>Lenders added tri-party landlord step-in agreements and pre-contracted warm backup operators before closing the loan.</span></li>
           <li><b>2 · Why does that help?</b><span>If the borrower defaults, the lender pays the landlord directly, keeps power and cooling running, and hands operations to the backup team so tenant billing continues.</span></li>
           <li><b>3 · Why does that matter?</b><span>Physical building access and power delivery are hard boundary constraints: unplugging liquid-cooled racks breaks the tenant contract and turns live revenue into used-parts salvage.</span></li>
           <li><b>4 · What simple picture shows it?</b><span>Owning the kitchen ovens inside a rented restaurant: if you cannot take over the lease when the chef quits, you have to haul used ovens out the back door for half price.</span></li>
-          <li><b>5 · What test would prove this wrong?</b><span>Compare net recoveries on defaulted clusters with and without signed landlord step-in agreements: if unpowered rack removal recovers ~90%, step-in rights were unnecessary.</span></li>
+          <li><b>5 · What test would prove this wrong?</b><span>Compare net recoveries on unpaid clusters with and without signed landlord step-in agreements: if unpowered rack removal recovers ~90%, step-in rights were unnecessary.</span></li>
         </ul>
       </div>
       <div class="sd-cu__col">
         <div class="sd-cu__box"><span class="sd-cu__k">Everyday picture</span><p>Having a spare key and a backup manager approved by the building owner before you lend money to a tenant.</p></div>
-        <div class="sd-cu__box sd-cu__box--hold"><span class="sd-cu__k">The mistake to avoid</span><p>Relying on a UCC equipment lien alone without checking whether the data-center landlord will let you enter the cage or keep power on.</p></div>
+        <div class="sd-cu__box sd-cu__box--hold"><span class="sd-cu__k">The mistake to avoid</span><p>Relying on a public ownership equipment legal claim alone without checking whether the data-center landlord will let you enter the cage or keep power on.</p></div>
       </div>
     </div>
     <div class="sd-cu__box sd-cu__box--sand">
       <span class="sd-cu__k">Worked example (lab12)</span>
       <ul class="sd-cu__nums">
-        <li><span>Defaulted loan balance</span><span class="sd-cu__v">$100.0M</span><span class="sd-cu__t">lab12</span></li>
+        <li><span>Unpaid loan balance</span><span class="sd-cu__v">$100.0M</span><span class="sd-cu__t">lab12</span></li>
         <li><span>Step-in + warm backup net recovery</span><span class="sd-cu__v">$89.5M (89.5%)</span><span class="sd-cu__t">live handover</span></li>
         <li><span>Forced liquidation net recovery</span><span class="sd-cu__v sd-cu__v--gap">$45.0M (45.0%)</span><span class="sd-cu__t">unpowered salvage</span></li>
         <li><span>Recovery advantage from step-in</span><span class="sd-cu__v">+$44.5M</span><span class="sd-cu__t">deterministic lab12</span></li>
@@ -406,13 +409,13 @@
     </div>
     <div class="sd-cu__box">
       <span class="sd-cu__k">Transfer puzzle</span>
-      <p>A lender holds a first-priority lien on $60M of automated cold-storage robots inside a leased port warehouse, but has no landlord step-in agreement. The operator defaults on rent. Why might the lender recover less than half of the loan?</p>
+      <p>A lender holds a first-priority legal claim on $60M of automated cold-storage robots inside a leased port warehouse, but has no landlord step-in agreement. The operator defaults on rent. Why might the lender recover less than half of the loan?</p>
       <details class="w2-details">
         <summary>Reveal Strong / Partial / Misconception guide</summary>
         <div class="w2-rubric">
           <div><strong>Strong:</strong> Without a landlord step-in right, the port can bar entry or cut refrigeration, breaking customer storage contracts and forcing the lender to dismantle and sell specialized robots at salvage discounts.</div>
           <div><strong>Partial:</strong> Notes that removing robots is expensive without explaining that losing building access breaks live customer revenue.</div>
-          <div><strong>Misconception:</strong> Assumes a first-priority lien on the robots forces the warehouse landlord to keep power on for free.</div>
+          <div><strong>Misconception:</strong> Assumes a first-priority legal claim on the robots forces the warehouse landlord to keep power on for free.</div>
         </div>
       </details>
     </div>

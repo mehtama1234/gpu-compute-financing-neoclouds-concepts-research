@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ComputeCredit OS — Platform North Star & First-Principles Blueprint</title>
+<title>ComputeCredit OS — Plain-Language Platform Plan</title>
 <style>
   :root {
     --bg: #0b0f17;
@@ -21,19 +21,31 @@
   * { box-sizing: border-box; }
   body {
     margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--text); line-height: 1.55;
+    background: var(--bg); color: var(--text); line-height: 1.6;
   }
   header {
-    padding: 36px 24px 24px; max-width: 1200px; margin: 0 auto;
+    padding: 32px 24px 24px; max-width: 1200px; margin: 0 auto;
     border-bottom: 1px solid var(--border);
   }
+  .topnav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .topnav a {
+    color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
+    padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px;
+  }
+  .topnav a:hover { color: var(--text); border-color: var(--accent); }
   .eyebrow {
     font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
     color: var(--accent); font-weight: 700; margin-bottom: 8px;
   }
   h1 { margin: 0 0 10px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
-  .subtitle { color: var(--muted); max-width: 820px; margin: 0 0 18px; font-size: 15px; }
-  .stats { display: flex; flex-wrap: wrap; gap: 12px; }
+  .subtitle { color: var(--muted); max-width: 860px; margin: 0 0 16px; font-size: 15px; }
+  .starter {
+    background: var(--panel); border: 1px solid var(--accent); border-radius: 12px;
+    padding: 18px 20px; margin: 18px 0; max-width: 980px;
+  }
+  .starter h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
+  .starter p { margin: 0; font-size: 14px; color: #dbe6f5; }
+  .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
   .stat {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
     padding: 10px 14px; font-size: 13px;
@@ -84,36 +96,50 @@
 </head>
 <body>
 <header>
-  <div class="eyebrow">Platform North Star &amp; First-Principles Blueprint</div>
-  <h1>ComputeCredit OS — AI Compute Credit, Collateral &amp; Risk-Transfer Suite</h1>
+  <nav class="topnav" aria-label="Course pages">
+    <a href="index.html">← Course Home</a>
+    <a href="whitepaper.html">Plain-Language Whitepaper</a>
+    <a href="deck.html">12-Slide Deck</a>
+    <a href="sota.html">Full Field Map</a>
+    <a href="wave-2.html">Wave 2 Deep Dive</a>
+  </nav>
+  <div class="eyebrow">Platform Plan · Zero Background Needed</div>
+  <h1>ComputeCredit OS — One Checked Record for AI Server Loans</h1>
   <p class="subtitle">
-    A proposed five-module suite organized around constraints surfaced in the research and prototype work. It is a product vision, not a deployed institutional operating system.
+    A five-tool software plan built around the physical, math, and legal walls found in our research. This is a product plan and working repository prototype—not a deployed bank system.
   </p>
-  <div class="stats">
-    <div class="stat"><strong>5</strong> Planned Modules</div>
-    <div class="stat"><strong>8</strong> Themes · <strong>32</strong> Subthemes</div>
-    <div class="stat"><strong>38</strong> Pinned Research Sources</div>
-    <div class="stat"><strong>8/8</strong> Deterministic Labs Run</div>
+  <div class="starter">
+    <h2>Start Here in 30 Seconds (No Finance or Data-Center Background Needed)</h2>
+    <p>
+      One room of AI computer chips costs <strong>$10M to $100M</strong>. A young cloud company borrows most of that money from banks and pays the loan back out of monthly customer rent.
+      Loans lose money when contracts hide walk-away clauses, parts bills are padded, used chip prices drop fast, servers sit empty, or a building owner shuts off power.
+      <strong>ComputeCredit OS</strong> keeps every contract check, serial number, monthly rent bill, and recovery step in one exact-cent record so a second officer can verify every dollar offline.
+    </p>
   </div>
-  <p class="subtitle">
-    Lab figures are assumption-bound illustrations, not observed market prices, lender savings, realized recoveries, underwriting terms, or forecasts. Source counts and reproducible code do not validate product claims.
+  <div class="stats">
+    <div class="stat"><strong>5</strong> Planned Software Tools</div>
+    <div class="stat"><strong>6</strong> Real Walls · <strong>12</strong> Repeatable Math Checks</div>
+    <div class="stat"><strong>5</strong> Real-World Checks Still Open</div>
+  </div>
+  <p class="subtitle" style="margin-top:14px;">
+    Math-check numbers below come from repeatable scenarios built on pinned public filings—not live market quotes, guaranteed savings, or bank approvals.
   </p>
 </header>
 
 <main>
   <div class="tabs">
-    <button class="tab active" onclick="showTab('suite', this)">5-Product North Star Suite</button>
-    <button class="tab" onclick="showTab('taxonomy', this)">8 Themes &amp; 32 Subthemes</button>
-    <button class="tab" onclick="showTab('roadmap', this)">Phased Roadmap &amp; Moats</button>
+    <button class="tab active" onclick="showTab('suite', this)">5 Planned Tools</button>
+    <button class="tab" onclick="showTab('taxonomy', this)">8 Topic Areas</button>
+    <button class="tab" onclick="showTab('roadmap', this)">3-Step Rollout &amp; Open Checks</button>
   </div>
 
   <section id="tab-suite">
     <div class="flow">
-      <div class="flow-step"><strong>1. Credit Copilot</strong>Audit Offtake, Colo MSA &amp; BOM</div>
-      <div class="flow-step"><strong>2. Residual Engine</strong>3-Band Collaterals &amp; RVI Sizing</div>
-      <div class="flow-step"><strong>3. Credit Radar</strong>Pre-RFS Clock &amp; 70% Util Cliff</div>
-      <div class="flow-step"><strong>4. Recovery OS</strong>72-Hr Step-In &amp; Art. 9 Protocol</div>
-      <div class="flow-step"><strong>5. Compute Oracle</strong>10%-Capped Indices &amp; Risk Hub</div>
+      <div class="flow-step"><strong>1. Contract &amp; Parts Checker</strong>Check rent promise, room rules &amp; parts bill</div>
+      <div class="flow-step"><strong>2. Used-Chip Value Tracker</strong>Compare accounting books vs. real resale</div>
+      <div class="flow-step"><strong>3. Monthly Cash Watcher</strong>Track power deadlines &amp; 69.79% busy cliff</div>
+      <div class="flow-step"><strong>4. Room Handover Planner</strong>Track landlord entry &amp; backup operator</div>
+      <div class="flow-step"><strong>5. Checked Price Feed</strong>Separate rent prices from used-chip sales</div>
     </div>
     <div class="grid" id="suite-grid"></div>
   </section>
@@ -126,36 +152,36 @@
     <div class="grid">
       <div class="card">
         <span class="badge lim-boundary">Phase 1 · Lender Decision Record</span>
-        <h3>Underwriting Wedge (Modules 1 &amp; 2)</h3>
-        <p>Pilot hypothesis: serve equipment lenders and private-credit teams with a recurring, time-bound draw or waiver review.</p>
+        <h3>Before Wiring Cash (Tools 1 &amp; 2)</h3>
+        <p>First test: help equipment lenders and private loan teams review cash draws and rule changes faster with an exact, repeatable record.</p>
         <ul class="clean">
-          <li>32-clause Colo MSA + 12-clause Offtake red-flag parser</li>
-          <li>OEM BOM review that can model a stated 12.5% markup assumption</li>
-          <li>3-band Residual Engine + 9-mo offtake / 18-mo RVI deal sizer</li>
+          <li>Check building-room rules and customer rent contracts for hidden walk-away clauses</li>
+          <li>Separate real chip hardware from soft setup fees on the seller's parts bill</li>
+          <li>Compare loan paydown speed against realistic used-chip resale value</li>
         </ul>
-        <div class="metric-box"><strong>Pilot measure:</strong> Compare elapsed review time and analyst effort with the lender's ordinary process. No time reduction is established.</div>
+        <div class="metric-box"><strong>Honest check:</strong> Compare real review time against a lender's normal process. No time savings are proven yet.</div>
       </div>
       <div class="card">
-        <span class="badge lim-waiting">Phase 2 · Servicing and Intervention</span>
-        <h3>Servicing &amp; Monitoring (Modules 3 &amp; 4)</h3>
-        <p>Integrate only the minimum approved servicing feed and authenticated operational evidence needed by a named pilot workflow.</p>
+        <span class="badge lim-waiting">Phase 2 · Monthly Tracking &amp; Handover</span>
+        <h3>While the Loan Runs (Tools 3 &amp; 4)</h3>
+        <p>Connect only the verified monthly rent, power-milestone, and room-access records approved by a real lending team.</p>
         <ul class="clean">
-          <li>Track required site-access, notice, custody, and operator dependencies</li>
-          <li>Record deployment milestones and the source for each update</li>
-          <li>Keep utilization thresholds and alerts tied to explicit assumptions</li>
+          <li>Track building-entry rights, notice deadlines, and backup-operator readiness</li>
+          <li>Record each power and delivery milestone with its exact source file</li>
+          <li>Keep busy-rate alerts tied to clear, written monthly-bill assumptions</li>
         </ul>
-        <div class="metric-box"><strong>Evidence gate:</strong> Complete a partner tabletop and measure actual handoffs before making recovery-performance claims.</div>
+        <div class="metric-box"><strong>Open real-world check:</strong> Complete a dry run with named landlords, backup operators, and lawyers before claiming recovery speed.</div>
       </div>
       <div class="card">
-        <span class="badge lim-info">Phase 3 · Permissioned Outcome Evidence</span>
-        <h3>Network Oracle &amp; Risk-Transfer Hub (Module 5)</h3>
-        <p>Consider bounded benchmarks only after permissioned, arm's-length observations can be independently reviewed and a lender uses a print in a real decision.</p>
+        <span class="badge lim-info">Phase 3 · Real Checked Price Reference</span>
+        <h3>Permissioned Sales &amp; Rent Feed (Tool 5)</h3>
+        <p>Publish reference prices only after real, permissioned, independently checked buyer-and-seller sales exist and a lender uses them in a real decision.</p>
         <ul class="clean">
-          <li>Explore first-print and concentration controls for separate rental and resale indices</li>
-          <li>Model RVI, compute default protection, and EDP workflows when terms and counterparties are available</li>
-          <li>Investigate serial-level lien checks only with authorized cross-lender data</li>
+          <li>Lock first published prices and cap any single trader's weight at 10%</li>
+          <li>Keep hourly rent trackers separate from used-hardware resale prices</li>
+          <li>Check serial numbers across loans only with written cross-lender permission</li>
         </ul>
-        <div class="metric-box"><strong>Evidence gate:</strong> Research and scenario work identify index risk; they do not show that this system eliminates it.</div>
+        <div class="metric-box"><strong>Open real-world check:</strong> Math checks show why thin price lists fail; real market data is still required to build a trusted feed.</div>
       </div>
     </div>
   </section>
@@ -164,71 +190,71 @@
 <script>
 const PRODUCTS = [
   {
-    badge: "lim-incentive", limit: "incentive_or_proxy_gap",
-    title: "1. Deal & Clause Underwriter (Credit Copilot)",
-    desc: "Audits Offtake MSAs/Order Forms, 32-clause Colocation Licenses, and OEM BOMs before capital is drawn.",
+    badge: "lim-incentive", limit: "Real Wall: Split goals & missing truth",
+    title: "1. Contract & Parts-Bill Checker",
+    desc: "Checks customer rent contracts, data-center room permissions, and seller parts bills before any loan cash leaves.",
     bullets: [
-      "Flags missing no-offset, 6-mo SLA MACs, 3-mo colo caps ($900k vs $25M gear) & UCC Art. 9 surplus retention",
-      "Models SPV Term Loan vs FMV Lease vs 9-mo Offtake + 18-mo RVI vs UCC 2A-407 Hell-or-High-Water",
-      "Audits GPU (~75% BOM) + InfiniBand pricing & OEM governance/sanctions exposure"
+      "Flags missing pay-no-matter-what rules, 6-month walk-away clauses, and low building damage caps ($0.9M cap on $25M of servers)",
+      "Compares separate company-box loans against standard equipment leases and written resale-price policies",
+      "Checks chip prices (~75% of the parts bill), network cables, and maker repair-plan transfer rules"
     ],
-    lab: "Lab 01 & 07: 625 bps SPV spread compression; cancellation drops DSCR 1.29x -> 0.58x; 12.5% BOM markup lifts day-1 LTV 70.0% -> 78.7%."
+    lab: "lab01 & lab07: Separating one strong buyer cuts interest 6.25 percentage points; a cancellation drops incoming cash from $1.29 to $0.58 per $1.00 owed; a 12.5% padded parts bill lifts Day-1 loan share from 70.0% to 78.7%."
   },
   {
-    badge: "lim-boundary", limit: "boundary_constraint",
-    title: "2. Actuarial Residual Band & Collateral Engine",
-    desc: "Replaces straight-line depreciation curves with 3-band probability distributions keyed to technology age.",
+    badge: "lim-boundary", limit: "Real Wall: Too few real sales & legal walls",
+    title: "2. Used-Chip Value & Resale Tracker",
+    desc: "Replaces smooth 6-year accounting lines with realistic used-chip resale ranges tied to new chip launches.",
     bullets: [
-      "Separate risk bands for Lessors (existential), Lenders (default floor) & Equity (upside)",
-      "5-shock stress tests: NVIDIA 75%->65% margin cut (-29%), 5% Cast AI util pop, bullwhip, refresh, cooling walls",
-      "Sizes RVI floors & strips fake index-lapse exclusions"
+      "Shows separate downside exposure for equipment owners, bank lenders, and equity investors",
+      "Tests sudden price shocks: chip-maker margin cuts, faster new chip launches, and liquid-cooling room limits",
+      "Measures how much a written resale-price policy protects a lender when used chip prices drop"
     ],
-    lab: "Lab 02 & 06: 70% LTV hits 93.5% mid-life LTV ($1.99M book vs market gap); RVI cuts slump loss $1.20M -> $0.05M vs $0 from EDP/vendor backstops."
+    lab: "lab02 & lab06: A 70% Day-1 loan climbs to 93.5% of real used value by Year 2 ($1.99M book vs. resale gap); a written resale-price policy cuts a Year-3 crash loss from $1.20M to $0.05M while fire insurance and capacity promises pay $0."
   },
   {
-    badge: "lim-waiting", limit: "waiting_or_movement",
-    title: "3. Credit Monitoring & Schedule Evidence",
-    desc: "Records deployment evidence and modeled utilization against explicit thresholds; authenticated live telemetry integration is not established.",
+    badge: "lim-waiting", limit: "Real Wall: Fixed bills vs. expiring hours",
+    title: "3. Monthly Cash & Power-Deadline Watcher",
+    desc: "Tracks power-room build milestones and monthly busy rates against clear break-even lines; live machine feeds are not yet connected.",
     bullets: [
-      "Can track substation, cooling, OEM, and burn-in milestones against documented cutoffs",
-      "Keeps operator-entered utilization and modeled coverage distinct from authenticated telemetry",
-      "Makes alert thresholds explicit and reviewable before operational use"
+      "Tracks power-substation, cooling, delivery, and testing milestones against customer walk-away dates",
+      "Keeps operator-reported numbers clearly separated from independently verified records",
+      "Makes monthly cash-shortfall warnings clear and auditable before a missed bill happens"
     ],
-    lab: "Lab 03 & 05: 69.79% breakeven (55% vs 85% = $672,768/mo swing); 45-day substation slip breaches 150-day cutoff (+$1.57M burn)."
+    lab: "lab03 & lab05: Break-even sits at 69.79% busy (dropping from 85% to 55% swings cash by $672,768/month); a 45-day power delay crosses a 150-day buyer cutoff and burns +$1.57M in extra interest."
   },
   {
-    badge: "lim-feedback", limit: "feedback_or_delay",
-    title: "4. Recovery & Step-In Readiness (Recovery OS)",
-    desc: "Organizes recovery dependencies; software cannot create legal authority, ensure site access, or guarantee continuity.",
+    badge: "lim-feedback", limit: "Real Wall: Cost of waiting & physical walls",
+    title: "4. Room Handover & Recovery Planner",
+    desc: "Organizes the steps needed to keep racks running if a borrower stops paying; software alone cannot grant legal entry or unlock doors.",
     bullets: [
-      "Tracks site-access, notice, custody, and backup-operator dependencies",
-      "Records appraisal, exposure, and collateral-source references for human review",
-      "Requires counsel and operator review for notices, data handling, export screening, and execution"
+      "Tracks landlord entry permissions, notice clocks, serial-number custody, and backup-operator readiness",
+      "Keeps resale estimates, loan balances, and source files linked for human officer review",
+      "Requires lawyers and operators to approve all legal notices, data wiping, and handover actions"
     ],
-    lab: "Lab 04: 15-mo Chapter 11 stay (Core Scientific precedent) slashes net recovery 88.0% -> 56.6%, adding $9.41M in delay-driven loss."
+    lab: "lab04 & lab12: A 15-month court freeze cuts recovery on a $30M loan from 88.0% ($26.39M) to 56.6% ($16.98M), losing $9.41M; keeping power on in place recovers 89.5% vs. 45.0% in a forced pull-out."
   },
   {
-    badge: "lim-info", limit: "information",
-    title: "5. Permissioned Compute Oracle & Risk Hub",
-    desc: "A future capability for separate rental cash-flow and hardware resale benchmarks, dependent on permissioned and independently reviewable observations.",
+    badge: "lim-info", limit: "Real Wall: Too few real sales",
+    title: "5. Checked Rent & Resale Price Feed",
+    desc: "A planned price reference separating hourly rent from used-chip sales—built only after real, permissioned, independently checked trades exist.",
     bullets: [
-      "Can model first-print locking and source-revision controls; this does not establish resistance to market manipulation",
-      "Can evaluate participant caps and multi-day windows against synthetic or authorized data",
-      "Represents RVI, compute default protection, and EDP workflows without implying available coverage"
+      "Models locking first-published prices so past days cannot be quietly rewritten",
+      "Tests 10% per-trader weight caps and multi-day windows to resist tiny skewing trades",
+      "Tracks resale-price policies and hardware insurance gaps honestly without claiming market coverage exists today"
     ],
-    lab: "Lab 08: $480 loss-making trade lifts uncapped 1-hr index 5.71% vs 2.0% under a 10% participant share cap."
+    lab: "lab08: One $480 trade moves an uncapped 1-hour average by 5.71% versus 2.00% under a 10% per-trader cap, while thin trackers rewrite 83.1% of past days."
   }
 ];
 
 const THEMES = [
-  ["Theme 1 · SPV Debt Stack & Offtake", "incentive_or_proxy_gap", ["SPV ring-fencing vs parent subordination", "174-operator missing middle", "MSA vs Order Form & no-offset", "9-mo RVI loans & 2A-407 leases"]],
-  ["Theme 2 · GPU Depreciation & Residuals", "boundary_constraint", ["4–6 yr GAAP vs 18–24 mo obsolescence", "Lender vs Lessor vs Equity asymmetry", "1979 IBM crash & 5 adverse events", "40->600 kW cooling wall & 8 traps"]],
-  ["Theme 3 · Neocloud Unit Economics", "waiting_or_movement", ["536-operator census & $192B miner leases", "Contract ($6.16) vs spot ($1.35) rates", "60% EBITDA vs $1.23B interest loss", "70% cliff & 256-B200 TCO ($28M/$31M)"]],
-  ["Theme 4 · Defaults & Automatic Stay", "feedback_or_delay", ["§ 362 stay & missing § 1110 fast track", "80–100% energized vs 37–65% handback", "72-hr playbook & 30-day Backup Operator", "Art. 9, NIST 800-88, DCGM & BIS screening"]],
-  ["Theme 5 · Colocation & Schedule Risk", "waiting_or_movement", ["Licensee vs tenant zero-notice moves", "CPI+2% & 5-min upward power ratchets", "$900k 3-mo cap vs $25M gear & Art. 9 seizure", "Serial substation -> RFS critical path"]],
-  ["Theme 6 · NVIDIA Backstops & Insurance", "incentive_or_proxy_gap", ["$36B capacity / $105B PORTS (zero GPU floor)", "All-risk EDP, 80% coinsurance, TRIA & Transit", "FL 2–5% / CA 10–15% cat deductibles", "IMF circularity & 2027–29 debt wall"]],
-  ["Theme 7 · BOM, Silicon Gens & OEMs", "boundary_constraint", ["GPUs (~75% BOM) & day-1 LTV inflation", "V100 -> R200 specs (22 TB/s HBM4, FP4)", "SXM lock-in & 120–600 kW buyer shrinkage", "Dell (+18%) vs Supermicro DOJ/SEC risks"]],
-  ["Theme 8 · Compute Indices & Re-Leasing", "information", ["KBRA re-leasing risk post-offtake", "Ornn 83.1% revisions & -10.77% restatement", "Rate-card vs thin-window manipulation", "Rental (DSCR) vs resale (LTV) decoupling"]]
+  ["Topic 1 · Separate Company Boxes & Rent Promises", "lim-incentive", ["Legal wall separating one room from parent debts", "Why customer payment strength sets the interest rate", "Pay-no-matter-what rules vs. walk-away dates", "Owner cash required: $20M vs. $50M per $100M"]],
+  ["Topic 2 · Used-Chip Value Drop vs. Accounting Books", "lim-boundary", ["6-year straight-line books vs. 30%–60% resale drops", "Why a 70% Day-1 loan hits 93.5% of resale by Year 2", "Why liquid-cooling racks shrink the pool of used buyers", "Maker repair-plan transfer rules ($3.05M resale swing)"]],
+  ["Topic 3 · Fixed Monthly Bills & Vanishing Hours", "lim-waiting", ["Unsold server hours expire every night", "Fixed monthly bills ($1.565M/month on 1,024 H100s)", "69.79% busy break-even cliff ($672,768/month swing)", "Why operating profit hides monthly loan repayment bills"]],
+  ["Topic 4 · Court Freezes When a Company Runs Out of Cash", "lim-feedback", ["No 60-day fast-return law for AI servers", "15-month court freeze cuts recovery 88.0% → 56.6%", "Keep power on in place (89.5%) vs. forced pull-out (45.0%)", "Data wiping, export rules & backup-operator handover"]],
+  ["Topic 5 · Building Power Rooms & Delay Risk", "lim-waiting", ["Hosting permission vs. real legal building lease", "Low building damage caps ($0.9M cap on $25M of gear)", "45-day power delay burns $34,821.92/day in interest", "Pre-signed three-way landlord entry agreement"]],
+  ["Topic 6 · Chip-Maker Promises & Insurance Gaps", "lim-incentive", ["$36B capacity promises & $105B campus cap = $0 resale floor", "Fire-and-storm hardware insurance pays $0 on price drops", "Written $4.5M resale-price policy cuts loss $1.20M → $0.05M", "Separating headline promises from signed cash guarantees"]],
+  ["Topic 7 · Padded Parts Bills & Group Loan Voting", "lim-boundary", ["12.5% padded parts bill lifts Day-1 loan share 70% → 78.7%", "Lead bank holds the vote while silent lenders hold 0% vote", "Inspecting serial numbers before wiring cash ($0 vs $241.7M)", "Saving $7.54M in idle interest with staged cash releases"]],
+  ["Topic 8 · Thin Rental Price Lists & Re-Renting", "lim-info", ["83.1% of historical days rewritten on thin trackers", "One $480 trade lifts an uncapped 1-hour average 5.71%", "10% per-trader weight caps limit skewing trades to 2.0%", "Keeping hourly rent trackers separate from used-chip resale"]]
 ];
 
 document.getElementById("suite-grid").innerHTML = PRODUCTS.map(p => `
@@ -237,20 +263,17 @@ document.getElementById("suite-grid").innerHTML = PRODUCTS.map(p => `
     <h3>${p.title}</h3>
     <p>${p.desc}</p>
     <ul class="clean">${p.bullets.map(b => `<li>${b}</li>`).join("")}</ul>
-    <div class="metric-box"><strong>Illustrative lab scenario:</strong> ${p.lab}</div>
+    <div class="metric-box"><strong>Checked math scenario:</strong> ${p.lab}</div>
   </div>
 `).join("");
 
-document.getElementById("taxonomy-grid").innerHTML = THEMES.map(([t, lim, subs]) => {
-  const cls = lim.startsWith("incentive") ? "lim-incentive" : lim.startsWith("boundary") ? "lim-boundary" : lim.startsWith("waiting") ? "lim-waiting" : lim.startsWith("feedback") ? "lim-feedback" : "lim-info";
-  return `
-    <div class="card">
-      <span class="badge ${cls}">${lim}</span>
-      <h3>${t}</h3>
-      <ul class="clean">${subs.map(s => `<li>${s}</li>`).join("")}</ul>
-    </div>
-  `;
-}).join("");
+document.getElementById("taxonomy-grid").innerHTML = THEMES.map(([t, cls, subs]) => `
+  <div class="card">
+    <span class="badge ${cls}">${t.split("·")[0].trim()}</span>
+    <h3>${t}</h3>
+    <ul class="clean">${subs.map(s => `<li>${s}</li>`).join("")}</ul>
+  </div>
+`).join("");
 
 function showTab(id, btn) {
   ["suite", "taxonomy", "roadmap"].forEach(k => {
