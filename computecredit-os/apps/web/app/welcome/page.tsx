@@ -94,6 +94,38 @@ export default function WelcomePage() {
         </div>
       </section>
 
+      <section className="welcome-lifecycle" aria-label="Start here in 30 seconds">
+        <div className="sd-card" style={{ padding: "20px 24px", borderLeft: "4px solid #b54726" }}>
+          <p className="eyebrow" style={{ marginBottom: 6 }}>Start Here in 30 Seconds · No Background Needed</p>
+          <h2 style={{ margin: "0 0 8px", fontSize: "1.35rem" }}>What does ComputeCredit OS actually do?</h2>
+          <p style={{ margin: "0 0 14px", maxWidth: "78ch" }}>
+            A room of AI computer chips costs <strong>$10M to $100M</strong>. A cloud company borrows most of that cash from banks and pays it back out of monthly customer rent.
+            <strong> ComputeCredit OS</strong> keeps every contract check, serial number, monthly rent bill, and room-handover step in one exact-cent record—so a second officer can verify every dollar offline.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+            <Link className="sd-card" href="/tabletop" style={{ padding: "12px 14px", textDecoration: "none", display: "block" }}>
+              <strong style={{ display: "block", marginBottom: 4 }}>1. Try Rehearsal Studio →</strong>
+              <small>Run a labeled synthetic 6-step loan handover &amp; export a signed handoff file.</small>
+            </Link>
+            <Link className="sd-card" href="/security/verify" style={{ padding: "12px 14px", textDecoration: "none", display: "block" }}>
+              <strong style={{ display: "block", marginBottom: 4 }}>2. Offline Browser Check →</strong>
+              <small>Verify any exported custody bundle or manifest locally—zero bytes uploaded.</small>
+            </Link>
+            <Link className="sd-card" href="/atlas" style={{ padding: "12px 14px", textDecoration: "none", display: "block" }}>
+              <strong style={{ display: "block", marginBottom: 4 }}>3. Explore Field Atlas →</strong>
+              <small>Browse all 6 physical/legal walls and 12 repeatable math checks.</small>
+            </Link>
+            <Link className="sd-card" href="/" style={{ padding: "12px 14px", textDecoration: "none", display: "block" }}>
+              <strong style={{ display: "block", marginBottom: 4 }}>4. Open Live Workspace →</strong>
+              <small>Inspect sample facilities, rack-level draw holds, and whole-cent cash logs.</small>
+            </Link>
+          </div>
+          <p className="welcome-caption" style={{ marginTop: 10, marginBottom: 0 }}>
+            Public walkthrough uses clearly labeled synthetic scenarios. Real institutional readiness remains gated on the 5 open real-world checks.
+          </p>
+        </div>
+      </section>
+
       <section className="welcome-lifecycle" id="lifecycle">
         <div className="welcome-section-heading">
           <p className="eyebrow">One facility record, connected workbenches</p>
