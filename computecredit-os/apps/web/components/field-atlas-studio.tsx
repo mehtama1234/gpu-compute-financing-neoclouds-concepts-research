@@ -262,7 +262,7 @@ export default function FieldAtlasStudio() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px", flexWrap: "wrap" }}>
           <div style={{ maxWidth: "74ch" }}>
             <p style={{ margin: 0, font: "600 11px/1.2 var(--font-mono, monospace)", textTransform: "uppercase", letterSpacing: "0.08em", color: "#b54726" }}>
-              Sheet 00 · Sense-to-Silicon Lifecycle Floor · Breadth &amp; Depth Research Studio
+              Sheet 00 · Drawing Set Lifecycle Floor · Breadth &amp; Depth Research Studio
             </p>
             <h1 style={{ margin: "8px 0 6px", fontFamily: "Georgia, serif", fontSize: "clamp(1.65rem, 2.8vw, 2.3rem)", lineHeight: 1.18 }}>
               GPU Compute Financing — <em>Every Topic, Open Problem, and Verified Solution</em>
@@ -307,7 +307,7 @@ export default function FieldAtlasStudio() {
           </div>
         </div>
 
-        {/* Sense-to-Silicon 2.5D Isometric Lifecycle Floor Sheet */}
+        {/* Drawing Set 2.5D Isometric Lifecycle Floor Sheet */}
         <figure
           style={{
             margin: "20px 0 16px",
@@ -322,7 +322,7 @@ export default function FieldAtlasStudio() {
             viewBox="0 0 980 236"
             style={{ width: "100%", height: "auto", display: "block" }}
             role="img"
-            aria-label="Sense-to-Silicon 2.5D lifecycle floor diagram with six clickable stations from Origination to Bankruptcy Recovery plus a dashed rust ghost block for five open external institutional gates."
+            aria-label="Drawing Set 2.5D lifecycle floor diagram with six clickable stations from Origination to Bankruptcy Recovery plus a dashed rust ghost block for five open external institutional gates."
           >
             <line x1="48" y1="22" x2="770" y2="22" stroke="#c8bbae" strokeWidth="2" strokeDasharray="6 4" />
             <text x="410" y="14" textAnchor="middle" fill="#b54726" fontSize="10.5" fontWeight="700" fontFamily="monospace">

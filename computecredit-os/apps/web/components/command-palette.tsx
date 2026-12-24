@@ -26,7 +26,7 @@ const STATIC_WORKSPACES: PaletteItem[] = [
     label: "Field atlas",
     href: "/atlas",
     group: "Workspaces",
-    detail: "Sense-to-Silicon lifecycle floor, 6 SOTA pillars, 12 Why-Ladders & Zero-GPU labs",
+    detail: "drawing-set lifecycle floor, 6 SOTA pillars, 12 Why-Ladders & Zero-GPU labs",
   },
   {
     id: "ws:tabletop",

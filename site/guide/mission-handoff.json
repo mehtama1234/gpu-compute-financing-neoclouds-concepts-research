@@ -1,7 +1,7 @@
 {
   "handoff": {
     "schema_version": "mission-spec-handoff.v1",
-    "mission_id": "mission-gpu-compute-financing-neoclouds-concepts-research-s2s",
+    "mission_id": "mission-gpu-compute-financing-neoclouds-concepts-research-guide",
     "source_repo": "gpu-compute-financing-neoclouds-concepts-research",
     "source_path": "signal-desk.json",
     "source_sha256": "29f96b6d746a048a7ab642c3f75c6866b24a27ede925925a90e314af204f7c05",
