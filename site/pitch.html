@@ -126,7 +126,7 @@
  <button class="deck-btn" id="btnNext" type="button">Next →</button>
  <button class="deck-btn" id="btnNotes" type="button" aria-pressed="true">Hide Notes (N)</button>
  <button class="deck-btn" id="btnFullscreen" type="button">Full Screen (F)</button>
- <button class="deck-btn deck-btn--rust" type="button" onclick="window.print">Print / Save PDF</button>
+ <button class="deck-btn deck-btn--rust" type="button" onclick="window.print()">Print / Save PDF</button>
  </div>
  </header>
 
@@ -716,58 +716,58 @@
 </div>
 
 <script>
-(function{
- const slides = Array.from(document.querySelectorAll('.slide'));
- const dotsWrap = document.getElementById('deckDots');
- const counter = document.getElementById('slideCounter');
- const notesPanel = document.getElementById('notesPanel');
- const notesLabel = document.getElementById('notesLabel');
- const notesText = document.getElementById('notesText');
- const btnPrev = document.getElementById('btnPrev');
- const btnNext = document.getElementById('btnNext');
- const btnNotes = document.getElementById('btnNotes');
- const btnFullscreen = document.getElementById('btnFullscreen');
- let idx = 0;
+(function(){
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dotsWrap = document.getElementById('deckDots');
+  const counter = document.getElementById('slideCounter');
+  const notesPanel = document.getElementById('notesPanel');
+  const notesLabel = document.getElementById('notesLabel');
+  const notesText = document.getElementById('notesText');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+  const btnNotes = document.getElementById('btnNotes');
+  const btnFullscreen = document.getElementById('btnFullscreen');
+  let idx = 0;
 
- slides.forEach((_, i) => {
- const b = document.createElement('button');
- b.type = 'button';
- b.className = 'deck-dot';
- b.setAttribute('aria-label', 'Go to slide ' + (i + 1));
- b.addEventListener('click', => go(i));
- dotsWrap.appendChild(b);
- });
- const dots = Array.from(dotsWrap.querySelectorAll('.deck-dot'));
+  slides.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'deck-dot';
+    b.setAttribute('aria-label', 'Go to slide ' + (i + 1));
+    b.addEventListener('click', () => go(i));
+    dotsWrap.appendChild(b);
+  });
+  const dots = Array.from(dotsWrap.querySelectorAll('.deck-dot'));
 
- function pad(n){ return String(n).padStart(2, '0'); }
- function go(n){
- idx = (n + slides.length) % slides.length;
- slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
- dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
- counter.textContent = pad(idx + 1) + ' / ' + pad(slides.length);
- notesLabel.textContent = 'Speaker Notes · Slide ' + pad(idx + 1) + ':';
- notesText.textContent = slides[idx].getAttribute('data-note') || '';
- }
+  function pad(n){ return String(n).padStart(2, '0'); }
+  function go(n){
+    idx = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
+    dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+    counter.textContent = pad(idx + 1) + ' / ' + pad(slides.length);
+    notesLabel.textContent = 'Speaker Notes · Slide ' + pad(idx + 1) + ':';
+    notesText.textContent = slides[idx].getAttribute('data-note') || '';
+  }
 
- btnPrev.addEventListener('click', => go(idx - 1));
- btnNext.addEventListener('click', => go(idx + 1));
- btnNotes.addEventListener('click', => {
- const hidden = notesPanel.classList.toggle('is-hidden');
- btnNotes.setAttribute('aria-pressed', String(!hidden));
- btnNotes.textContent = hidden ? 'Show Notes (N)' : 'Hide Notes (N)';
- });
- btnFullscreen.addEventListener('click', => {
- if (!document.fullscreenElement) document.documentElement.requestFullscreen?.;
- else document.exitFullscreen?.;
- });
- document.addEventListener('keydown', (e) => {
- if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault; go(idx + 1); }
- else if (e.key === 'ArrowLeft') { e.preventDefault; go(idx - 1); }
- else if (e.key.toLowerCase === 'n') { btnNotes.click; }
- else if (e.key.toLowerCase === 'f') { btnFullscreen.click; }
- });
- go(0);
-});
+  btnPrev.addEventListener('click', () => go(idx - 1));
+  btnNext.addEventListener('click', () => go(idx + 1));
+  btnNotes.addEventListener('click', () => {
+    const hidden = notesPanel.classList.toggle('is-hidden');
+    btnNotes.setAttribute('aria-pressed', String(!hidden));
+    btnNotes.textContent = hidden ? 'Show Notes (N)' : 'Hide Notes (N)';
+  });
+  btnFullscreen.addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(idx + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx - 1); }
+    else if (e.key.toLowerCase() === 'n') { btnNotes.click(); }
+    else if (e.key.toLowerCase() === 'f') { btnFullscreen.click(); }
+  });
+  go(0);
+})();
 </script>
 </body>
 </html>

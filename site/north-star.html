@@ -189,98 +189,98 @@
 
 <script>
 const PRODUCTS = [
- {
- badge: "lim-incentive", limit: "Real Wall: Split goals & missing truth",
- title: "1. Contract & Parts-Bill Checker",
- desc: "Checks customer rent contracts, data-center room permissions, and seller parts bills before any loan cash leaves.",
- bullets: [
- "Flags missing pay-no-matter-what rules, 6-month walk-away clauses, and low building damage caps ($0.9M cap on $25M of servers)",
- "Compares separate company-box loans against standard equipment leases and written resale-price policies",
- "Checks chip prices (~75% of the parts bill), network cables, and maker repair-plan transfer rules"
- ],
- lab: "Separating one strong buyer cuts interest 6.25 percentage points; a cancellation drops incoming cash from $1.29 to $0.58 per $1.00 owed; a 12.5% padded parts bill lifts Day-1 loan share from 70.0% to 78.7%."
- },
- {
- badge: "lim-boundary", limit: "Real Wall: Too few real sales & legal walls",
- title: "2. Used-Chip Value & Resale Tracker",
- desc: "Replaces smooth 6-year accounting lines with realistic used-chip resale ranges tied to new chip launches.",
- bullets: [
- "Shows separate downside exposure for equipment owners, bank lenders, and equity investors",
- "Tests sudden price shocks: chip-maker margin cuts, faster new chip launches, and liquid-cooling room limits",
- "Measures how much a written resale-price policy protects a lender when used chip prices drop"
- ],
- lab: "A 70% Day-1 loan climbs to 93.5% of real used value by Year 2 ($1.99M book vs. resale gap); a written resale-price policy cuts a Year-3 crash loss from $1.20M to $0.05M while fire insurance and capacity promises pay $0."
- },
- {
- badge: "lim-waiting", limit: "Real Wall: Fixed bills vs. expiring hours",
- title: "3. Monthly Cash & Power-Deadline Watcher",
- desc: "Tracks power-room build milestones and monthly busy rates against clear break-even lines; live machine feeds are not yet connected.",
- bullets: [
- "Tracks power-substation, cooling, delivery, and testing milestones against customer walk-away dates",
- "Keeps operator-reported numbers clearly separated from independently verified records",
- "Makes monthly cash-shortfall warnings clear and auditable before a missed bill happens"
- ],
- lab: "Break-even sits at 69.79% busy (dropping from 85% to 55% swings cash by $672,768/month); a 45-day power delay crosses a 150-day buyer cutoff and burns +$1.57M in extra interest."
- },
- {
- badge: "lim-feedback", limit: "Real Wall: Cost of waiting & physical walls",
- title: "4. Room Handover & Recovery Planner",
- desc: "Organizes the steps needed to keep racks running if a borrower stops paying; software alone cannot grant legal entry or unlock doors.",
- bullets: [
- "Tracks landlord entry permissions, notice clocks, serial-number custody, and backup-operator readiness",
- "Keeps resale estimates, loan balances, and source files linked for human officer review",
- "Requires lawyers and operators to approve all legal notices, data wiping, and handover actions"
- ],
- lab: "A 15-month court freeze cuts recovery on a $30M loan from 88.0% ($26.39M) to 56.6% ($16.98M), losing $9.41M; keeping power on in place recovers 89.5% vs. 45.0% in a forced pull-out."
- },
- {
- badge: "lim-info", limit: "Real Wall: Too few real sales",
- title: "5. Checked Rent & Resale Price Feed",
- desc: "A planned price reference separating hourly rent from used-chip sales—built only after real, permissioned, independently checked trades exist.",
- bullets: [
- "Models locking first-published prices so past days cannot be quietly rewritten",
- "Tests 10% per-trader weight caps and multi-day windows to resist tiny skewing trades",
- "Tracks resale-price policies and hardware insurance gaps honestly without claiming market coverage exists today"
- ],
- lab: "One $480 trade moves an uncapped 1-hour average by 5.71% versus 2.00% under a 10% per-trader cap, while thin trackers rewrite 83.1% of past days."
- }
+  {
+    badge: "lim-incentive", limit: "Real Wall: Split goals & missing truth",
+    title: "1. Contract & Parts-Bill Checker",
+    desc: "Checks customer rent contracts, data-center room permissions, and seller parts bills before any loan cash leaves.",
+    bullets: [
+      "Flags missing pay-no-matter-what rules, 6-month walk-away clauses, and low building damage caps ($0.9M cap on $25M of servers)",
+      "Compares separate company-box loans against standard equipment leases and written resale-price policies",
+      "Checks chip prices (~75% of the parts bill), network cables, and maker repair-plan transfer rules"
+    ],
+    lab: "lab01 & lab07: Separating one strong buyer cuts interest 6.25 percentage points; a cancellation drops incoming cash from $1.29 to $0.58 per $1.00 owed; a 12.5% padded parts bill lifts Day-1 loan share from 70.0% to 78.7%."
+  },
+  {
+    badge: "lim-boundary", limit: "Real Wall: Too few real sales & legal walls",
+    title: "2. Used-Chip Value & Resale Tracker",
+    desc: "Replaces smooth 6-year accounting lines with realistic used-chip resale ranges tied to new chip launches.",
+    bullets: [
+      "Shows separate downside exposure for equipment owners, bank lenders, and equity investors",
+      "Tests sudden price shocks: chip-maker margin cuts, faster new chip launches, and liquid-cooling room limits",
+      "Measures how much a written resale-price policy protects a lender when used chip prices drop"
+    ],
+    lab: "lab02 & lab06: A 70% Day-1 loan climbs to 93.5% of real used value by Year 2 ($1.99M book vs. resale gap); a written resale-price policy cuts a Year-3 crash loss from $1.20M to $0.05M while fire insurance and capacity promises pay $0."
+  },
+  {
+    badge: "lim-waiting", limit: "Real Wall: Fixed bills vs. expiring hours",
+    title: "3. Monthly Cash & Power-Deadline Watcher",
+    desc: "Tracks power-room build milestones and monthly busy rates against clear break-even lines; live machine feeds are not yet connected.",
+    bullets: [
+      "Tracks power-substation, cooling, delivery, and testing milestones against customer walk-away dates",
+      "Keeps operator-reported numbers clearly separated from independently verified records",
+      "Makes monthly cash-shortfall warnings clear and auditable before a missed bill happens"
+    ],
+    lab: "lab03 & lab05: Break-even sits at 69.79% busy (dropping from 85% to 55% swings cash by $672,768/month); a 45-day power delay crosses a 150-day buyer cutoff and burns +$1.57M in extra interest."
+  },
+  {
+    badge: "lim-feedback", limit: "Real Wall: Cost of waiting & physical walls",
+    title: "4. Room Handover & Recovery Planner",
+    desc: "Organizes the steps needed to keep racks running if a borrower stops paying; software alone cannot grant legal entry or unlock doors.",
+    bullets: [
+      "Tracks landlord entry permissions, notice clocks, serial-number custody, and backup-operator readiness",
+      "Keeps resale estimates, loan balances, and source files linked for human officer review",
+      "Requires lawyers and operators to approve all legal notices, data wiping, and handover actions"
+    ],
+    lab: "lab04 & lab12: A 15-month court freeze cuts recovery on a $30M loan from 88.0% ($26.39M) to 56.6% ($16.98M), losing $9.41M; keeping power on in place recovers 89.5% vs. 45.0% in a forced pull-out."
+  },
+  {
+    badge: "lim-info", limit: "Real Wall: Too few real sales",
+    title: "5. Checked Rent & Resale Price Feed",
+    desc: "A planned price reference separating hourly rent from used-chip sales—built only after real, permissioned, independently checked trades exist.",
+    bullets: [
+      "Models locking first-published prices so past days cannot be quietly rewritten",
+      "Tests 10% per-trader weight caps and multi-day windows to resist tiny skewing trades",
+      "Tracks resale-price policies and hardware insurance gaps honestly without claiming market coverage exists today"
+    ],
+    lab: "lab08: One $480 trade moves an uncapped 1-hour average by 5.71% versus 2.00% under a 10% per-trader cap, while thin trackers rewrite 83.1% of past days."
+  }
 ];
 
 const THEMES = [
- ["Topic 1 · Separate Company Boxes & Rent Promises", "lim-incentive", ["Legal wall separating one room from parent debts", "Why customer payment strength sets the interest rate", "Pay-no-matter-what rules vs. walk-away dates", "Owner cash required: $20M vs. $50M per $100M"]],
- ["Topic 2 · Used-Chip Value Drop vs. Accounting Books", "lim-boundary", ["6-year straight-line books vs. 30%–60% resale drops", "Why a 70% Day-1 loan hits 93.5% of resale by Year 2", "Why liquid-cooling racks shrink the pool of used buyers", "Maker repair-plan transfer rules ($3.05M resale swing)"]],
- ["Topic 3 · Fixed Monthly Bills & Vanishing Hours", "lim-waiting", ["Unsold server hours expire every night", "Fixed monthly bills ($1.565M/month on 1,024 H100s)", "69.79% busy break-even cliff ($672,768/month swing)", "Why operating profit hides monthly loan repayment bills"]],
- ["Topic 4 · Court Freezes When a Company Runs Out of Cash", "lim-feedback", ["No 60-day fast-return law for AI servers", "15-month court freeze cuts recovery 88.0% → 56.6%", "Keep power on in place (89.5%) vs. forced pull-out (45.0%)", "Data wiping, export rules & backup-operator handover"]],
- ["Topic 5 · Building Power Rooms & Delay Risk", "lim-waiting", ["Hosting permission vs. real legal building lease", "Low building damage caps ($0.9M cap on $25M of gear)", "45-day power delay burns $34,821.92/day in interest", "Pre-signed three-way landlord entry agreement"]],
- ["Topic 6 · Chip-Maker Promises & Insurance Gaps", "lim-incentive", ["$36B capacity promises & $105B campus cap = $0 resale floor", "Fire-and-storm hardware insurance pays $0 on price drops", "Written $4.5M resale-price policy cuts loss $1.20M → $0.05M", "Separating headline promises from signed cash guarantees"]],
- ["Topic 7 · Padded Parts Bills & Group Loan Voting", "lim-boundary", ["12.5% padded parts bill lifts Day-1 loan share 70% → 78.7%", "Lead bank holds the vote while silent lenders hold 0% vote", "Inspecting serial numbers before wiring cash ($0 vs $241.7M)", "Saving $7.54M in idle interest with staged cash releases"]],
- ["Topic 8 · Thin Rental Price Lists & Re-Renting", "lim-info", ["83.1% of historical days rewritten on thin trackers", "One $480 trade lifts an uncapped 1-hour average 5.71%", "10% per-trader weight caps limit skewing trades to 2.0%", "Keeping hourly rent trackers separate from used-chip resale"]]
+  ["Topic 1 · Separate Company Boxes & Rent Promises", "lim-incentive", ["Legal wall separating one room from parent debts", "Why customer payment strength sets the interest rate", "Pay-no-matter-what rules vs. walk-away dates", "Owner cash required: $20M vs. $50M per $100M"]],
+  ["Topic 2 · Used-Chip Value Drop vs. Accounting Books", "lim-boundary", ["6-year straight-line books vs. 30%–60% resale drops", "Why a 70% Day-1 loan hits 93.5% of resale by Year 2", "Why liquid-cooling racks shrink the pool of used buyers", "Maker repair-plan transfer rules ($3.05M resale swing)"]],
+  ["Topic 3 · Fixed Monthly Bills & Vanishing Hours", "lim-waiting", ["Unsold server hours expire every night", "Fixed monthly bills ($1.565M/month on 1,024 H100s)", "69.79% busy break-even cliff ($672,768/month swing)", "Why operating profit hides monthly loan repayment bills"]],
+  ["Topic 4 · Court Freezes When a Company Runs Out of Cash", "lim-feedback", ["No 60-day fast-return law for AI servers", "15-month court freeze cuts recovery 88.0% → 56.6%", "Keep power on in place (89.5%) vs. forced pull-out (45.0%)", "Data wiping, export rules & backup-operator handover"]],
+  ["Topic 5 · Building Power Rooms & Delay Risk", "lim-waiting", ["Hosting permission vs. real legal building lease", "Low building damage caps ($0.9M cap on $25M of gear)", "45-day power delay burns $34,821.92/day in interest", "Pre-signed three-way landlord entry agreement"]],
+  ["Topic 6 · Chip-Maker Promises & Insurance Gaps", "lim-incentive", ["$36B capacity promises & $105B campus cap = $0 resale floor", "Fire-and-storm hardware insurance pays $0 on price drops", "Written $4.5M resale-price policy cuts loss $1.20M → $0.05M", "Separating headline promises from signed cash guarantees"]],
+  ["Topic 7 · Padded Parts Bills & Group Loan Voting", "lim-boundary", ["12.5% padded parts bill lifts Day-1 loan share 70% → 78.7%", "Lead bank holds the vote while silent lenders hold 0% vote", "Inspecting serial numbers before wiring cash ($0 vs $241.7M)", "Saving $7.54M in idle interest with staged cash releases"]],
+  ["Topic 8 · Thin Rental Price Lists & Re-Renting", "lim-info", ["83.1% of historical days rewritten on thin trackers", "One $480 trade lifts an uncapped 1-hour average 5.71%", "10% per-trader weight caps limit skewing trades to 2.0%", "Keeping hourly rent trackers separate from used-chip resale"]]
 ];
 
 document.getElementById("suite-grid").innerHTML = PRODUCTS.map(p => `
- <div class="card">
- <span class="badge ${p.badge}">${p.limit}</span>
- <h3>${p.title}</h3>
- <p>${p.desc}</p>
- <ul class="clean">${p.bullets.map(b => `<li>${b}</li>`).join("")}</ul>
- <div class="metric-box"><strong>Checked math scenario:</strong> ${p.lab}</div>
- </div>
+  <div class="card">
+    <span class="badge ${p.badge}">${p.limit}</span>
+    <h3>${p.title}</h3>
+    <p>${p.desc}</p>
+    <ul class="clean">${p.bullets.map(b => `<li>${b}</li>`).join("")}</ul>
+    <div class="metric-box"><strong>Checked math scenario:</strong> ${p.lab}</div>
+  </div>
 `).join("");
 
 document.getElementById("taxonomy-grid").innerHTML = THEMES.map(([t, cls, subs]) => `
- <div class="card">
- <span class="badge ${cls}">${t.split("·")[0].trim}</span>
- <h3>${t}</h3>
- <ul class="clean">${subs.map(s => `<li>${s}</li>`).join("")}</ul>
- </div>
+  <div class="card">
+    <span class="badge ${cls}">${t.split("·")[0].trim()}</span>
+    <h3>${t}</h3>
+    <ul class="clean">${subs.map(s => `<li>${s}</li>`).join("")}</ul>
+  </div>
 `).join("");
 
 function showTab(id, btn) {
- ["suite", "taxonomy", "roadmap"].forEach(k => {
- document.getElementById("tab-" + k).classList.toggle("hidden", k !== id);
- });
- document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
- btn.classList.add("active");
+  ["suite", "taxonomy", "roadmap"].forEach(k => {
+    document.getElementById("tab-" + k).classList.toggle("hidden", k !== id);
+  });
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
 }
 </script>
 </body>

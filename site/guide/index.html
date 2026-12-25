@@ -146,21 +146,21 @@
 </footer>
 <script src="kit/guide-platform.js" defer></script>
 <script>
-(function{
- const btn = document.getElementById("copy-handoff");
- if (!btn) return;
- btn.addEventListener("click", async => {
- const tok = btn.getAttribute("data-b64") || "";
- try {
- await navigator.clipboard.writeText("?handoff_b64=" + tok);
- const prev = btn.textContent;
- btn.textContent = "Copied Handoff ✓";
- setTimeout( => { btn.textContent = prev; }, 1800);
- } catch {
- window.location.href = "mission-handoff.json";
- }
- });
-});
+(function(){
+  const btn = document.getElementById("copy-handoff");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const tok = btn.getAttribute("data-b64") || "";
+    try {
+      await navigator.clipboard.writeText("?handoff_b64=" + tok);
+      const prev = btn.textContent;
+      btn.textContent = "Copied Handoff ✓";
+      setTimeout(() => { btn.textContent = prev; }, 1800);
+    } catch {
+      window.location.href = "mission-handoff.json";
+    }
+  });
+})();
 </script>
 </body>
 </html>

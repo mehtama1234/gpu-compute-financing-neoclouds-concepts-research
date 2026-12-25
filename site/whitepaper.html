@@ -78,7 +78,7 @@
  <p class="sd-cu__dek">Simple everyday language. . No analogies. No vague claims. Every part explains why a rule works, why it breaks, why it is hard to fix, and the five plain steps down to the real physical or legal wall.</p>
  <div class="wp-actions">
  <a class="wp-btn wp-btn--rust" href="deck.html">Open 12-Slide Conference Deck →</a>
- <button class="wp-btn wp-btn--ghost" type="button" onclick="window.print">Print / Save Whitepaper PDF</button>
+ <button class="wp-btn wp-btn--ghost" type="button" onclick="window.print()">Print / Save Whitepaper PDF</button>
  <a class="wp-btn wp-btn--ghost" href="sota.html">Field Map (6 Parts · 24 Subtopics)</a>
  <a class="wp-btn wp-btn--ghost" href="learn.html">Interactive Practice Cases</a>
  </div>
@@ -1051,7 +1051,7 @@
  <a class="wp-btn wp-btn--ghost" href="landscape.html">Startup Landscape &amp; Patent Deck</a>
  <a class="wp-btn wp-btn--ghost" href="deck.html">Present 13-Slide Conference Deck</a>
  <a class="wp-btn wp-btn--ghost" href="sota.html">Explore Full Field Map</a>
- <button class="wp-btn wp-btn--ghost" type="button" onclick="window.print">Print / Save PDF</button>
+ <button class="wp-btn wp-btn--ghost" type="button" onclick="window.print()">Print / Save PDF</button>
  </div>
  </section>
 
@@ -1214,72 +1214,72 @@
 </main>
 </div></div>
 <script>
-(function{
- const busyEl = document.getElementById('calcBusy');
- const busyVal = document.getElementById('calcBusyVal');
- const busyOut = document.getElementById('calcBusyOut');
- const bomEl = document.getElementById('calcBom');
- const bomVal = document.getElementById('calcBomVal');
- const bomOut = document.getElementById('calcBomOut');
- const delayEl = document.getElementById('calcDelay');
- const delayVal = document.getElementById('calcDelayVal');
- const delayOut = document.getElementById('calcDelayOut');
+(function(){
+  const busyEl = document.getElementById('calcBusy');
+  const busyVal = document.getElementById('calcBusyVal');
+  const busyOut = document.getElementById('calcBusyOut');
+  const bomEl = document.getElementById('calcBom');
+  const bomVal = document.getElementById('calcBomVal');
+  const bomOut = document.getElementById('calcBomOut');
+  const delayEl = document.getElementById('calcDelay');
+  const delayVal = document.getElementById('calcDelayVal');
+  const delayOut = document.getElementById('calcDelayOut');
 
- function updateBusy{
- const pct = Number(busyEl.value);
- busyVal.textContent = pct + '%';
- // Exact public data linear slope: 85% -> +$341,176, 55% -> -$331,592 ($22,425.60 per 1% busy)
- const net = Math.round(-331592 + (pct - 55) * 22425.6);
- const sign = net >= 0 ? '+' : '−';
- const absStr = Math.abs(net).toLocaleString('en-US');
- if (net >= 0) {
- busyOut.style.background = '#f3ece2';
- busyOut.style.color = '#5c4332';
- busyOut.textContent = sign + '$' + absStr + ' / month net cash (above 69.79% break-even)';
- } else {
- busyOut.style.background = '#fff5f2';
- busyOut.style.color = '#b54726';
- busyOut.textContent = sign + '$' + absStr + ' / month cash shortfall (below 69.79% cliff)';
- }
- }
+  function updateBusy(){
+    const pct = Number(busyEl.value);
+    busyVal.textContent = pct + '%';
+    // Exact lab03 linear slope: 85% -> +$341,176, 55% -> -$331,592 ($22,425.60 per 1% busy)
+    const net = Math.round(-331592 + (pct - 55) * 22425.6);
+    const sign = net >= 0 ? '+' : '−';
+    const absStr = Math.abs(net).toLocaleString('en-US');
+    if (net >= 0) {
+      busyOut.style.background = '#f3ece2';
+      busyOut.style.color = '#5c4332';
+      busyOut.textContent = sign + '$' + absStr + ' / month net cash (above 69.79% break-even)';
+    } else {
+      busyOut.style.background = '#fff5f2';
+      busyOut.style.color = '#b54726';
+      busyOut.textContent = sign + '$' + absStr + ' / month cash shortfall (below 69.79% cliff)';
+    }
+  }
 
- function updateBom{
- const mk = Number(bomEl.value);
- bomVal.textContent = mk.toFixed(1) + '%';
- const realLtv = 70.0 * (1 + mk / 100);
- const diff = realLtv - 70.0;
- if (mk <= 0.1) {
- bomOut.style.background = '#f3ece2';
- bomOut.style.color = '#5c4332';
- bomOut.textContent = 'Real Day-1 loan share: 70.00% (no soft markup)';
- } else {
- bomOut.style.background = '#fff5f2';
- bomOut.style.color = '#b54726';
- bomOut.textContent = 'Real Day-1 loan share: ' + realLtv.toFixed(2) + '% (+' + diff.toFixed(2) + '% hidden risk)';
- }
- }
+  function updateBom(){
+    const mk = Number(bomEl.value);
+    bomVal.textContent = mk.toFixed(1) + '%';
+    const realLtv = 70.0 * (1 + mk / 100);
+    const diff = realLtv - 70.0;
+    if (mk <= 0.1) {
+      bomOut.style.background = '#f3ece2';
+      bomOut.style.color = '#5c4332';
+      bomOut.textContent = 'Real Day-1 loan share: 70.00% (no soft markup)';
+    } else {
+      bomOut.style.background = '#fff5f2';
+      bomOut.style.color = '#b54726';
+      bomOut.textContent = 'Real Day-1 loan share: ' + realLtv.toFixed(2) + '% (+' + diff.toFixed(2) + '% hidden risk)';
+    }
+  }
 
- function updateDelay{
- const d = Number(delayEl.value);
- delayVal.textContent = d + ' days';
- const launchDay = 120 + d;
- const burn = Math.round(d * 34821.92);
- const burnStr = burn.toLocaleString('en-US');
- if (launchDay <= 150) {
- delayOut.style.background = '#f3ece2';
- delayOut.style.color = '#5c4332';
- delayOut.textContent = 'Day ' + launchDay + ' (inside 150-day cutoff) · +$' + burnStr + ' extra interest';
- } else {
- delayOut.style.background = '#fff5f2';
- delayOut.style.color = '#b54726';
- delayOut.textContent = 'Day ' + launchDay + ' (PAST 150-day cutoff!) · +$' + burnStr + ' extra interest';
- }
- }
+  function updateDelay(){
+    const d = Number(delayEl.value);
+    delayVal.textContent = d + ' days';
+    const launchDay = 120 + d;
+    const burn = Math.round(d * 34821.92);
+    const burnStr = burn.toLocaleString('en-US');
+    if (launchDay <= 150) {
+      delayOut.style.background = '#f3ece2';
+      delayOut.style.color = '#5c4332';
+      delayOut.textContent = 'Day ' + launchDay + ' (inside 150-day cutoff) · +$' + burnStr + ' extra interest';
+    } else {
+      delayOut.style.background = '#fff5f2';
+      delayOut.style.color = '#b54726';
+      delayOut.textContent = 'Day ' + launchDay + ' (PAST 150-day cutoff!) · +$' + burnStr + ' extra interest';
+    }
+  }
 
- if (busyEl) { busyEl.addEventListener('input', updateBusy); updateBusy; }
- if (bomEl) { bomEl.addEventListener('input', updateBom); updateBom; }
- if (delayEl) { delayEl.addEventListener('input', updateDelay); updateDelay; }
-});
+  if (busyEl) { busyEl.addEventListener('input', updateBusy); updateBusy(); }
+  if (bomEl) { bomEl.addEventListener('input', updateBom); updateBom(); }
+  if (delayEl) { delayEl.addEventListener('input', updateDelay); updateDelay(); }
+})();
 </script>
 </body>
 </html>

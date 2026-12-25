@@ -443,36 +443,36 @@
 </nav>
 
 <script>
-(function {
- const search = document.getElementById("sota-search");
- const pills = Array.from(document.querySelectorAll(".sota-pill"));
- const cards = Array.from(document.querySelectorAll(".sota-pillar"));
- const countEl = document.getElementById("sota-count");
- let activeLimit = "all";
+(function() {
+  const search = document.getElementById("sota-search");
+  const pills = Array.from(document.querySelectorAll(".sota-pill"));
+  const cards = Array.from(document.querySelectorAll(".sota-pillar"));
+  const countEl = document.getElementById("sota-count");
+  let activeLimit = "all";
 
- function applyFilter {
- const q = (search.value || "").trim.toLowerCase;
- let shown = 0;
- cards.forEach(card => {
- const limits = (card.dataset.limits || "").split(/\s+/);
- const matchLimit = activeLimit === "all" || limits.includes(activeLimit);
- const matchQuery = !q || card.textContent.toLowerCase.includes(q);
- const vis = matchLimit && matchQuery;
- card.style.display = vis ? "" : "none";
- if (vis) shown += 1;
- });
- countEl.textContent = "Showing " + shown + " of " + cards.length + " pillars";
- }
+  function applyFilter() {
+    const q = (search.value || "").trim().toLowerCase();
+    let shown = 0;
+    cards.forEach(card => {
+      const limits = (card.dataset.limits || "").split(/\s+/);
+      const matchLimit = activeLimit === "all" || limits.includes(activeLimit);
+      const matchQuery = !q || card.textContent.toLowerCase().includes(q);
+      const vis = matchLimit && matchQuery;
+      card.style.display = vis ? "" : "none";
+      if (vis) shown += 1;
+    });
+    countEl.textContent = "Showing " + shown + " of " + cards.length + " pillars";
+  }
 
- search.addEventListener("input", applyFilter);
- pills.forEach(btn => {
- btn.addEventListener("click", => {
- activeLimit = btn.dataset.limit;
- pills.forEach(p => p.setAttribute("aria-pressed", String(p === btn)));
- applyFilter;
- });
- });
-});
+  search.addEventListener("input", applyFilter);
+  pills.forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeLimit = btn.dataset.limit;
+      pills.forEach(p => p.setAttribute("aria-pressed", String(p === btn)));
+      applyFilter();
+    });
+  });
+})();
 </script>
 </body>
 </html>
