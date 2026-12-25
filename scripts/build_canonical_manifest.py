@@ -17,6 +17,29 @@ from datetime import datetime, timezone
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+TOPIC_TAGS = {
+    "bom-hardware-generations-and-oem-selection": "Parts & Billing",
+    "colo-step-in-rights-and-backup-servicers": "Power & Recovery",
+    "colocation-power-and-deployment-schedule-risk": "Landlord Access",
+    "compute-price-indices-and-market-risk": "Price Transparency",
+    "default-recovery-and-bankruptcy-stay": "Bankruptcy Law",
+    "delayed-draw-term-loans-and-covenants": "Cash Release",
+    "gpu-depreciation-and-residual-value-risk": "Resale Value",
+    "gpu-loan-spread-compression-and-rated-abs": "Rent vs. Chips",
+    "gpu-loan-syndication-and-participations": "Lender Voting",
+    "neocloud-unit-economics-and-utilization": "Empty Hours",
+    "nvidia-backstops-and-circular-financing": "Chip Promises",
+    "spv-debt-stack-and-offtake-underwriting": "Separate Boxes",
+    "whitepaper-gpu-compute-financing-2026": "Full Whitepaper",
+    "startup-landscape-sota-patents-2026": "Market Landscape",
+    "sota-taxonomy-and-research-map": "Field Map",
+    "course-lectures-first-principles": "Course Lectures",
+    "conference-deck-13-slides": "Conference Deck",
+    "investor-pitch-10-slides": "Investor Pitch",
+    "startup-landscape-12-slides": "Landscape Deck",
+}
+
+
 def parse_md(path: str, kind: str) -> dict:
     raw = open(path, encoding="utf-8").read()
     rel = os.path.relpath(path, REPO)
@@ -50,6 +73,7 @@ def parse_md(path: str, kind: str) -> dict:
     return {
         "slug": slug,
         "kind": kind,
+        "topic_tag": TOPIC_TAGS.get(slug, "Core Idea"),
         "source_path": rel,
         "source_sha256": sha256,
         "title": title,
@@ -57,7 +81,10 @@ def parse_md(path: str, kind: str) -> dict:
         "why_question_count": len(why_questions),
         "why_questions": why_questions,
         "falsification_and_fix": falsification,
-        "sections": [{"heading": s["heading"], "word_count": len(s["body"].split())} for s in sections],
+        "sections": [
+            {"heading": s["heading"], "body": s["body"], "word_count": len(s["body"].split())}
+            for s in sections
+        ],
     }
 
 
