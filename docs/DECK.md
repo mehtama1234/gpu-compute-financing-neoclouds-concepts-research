@@ -1,6 +1,6 @@
 # Twelve Structural Rules Decide Whether AI Compute Debt Earns 6.36% Safely or Loses Principal
 
-> **Document Class:** Canonical Executive Deck · Grounded strictly in `research/deep-surveys/*.md` (12 surveys) and `data/exports/lab-verification-results.json` (12 verified Zero-GPU labs)
+> **Document Class:** Canonical Executive Deck · Grounded strictly in `research/deep-surveys/*.md`  and `data/exports/lab-verification-results.json` (12 verified Deterministic labs)
 > **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
 **Why does GPU compute financing depend on power schedules, fast chip used-value drop, and thin rental markets rather than traditional property financed servers?** Because an AI server earns zero revenue without continuous grid power and cooling, loses market resale value steeply in its first 24 months, and sits inside a data center governed by revocable service licenses rather than tenant leases.

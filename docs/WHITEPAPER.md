@@ -1,6 +1,6 @@
 # Separating Signed Buyer Cash Flows From Hardware Resale Risk Cuts AI Server Loan Rates in Half
 
-> **Document Class:** Canonical First-Principles Whitepaper · Grounded strictly in `research/deep-surveys/*.md` (12 surveys) and `data/exports/lab-verification-results.json` (12 verified Zero-GPU labs)
+> **Document Class:** Canonical First-Principles Whitepaper · Grounded strictly in `research/deep-surveys/*.md`  and `data/exports/lab-verification-results.json` (12 verified Deterministic labs)
 > **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
 **Why can two loans backed by the exact same AI chips carry interest rates of 6.36% in one structure and over 14% in another?** Because lenders do not price GPU loans on physical chip lifespan alone; they price the gap between fixed power and debt bills, fast hardware resale drops, revocable data-center room licenses, and whether an investment-grade buyer has signed an enforceable payment promise inside a separate company box.
