@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/16-the-neocloud-business-model.txt`, `raw-material/extracted/17-state-of-the-neoclouds-2026.txt`, `raw-material/frontier-sources/moduledge-neocloud-unit-economics-2026.md`, `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 An AI cloud company pays fixed monthly bills every single day — electricity, room rent, staff, and bank debt (**$1.565M per month** on a typical financed cluster) — whether its servers are rented out or sitting completely empty. Unlike a warehouse of shoes, an unsold server hour **disappears forever at midnight**. When the share of busy paid hours drops below **69.79%**, cash flips negative fast, with a **$673,000 per month** cash swing between a busy room and a half-empty room.
 
 ## Why Do 536 Cloud Operators Chase This Market Despite Thin Cushions?

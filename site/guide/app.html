@@ -52,7 +52,7 @@
   <div class="wrap">
     <p class="eyebrow">Sheet 03 · Human Meaning Review Gate</p>
     <h1 id="h1-app">Review queue: <em>every draft held at claims_allowed: false</em></h1>
-    <p class="lead">Inspect each 5-Rung Why-Ladder packet before approving it. Decisions save in your browser's local storage and export as a JSON review ledger for CLI commit via <code>why_ladder.py review</code>.</p>
+    <p class="lead">Inspect each 5-Rung Why-Ladder brief before approving it. Decisions save in your browser's local storage and export as a JSON review ledger for CLI commit via <code>why_ladder.py review</code>.</p>
 
     <div class="sheet" style="margin:20px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
       <div class="btn-row" id="rq-filters">
@@ -63,7 +63,7 @@
         <button class="chip" type="button" data-f="reject" aria-pressed="false">Rejected</button>
       </div>
       <div class="btn-row">
-        <button class="cta rust" id="rq-export" type="button">Export Review Ledger JSON</button>
+        <button class="cta rust" id="rq-export" type="button">Export Review Decisions JSON</button>
         <button class="cta ghost" id="rq-reset" type="button">Reset Local Decisions</button>
       </div>
     </div>
@@ -97,7 +97,7 @@
 
   function render(){
     if (!PACKETS.length) {
-      list.innerHTML = '<div class="card"><span class="ghost-tag">— · No mml/*.json packets wired</span></div>';
+      list.innerHTML = '<div class="card"><span class="ghost-tag">— · No concept briefs wired</span></div>';
       return;
     }
     const items = PACKETS.filter(p => {

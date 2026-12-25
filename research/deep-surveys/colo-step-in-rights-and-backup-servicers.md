@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/frontier-sources/amcompute-default-playbook-and-step-in-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 An AI server rack unplugged on a loading dock earns **$0 a day**. To keep earning rent, it needs continuous megawatt power, liquid cooling, fiber internet, a paid room contract, and trained staff. When a cloud operator runs out of cash, lenders who keep the machines running inside the room recover **80%–100%** of what they are owed (about **$89.5M** on a $100M case). Lenders forced to unplug racks and sell them off recover only **37%–65%** (about **$45.0M**).
 
 ## Why Does a Standard Equipment Lien Fail When an Operator Stops Paying?

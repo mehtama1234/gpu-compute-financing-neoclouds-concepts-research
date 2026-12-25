@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`, `raw-material/frontier-sources/linkedin-brenden-23-link-reading-list-2026-12-07.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 A **$1B+** AI server loan is too big for one bank to hold alone, so dozens of lenders chip in together. On paper, everyone shares the loan. In practice, a silent participant who buys a slice from a lead bank often gets **zero direct vote** when the borrower asks to delay payments or loosen safety rules. Across 88 public AI loans, lead banks hold **72.4%** of lead-seat voting power — and when a lead bank approves a soft waiver to protect its own fees, silent lenders can absorb **+$27.75M** in extra cash loss.
 
 ## Why Do Large AI Loans Split Across Groups of Lenders?

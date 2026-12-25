@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/02-data-center-power-and-schedule.txt`, `raw-material/extracted/06-gpu-loan-default-playbook.txt`, `raw-material/extracted/25-how-to-read-colocation-contracts.txt`, `raw-material/frontier-sources/quinn-emanuel-ai-datacenter-litigation-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 Most outsiders assume renting space in a data center works like renting an office or warehouse. In the United States, it does not. Standard data-center contracts explicitly state there is **no landlord-tenant lease** — only a revocable service permission. That lets the building owner enter cages without tenant eviction courts, cut power quickly if bills go unpaid, and cap its own penalty for outages at just **3 months of room rent** (around **$0.9M**) even when a delay causes **$25M+** in lost AI customer contracts.
 
 ## Why Does a Data-Center Room Contract Work Differently From a Real-Estate Lease?

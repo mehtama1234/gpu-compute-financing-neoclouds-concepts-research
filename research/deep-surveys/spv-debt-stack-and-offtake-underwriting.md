@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/03-gpu-financing-101.txt`, `raw-material/extracted/11-compute-offtake-agreement.txt`, `raw-material/extracted/18-private-credit-and-abs-for-gpus.txt`, `raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md`, `raw-material/frontier-sources/peony-neocloud-capital-raise-2026.md`, `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 A single 8-chip H100 server costs **$200,000–$400,000**, an 8-chip B200 server costs roughly **$600,000**, and a 576-chip training cluster runs **$35–$36 million**. Giant tech companies pay for these rooms out of their own cash (Microsoft **$80B**, Amazon **$100B**, Google **$75B** in 2025). Independent cloud builders have to borrow. When they put one strong customer's multi-year contract and servers inside a separate legal company box — isolated from the parent company's other debts — loan interest rates drop from **14.04%** down to **6.36%**.
 
 ## Why Does Separating One Strong Customer Cut Interest Rates in Half?

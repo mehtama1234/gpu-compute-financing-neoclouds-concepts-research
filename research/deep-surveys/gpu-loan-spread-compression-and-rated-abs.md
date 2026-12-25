@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/frontier-sources/amcompute-gpu-debt-pricing-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 In August 2023, borrowing money to buy NVIDIA AI servers cost over **14% interest** from private funds. By mid-2026, loans buying the exact same style of racks priced near **5.9% to 6.36%**. The chips did not suddenly become twice as safe. What changed was **who signed the rent check**: when a giant, top-rated tech buyer locks into a multi-year fixed rental contract inside a separate company box, banks price the loan off the giant buyer's credit strength instead of the used chip's resale risk.
 
 ## Why Did Loan Rates Drop 7.37 Percentage Points From 2023 to 2026?

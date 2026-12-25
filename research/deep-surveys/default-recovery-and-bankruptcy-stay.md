@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/08-what-lenders-recover-when-gpu-loans-default.txt`, `raw-material/frontier-sources/amcompute-default-playbook-and-step-in-2026-12.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 When an airline stops paying its airplane loan, a special U.S. law gives the lender the plane back in **60 days** unless the airline catches up on rent. AI server loans have **no such fast track**. If a cloud operator files for bankruptcy, a federal court freeze immediately stops the lender from touching the racks or sweeping cash. A **15-month court freeze** on a **$30M** loan burns roughly **$9.41M** in unpaid interest, legal fees, and falling used-chip resale value while the servers sit trapped.
 
 ## Why Does Bankruptcy Hurt AI Server Loans Worse Than Real Estate or Airplanes?

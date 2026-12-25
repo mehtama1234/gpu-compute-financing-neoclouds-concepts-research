@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/05-gpu-residual-value-report-2026.txt`, `raw-material/extracted/18-private-credit-and-abs-for-gpus.txt`, `raw-material/extracted/29-nvidia-gpus-ampere-to-blackwell.txt`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 A new AI server can keep turning on and running math for **5 to 6 years**, so accounting books often spread its cost evenly across 6 years. That paper schedule hides a brutal market fact: when a faster chip ships 18 to 24 months later, used resale prices for the older chip drop much faster than the loan balance shrinks. A loan that starts at **$70 borrowed per $100 of new hardware** can climb to **$93.50 owed per $100 of real used resale value** by Year 2 — leaving almost no cushion if the borrower stops paying.
 
 ## Why Do Two Clocks Run at Different Speeds on the Same Server?

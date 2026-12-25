@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/14-gpu-cluster-insurance-stack.txt`, `raw-material/extracted/22-nvidia-s-financing-backstops.txt`, `raw-material/extracted/26-circular-financing-credit-risk.txt`, `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 A common shortcut in 2026 AI lending is hearing *"NVIDIA-backed"* and assuming a trillion-dollar chip maker will pay off the bank loan if used chips crash in price. Public SEC filings through October 2026 prove the opposite: NVIDIA has signed **$36 billion** in unsold-capacity backstops and **$3.5 billion** in building-lease guarantees, but **$0** in signed guarantees covering used-server resale value for bank lenders. And standard fire-and-theft server insurance also pays **$0** when used chip prices drop.
 
 ## Why Do Chip Makers Sign Capacity Promises Instead of Loan Guarantees?

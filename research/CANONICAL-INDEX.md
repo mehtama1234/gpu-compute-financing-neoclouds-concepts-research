@@ -20,18 +20,18 @@ Every whitepaper, slide deck, investor pitch, and course lecture in this reposit
 
 ## Deep First-Principles Concept Guides (12)
 
-1. **[Counting Chips Misses a Quarter of the Bill — And Hides Day-1 Markups That Erase Loan Safety](../research/deep-surveys/bom-hardware-generations-and-oem-selection.md)** — 3 deep Why-sections (`58f8df99a323`)
-2. **[Unplugged AI Servers Lose Half Their Value Overnight — Keeping Power On Decides Recovery](../research/deep-surveys/colo-step-in-rights-and-backup-servicers.md)** — 3 deep Why-sections (`1827e8b21ccc`)
-3. **[A Data-Center Contract Is a Revocable Permission, Not a Lease — So the Landlord Holds the Power Switch](../research/deep-surveys/colocation-power-and-deployment-schedule-risk.md)** — 3 deep Why-sections (`3a20e3715855`)
-4. **[Public GPU Price Lists Can Move on One Small Trade Because Most Real Deals Stay Private](../research/deep-surveys/compute-price-indices-and-market-risk.md)** — 3 deep Why-sections (`449d4e0f64e0`)
-5. **[Unlike Airplanes, U.S. Bankruptcy Law Has No 60-Day Fast Track to Get AI Servers Back](../research/deep-surveys/default-recovery-and-bankruptcy-stay.md)** — 3 deep Why-sections (`ed9ab3c4db2d`)
-6. **[Wiring Cash on a Paper Quote Means Paying for Racks Before Anyone Checks a Single Serial Number](../research/deep-surveys/delayed-draw-term-loans-and-covenants.md)** — 3 deep Why-sections (`06402ec81d77`)
-7. **[Accounting Spreads a Chip's Cost Over 6 Years — While a Faster Chip Cuts Its Resale Value in 2](../research/deep-surveys/gpu-depreciation-and-residual-value-risk.md)** — 3 deep Why-sections (`14b3cba4c580`)
-8. **[Banks Do Not Lend Against AI Chips — They Lend Against the Customer's Rent Check](../research/deep-surveys/gpu-loan-spread-compression-and-rated-abs.md)** — 3 deep Why-sections (`1340db9100d5`)
-9. **[Silent Lenders Put Up the Cash, While the Lead Bank Holds the Vote to Delay Foreclosure](../research/deep-surveys/gpu-loan-syndication-and-participations.md)** — 3 deep Why-sections (`499287cffb04`)
-10. **[An Empty Server Hour Disappears at Midnight While the Electricity Bill Never Stops](../research/deep-surveys/neocloud-unit-economics-and-utilization.md)** — 3 deep Why-sections (`f22f0b986c50`)
-11. **[A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Principal](../research/deep-surveys/nvidia-backstops-and-circular-financing.md)** — 3 deep Why-sections (`a8cd6000a176`)
-12. **[Putting One Strong Buyer in a Separate Legal Box Cuts Interest in Half — Until Power Turns On Late](../research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md)** — 3 deep Why-sections (`34a79cd530f7`)
+1. **[Counting Chips Misses a Quarter of the Bill — And Hides Day-1 Markups That Erase Loan Safety](../research/deep-surveys/bom-hardware-generations-and-oem-selection.md)** — 3 deep Why-sections (`15236dd8357f`)
+2. **[Unplugged AI Servers Lose Half Their Value Overnight — Keeping Power On Decides Recovery](../research/deep-surveys/colo-step-in-rights-and-backup-servicers.md)** — 3 deep Why-sections (`a0d4d0cfb515`)
+3. **[A Data-Center Contract Is a Revocable Permission, Not a Lease — So the Landlord Holds the Power Switch](../research/deep-surveys/colocation-power-and-deployment-schedule-risk.md)** — 3 deep Why-sections (`ba79722d328a`)
+4. **[Public GPU Price Lists Can Move on One Small Trade Because Most Real Deals Stay Private](../research/deep-surveys/compute-price-indices-and-market-risk.md)** — 3 deep Why-sections (`f59e1859eb85`)
+5. **[Unlike Airplanes, U.S. Bankruptcy Law Has No 60-Day Fast Track to Get AI Servers Back](../research/deep-surveys/default-recovery-and-bankruptcy-stay.md)** — 3 deep Why-sections (`27e5d191e894`)
+6. **[Wiring Cash on a Paper Quote Means Paying for Racks Before Anyone Checks a Single Serial Number](../research/deep-surveys/delayed-draw-term-loans-and-covenants.md)** — 3 deep Why-sections (`3e57a92c8884`)
+7. **[Accounting Spreads a Chip's Cost Over 6 Years — While a Faster Chip Cuts Its Resale Value in 2](../research/deep-surveys/gpu-depreciation-and-residual-value-risk.md)** — 3 deep Why-sections (`8e27befcf70c`)
+8. **[Banks Do Not Lend Against AI Chips — They Lend Against the Customer's Rent Check](../research/deep-surveys/gpu-loan-spread-compression-and-rated-abs.md)** — 3 deep Why-sections (`6846df8b6334`)
+9. **[Silent Lenders Put Up the Cash, While the Lead Bank Holds the Vote to Delay Foreclosure](../research/deep-surveys/gpu-loan-syndication-and-participations.md)** — 3 deep Why-sections (`33439a4e9fde`)
+10. **[An Empty Server Hour Disappears at Midnight While the Electricity Bill Never Stops](../research/deep-surveys/neocloud-unit-economics-and-utilization.md)** — 3 deep Why-sections (`bd1d5b008a28`)
+11. **[A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Principal](../research/deep-surveys/nvidia-backstops-and-circular-financing.md)** — 3 deep Why-sections (`c56ea2729844`)
+12. **[Putting One Strong Buyer in a Separate Legal Box Cuts Interest in Half — Until Power Turns On Late](../research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md)** — 3 deep Why-sections (`6727aa507cf7`)
 
 ## Rebuild & Verify Pipeline
 ```bash

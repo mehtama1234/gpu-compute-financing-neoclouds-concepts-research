@@ -1,6 +1,6 @@
 {
   "schema_version": "canonical-plain-md-v2",
-  "generated_utc": "2026-12-25T08:29:24Z",
+  "generated_utc": "2026-12-25T08:35:32Z",
   "document_count": 19,
   "audit_standard": "scripts/audit_plain_md.py (19 handcrafted .md files; 0 jargon, 0 clichés, 0 analogies, standalone headers, deep Why-questions)",
   "documents": [
@@ -118,7 +118,7 @@
       "slug": "bom-hardware-generations-and-oem-selection",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/bom-hardware-generations-and-oem-selection.md",
-      "source_sha256": "58f8df99a32302b4d200fa0aaea3c1385b5b99cc78971713b0660ebb25b1478c",
+      "source_sha256": "15236dd8357f47f6cf8dfb00dcd253df230266eabe930113f289b225a1df26ef",
       "title": "Counting Chips Misses a Quarter of the Bill — And Hides Day-1 Markups That Erase Loan Safety",
       "start_from_scratch": "An AI server is not just a box of chips. A single 8-chip H100 machine costs **$200,000–$300,000** bare-bones and up to **$400,000** once high-speed cables, switches, optics, and storage are included. A liquid-cooled 8-chip B200 server runs **$500,000–$600,000**, and a 72-chip GB200 rack costs roughly **$3 million**. When a lender approves a loan off a single summary invoice without checking every part line by line, a **10%–12.5% hidden markup** quietly inflates a 64-server loan by over **$2 million** before a single rack is plugged in.",
       "why_question_count": 3,
@@ -139,7 +139,7 @@
       "falsification_and_fix": "- **Direct fix:** Split every server invoice into physical chips, networking, and non-reusable services (freight, setup, software). Finance only verified physical parts at current market prices, and require a transferable maker repair plan before wiring cash.\n- **What Would Prove This Wrong:** If loans sized off unverified lump-sum quotes with 12.5% markups and no maker repair plans consistently resold above their remaining Year-2 debt balance in real secondary-market sales.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 85
         },
         {
@@ -168,7 +168,7 @@
       "slug": "colo-step-in-rights-and-backup-servicers",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/colo-step-in-rights-and-backup-servicers.md",
-      "source_sha256": "1827e8b21ccce95e2ceb5980e0a2505980a8e02a6ec9185d39e112e896f59385",
+      "source_sha256": "a0d4d0cfb515dad2207d3927a97c6c8310fb66cc7e8549748113ab76c922ef22",
       "title": "Unplugged AI Servers Lose Half Their Value Overnight — Keeping Power On Decides Recovery",
       "start_from_scratch": "An AI server rack unplugged on a loading dock earns **$0 a day**. To keep earning rent, it needs continuous megawatt power, liquid cooling, fiber internet, a paid room contract, and trained staff. When a cloud operator runs out of cash, lenders who keep the machines running inside the room recover **80%–100%** of what they are owed (about **$89.5M** on a $100M case). Lenders forced to unplug racks and sell them off recover only **37%–65%** (about **$45.0M**).",
       "why_question_count": 3,
@@ -189,7 +189,7 @@
       "falsification_and_fix": "- **Direct fix:** Before wiring dollar one, sign a three-party landlord access agreement (waiving the landlord's right to seize servers, giving the lender notice within **2 days** and **30 days** before shutoff, plus a **120-day** removal window), pre-name a backup operator with escrowed admin keys who can take over within **30 days**, and route customer rent directly into a lender-controlled bank account.\n- **What Would Prove This Wrong:** If forced pull-out auctions of unplugged AI server clusters consistently recovered 80%–100% of remaining debt without landlord access agreements or backup operators.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 77
         },
         {
@@ -218,7 +218,7 @@
       "slug": "colocation-power-and-deployment-schedule-risk",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/colocation-power-and-deployment-schedule-risk.md",
-      "source_sha256": "3a20e3715855926d196a807aaf01a75db18d9391d32ae0ef3c83afa68449525c",
+      "source_sha256": "ba79722d328ad80a9f1208b1d73e6cb27abdc11e29ef332d292396fec8984545",
       "title": "A Data-Center Contract Is a Revocable Permission, Not a Lease — So the Landlord Holds the Power Switch",
       "start_from_scratch": "Most outsiders assume renting space in a data center works like renting an office or warehouse. In the United States, it does not. Standard data-center contracts explicitly state there is **no landlord-tenant lease** — only a revocable service permission. That lets the building owner enter cages without tenant eviction courts, cut power quickly if bills go unpaid, and cap its own penalty for outages at just **3 months of room rent** (around **$0.9M**) even when a delay causes **$25M+** in lost AI customer contracts.",
       "why_question_count": 3,
@@ -239,7 +239,7 @@
       "falsification_and_fix": "- **Direct fix:** Align three dates in writing before closing — hardware delivery, confirmed utility power date, and the customer's cancellation deadline (leaving a wide safety buffer). Require a signed landlord access waiver before wiring any loan cash.\n- **What Would Prove This Wrong:** If data-center power schedules consistently hit Day-1 targets without delays, or if building owners began paying full consequential damages (above 3-month fee caps) when power turns on late.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 84
         },
         {
@@ -268,7 +268,7 @@
       "slug": "compute-price-indices-and-market-risk",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/compute-price-indices-and-market-risk.md",
-      "source_sha256": "449d4e0f64e0b4022cabd0a2338d303f41f2563f8095d6ff1ce41b8b37f0eb26",
+      "source_sha256": "f59e1859eb85b3e6a645910a6fc7a5da4fa2bdd1a588d0a8d5e57fe782b45cc4",
       "title": "Public GPU Price Lists Can Move on One Small Trade Because Most Real Deals Stay Private",
       "start_from_scratch": "When a 2-to-5-year AI customer contract ends, the cloud operator has to find new renters on the open market. Lenders want a reliable public price list to know what those servers will earn next — and what used chips are worth. The problem is that today's public GPU rental price lists are built on tiny, thinly traded samples. A November 2026 academic audit proved that one leading price list rewrote **83.1% of its past daily readings**, and spending just **$480** on a thin marketplace can push an uncapped price reading by **5.71%**.",
       "why_question_count": 3,
@@ -289,7 +289,7 @@
       "falsification_and_fix": "- **Direct fix:** Never tie loan cash payouts or margin calls to an uncapped public spot list. Require four rules before trusting any price feed: (1) locked daily history that cannot be silently rewritten, (2) signed real-money transactions rather than posted quotes, (3) strict caps so no single seller or small order can move the daily average, and (4) separate feeds for hourly rent versus used-hardware resale.\n- **What Would Prove This Wrong:** If a public GPU rental list runs for 12+ months with zero silent revisions, deep verified daily volume, and tight tracking against audited private resale prices.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 92
         },
         {
@@ -318,7 +318,7 @@
       "slug": "default-recovery-and-bankruptcy-stay",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/default-recovery-and-bankruptcy-stay.md",
-      "source_sha256": "ed9ab3c4db2d00fbf7985cec0174a1f81f25215da7d282ef63d64bdd865c4b6b",
+      "source_sha256": "27e5d191e894ce9b4e8437d267c63d39451719388055f1b092ee04d024923ef5",
       "title": "Unlike Airplanes, U.S. Bankruptcy Law Has No 60-Day Fast Track to Get AI Servers Back",
       "start_from_scratch": "When an airline stops paying its airplane loan, a special U.S. law gives the lender the plane back in **60 days** unless the airline catches up on rent. AI server loans have **no such fast track**. If a cloud operator files for bankruptcy, a federal court freeze immediately stops the lender from touching the racks or sweeping cash. A **15-month court freeze** on a **$30M** loan burns roughly **$9.41M** in unpaid interest, legal fees, and falling used-chip resale value while the servers sit trapped.",
       "why_question_count": 3,
@@ -339,7 +339,7 @@
       "falsification_and_fix": "- **Direct fix:** Act on the seven early-warning signals *before* a missed payment. Keep the cluster earning in place via a pre-signed landlord access agreement, a pre-named backup operator (ready in **30 days**), a **12-month** customer-default reserve or insurance layer (modeled on container leasing, where insurers paid **$75.1M** after Hanjin's 2016 collapse), and strict serial-number matching.\n- **What Would Prove This Wrong:** If U.S. bankruptcy courts routinely lifted stays on AI server clusters inside 30 days, or if used AI servers held 95%+ of their resale value across a 15-month freeze.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 84
         },
         {
@@ -368,7 +368,7 @@
       "slug": "delayed-draw-term-loans-and-covenants",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/delayed-draw-term-loans-and-covenants.md",
-      "source_sha256": "06402ec81d774f707e4644a633372765906aba4206494dceb96ea111f9b7d186",
+      "source_sha256": "3e57a92c88844a29974a92697ca1e5b2122003ad1a98410304c1297f99eb8c18",
       "title": "Wiring Cash on a Paper Quote Means Paying for Racks Before Anyone Checks a Single Serial Number",
       "start_from_scratch": "A $100M room of AI servers does not show up on one truck on Monday morning. Racks arrive in waves over months as power rooms and liquid cooling turn on. If a bank wires the entire loan on Day 1, the borrower pays millions in interest on idle cash — and if the vendor or power room slips, **$241.67M** can end up stranded with no working racks. Releasing money rack by rack only *after* an independent inspector checks serial numbers saves **$7.54M** in idle interest and stops cash from leaving before real machines are on site.",
       "why_question_count": 3,
@@ -389,7 +389,7 @@
       "falsification_and_fix": "- **Direct fix:** Enforce three hard release gates before every wire: (1) a written schedule linking chip delivery, power turn-on, and customer acceptance, (2) physical on-site serial-number matching to factory invoices and public lien filings, and (3) a witnessed **24-to-72-hour** full-load heat and power burn-in test signed by an independent inspector. Pair this with a **3-month** cash payment reserve, minimum incoming cash of **$1.15–$1.25 per $1.00** of debt due, and quarterly used-hardware appraisals.\n- **What Would Prove This Wrong:** If quote-funded AI loans with zero on-site serial checks or burn-in tests never suffered stranded cash when power rooms missed delivery dates.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 96
         },
         {
@@ -418,7 +418,7 @@
       "slug": "gpu-depreciation-and-residual-value-risk",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/gpu-depreciation-and-residual-value-risk.md",
-      "source_sha256": "14b3cba4c5805964247e08a6c9f955cc34d4256247f2800b0456209477a7b4c9",
+      "source_sha256": "8e27befcf70ca2d518cdfb009960e7db99a4c0be0dfbcdb9c8459682fd54e1e0",
       "title": "Accounting Spreads a Chip's Cost Over 6 Years — While a Faster Chip Cuts Its Resale Value in 2",
       "start_from_scratch": "A new AI server can keep turning on and running math for **5 to 6 years**, so accounting books often spread its cost evenly across 6 years. That paper schedule hides a brutal market fact: when a faster chip ships 18 to 24 months later, used resale prices for the older chip drop much faster than the loan balance shrinks. A loan that starts at **$70 borrowed per $100 of new hardware** can climb to **$93.50 owed per $100 of real used resale value** by Year 2 — leaving almost no cushion if the borrower stops paying.",
       "why_question_count": 3,
@@ -439,7 +439,7 @@
       "falsification_and_fix": "- **Direct fix:** Pay down loan principal faster than used resale prices fall (heavy early paydown inside the signed customer contract term), size the loan off verified used resale curves rather than 6-year accounting books, keep transferable maker repair plans active, and pair shorter contracts with real resale-price floor insurance (which launched in 2026 at **20%+** insured floors, replacing fire-only policies that pay **$0** on price drops).\n- **What Would Prove This Wrong:** If 3-year-old AI servers consistently resold for 75%+ of original invoice price even after two newer chip generations shipped at lower cost per watt.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 97
         },
         {
@@ -468,7 +468,7 @@
       "slug": "gpu-loan-spread-compression-and-rated-abs",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/gpu-loan-spread-compression-and-rated-abs.md",
-      "source_sha256": "1340db9100d5f989d425cca6a689e2d25a77331acc4308658de731e4acedb49c",
+      "source_sha256": "6846df8b6334396e9db4f8cdac1a8fcf597244bfb98cfc6eeb9dafe8a8ab54da",
       "title": "Banks Do Not Lend Against AI Chips — They Lend Against the Customer's Rent Check",
       "start_from_scratch": "In August 2023, borrowing money to buy NVIDIA AI servers cost over **14% interest** from private funds. By mid-2026, loans buying the exact same style of racks priced near **5.9% to 6.36%**. The chips did not suddenly become twice as safe. What changed was **who signed the rent check**: when a giant, top-rated tech buyer locks into a multi-year fixed rental contract inside a separate company box, banks price the loan off the giant buyer's credit strength instead of the used chip's resale risk.",
       "why_question_count": 3,
@@ -489,7 +489,7 @@
       "falsification_and_fix": "- **Direct fix:** Price every loan transparently in two parts — the verified credit quality of the customer paying rent, and the verified used-resale cushion after the contract ends — rather than assuming every AI chip loan deserves a 6% rate.\n- **What Would Prove This Wrong:** If uncontracted, on-demand AI server pools with no top-rated buyer and no resale insurance routinely borrowed from major banks at 6% interest.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 84
         },
         {
@@ -518,7 +518,7 @@
       "slug": "gpu-loan-syndication-and-participations",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/gpu-loan-syndication-and-participations.md",
-      "source_sha256": "499287cffb04711ddfd21b3a74a3c310ec5654b6c7c4c0df8266ebdf441a1101",
+      "source_sha256": "33439a4e9fdee012722d455fcae82b50ebe5bf84f5328258b262f27b1321f7d0",
       "title": "Silent Lenders Put Up the Cash, While the Lead Bank Holds the Vote to Delay Foreclosure",
       "start_from_scratch": "A **$1B+** AI server loan is too big for one bank to hold alone, so dozens of lenders chip in together. On paper, everyone shares the loan. In practice, a silent participant who buys a slice from a lead bank often gets **zero direct vote** when the borrower asks to delay payments or loosen safety rules. Across 88 public AI loans, lead banks hold **72.4%** of lead-seat voting power — and when a lead bank approves a soft waiver to protect its own fees, silent lenders can absorb **+$27.75M** in extra cash loss.",
       "why_question_count": 3,
@@ -539,7 +539,7 @@
       "falsification_and_fix": "- **Direct fix:** Before joining any group loan, every participating lender should verify six items: (1) direct voting rights on payment extensions and rule waivers, (2) direct access to monthly cash and serial-number reports, (3) direct cash routing into a controlled bank account, (4) a copy of the signed landlord access agreement, (5) independent hardware price verification, and (6) clear rules on who pays legal fees in a default.\n- **What Would Prove This Wrong:** If silent sub-participants without voting rights consistently recovered the same cents on the dollar as direct voting lenders during distressed restructurings.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 93
         },
         {
@@ -568,7 +568,7 @@
       "slug": "neocloud-unit-economics-and-utilization",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/neocloud-unit-economics-and-utilization.md",
-      "source_sha256": "f22f0b986c505a61dc51548143e8599fd6feb6b0424369d8f810f0b71b2d20f0",
+      "source_sha256": "bd1d5b008a2810cae3894c3ffb8077ab98fef6b3337e0e1206fbd227258cf780",
       "title": "An Empty Server Hour Disappears at Midnight While the Electricity Bill Never Stops",
       "start_from_scratch": "An AI cloud company pays fixed monthly bills every single day — electricity, room rent, staff, and bank debt (**$1.565M per month** on a typical financed cluster) — whether its servers are rented out or sitting completely empty. Unlike a warehouse of shoes, an unsold server hour **disappears forever at midnight**. When the share of busy paid hours drops below **69.79%**, cash flips negative fast, with a **$673,000 per month** cash swing between a busy room and a half-empty room.",
       "why_question_count": 3,
@@ -589,7 +589,7 @@
       "falsification_and_fix": "- **Direct fix:** Track weekly paid busy rates and realized hourly rent directly against fixed monthly bills (**$1.565M/month** benchmark), require multi-year fixed contracts covering core debt service before borrowing, and hold a **3-to-12-month** cash reserve for gaps between customers.\n- **What Would Prove This Wrong:** If an AI cloud operator carrying 70% debt consistently generated positive free cash flow while running below 55% busy on open spot rentals.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 80
         },
         {
@@ -618,7 +618,7 @@
       "slug": "nvidia-backstops-and-circular-financing",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/nvidia-backstops-and-circular-financing.md",
-      "source_sha256": "a8cd6000a176bb69c7bb2212954a5d73e1208243a6cd8d323f02f5ce6597fbb1",
+      "source_sha256": "c56ea2729844bfe3078d264a9ba84c70db28037380a83ea5797452c1d167f930",
       "title": "A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Principal",
       "start_from_scratch": "A common shortcut in 2026 AI lending is hearing *\"NVIDIA-backed\"* and assuming a trillion-dollar chip maker will pay off the bank loan if used chips crash in price. Public SEC filings through October 2026 prove the opposite: NVIDIA has signed **$36 billion** in unsold-capacity backstops and **$3.5 billion** in building-lease guarantees, but **$0** in signed guarantees covering used-server resale value for bank lenders. And standard fire-and-theft server insurance also pays **$0** when used chip prices drop.",
       "why_question_count": 3,
@@ -639,7 +639,7 @@
       "falsification_and_fix": "- **Direct fix:** Read every capacity promise word for word before sizing debt — check who gets paid, what triggers cancellation, and whether the promise pays a single dollar toward loan principal or used-chip resale. For true downside protection, require a dedicated third-party resale-price floor policy (not fire-only insurance).\n- **What Would Prove This Wrong:** If public SEC filings showed unconditional, full-principal chip-maker guarantees paying lenders directly whenever used GPU resale prices fall below remaining debt.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 76
         },
         {
@@ -668,7 +668,7 @@
       "slug": "spv-debt-stack-and-offtake-underwriting",
       "kind": "deep_concept_guide",
       "source_path": "research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md",
-      "source_sha256": "34a79cd530f76fd80ca51999a2d2af279ac7104063761938c9d84489d26911a7",
+      "source_sha256": "6727aa507cf77fcf7900912feac332e47839e58d58c6145471d07131a4257ef5",
       "title": "Putting One Strong Buyer in a Separate Legal Box Cuts Interest in Half — Until Power Turns On Late",
       "start_from_scratch": "A single 8-chip H100 server costs **$200,000–$400,000**, an 8-chip B200 server costs roughly **$600,000**, and a 576-chip training cluster runs **$35–$36 million**. Giant tech companies pay for these rooms out of their own cash (Microsoft **$80B**, Amazon **$100B**, Google **$75B** in 2025). Independent cloud builders have to borrow. When they put one strong customer's multi-year contract and servers inside a separate legal company box — isolated from the parent company's other debts — loan interest rates drop from **14.04%** down to **6.36%**.",
       "why_question_count": 3,
@@ -689,7 +689,7 @@
       "falsification_and_fix": "- **Direct fix:** Lock a nine-step loan discipline before closing: isolate the servers and contract in a separate company box, verify the buyer's credit strength, align hardware delivery with utility power dates, wire cash only after checked serial numbers, route customer rent straight to a lender-controlled account, pair shorter contracts with resale-price floor insurance, and keep landlord access rights signed before Day 1.\n- **What Would Prove This Wrong:** If general parent-company loans with no separate company box and no fixed customer contracts consistently borrowed at 6.36% interest with only 20% owner cash down.",
       "sections": [
         {
-          "heading": "Start From Scratch (30-Second Plain Summary)",
+          "heading": "Start From Scratch (30-Second Plain Picture)",
           "word_count": 82
         },
         {

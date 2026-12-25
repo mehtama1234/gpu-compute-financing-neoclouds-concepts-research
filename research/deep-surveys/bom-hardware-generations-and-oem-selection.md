@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/03-gpu-financing-101.txt`, `raw-material/extracted/05-gpu-residual-value-report-2026.txt`, `raw-material/extracted/18-private-credit-and-abs-for-gpus.txt`, `raw-material/extracted/29-nvidia-gpus-ampere-to-blackwell.txt`, `raw-material/extracted/30-best-oems-for-gpu-servers.txt`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 An AI server is not just a box of chips. A single 8-chip H100 machine costs **$200,000–$300,000** bare-bones and up to **$400,000** once high-speed cables, switches, optics, and storage are included. A liquid-cooled 8-chip B200 server runs **$500,000–$600,000**, and a 72-chip GB200 rack costs roughly **$3 million**. When a lender approves a loan off a single summary invoice without checking every part line by line, a **10%–12.5% hidden markup** quietly inflates a 64-server loan by over **$2 million** before a single rack is plugged in.
 
 ## Why Does Counting Chips Fail as a Way to Size an AI Loan?

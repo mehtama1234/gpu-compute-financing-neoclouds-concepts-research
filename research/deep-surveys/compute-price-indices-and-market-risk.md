@@ -3,7 +3,7 @@
 - **Verified Local Sources:** `raw-material/extracted/04-kbra-on-gpu-re-leasing-risk.txt`, `raw-material/extracted/05-gpu-residual-value-report-2026.txt`, `raw-material/extracted/17-state-of-the-neoclouds-2026.txt`, `raw-material/frontier-sources/arxiv-2611-20242-markets-for-compute-and-inference.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
+## Start From Scratch (30-Second Plain Picture)
 When a 2-to-5-year AI customer contract ends, the cloud operator has to find new renters on the open market. Lenders want a reliable public price list to know what those servers will earn next — and what used chips are worth. The problem is that today's public GPU rental price lists are built on tiny, thinly traded samples. A November 2026 academic audit proved that one leading price list rewrote **83.1% of its past daily readings**, and spending just **$480** on a thin marketplace can push an uncapped price reading by **5.71%**.
 
 ## Why Do Lenders Need a Clean Price Signal When a Long Contract Ends?
