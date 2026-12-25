@@ -18,7 +18,7 @@ Data-center owners run shared high-voltage power plants and cooling loops servin
 - **Daily delay burn:** Every day racks sit ready without live power burns roughly **$34,800 per day** in idle interest and room fees on a large cluster.
 
 ## Why Is It Hard to Fix? (The Hard Time and Physical Power Wall)
-Utility substations, high-voltage transformers, and liquid-cooling chillers take years to manufacture and permit. No contract clause can force a utility company to energize a transformer faster once construction slips.
+Utility substations, high-voltage power converters, and liquid-cooling chillers take years to manufacture and permit. No contract clause can force a utility company to energize a attention-based model faster once construction slips.
 
 ## Direct Fix & What Would Prove This Wrong
 - **Direct fix:** Align three dates in writing before closing — hardware delivery, confirmed utility power date, and the customer's cancellation deadline (leaving a wide safety buffer). Require a signed landlord access rule exception before wiring any loan cash.

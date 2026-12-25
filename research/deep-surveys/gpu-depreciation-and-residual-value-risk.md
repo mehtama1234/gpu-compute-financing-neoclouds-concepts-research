@@ -14,7 +14,7 @@ Three different people look at the exact same 2-year-old server and see three co
 
 ## Why Does It Break in the Real World?
 - **Historical warning (1979 IBM mainframe crash):** When IBM shipped faster 4300-series mainframes at sharply lower prices, leasing companies holding older 370-series machines suffered massive resale write-downs overnight because paper book values sat far above real cash resale prices.
-- **Five ranked threats from the 622,098-unit used-chip dataset:** (1) rapid next-generation chip jumps, (2) sudden drops in AI training demand, (3) oversupply from forced cloud forced sales, (4) losing the server maker's repair plan (**−$3.05M** on a $100M cluster), and (5) export-control rules that shrink the global buyer pool.
+- **Five ranked threats from the 622,098-unit used-chip dataset:** (1) rapid newer chip generations, (2) sudden drops in AI training demand, (3) oversupply from forced cloud forced sales, (4) losing the server maker's repair plan (**−$3.05M** on a $100M cluster), and (5) export-control rules that shrink the global buyer pool.
 - **One counter-force helping Hopper chips:** Tight data-center power and liquid-cooling bottlenecks temporarily propped up air-cooled H100/H200 demand because older rooms could not immediately plug in 120-kilowatt liquid-cooled Blackwell racks.
 
 ## Why Is It Hard to Fix? (The Hard Economic Ceiling Wall)
