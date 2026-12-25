@@ -5,7 +5,7 @@ Every whitepaper, slide deck, investor pitch, and course lecture in this reposit
 ## Flagship Whitepapers & Field Maps (3)
 
 - **[How AI Computer Loans Actually Work (2023–2026)](../research/whitepaper-gpu-compute-financing-2026.md)** (`da701b88925a`)
-- **[startup-landscape-sota-patents-2026](../research/startup-landscape-sota-patents-2026.md)** (`e3b0c44298fc`)
+- **[Dozens of Startups Are Solving Pieces of AI Server Lending — Yet Nobody Connects the Whole Loan](../research/startup-landscape-sota-patents-2026.md)** (`d6c044ede99e`)
 - **[Why AI Server Loans Break — And How Lenders, Insurers, and Engineers Fix Each Trap](../research/sota-taxonomy-and-research-map.md)** (`c7982bbb1983`)
 
 ## Handcrafted Slide Deck Scripts (3)
