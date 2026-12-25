@@ -1,26 +1,35 @@
 # Paying Rack by Rack After Serial Checks Saves $7.54M in Interest and Blocks $241.67M in Stranded Wires
 
-- **Verified Local Sources:** `raw-material/frontier-sources/amcompute-ddtl-covenants-lta-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-debt-pricing-2026-12.md`
+- **Primary Local Sources:**
+  - `raw-material/frontier-sources/amcompute-ddtl-covenants-lta-2026-12.md`
+  - `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
+  - `raw-material/frontier-sources/amcompute-gpu-debt-pricing-2026-12.md`
+- **Fundamental Limit:** `feedback_or_delay`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (30-Second Plain Summary)
-A $100M room of AI servers does not show up on one truck on Monday morning. Racks arrive in waves over months as power rooms and liquid cooling turn on. If a bank wires the entire loan on Day 1, the borrower pays millions in interest on idle cash — and if the vendor or power room slips, **$241.67M** can end up stranded with no working racks. Releasing money rack by rack only *after* an independent inspector checks serial numbers saves **$7.54M** in idle interest and stops cash from leaving before real machines are on site.
+**Why does releasing loan cash rack by rack after serial-number and power checks save millions in interest and prevent \$241M+ in stranded debt?** Because paying out the entire loan on Day 1 forces the borrower to pay full interest on dark, unpowered servers and leaves the lender exposed if the power room or buyer contract fails before racks go live.
 
-## Why Do Lenders Release Loan Cash in Stages Instead of One Lump Sum?
-Staged draws match cash leaving the bank to physical machines arriving in the power room:
-1. **Lower idle interest:** While waiting for racks to ship, borrowers pay only a small unused-line fee — for example, **0.20% rising to 0.40% after 6 months** on DigitalOcean's September 2026 **$725M** loan, and **0.25%–0.50%** across CoreWeave staged loans.
-2. **Built-in refinancing pressure:** Short bridge loans raise the interest rate every 90 days if not replaced by long-term debt — such as Core Scientific's November 2026 **$1.1B** staged loan (SOFR + **3.50%** with step-ups from day 90) and Nebius's October 2026 **$3.5B** bridge (SOFR + **2.75%**, stepping up **0.25%** every 90 days to a **3.50%** cap).
+---
 
-## Why Does It Break in the Real World?
-- **Wiring on paper quotes strands cash:** Over one-third of 110 data-center projects due in 2025 missed their power dates, and building-only engineers often skip server price checks (one reviewed quote priced GPU boards at **2.8 times** true market price). Wiring money on a pre-delivery quote sends cash out before verified servers exist.
-- **Operating expenses eat hardware cash:** If loan cash is allowed to pay salaries, rent, or software, the lender holds debt with zero physical machines behind it. In American Compute's 1,024-chip B200 model (**$79M** hardware cost at **70%** debt), closing fees, storage, and operating reserves require **$27.8M** of owner cash at close plus roughly **$10M** in operating-loss buffer (about **$38M** total owner cash).
+## 1. Why Lenders Release Cash Rack by Rack Instead of Wiring $100M on Day One
+GPU clusters are not delivered in one lump sum: racks arrive in staged OEM slices tied to colocation power energization and liquid-cooling commissioning. A staged draw loan lets the separate company box draw debt slice-by-slice over an availability period instead of paying full interest on idle cash before servers arrive (`amcompute-ddtl-covenants-lta-2026-12.md`).
+- **Commitment / undrawn fees:** Borrowers pay an unused commitment fee while slices await delivery—e.g., **0.20% rising to 0.40% after 6 months** on DigitalOcean's Sep 2026 $725M facility, and **0.25%–0.50%** across CoreWeave staged draw loans (`amcompute-gpu-loan-syndication-2026-12.md`).
+- **Bridge step-ups:** Short-term staged draw loan bridges enforce takeout discipline through scheduled margin step-ups—e.g., Core Scientific's Nov 2026 $1.1B staged draw loan (Term SOFR + 3.50% with step-ups from day 90) and Nebius's Oct 2026 $3.5B bridge (Term SOFR + 2.75%, stepping up 0.25% every 90 days to a 3.50% cap) (`amcompute-gpu-debt-pricing-2026-12.md`).
 
-## Why Is It Hard to Fix? (The Hard Feedback and Delay Wall)
-Once cash is wired to a vendor or borrower without physical serial verification, the lender cannot pull it back if power slips past the customer's **30-to-45-day** cancellation window.
+## 2. Wiring on Vendor Quotes Strands $241.67M; Serial-Checked Draws Keep Cash Safe
+Over one-third of 110 data center projects due in 2025 missed their target dates, and GPUs represent roughly **77% of a cluster's bill of materials (parts bill)** (`amcompute-ddtl-covenants-lta-2026-12.md`). Because BOMs can change right up to delivery—and building-only independent engineer reports often ignore server pricing (one reviewed quote priced GPU boards at 2.8x market)—releasing a staged draw loan draw against a pre-delivery quote creates an immediate feedback failure:
+- Cash leaves the syndicate before verified financed servers exists on site.
+- If energization or burn-in slips past the customer's ready-for-service **30–45 day cure window**, the customer can terminate the contract, stranding already-drawn debt.
 
-## Direct Fix & What Would Prove This Wrong
-- **Direct fix:** Enforce three hard release gates before every wire: (1) a written schedule linking chip delivery, power turn-on, and customer acceptance, (2) physical on-site serial-number matching to factory invoices and public lien filings, and (3) a witnessed **24-to-72-hour** full-load heat and power burn-in test signed by an independent inspector. Pair this with a **3-month** cash payment reserve, minimum incoming cash of **$1.15–$1.25 per $1.00** of debt due, and quarterly used-hardware appraisals.
-- **What Would Prove This Wrong:** If quote-funded AI loans with zero on-site serial checks or burn-in tests never suffered stranded cash when power rooms missed delivery dates.
+**Lender's Technical Advisor (outside inspector) Draw Controls:**
+1. **Pre-close:** Written energization schedule uniting hardware allocation, colo power date, and customer ready-for-service date; hardware priced separately from non-financed servers freight/support/installation.
+2. **Per-slice draw gate:** Release cash only against servers physically received and installed, matched by serial number to OEM invoices and the UCC-1 schedule.
+3. **Witnessed acceptance:** Sustained full-load burn-in (**24–72 hours**) listing tested serials, witnessed and signed by a named independent party and aligned to the customer's acceptance test.
 
-## Honest Evidence Boundaries
-- Specific reserve sizes (3 months), cash-coverage minimums ($1.15–$1.25 per $1.00 owed), and 24–72 hour burn-in norms reflect documented 2026 market standards from American Compute rather than a single universal law; individual credit agreements vary by borrower strength.
+## 3. Core Loan Rules That Freeze Cash Before Trouble Spreads
+- **Strict hardware-only use of proceeds:** Loan rules prohibit using loan proceeds for opex (salaries, admin, insurance, software) because opex creates no seizable financed servers. In American Compute's 1,024-GPU B200 model ($79M capex, 70% loan share of hardware value), hardware equity + 3% origination + $2.5M colo/storage/closing requires **$27.8M at close** plus **~$10M operating-loss equity buffer** (~$38M total equity).
+- **cash coming in vs. debt due & DSRA:** Minimum cash coming in vs. debt due commonly **1.15x–1.25x**, paired with a closing Debt Service Reserve Account (DSRA) covering ~3 months of debt service.
+- **Post-close loan share of hardware value & lien monitoring:** Quarterly equipment appraisals against the loan share of hardware value loan rule (ASIC prices dropped 85% in 2022, putting 70% loan share of hardware value mining loans underwater within months), serial-to-UCC-1 reconciliation, SLA uptime checks, and confirmation of zero unpaid power/colo invoices.
+
+## 4. Honest Evidence Boundaries
+Specific loan rule thresholds (1.15x–1.25x cash coming in vs. debt due, 3-month DSRA, 24–72h burn-in) reflect market norms documented by American Compute rather than a single universal legal standard; individual SEC-filed credit agreements vary by sponsor and customer strength.
