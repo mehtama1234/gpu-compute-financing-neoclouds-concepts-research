@@ -1,7 +1,7 @@
 # How AI Computer Loans Actually Work (2023–2026)
 
 **One Question:** When a company borrows $100 million to buy AI computer chips and rent them out, who gets paid—and when—if the customer leaves or the chips lose value?
-**Who This Is For:** Anyone. You do not need any background in finance, law, or data centers. Every idea starts from scratch in simple everyday words. . No analogies. No vague claims. Every number comes from our 12 checked math tests and real public filings.
+**Who This Is For:** Anyone. You do not need any background in finance, law, or data centers. Every idea starts from scratch in simple everyday words. No analogies. No vague claims. Every number comes from our 12 checked math tests and real public filings.
 
 ---
 
@@ -30,9 +30,9 @@ Four real physical and legal facts make AI computer loans tricky:
 3. **AI chips are useless without a building's electricity and cooling.** Unplugged AI racks are just heavy metal boxes. Most cloud companies do not own the building; they rent space inside a specialized power building (a **data center**). That contract is a short service permission, not a real building lease. The building owner caps its own damage payout at about three months of fees (**$0.9 million** on **$25 million** of servers), and can shut off power if bills go unpaid.
 4. **Bankruptcy court freezes the machines for over a year.** If a borrower runs out of cash and files for bankruptcy court protection, a judge freezes everyone from taking anything while the court sorts out who gets paid. Federal law gives lenders a special 60-day fast-return rule for commercial planes, ships, and trains—but **not** for AI servers. So AI chips sit locked inside a failing company for **13 to 15 months** while their used sale price keeps falling .
 
-Because of these four facts, loan prices split into two completely different groups between 2023 and 2026 :
+Because of these four facts, loan prices split into two completely different groups between 2023 and 2026:
 - **Loans backed by one signed, cash-rich customer** dropped in cost by **7.37 percentage points**—down to **6.36% yearly interest**, requiring only **$20 million** of the borrower's own cash per $100 million of servers.
-- **Loans backed by weaker customers or no signed customer** cost **8.73% to 14.04% yearly interest**, require **$50 million** of the borrower's own cash per $100 million , burn cash fast if usage falls below **69.79%** , and get back only **45.0%** if the lender has to unplug and sell the servers .
+- **Loans backed by weaker customers or no signed customer** cost **8.73% to 14.04% yearly interest**, require **$50 million** of the borrower's own cash per $100 million, burn cash fast if usage falls below **69.79%**, and get back only **45.0%** if the lender has to unplug and sell the servers .
 
 ---
 
@@ -89,8 +89,8 @@ Splitting the loan keeps any single bank from taking too much risk. Paying only 
 
 #### Why It Breaks
 Two hidden traps hurt lenders:
-- **No vote for silent side lenders :** Commercial banks hold **72.41%** of lead seats, while insurance companies hold **0** lead seats and **4** side seats. If the borrower falls behind, a **60.0%** lead vote can approve a delay over objections while a silent side lender holds **0.0%** direct vote—creating **$27.75 million** in extra loss as used chip prices keep dropping during the delay.
-- **Wiring cash on a price quote :** If the bank sends cash based only on a seller's *price quote* instead of checking real delivered serial numbers, a stalled shipment leaves **$241.67 million** of loan money out the door with zero working servers behind it—versus **$0** stranded when an outside inspector checks every serial number before cash leaves.
+- **No vote for silent side lenders:** Commercial banks hold **72.41%** of lead seats, while insurance companies hold **0** lead seats and **4** side seats. If the borrower falls behind, a **60.0%** lead vote can approve a delay over objections while a silent side lender holds **0.0%** direct vote—creating **$27.75 million** in extra loss as used chip prices keep dropping during the delay.
+- **Wiring cash on a price quote:** If the bank sends cash based only on a seller's *price quote* instead of checking real delivered serial numbers, a stalled shipment leaves **$241.67 million** of loan money out the door with zero working servers behind it—versus **$0** stranded when an outside inspector checks every serial number before cash leaves.
 
 #### Why It Is Hard to Fix
 Chip sellers demand fast upfront deposits, and lead banks earn upfront fees that can make delaying action look better to them than taking an early loss. Checking every rack's serial number, shipping receipt, and power-on test takes real engineering work before each wire.
@@ -115,9 +115,9 @@ Spreading cost evenly over 6 years keeps yearly reported profits smooth, and bor
 
 #### Why It Breaks
 Three hidden value drops wipe out the lender's safety cushion:
-- **Paper books vs. real sale price :** On a **$10 million** purchase, Year-3 accounting books still read **$5.0 million**, while the real resale price has already dropped to **$3.01 million**—a **$1.99 million** gap. By Year 2, for every **$100** the used machines are worth in the real market, the borrower still owes the bank **$93.50**, leaving almost no safety margin.
-- **Padded parts bills :** A **12.5%** markup hidden inside the parts bill on 64 servers (**$20.16 million** billed vs. **$17.92 million** true hardware cost) means that on Day 1, the lender already lent **$78.70** for every **$100** of real hardware (instead of $70.00).
-- **Lost manufacturer repair plans :** If the servers lose their manufacturer repair plan when a lender takes them back, Year-2 resale drops from **$9.86 million** to **$6.81 million**—erasing **$3.05 million**.
+- **Paper books vs. real sale price:** On a **$10 million** purchase, Year-3 accounting books still read **$5.0 million**, while the real resale price has already dropped to **$3.01 million**—a **$1.99 million** gap. By Year 2, for every **$100** the used machines are worth in the real market, the borrower still owes the bank **$93.50**, leaving almost no safety margin.
+- **Padded parts bills:** A **12.5%** markup hidden inside the parts bill on 64 servers (**$20.16 million** billed vs. **$17.92 million** true hardware cost) means that on Day 1, the lender already lent **$78.70** for every **$100** of real hardware (instead of $70.00).
+- **Lost manufacturer repair plans:** If the servers lose their manufacturer repair plan when a lender takes them back, Year-2 resale drops from **$9.86 million** to **$6.81 million**—erasing **$3.05 million**.
 
 #### Why It Is Hard to Fix
 Used AI servers do not trade on a public exchange where everyone sees daily prices. Seller bills mix setup labor into hardware totals, and makers often refuse to transfer repair plans to a new owner unless the lender gets written permission before closing.
@@ -141,8 +141,8 @@ Running a room of **1,024 H100 AI chips** costs **$1.565 million every single mo
 When the room stays **85% busy**, the operator collects enough rent to pay all $1.565 million in monthly bills and keep **+$341,176/month** in leftover cash .
 
 #### Why It Breaks
-- **The 69.79% break-even cliff :** The room must stay at least **69.79% busy** just to break even ($0 leftover). If busy time drops from **85%** down to **55%**, monthly cash flips from **+$341,176** to **−$331,592**—a **$672,768/month** swing straight into cash loss.
-- **Unreliable public rental price lists :** Public GPU rental trackers have very little real trading. Historical GPU Rental Prices were revised downward by **−10.77%**; the Ornn tracker rewrote **83.1%** of past days (up to **5.6%** in one day); and one tiny **$480** trade moves an uncapped 1-hour average price by **5.71%**, compared to **2.0%** when one trader is capped at **10%** of hourly volume.
+- **The 69.79% break-even cliff:** The room must stay at least **69.79% busy** just to break even ($0 leftover). If busy time drops from **85%** down to **55%**, monthly cash flips from **+$341,176** to **−$331,592**—a **$672,768/month** swing straight into cash loss.
+- **Unreliable public rental price lists:** Public GPU rental trackers have very little real trading. Historical GPU Rental Prices were revised downward by **−10.77%**; the Ornn tracker rewrote **83.1%** of past days (up to **5.6%** in one day); and one tiny **$480** trade moves an uncapped 1-hour average price by **5.71%**, compared to **2.0%** when one trader is capped at **10%** of hourly volume.
 
 #### Why It Is Hard to Fix
 Standard profit numbers hide the cash cliff because they leave out monthly loan principal payments. Building an honest rental price list requires real buyer-and-seller invoices that private cloud companies rarely share in public.
@@ -167,8 +167,8 @@ Renting an existing power room lets a cloud company launch in months instead of 
 
 #### Why It Breaks
 - **Tiny building damage caps:** On **$25 million** of servers inside a room, standard hosting permissions cap the building owner's damage payout at three months of fees (**$0.9 million**)—leaving **$24.1 million** of hardware risk on the server owner and lender.
-- **Costly power delays :** A **45-day** power substation delay pushes launch from **120** to **165 days**—missing a **150-day** customer walk-away deadline while burning **+$1,566,986** in extra interest before any rent arrives (**$34,821.92/day**).
-- **Locked doors during default :** Without a pre-signed landlord entry agreement, the building owner can shut off power or block the door when bills go unpaid, forcing the lender to unbolt and sell the racks for **$45.0 million (45.0%)**—losing **$44.5 million** more than keeping power on.
+- **Costly power delays:** A **45-day** power substation delay pushes launch from **120** to **165 days**—missing a **150-day** customer walk-away deadline while burning **+$1,566,986** in extra interest before any rent arrives (**$34,821.92/day**).
+- **Locked doors during default:** Without a pre-signed landlord entry agreement, the building owner can shut off power or block the door when bills go unpaid, forcing the lender to unbolt and sell the racks for **$45.0 million (45.0%)**—losing **$44.5 million** more than keeping power on.
 
 #### Why It Is Hard to Fix
 Data-center owners control scarce electrical power and do not want to give lenders free grace periods or automatic door access unless lenders insist on signing a three-way agreement *before* wiring loan money.
@@ -192,8 +192,8 @@ Big headlines often mention chip makers signing huge agreements—**$36 billion*
 Headline capacity agreements show strong demand for running chips. Separately, a written **$4.5 million** resale-price insurance policy (which specifically promises to pay if used chip prices crash) cuts a Year-3 crash loss on a $10 million fleet from **$1.2 million** down to **$0.05 million** .
 
 #### Why It Breaks
-- **Zero signed resale-price guarantees :** Across all those billions in capacity and rent promises, public filings state **zero** signed dollar guarantees for what a used GPU will sell for. When Year-3 resale crashes to **$3.0 million** on a **$10 million** fleet, standard fire-and-storm hardware insurance pays **$0.0 million** and chip-maker capacity promises pay **$0.0 million**—leaving a **$1.2 million** lender loss. Even physical storm insurance leaves large out-of-pocket costs before insurance pays a dollar: **2%–5%** for hurricanes (**$0.72M–$1.8M**) and **10%–15%** for earthquakes (**$3.6M–$5.4M**) on a $36 million room.
-- **15-month bankruptcy court freeze :** Because AI servers lack the 60-day federal return law that applies to commercial planes, a bankruptcy filing locks servers inside the failing borrower. In, a **15-month** court freeze cuts recovery on a **$30 million** loan from **88.0% ($26.39 million)** under a 2-month step-in down to **56.6% ($16.98 million)**—losing **$9.41 million** purely from waiting.
+- **Zero signed resale-price guarantees:** Across all those billions in capacity and rent promises, public filings state **zero** signed dollar guarantees for what a used GPU will sell for. When Year-3 resale crashes to **$3.0 million** on a **$10 million** fleet, standard fire-and-storm hardware insurance pays **$0.0 million** and chip-maker capacity promises pay **$0.0 million**—leaving a **$1.2 million** lender loss. Even physical storm insurance leaves large out-of-pocket costs before insurance pays a dollar: **2%–5%** for hurricanes (**$0.72M–$1.8M**) and **10%–15%** for earthquakes (**$3.6M–$5.4M**) on a $36 million room.
+- **15-month bankruptcy court freeze:** Because AI servers lack the 60-day federal return law that applies to commercial planes, a bankruptcy filing locks servers inside the failing borrower. In, a **15-month** court freeze cuts recovery on a **$30 million** loan from **88.0% ($26.39 million)** under a 2-month step-in down to **56.6% ($16.98 million)**—losing **$9.41 million** purely from waiting.
 
 #### Why It Is Hard to Fix
 True resale-price insurance is rare and costly because one new chip launch drops the value of *every* older fleet at the exact same time. Avoiding a 15-month court freeze requires keeping servers inside a separate legal company box with pre-signed landlord entry rights before trouble starts.

@@ -1,6 +1,6 @@
 # AI Computer Loans (2026–2031): Startup Landscape, Research SOTA, Patent Map & Open White Spaces
 
-> **Plain-language rule:** Written from scratch in everyday words—no assumed finance, law, or data-center backgroundno invented numbers. Every company, deal rate, paper, and patent area below comes from verified 2025–2026 public sources and our verified 2023–2026 filings .
+> **Plain-language rule:** Written from scratch in everyday words—no assumed finance, law, or data-center background, and no invented numbers. Every company, deal rate, paper, and patent area below comes from verified 2025–2026 public sources and our verified 2023–2026 filings .
 
 ---
 
