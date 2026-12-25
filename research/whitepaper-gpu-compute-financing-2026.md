@@ -21,7 +21,7 @@ Everything in AI computer lending between 2023 and 2026 comes down to why **Ques
 
 ---
 
-## 1. Four Physical and Legal Facts Split AI Loans Into 6.36% Winners and 14%+ Losses
+## 1. Why Two Loans Buying the Exact Same AI Chips Can Pay Twice the Interest
 
 Four real physical and legal facts make AI computer loans tricky:
 
@@ -36,7 +36,7 @@ Because of these four facts, loan prices split into two completely different gro
 
 ---
 
-## 2. Every AI Loan Loss Hits One of Six Physical, Math, Time, or Legal Walls
+## 2. Why AI Server Loans Lose Money: The Hidden Physical and Legal Traps
 
 Every loss in AI computer lending hits one of six real walls. No clever contract can make a wall disappear unless it actually changes the underlying fact:
 
@@ -49,7 +49,7 @@ Every loss in AI computer lending hits one of six real walls. No clever contract
 
 ---
 
-## 3. How Skipped Day-1 Checks Turn Into $9M–$44M Cash Losses Across All Six Walls
+## 3. How One Skipped Check on Day 1 Quietly Unravels an Entire Loan
 
 For every part below, we start from zero background and answer four direct questions: **Why it works**, **Why it breaks**, **Why it is hard to fix**, and the **Why This Happens**.
 
@@ -222,7 +222,7 @@ These six parts form one unbroken chain from Day 1 to final repayment:
 
 ---
 
-## 5. Software Proves Exact Math and Byte Integrity — Five Real-World Institutional Checks Stay Open
+## 5. What Software Can Prove — And What Only Real Banks and Landlords Can Prove
 
 Software and math tests prove that our calculations and record checks work internally. They **do not** prove legal enforceability, bank adoption, or real-world cash settlement. Five real-world checks remain **OPEN**:
 

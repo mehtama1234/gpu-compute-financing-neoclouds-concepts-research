@@ -1,4 +1,4 @@
-# $36B in Chip-Maker Capacity Promises Still Leave $0 Signed Guarantee on Used-Chip Resale
+# A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Principal
 
 - **Verified Local Sources:** `raw-material/extracted/14-gpu-cluster-insurance-stack.txt`, `raw-material/extracted/22-nvidia-s-financing-backstops.txt`, `raw-material/extracted/26-circular-financing-credit-risk.txt`, `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

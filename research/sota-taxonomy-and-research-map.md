@@ -1,4 +1,4 @@
-# Six Real Walls, 12 Open Research Problems, and Direct Fixes in AI Computer Loans (2023–2026)
+# Why AI Server Loans Break — And How Lenders, Insurers, and Engineers Fix Each Trap
 
 **Who This Is For:** Anyone. You do not need any background in finance, law, or data centers. Simple everyday words only. . No analogies. No vague claims. Every number comes from our 12 checked math tests and real public filings.
 
@@ -14,7 +14,7 @@
 
 ---
 
-## Six Physical and Legal Walls — Open Problems and Direct Fixes
+## The Core Traps Behind Every AI Server Loan — Open Problems and Direct Fixes
 
 ### 1. Separating One Strong Buyer Cuts Loan Rates 7.37 Points — Until Power Slips ($1.29 → $0.58)
 - **Subtopics:**
@@ -106,7 +106,7 @@
 
 ---
 
-## What Software Cannot Prove: Five Real-World Institutional Checks Still Open
+## Where Software Stops and Real-World Bank Sign-Off Begins
 
 Software and math tests prove internal math only—not bank adoption or legal enforceability. Five real-world checks remain **OPEN**:
 1. Six real past loan replays across at least two lending institutions.

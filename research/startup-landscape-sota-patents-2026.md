@@ -1,4 +1,4 @@
-# AI Computer Loans (2026–2031): Five Crowded Startup Slices Around One Open Center
+# Dozens of Startups Are Solving Pieces of AI Server Lending — Yet Nobody Connects the Whole Loan
 
 > **Plain-language rule:** Written from scratch in everyday words—no assumed finance, law, or data-center background, and no invented numbers. Every company, deal rate, paper, and patent area below comes from verified 2025–2026 public sources and our verified 2023–2026 filings .
 
@@ -12,7 +12,7 @@ Yet **every startup today solves only one slice of the problem**. Almost nobody 
 
 ---
 
-## 1. Five Crowded Startup Arenas Solve Rent, Lending, Insurance, Silicon & Power — Leaving the Center Open
+## 1. Why Every Active Startup Stops Short of the Lender's Cash Switch
 
 ### 1. Hourly Rent Markets Are Booming ($2.58/hr H100) — Used-Chip Resale Is Still Blind
 - **Named companies:** **Ornn** (`ornn.com`, partnered with **Intercontinental Exchange / ICE** in May 2026 to launch GPU compute futures), **Silicon Data** (`silicondata.com`, raised **$30.5M**), **SF Compute**, **Compute Desk**, **Liquid Compute**, **Architect**.
@@ -56,6 +56,6 @@ Yet **every startup today solves only one slice of the problem**. Almost nobody 
 
 ---
 
-## 3. Verified 2025–2026 Sources Only — Five Real-World Institutional Checks Still Open
+## 3. Honest Boundaries: What Public Filings Prove Today vs. What Still Needs Live Bank Proof
 - All named companies, dates, rates, and papers above are grounded in verified 2025–2026 public sources (`amcompute.com`, `ornn.com`, `ir.theice.com`, `silicondata.com`, `usd.ai`, `dealroom.co`, `nvidia.com`, `patsnap.com`, `arxiv.org/html/2607.12156v1`, `arxiv.org/html/2507.02770v1`).
 - Forward 2027–2031 market outlooks are explicitly labeled as forward scenarios, and the five external institutional readiness gates for ComputeCredit OS remain explicitly **OPEN**.

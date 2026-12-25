@@ -1,4 +1,4 @@
-# Keeping Power On In Place Recovers $89.5M vs. $45.0M Pull-Out — Why Landlord Access Decides Recovery
+# Unplugged AI Servers Lose Half Their Value Overnight — Keeping Power On Decides Recovery
 
 - **Verified Local Sources:** `raw-material/frontier-sources/amcompute-default-playbook-and-step-in-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

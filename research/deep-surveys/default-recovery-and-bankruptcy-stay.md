@@ -1,4 +1,4 @@
-# No Bankruptcy Fast Track: 15-Month Court Freezes Cost −$9.41M While Used Chips Drop in Value
+# Unlike Airplanes, U.S. Bankruptcy Law Has No 60-Day Fast Track to Get AI Servers Back
 
 - **Verified Local Sources:** `raw-material/extracted/08-what-lenders-recover-when-gpu-loans-default.txt`, `raw-material/frontier-sources/amcompute-default-playbook-and-step-in-2026-12.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

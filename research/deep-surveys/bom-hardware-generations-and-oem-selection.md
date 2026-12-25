@@ -1,4 +1,4 @@
-# Padded Parts Bills (+12.5%) and Fast Chip Generations Decide Whether Year-2 Debt Stays Covered
+# Counting Chips Misses a Quarter of the Bill — And Hides Day-1 Markups That Erase Loan Safety
 
 - **Verified Local Sources:** `raw-material/extracted/03-gpu-financing-101.txt`, `raw-material/extracted/05-gpu-residual-value-report-2026.txt`, `raw-material/extracted/18-private-credit-and-abs-for-gpus.txt`, `raw-material/extracted/29-nvidia-gpus-ampere-to-blackwell.txt`, `raw-material/extracted/30-best-oems-for-gpu-servers.txt`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

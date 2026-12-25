@@ -1,4 +1,4 @@
-# Separating One Strong Buyer Into Its Own Box Cuts Loan Rates in Half — Until Power Slips
+# Putting One Strong Buyer in a Separate Legal Box Cuts Interest in Half — Until Power Turns On Late
 
 - **Verified Local Sources:** `raw-material/extracted/03-gpu-financing-101.txt`, `raw-material/extracted/11-compute-offtake-agreement.txt`, `raw-material/extracted/18-private-credit-and-abs-for-gpus.txt`, `raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md`, `raw-material/frontier-sources/peony-neocloud-capital-raise-2026.md`, `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

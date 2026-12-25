@@ -1,4 +1,4 @@
-# Paying Rack by Rack After Serial Checks Saves $7.54M in Interest and Blocks $241.67M in Stranded Wires
+# Wiring Cash on a Paper Quote Means Paying for Racks Before Anyone Checks a Single Serial Number
 
 - **Verified Local Sources:** `raw-material/frontier-sources/amcompute-ddtl-covenants-lta-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-debt-pricing-2026-12.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
