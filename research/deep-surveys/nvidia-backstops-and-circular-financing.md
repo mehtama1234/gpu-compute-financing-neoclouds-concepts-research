@@ -1,4 +1,4 @@
-# NVIDIA Financing Backstops, Residual Value Insurance, and Circular Credit Risk
+# $36B in Chip-Maker Capacity Promises Still Leave $0 Signed Guarantee on Used-Chip Resale
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/14`, `22`, `26`; `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`).
 
@@ -46,5 +46,5 @@ Because a colocation facility's property policy covers **only the building shell
 - **Moody's 2027–2029 Refinancing Wave (Oct 2026):** Warns of a concentrated wall of leveraged private-credit maturities arriving in 2027–2029.
 - **Wrong-Way Risk Mechanics:** In an AI capex slowdown, neocloud utilization, used GPU prices, and chipmaker demand all deteriorate **simultaneously**. A vendor capacity backstop carries maximum wrong-way correlation, whereas an independent, A-rated, reinsured resale-price insurance policy transfers tail risk outside the semiconductor industry group.
 
-### Fundamental Limit (`incentive_or_proxy_gap`)
+### Hard Incentive Boundary: Chip Makers Promise Capacity Usage, Not Lender Principal
 A chipmaker's core economic incentive is maximizing shipments of next-generation silicon—which directly obsoletes prior generations. Mistaking vendor capacity backstops or physical property insurance for independent resale-value protection leaves lenders exposed to correlated wrong-way risk across the exact same demand cycle.

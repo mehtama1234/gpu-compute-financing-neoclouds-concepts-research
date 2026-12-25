@@ -1,10 +1,10 @@
-# Compute Price Indices, Re-Leasing Risk, and Thin-Market Settlement
+# Thin Rental Price Lists Rewrite 83.1% of Days and Shift 5.71% on Just $480
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/04`, `05`, `13`, `17`; `raw-material/frontier-sources/arxiv-2611-20242-markets-for-compute-and-inference.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Re-Leasing Risk & The Missing Price Oracle
+## 1. When a Long Contract Ends, Lenders Face Thin Rental Lists With No Verified Resale Feed
 Every GPU-backed loan or ABS faces a structural cliff the day its initial 2–5 year take-or-pay offtake expires or terminates early: **re-leasing risk** (`04-kbra-on-gpu-re-leasing-risk.txt`). As **KBRA's June 2026 research** (*AI Compute Financings: Evaluating Re-Leasing Risk for GPUs and TPUs*) defines it, the decisive credit question is *"not simply whether GPUs or TPUs remain physically functional,"* but *"whether customers would continue using the capacity at an attractive price."*
 
 Even in the landmark **$29.6B Saturn Funding Trust** (SpaceX Vera Rubin NVL72 5-year triple-net hell-or-high-water finance lease, preliminary KBRA A-, Nov 16, 2026), KBRA emphasized that while lease payments are irrevocable under UCC § 2A-407 during the term, ratings must still weigh *"technological newer-chip price drops and uncertainty surrounding the realizable value of the GPU equipment"* once the contract ends.
@@ -13,7 +13,7 @@ To model re-leasing discounts, enforce dynamic Loan-to-Value (loan share of hard
 
 ---
 
-## 2. Empirical Audit of Live GPU Rental Indices (`arXiv:2611.20242`, Nov 15, 2026)
+## 2. Live Audit of Public GPU Rental Lists Shows Heavy Rewriting and Thin Volume
 The November 2026 academic study *Markets for Compute and Inference: Structure, Financing, and Risk* (`arxiv-2611-20242-markets-for-compute-and-inference.md`) audited the three leading public/commercial GPU rental benchmarks alongside spot volatility tracked in `17-state-of-the-neoclouds-2026.md`:
 
 | Benchmark Index | Methodology & Data Source | Live 2026 Readings & Volatility | Verified Structural Weaknesses (`arXiv:2611.20242`) |
@@ -25,12 +25,12 @@ The November 2026 academic study *Markets for Compute and Inference: Structure, 
 
 ---
 
-## 3. The Two Opposite Manipulation Vectors (`arXiv:2611.20242`)
+## 3. How Two Opposite Tricks Skew Uncapped Rental Lists Up or Down
 Financial contracts settling on an immature index fail via two opposite attack surfaces:
 1. **Posted-Price (Rate-Card) Manipulation (Zero Cost):** A provider can shift a posted-price index **without executing a single transaction**, simply by editing rate cards on capacity it barely sells. Defending against rate-card noise requires **volume weighting** and strict **staleness filters**.
 2. **Thin-Market Transaction Manipulation (Asymmetric Payoff):** A transaction-only index (like Ornn's 1-hour rolling window) requires real trades to move—yet in a **thin spot market**, executing a small loss-making rental trade (e.g., overpaying $0.60/hr across 800 GPU-hours = **$480 total cost**) can lift a 2,000-GPU-hour settlement window by **5.71%**, generating millions in avoided loan share of hardware value margin calls or derivative payouts.
 
-### Required Governance Rules Before Financial Settlement (`arXiv:2611.20242`)
+### Four Rules Required Before Any Loan Uses a Compute Price List for Cash Payouts
 Any loan loan rule, resale-price insurance exclusion clause, or compute derivative referencing a published index MUST explicitly specify:
 1. **Revision & Formula-Change Governance:** Lock settlement to the **first-published print** (or defined fallback) so retroactive 5.6%–10.8% restatements do not trigger litigation.
 2. **Minimum Volume Thresholds:** Suppress or roll settlement windows when cleared GPU-hours drop below a available cash floor.
@@ -39,10 +39,10 @@ Any loan loan rule, resale-price insurance exclusion clause, or compute derivati
 
 ---
 
-## 4. Why Rental Indices Cannot Proxy Financed servers Resale Value
+## 4. Why Hourly Rent Lists Never Measure Used-Server Resale Value
 Backtesting across 2025–2026 (`05-gpu-residual-value-report-2026.txt`, Exhibit 15) demonstrates a crucial checking and pricing boundary: **rental rates govern the borrower's cash flow (cash coming in vs. debt due), whereas arm's-length hardware transactions govern the lender's recovery (loan share of hardware value)**—and the two can move in opposite directions for a full year. When H100 spot rentals collapsed from >$8/hr toward $2–$3/hr, H100 secondary resale prices simultaneously rose because air-cooled data centers could not yet host liquid-cooled Blackwells.
 
 Equally dangerous: some market-linked residual protection products embed **hidden index-lapse exclusions** that void coverage if a public GPU index falls past a set threshold—canceling protection in the exact downturn the lender insured against (`05-gpu-residual-value-report-2026.txt`).
 
-### Fundamental Limit (`information`)
+### Hard Information Boundary: Thin Quotes Cannot Substitute for Signed Arm's-Length Sales
 Because GPU rental and secondary hardware markets remain fragmented, heterogeneous across interconnects/SLAs, and thinly traded, published benchmarks suffer from retroactive revisions, rate-card noise, and low-cost manipulation—leaving lenders without a trustworthy, settlement-grade price oracle for dynamic financed servers valuation or re-leasing hedges.

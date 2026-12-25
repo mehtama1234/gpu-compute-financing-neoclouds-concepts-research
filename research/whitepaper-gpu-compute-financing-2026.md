@@ -5,7 +5,7 @@
 
 ---
 
-## 0. Start From Scratch: The Machines, the Rent, and the Loan
+## 0. A $100M Server Room, an $80M Bank Loan, and Two Questions That Decide Everything
 
 Before looking at a single chart, here is what is physically happening in the real world:
 
@@ -21,7 +21,7 @@ Everything in AI computer lending between 2023 and 2026 comes down to why **Ques
 
 ---
 
-## 1. The Big Picture: Four Real Facts That Decide Who Loses Money
+## 1. Four Physical and Legal Facts Split AI Loans Into 6.36% Winners and 14%+ Losses
 
 Four real physical and legal facts make AI computer loans tricky:
 
@@ -36,7 +36,7 @@ Because of these four facts, loan prices split into two completely different gro
 
 ---
 
-## 2. The Six Real Walls Behind Every Loss
+## 2. Every AI Loan Loss Hits One of Six Physical, Math, Time, or Legal Walls
 
 Every loss in AI computer lending hits one of six real walls. No clever contract can make a wall disappear unless it actually changes the underlying fact:
 
@@ -49,13 +49,13 @@ Every loss in AI computer lending hits one of six real walls. No clever contract
 
 ---
 
-## 3. Deep First-Principles Breakdown (All Six Parts)
+## 3. How Skipped Day-1 Checks Turn Into $9M–$44M Cash Losses Across All Six Walls
 
 For every part below, we start from zero background and answer four direct questions: **Why it works**, **Why it breaks**, **Why it is hard to fix**, and the **Why This Happens**.
 
 ---
 
-### Part 1: Putting One Customer in a Separate Company Box
+### 1. Separating One Strong Buyer Cuts Loan Rates 7.37 Points — Until Power Slips ($1.29 → $0.58)
 
 #### What Is Happening (From Scratch)
 Normally, if a young cloud company borrows money, lenders worry that *any* problem in the company—bad bets, other unpaid bills, or a lawsuit—could bankrupt the whole business. To solve this, the company creates a **brand-new, separate legal company** that holds only two things: one room of AI chips and one signed rent contract with a large, cash-rich customer. The customer sends its monthly rent straight into a locked bank account owned by that separate company, which pays the lender first.
@@ -79,7 +79,7 @@ Lenders want strict walls so the parent company cannot move chips out or mix ban
 
 ---
 
-### Part 2: Group Loans, Silent Lenders & Paying Only When Racks Arrive
+### 2. Lead Banks Hold 72.4% of Votes (+$27.75M Extra Loss); Serial-Checked Draws Block $241.7M in Stranded Wires
 
 #### What Is Happening (From Scratch)
 A $500 million to $1 billion AI server loan is too big for one bank to hold alone, so a group of banks and insurance companies splits it. One or two **lead banks** organize the loan and run the votes; other **side lenders** buy a slice of the payments. Also, because 10,000 servers do not arrive in one day, lenders use a **pay-as-racks-arrive loan**: the borrower pays a small waiting fee until racks actually ship, instead of borrowing all $725 million on Day 1 and paying full interest on idle cash.
@@ -105,7 +105,7 @@ Chip sellers demand fast upfront deposits, and lead banks earn upfront fees that
 
 ---
 
-### Part 3: Paper Book Value vs. Real Resale Price, Padded Parts Bills & Repair Plans
+### 3. Padded Parts Bills (+12.5%) and Fast Chip Drops Push Year-2 Debt to $93.50 per $100 of Resale Value
 
 #### What Is Happening (From Scratch)
 When a company buys $10 million of AI servers, it writes down the cost on its accounting books slowly over 6 years (so after 3 years, the books say **$5.0 million**). Meanwhile, the lender lent **$7.0 million** on Day 1 (70% of the $10 million price), expecting the used machines to always be worth more than the remaining loan. In addition, the purchase bill often bundles servers, cables, and setup labor together, and the chip maker provides a repair-and-replacement plan (a warranty) if parts break.
@@ -132,7 +132,7 @@ Used AI servers do not trade on a public exchange where everyone sees daily pric
 
 ---
 
-### Part 4: Empty Server Hours, Fixed Monthly Bills & Unreliable Price Lists
+### 4. Dropping Below 69.79% Busy Flips Cash Negative; $480 Moves Uncapped Rental Indices 5.71%
 
 #### What Is Happening (From Scratch)
 Running a room of **1,024 H100 AI chips** costs **$1.565 million every single month** in electricity, cooling, room rent, staff pay, and monthly loan payments. Those bills stay fixed whether the chips are rented out 100% of the time or sitting completely empty. Meanwhile, some lenders try to check fair rent prices using public online GPU rental price trackers.
@@ -157,7 +157,7 @@ Standard profit numbers hide the cash cliff because they leave out monthly loan 
 
 ---
 
-### Part 5: Power Buildings, Construction Delays & Landlord Entry Rights
+### 5. Keeping Power On In Place Recovers $89.5M vs. $45.0M Pull-Out — Landlord Access Decides Recovery
 
 #### What Is Happening (From Scratch)
 AI server rooms draw huge amounts of electricity—often requiring a new **power substation** (utility equipment that steps down high-voltage grid power for the building). Most cloud companies rent cages inside a third-party **data center** (a specialized power-and-cooling building). Legally, that hosting deal is a **service permission**, not a real building lease.
@@ -183,7 +183,7 @@ Data-center owners control scarce electrical power and do not want to give lende
 
 ---
 
-### Part 6: Chip-Maker Promises, Insurance Gaps & Bankruptcy Court Freezes
+### 6. $36B in Chip-Maker Promises Leave $0 Resale Floor; Court Freezes Lock Loans for 15 Months (−$9.41M)
 
 #### What Is Happening (From Scratch)
 Big headlines often mention chip makers signing huge agreements—**$36 billion** in promises to rent unsold capacity, **$3.5 billion** in building rent guarantees, and a **$105 billion** campus lease cap. Operators also buy standard hardware insurance (for fires, floods, and storms). Separately, if a borrower runs out of cash and enters bankruptcy court, a judge freezes all lenders from taking machines while the court decides what happens next.
@@ -208,7 +208,7 @@ True resale-price insurance is rare and costly because one new chip launch drops
 
 ---
 
-## 4. How All Six Parts Connect & What ComputeCredit OS Checks
+## 4. One Whole-Cent System Holds Missing Proof Automatically and Verifies Every Dollar Offline
 
 These six parts form one unbroken chain from Day 1 to final repayment:
 1. **Separate company box & customer check** sets the interest rate and owner cash cushion.
@@ -222,7 +222,7 @@ These six parts form one unbroken chain from Day 1 to final repayment:
 
 ---
 
-## 5. Honest Limits: Five Real-World Checks Still Open
+## 5. Software Proves Exact Math and Byte Integrity — Five Real-World Institutional Checks Stay Open
 
 Software and math tests prove that our calculations and record checks work internally. They **do not** prove legal enforceability, bank adoption, or real-world cash settlement. Five real-world checks remain **OPEN**:
 

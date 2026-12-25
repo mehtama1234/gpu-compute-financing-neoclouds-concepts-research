@@ -1,13 +1,13 @@
-# Colocation Contracts, Power Delivery, and Deployment Schedule Risk
+# Revocable Room Licenses and 45-Day Power Delays Expose Lenders to $25M+ Losses
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/02`, `06`, `10`, `13`, `25`; `raw-material/frontier-sources/quinn-emanuel-ai-datacenter-litigation-2026.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Why a Colocation Contract Is a Revocable License, Not a Lease
+## 1. A Power-Room Contract Is a Revocable Permission, Not a Real-Estate Lease
 Financial spreadsheets routinely treat data-center hosting as a mundane commercial real-estate lease. Review of private U.S. colocation Master Service Agreements (MSAs) reveals a radically different legal reality (`25-how-to-read-colocation-contracts.txt`): **a colocation contract explicitly disclaims any landlord-tenant relationship** and grants a revocable **services license**, leaving the GPU operator as a **licensee** with zero statutory tenant protections.
 
-### Licensee vs. Real-Property Tenant Rights (`25-how-to-read-colocation-contracts.txt`)
+### Permission Holder vs. Real-Estate Tenant: Why Landlords Can Cut Power Faster
 
 | Action / Dispute | As a Colocation Licensee (Standard MSA) | As a Real-Property Tenant |
 |---|---|---|
@@ -49,10 +49,10 @@ Deploying a GPU cluster is a **serial critical path** (`10-gpu-deployment-and-sc
 
 Because debt drawn for OEM deposits (20%–30% upfront) and fit-out accrues interest daily while colocation standby fees run, a 45–60 day utility slip burns millions in negative carry and can breach the offtake contract's outside delivery cutoff—giving the customer a penalty-free exit (as highlighted in CoreWeave's Nov 2025 developer-delay guidance cut and Quinn Emanuel's March 2026 litigation alert).
 
-### Non-Negotiable Pre-Signing Checklist for Operators & Lenders (`25-how-to-read-colocation-contracts.txt`, `06-gpu-loan-default-playbook.txt`)
+### Pre-Signing Checklist: Seven Clauses Lenders Must Lock Before Wiring Dollar One
 1. **Financed servers Access Agreement (Landlord Waiver):** Signed *before* MSA execution—waives colo's UCC Article 9 lien, requires **2-day default notice** to lender, grants **lender cure & step-in rights** (assignable to a named Backup Operator without borrower consent), and guarantees a 90–120 day removal window at per-diem rent.
 2. **Power Rate Caps & Ratchet Removal:** Cap annual escalators and eliminate permanent upward-only power ratchets.
 3. **Surplus Return & Shorter Notice:** Require return of any foreclosure surplus and shorten auto-renewal notice from 30–60 days to 14 days.
 
-### Fundamental Limit (`waiting_or_movement`)
+### Hard Time & Power Boundary: Transformers and Power Hookups Cannot Be Rushed After Signing
 Physical substation energization, high-density liquid-cooling retrofits, and serial commissioning impose rigid waiting times before revenue begins; coupled with revocable licensee status and UCC Article 9 colo liens, schedule delays directly convert funded projects into negative-carry defaults.

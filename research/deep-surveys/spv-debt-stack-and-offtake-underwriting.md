@@ -1,10 +1,10 @@
-# separate company box Debt Stack, Private Credit vs ABS, and Compute Offtake Underwriting
+# Separating One Strong Buyer Into Its Own Box Cuts Loan Rates in Half — Until Power Slips
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/03`, `11`, `12`, `15`, `17`, `18`, `19`; `raw-material/frontier-sources/houlihan-lokey-digital-infra-q1-2026.md`, `peony-neocloud-capital-raise-2026.md`, `newmarketpitch-ai-infrastructure-debt-boom-2026.md`, `quinn-emanuel-ai-datacenter-litigation-2026.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Why Bare Metal Cannot Carry Cheap Debt
+## 1. Why Uncontracted AI Servers Cannot Support 6% Bank Debt
 A single 8-GPU H100 server costs **$200,000–$400,000**, an 8-GPU B200 server runs roughly **$600,000** including networking, and a 576-GPU training cluster costs **$35–$36 million** (`03-gpu-financing-101.txt`, `18-private-credit-and-abs-for-gpus.txt`). Scaling to tens of thousands of GPUs requires billions of dollars—capital that hyperscalers fund from operating cash flow (Microsoft $80B, Amazon $100B, Google $75B AI CapEx in 2025) while independent neoclouds must raise externally.
 
 Why do institutional lenders refuse to lend cheaply against uncontracted GPU hardware?
@@ -61,7 +61,7 @@ Every institutional compute offtake deal splits into two legal layers (`11-compu
 | **SharonAI / ESDS** | **$1.25B** | 5 years | 8,200 NVIDIA B300s in Australia (Form 10-Q Ex 10.17); requires **$140M in letters of credit / bank guarantees** + monthly advance billing; prohibits termination for convenience during first **36 months**. |
 | **HPE / Soluna** | **$34.3M** | 36 months | SEC Exhibit 10.105 (2024); required **$10,293,350 (30%) upfront deposit** before effective date; **6 consecutive months** of SLA breach triggers Material Adverse Change (MAC) termination + refund. |
 
-### The Three Commercial Commitment Models (`11-compute-offtake-agreement.txt`)
+### Three Rental Contract Structures: Fixed Take-or-Pay, Usage Minimums, and On-Demand
 1. **Reserved Instances (Take-or-Pay):** Exclusive named hardware, locked rate, fixed monthly advance payment whether used or not, typically 30–60 day pre-start deposit. High lender visibility (Bit Digital 10-K cites **$2.15–$3.40/card-hr** across 36-month H200/Blackwell deals).
 2. **Bulk Credits:** Prepaid non-refundable dollar pool drawn down at prevailing rates; committed spend, but uncertain monthly drawdown timing.
 3. **On-Demand:** Requires MSA execution for enterprise procurement, billed monthly in arrears at variable posted rates; **not bankable** for traditional GPU debt.
@@ -79,7 +79,7 @@ A lender's checking and pricing team audits six exact clauses before issuing a t
 
 ---
 
-## 5. resale-price insurance-Backed Short-Offtake Loans & The 9-Step Financing Playbook
+## 5. Pairing Resale-Price Insurance With Short Contracts — and the 9-Step Loan Playbook
 Because most emerging neocloud customers refuse 3-year take-or-pay commitments, **resale-price insurance-based loans** (`03-gpu-financing-101.txt`) bridge the gap:
 - **Months 1–9:** Covered by a 9-month take-or-pay offtake contract (which commands higher $/GPU-hr than 3-year deals).
 - **Months 10–18:** Backed by A- rated Residual Value Insurance covering resale value if the operator stops paying, letting the operator pivot to higher-margin on-demand or token inference from month 10 onward.
@@ -90,4 +90,4 @@ Because most emerging neocloud customers refuse 3-year take-or-pay commitments, 
 ## 6. Structural Subordination & The Incentive / Proxy Gap
 Why did CoreWeave simultaneously price an **$8.5B Moody's A3 separate company box at SOFR + 2.25 percentage points** (March 2026) while tracked unsecured parent-level CoreWeave bonds traded at a **14.04% median yield** (~9.3 percentage points over Treasuries, October 29, 2026; `newmarketpitch-ai-infrastructure-debt-boom-2026.md`) despite a **$104B revenue backlog**?
 - **Structural Subordination:** Separate company boxes pledge the crown-jewel hyperscaler receivables and first-lien hardware exclusively to senior separate company box lenders. Parent-level creditors absorb everything left outside the fence: construction delays, uncontracted capacity, buyer concentration (Microsoft at 67% of 2025 revenue), and refinancing risk.
-- **Fundamental Limit (`incentive_or_proxy_gap`):** Senior separate company boxes and take-or-pay contracts serve as legal proxies for riskless cash flow, yet borrowers retain asymmetric incentives to accept tight delivery cutoffs, thin parent equity cushions, and concentrated buyers—leaving parent creditors and junior slices exposed the moment execution slips.
+- **Hard Incentive Boundary:** Senior separate company boxes and take-or-pay contracts serve as legal proxies for riskless cash flow, yet borrowers retain asymmetric incentives to accept tight delivery cutoffs, thin parent equity cushions, and concentrated buyers—leaving parent creditors and junior slices exposed the moment execution slips.
