@@ -4,7 +4,7 @@
 - **Grounded In:** `research/whitepaper-gpu-compute-financing-2026.md` and `research/deep-surveys/*.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (Zero Background Needed)
+## Start From Scratch (From Scratch)
 A cloud builder buys a **$100M** room full of high-speed AI computer servers and borrows **$70M–$80M** from banks or funds to pay for them. The builder pays the loan back out of monthly customer rent. Every loss in this market happens when a physical delay, a fast chip upgrade, a missing serial check, or a locked building door stops rent from reaching the bank.
 
 ---
@@ -35,19 +35,19 @@ A cloud builder buys a **$100M** room full of high-speed AI computer servers and
 ## Slide 04 — Lead Banks Hold 72.4% of Votes While Silent Lenders Absorb +$27.75M Extra Loss
 - **Visual Plate:** 2.5D voting seat balance showing lead banks (**105 lead seats**) vs. silent participant funds.
 - **Why Group Loans Work:** Splitting a **$1B+** server loan across 5–14 lenders spreads risk so no single bank holds the entire check.
-- **Why It Is Hard to Fix:** Silent sub-participants sign a side contract with the lead bank instead of the main loan, handing the lead bank **72.4%** of voting power to approve soft waivers while used chips lose value.
-- **Direct Fix:** Require direct voting rights on payment extensions and waivers before wiring cash into any group loan.
+- **Why It Is Hard to Fix:** Silent side-contract lenders sign a side contract with the lead bank instead of the main loan, handing the lead bank **72.4%** of voting power to approve soft rule exceptions while used chips lose value.
+- **Direct Fix:** Require direct voting rights on payment extensions and rule exceptions before wiring cash into any group loan.
 
 ## Slide 05 — Save $7.54M in Idle Interest — And Block $241.67M in Stranded Wires
 - **Visual Plate:** 2.5D staged delivery ramp showing rack-by-rack serial inspection vs. lump-sum Day-1 wire.
 - **Why Staged Draws Work:** Releasing cash only as each rack arrives saves **$7.54M** in idle interest while the power room finishes construction.
 - **Why Quote Wires Break:** Wiring money against an unverified paper quote strands **$241.67M** if power or server delivery slips past the customer deadline.
-- **Hard Release Rule:** Release cash only after physical on-site serial-number matching, public lien filing, and a witnessed **24-to-72-hour** full-load heat test.
+- **Hard Release Rule:** Release cash only after physical on-site serial-number matching, public ownership claim, and a witnessed **24-to-72-hour** full-load heat test.
 
 ## Slide 06 — Why a 70% Day-1 Loan Climbs to 93.5% of Real Resale Value
 - **Visual Plate:** Two diverging curves: 6-year flat accounting book value vs. 2-year used resale drop + debt balance crossing to **$93.50 / $100**.
 - **Why It Breaks:** A **12.5% padded parts bill** shrinks the Day-1 safety cushion immediately; losing the server maker's transferable repair plan cuts resale by **−$3.05M**; and faster next-generation chips pull used resale down faster than the loan shrinks.
-- **Direct Fix:** Size debt off verified used resale curves (not 6-year accounting books), pay principal down fast inside the signed contract term, and lock transferable maker repair plans before Day 1.
+- **Direct Fix:** Size debt off verified used resale curves (not 6-year accounting books), pay loan balance down fast inside the signed contract term, and lock transferable maker repair plans before Day 1.
 
 ## Slide 07 — The 69.79% Busy Cliff — And Why $480 Moves an Uncapped Price 5.71%
 - **Visual Plate:** Monthly cash cliff chart crossing zero at **69.79%** busy + thin-index manipulation spike.
@@ -75,7 +75,7 @@ A cloud builder buys a **$100M** room full of high-speed AI computer servers and
 - **Clear Proof Boundary:** Software proves byte equality and exact whole-cent math; it never invents legal authority, landlord consent, or real-world settlement.
 
 ## Slide 12 — What Software Cannot Prove: Five Real-World Checks Still Open
-- **Visual Plate:** Five open gate cards (6 past loan replays across 2 desks, live shadow workflow, security/custody sign-off, partner recovery rehearsal, and permissioned arm's-length sales feed).
+- **Visual Plate:** Five open gate cards (6 past loan replays across 2 desks, live shadow workflow, security/custody sign-off, partner recovery rehearsal, and permissioned independent real-money sales feed).
 - **Honest Boundary:** Every one of these five gates stays explicitly OPEN until real lending institutions provide authorized records and written sign-off.
 
 ## Slide 13 — Where the Field Is Headed: 2027–2029 Renewal Crunch & Six Businesses

@@ -30,10 +30,20 @@ BANNED_PROSE_PATTERNS = [
     r"\bobsolescence\b", r"\bhyperscalers?\b", r"\bsubordinat\w*\b",
     r"\bring-fenc\w*\b", r"\bofftake\b", r"\bper-diem\b", r"\btripartite\b",
     r"\bstep-in\b", r"\bITADs?\b",
-    # Clichés & filler
+    # Deep finance / legal / tech jargon
+    r"\bprincipal\b", r"\bforeclosure\b", r"\bwaivers?\b", r"\bliens?\b",
+    r"\bSOFR\b", r"\btake-or-pay\b", r"\bsub-participation\w*\b",
+    r"\bcryptographic\b", r"\battestation\b", r"\bcommissioning\b",
+    r"\barm's-length\b", r"\brestructur\w*\b", r"\bconsequential\b",
+    r"\bmargin calls?\b", r"\bshortfall\b", r"\bTier-2\b", r"\bworkbenches?\b",
+    # Clichés, meta-badges & filler
     r"\bparadigm\b", r"\bsynergy\b", r"\bseamless\b", r"\bunlocks?\b",
     r"\bholistic\b", r"\bgame-changer\b", r"\brevolutionary\b",
     r"\bstate-of-the-art\b", r"\bcutting-edge\b",
+    r"\bFirst[- ]Principles?\b", r"\becosystem\b", r"\bvertical slice\w*\b",
+    r"\bwhite space\b", r"\bswitching cost\w*\b", r"\baudit spine\b",
+    r"\bZero Hidden Layers\b", r"\bPlain-Language\b", r"\bZero Background Needed\b",
+    r"\bOur Reading\b", r"\bResearch Frontier\b",
     # Analogies
     r"\blike a \b", r"\bjust like \b", r"\bthink of it as\b",
 ]

@@ -9,7 +9,7 @@ A single 8-chip H100 server costs **$200,000–$400,000**, an 8-chip B200 server
 ## Why Does Separating One Strong Customer Cut Interest Rates in Half?
 Lenders face a lopsided bet: if AI demand booms, the lender still only earns its fixed interest rate, while if demand crashes, the lender can lose 100% of its loan. Putting one strong buyer's contract inside a separate company box solves two fears at once:
 1. **Isolated cash flow:** If the parent cloud company runs into trouble on another project, other creditors cannot grab the servers or the strong buyer's rent checks inside this box.
-2. **Contracted rent replaces guesswork:** Lenders price the loan off three contract types — fixed take-or-pay (buyer pays every month regardless of usage), minimum usage commitments, or on-demand (which banks rarely fund cheaply).
+2. **Contracted rent replaces guesswork:** Lenders price the loan off three contract types — fixed pay-either-way (buyer pays every month regardless of usage), minimum usage commitments, or on-demand (which banks rarely fund cheaply).
 
 ## Why Does It Break in the Real World?
 - **Late power breaks the box:** Almost every strong-buyer contract includes a delivery deadline. If the power room turns on **45 days late**, the strong buyer can cancel the entire deal without penalty — collapsing incoming cash from **$1.29** down to **$0.58** per **$1.00** owed and turning a safe 6.36% box into a distressed uncontracted room.
