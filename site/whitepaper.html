@@ -1262,7 +1262,11 @@
           return '<article style="background:#fbf8f2;border:1.5px solid #dccfba;border-left:3.5px solid #9b4019;border-radius:6px;padding:14px 16px;box-shadow:4px 4px 0 rgba(58,46,38,.08);">'
             + '<div style="font:500 11px/1.3 var(--s2s-mono,monospace);color:#9b4019;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;">' + (['PARTS & BILLING','POWER & RECOVERY','LANDLORD ACCESS','PRICE TRANSPARENCY','BANKRUPTCY LAW','CASH RELEASE','RESALE VALUE','RENT VS. CHIPS','LENDER VOTING','EMPTY HOURS','CHIP PROMISES','SEPARATE BOXES'][idx] || 'INSIGHT') + '</div>'
             + '<h3 style="font:400 16.5px/1.25 var(--s2s-serif,Georgia,serif);color:#211a16;margin:0 0 8px;">' + g.title + '</h3>'
-            + '<p style="font:400 13.5px/1.5 var(--s2s-sans,system-ui,sans-serif);color:#54493f;margin:0;">' + summary + '</p>'
+            + '<p style="font:400 13.5px/1.5 var(--s2s-sans,system-ui,sans-serif);color:#54493f;margin:0 0 12px;">' + summary + '</p>'
+            + '<div style="display:flex;gap:10px;flex-wrap:wrap;font:500 11.5px/1 var(--s2s-mono,monospace);">'
+            + '<a href="reader.html?slug=' + encodeURIComponent(g.slug) + '&mode=whitepaper" style="color:#9b4019;text-decoration:none;border-bottom:1px solid #9b4019;padding-bottom:2px;">Read Whitepaper →</a>'
+            + '<a href="reader.html?slug=' + encodeURIComponent(g.slug) + '&mode=deck" style="color:#3a2e26;text-decoration:none;border-bottom:1px solid #8f7d69;padding-bottom:2px;">Open Slide Deck →</a>'
+            + '</div>'
             + '</article>';
         }).join("");
       })
