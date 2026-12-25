@@ -1,4 +1,4 @@
-# GPU & Data Center Compute Financing — First-Principles Signal-Desk OS Repository
+# How AI Computer Loans Actually Work (2023–2026) — Research, Whitepapers & ComputeCredit OS
 
 A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing the 30-resource GPU financing & neocloud crash course (`amcompute.com` + KBRA + SEC filings) alongside an 8-source external **State-of-the-Field Frontier Scan** (arXiv:2611.20242, Houlihan Lokey Q1 2026, Quinn Emanuel, Harvard Business School, State of AI Report, Peony, ModulEdge, New Market Pitch).
 
@@ -11,7 +11,7 @@ A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing 
 
 ---
 
-## 8 Thematic Pillars, Fundamental Limits & Scenario Labs
+## Six Real-World Walls Behind $9M–$44M Cash Losses (and Verified Numbers)
 
 The lab figures below are deterministic outputs from stated illustrative assumptions. They are not observed loan terms, customer savings, realized recovery rates, current market prices, or forecasts. Source-backed historical facts are described in the linked research briefs and retain their own scope and limitations.
 
@@ -28,13 +28,13 @@ The lab figures below are deterministic outputs from stated illustrative assumpt
 
 ---
 
-## Verification & Governance Status
+## What Is Verified Today — and Five Real-World Institutional Checks Still Open
 - **Pinned Primary Sources:** 30/30 course links (`raw-material/extracted/index.json`) + 8/8 external frontier sources (`raw-material/frontier-sources/index.json`), all SHA-256 verified.
 - **MML Validation Gate:** 8/8 packets pass `why_ladder.py validate` (`exit 0`), preserving `review_status: "draft_awaiting_meaning_review"` and `claims_allowed: false` pending human Meaning Review.
 - **Zero-GPU Labs:** 8/8 labs pass `python3 labs/run_all_labs.py` (`data/exports/lab-verification-results.json`).
 - **NotebookLM Kits:** 24 files (`8 x {notebooklm-source.md, clean-writeup.md, podcast-prompt.txt}`) + `INDEX.md` synced to Google Drive.
 
-## Website
+## Live Whitepapers, Conference Decks & Investor Pitch
 
 `site/index.html` is the conference's start page, built from the signal-desk-ui kit: one page for each theme, a sources page
 with every number, its source and where in it, and the kit's own CSS, one script and fonts in `site/sd-kit/`. It makes

@@ -1,10 +1,10 @@
-# Complete Field Map: All Topics, Open Problems, and Direct Solutions (2023–2026)
+# Six Real Walls, 12 Open Research Problems, and Direct Fixes in AI Computer Loans (2023–2026)
 
 **Who This Is For:** Anyone. You do not need any background in finance, law, or data centers. Simple everyday words only. . No analogies. No vague claims. Every number comes from our 12 checked math tests and real public filings.
 
 ---
 
-## 0. Start From Scratch: How the Money and Machines Work
+## 0. A $100M Server Room, an $80M Bank Loan, and Why Skipped Day-1 Checks Cost Tens of Millions
 
 1. **The machines:** One room of AI computer chips (GPUs), metal racks, cables, and cooling pipes costs **$10 million to $100 million**.
 2. **The loan:** A cloud company puts in some of its own cash (say **$20 million**), borrows the rest (**$80 million**) from banks, and rents the chips by the hour or month to pay back the loan plus yearly interest.
@@ -14,9 +14,9 @@
 
 ---
 
-## The Six Core Parts (24 Subtopics · 12 Open Problems · 12 Direct Solutions)
+## Six Physical and Legal Walls — Open Problems and Direct Fixes
 
-### Part 1: Separate Company Boxes & Buyer Credit Pricing
+### 1. Separating One Strong Buyer Cuts Loan Rates 7.37 Points — Until Power Slips ($1.29 → $0.58)
 - **Subtopics:**
  1. Putting one room of chips and one signed customer contract inside a separate legal company.
  2. Locking customer rent into a dedicated bank account that pays the lender first.
@@ -31,7 +31,7 @@
 
 ---
 
-### Part 2: Group Loans, Silent Lenders & Pay-As-Racks-Arrive Draws
+### 2. Lead Banks Hold 72.4% of Votes; Serial-Checked Draws Block $241.7M in Stranded Wires
 - **Subtopics:**
  1. Splitting $500M–$1B loans across lead banks and side lenders.
  2. Lead bank voting power (**72.41%** of lead seats; insurers hold **0** lead seats vs. **4** side seats).
@@ -46,7 +46,7 @@
 
 ---
 
-### Part 3: Paper Book Value vs. Real Resale Price, Padded Parts Bills & Repair Plans
+### 3. Padded Parts Bills (+12.5%) and Fast Chip Drops Push Year-2 Debt to $93.50 per $100 of Resale
 - **Subtopics:**
  1. 6-year straight-line accounting books (**$5.0M** in Year 3 on $10M) vs. real used resale (**$3.01M**).
  2. Mid-life safety gap: starting at **$70** owed per $100 paid, rising to **$93.50** owed per $100 of real resale value in Year 2.
@@ -61,7 +61,7 @@
 
 ---
 
-### Part 4: Empty Server Hours, Fixed Monthly Bills & Thin Price Lists
+### 4. Dropping Below 69.79% Busy Flips Cash Negative; $480 Moves Uncapped Rental Lists 5.71%
 - **Subtopics:**
  1. Fixed monthly bills (**$1.565M/month** for 1,024 H100 chips: power, room rent, staff, and loan payments).
  2. The **69.79%** break-even busy cliff (**+$341,176/month** at 85% busy vs. **−$331,592/month** at 55% busy).
@@ -76,7 +76,7 @@
 
 ---
 
-### Part 5: Power Buildings, Construction Delays & Landlord Entry Rights
+### 5. Keeping Power On In Place Recovers $89.5M vs. $45.0M Pull-Out — Landlord Access Is Key
 - **Subtopics:**
  1. Hosting contracts as short service permissions, not real building leases.
  2. Building owner damage caps (**$0.9M**, roughly 3 months of fees, on **$25M** of servers).
@@ -91,7 +91,7 @@
 
 ---
 
-### Part 6: Chip-Maker Promises, Insurance Gaps & Bankruptcy Court Freezes
+### 6. $36B in Capacity Promises Leave $0 Resale Floor; Court Freezes Lock Loans 15 Months (−$9.41M)
 - **Subtopics:**
  1. Headline chip-maker promises (**$36B** unsold capacity, **$3.5B** rent guarantees, **$105B** campus lease cap) vs. **zero** signed used-chip resale guarantees.
  2. Standard fire-and-storm hardware insurance (**$0.0M** on resale crashes; storm out-of-pocket costs of **$0.72M–$1.8M** for hurricanes and **$3.6M–$5.4M** for earthquakes on $36M).
@@ -106,7 +106,7 @@
 
 ---
 
-## Five Real-World Checks Still Open
+## What Software Cannot Prove: Five Real-World Institutional Checks Still Open
 
 Software and math tests prove internal math only—not bank adoption or legal enforceability. Five real-world checks remain **OPEN**:
 1. Six real past loan replays across at least two lending institutions.

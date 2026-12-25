@@ -1,10 +1,10 @@
-# Loan Defaults, Bankruptcy Automatic Stay, and Lender Recovery Mechanics
+# No Bankruptcy Fast Track: 15-Month Court Freezes Cost −$9.41M While Used Chips Drop in Value
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/06`, `08`, `23`, `24`; `raw-material/frontier-sources/quinn-emanuel-ai-datacenter-litigation-2026.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Why GPU Lenders Have No "Section 1110" Fast Track
+## 1. Unlike Aircraft Lenders, AI Server Lenders Cannot Repossess Racks Inside 60 Days
 A persistent misconception in private credit is that a first-priority UCC-1 lien lets a lender walk into a data center on day 1 of default, unplug the GPUs, and liquidate them. U.S. bankruptcy law and physical data-center dependencies dismantle that assumption (`06-gpu-loan-default-playbook.txt`, `24-what-happens-if-a-neocloud-fails.txt`):
 
 - **Statutory Automatic Stay (11 U.S.C. § 362):** Triggers automatically upon Chapter 11 filing with no court hearing. It immediately prohibits: (1) **self-help** (no remote shut-off, no server removal, no ordering the colocation provider to lock the cage); (2) **account sweeps** (no seizing operating cash without court approval); (3) **late lien perfection** (an unperfected UCC-1 cannot be fixed post-petition); and (4) **colocation lockouts** (the stay binds the facility too, keeping power energized).
@@ -16,7 +16,7 @@ A persistent misconception in private credit is that a first-priority UCC-1 lien
 ## 2. Empirical Recovery Casebook (2022–2026): Keep Earning vs. Take Back the Metal
 As of October 2026, there is **no public record of a GPU-backed loan being foreclosed and its GPUs auctioned** (`08-what-lenders-recover-when-gpu-loans-default.txt`). The **2022–2023 Bitcoin-mining credit bust** (~$4B of 2–3 year amortizing loans secured by serial-numbered compute machines in third-party hosting facilities) provides the closest empirical laboratory—where the Hashrate Index ASIC Price Index plunged **85%** in 2022 ($101.04/TH -> $14.88/TH) as hashprice collapsed from $0.41 to $0.056/TH/day.
 
-### Verified Recovery Ledger (`08-what-lenders-recover-when-gpu-loans-default.txt`)
+### Verified Recovery Results (2022–2026): Keeping Power On vs. Forced Pull-Out
 
 | Case | Debt Exposure | Resolution Path | Verified Lender Recovery | Key Lesson |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ A GPU loan breaks in exactly three ways: **hardware damage**, **borrower/operato
 
 ---
 
-## 4. Seven Early-Warning Indicators Before Missed Payments (`08-what-lenders-recover-when-gpu-loans-default.txt`)
+## 4. Seven Early-Warning Signs That Show Trouble Months Before a Missed Payment
 1. **Days-to-pay drift:** Customer pays late two consecutive months (Stability AI short-paid AWS one month before skipping).
 2. **Customer runway <12 months** against commitments, down round, or acqui-hire.
 3. **Contract edit requests:** Asking to defer delivery, cut reserved capacity, or convert to on-demand.
@@ -63,5 +63,5 @@ A GPU loan breaks in exactly three ways: **hardware damage**, **borrower/operato
 6. **Host facility financial distress** (unpaid utility bills or host debt—Compute North precedent).
 7. **Serial/UCC-1 mismatches** or new competing UCC filings.
 
-### Fundamental Limit (`feedback_or_delay`)
+### Hard Delay Boundary: Every Month Frozen in Court Erodes Used-Chip Resale Value
 Because GPU lenders lack a statutory 60-day bankruptcy exit (Section 1110), Chapter 11 automatic stays, colocation cure negotiations, and physical de-installation/testing insert a **6–18 month enforcement delay** on top of a rapidly depreciating asset. Every month trapped in legal freeze compounds resale decay—turning a 70% loan share of hardware value loan into severe principal loss unless the cluster is kept running in place via a Backup Operator and tri-party step-in rights.

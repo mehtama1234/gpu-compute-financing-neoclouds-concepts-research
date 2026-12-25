@@ -1,4 +1,4 @@
-# Neocloud Business Models, Utilization Breakeven, and Own-vs-Rent TCO
+# The 69.79% Busy Cliff: Why Fixed Power and Debt Bills Flip Neocloud Cash Negative Fast
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/16`, `17`, `27`, `28`; `raw-material/frontier-sources/moduledge-neocloud-unit-economics-2026.md`, `newmarketpitch-ai-infrastructure-debt-boom-2026.md`).
 
@@ -7,7 +7,7 @@
 ## 1. The 2026 Neocloud Landscape: 536 Operators Across 45 Countries
 As of October 2026, **536 non-hyperscaler companies** sell GPU capacity across **45 home countries**, generating **over $25 billion in 2025 revenue** (~$9B in Q4 2025 alone, up 223% YoY; Shared benefit Research forecasts ~$400B by 2031) (`17-state-of-the-neoclouds-2026.txt`, `moduledge-neocloud-unit-economics-2026.md`).
 
-### Market Segmentation & Structural Concentration (`17-state-of-the-neoclouds-2026.txt`)
+### 536 Cloud Operators Worldwide — Yet Most Bankable Contracts Sit With a Small Top Tier
 - **399 GPU-Native Operators (74%):** Built specifically to rent GPUs (231 GPU cloud / bare-metal operators, 147 pure neoclouds, 12 serverless inference platforms, 6 compute marketplaces). **53% employ 50 people or fewer** (only 27 employ >500), making key-person risk and backup-operator loan rules mandatory for lenders.
 - **137 Incumbents Adding GPUs (26%):** Telcos, national HPC AI factories, bitcoin miners, and power developers. **41% employ >500 people**, but for lenders, other business lines mean **competing creditors and cross-collateralized cash flows**.
 - **Extreme Capital Concentration:** **10 operators hold 87% of disclosed equity funding** ($16.0B across 63 reporting firms; median raise **$26M**, with 47 of 63 raising under $100M). Geographically, **51% (226 of 439 known)** are U.S.-based, followed by Canada (20), India (19), UK (18), France (12), and Germany (11).
@@ -42,7 +42,7 @@ Every neocloud earns the spread between realized $/GPU-hour and its all-in owner
 
 ---
 
-## 3. CoreWeave FY 2025 & Q2 2026 P&L Anatomy: Why 60% paper operating profit Still Produces Net Losses
+## 3. Why 60% Paper Operating Profit Still Produces Net Cash Losses After Interest and Depreciation
 CoreWeave's audited FY 2025 P&L (`16-the-neocloud-business-model.txt`) and Q2 2026 results (`newmarketpitch-ai-infrastructure-debt-boom-2026.md`) provide the canonical dissection of leveraged neocloud economics:
 
 | Line Item | CoreWeave FY 2025 | % of Revenue | Economic Driver |
@@ -66,7 +66,7 @@ Because GPU-hours are strictly **perishable** (an idle hour vanishes permanently
 - **Breakeven Threshold:** A debt-financed GPU cluster breaks even near **~70% utilization** (`moduledge-neocloud-unit-economics-2026.md`).
 - **Cash-Flow Swing:** On a **1,024-GPU H100 cluster**, slipping from **85% to 55% utilization** flips monthly net cash flow from **+$340,000/month** to **-$330,000/month**—a **$670,000/month swing** on identical hardware.
 
-### Five Structural Risks That Kill Neoclouds (`16-the-neocloud-business-model.txt`)
+### Five Real-World Failure Modes That Wipe Out Smaller Cloud Operators
 1. **Spot rate volatility:** Cannot check and price 5-year debt on spot pricing that swings 35%–75%.
 2. **Customer concentration:** CoreWeave's 67% Microsoft concentration faces in-house silicon substitution (Azure Maia 200).
 3. **Power-density upgrade trap:** Moving from H100 (700W) to B200 (1,000W) or B300 (1,400W) requires facility retrofits that take months to years; staying on older gear risks customer churn.
@@ -80,5 +80,5 @@ For an enterprise running **256 NVIDIA B200 GPUs** (32 air-cooled servers, Texas
 - **Own (70% Debt / 30% Equity):** ~$20M hardware (~$6.3M upfront equity), **$28.0M 3-year TCO** assuming 15% year-3 residual value ($2.957M), rising to **$31.0M** if residual value falls to 0%.
 - **Decision Boundary:** Owning beats reserved/on-demand renting **only** when steady utilization stays consistently above ~70% across all 36 months. For bursty training + steady inference, a **Hybrid** architecture (owning 128 GPUs for 24/7 baseline load and renting 128 on-demand for peaks) eliminates idle-hour burn.
 
-### Fundamental Limit (`waiting_or_movement`)
+### Hard Time Boundary: An Unsold Server Hour Disappears Forever at Midnight
 Compute capacity cannot be inventoried: every idle waiting hour is permanently destroyed while fixed power, colocation, and debt-service meters never pause—making sustained utilization above the ~70% cliff (or take-or-pay risk transfer) the hard boundary separating solvency from rapid cash burn.

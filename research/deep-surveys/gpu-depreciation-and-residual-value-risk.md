@@ -1,10 +1,10 @@
-# GPU Depreciation, Useful Life vs Economic Newer-chip price drops, and Residual Value Risk
+# Why 6-Year Accounting Hides a 2-Year Resale Cliff — Pushing Year-2 Debt to $93.50 per $100
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/05`, `14`, `16`, `20`, `21`, `27`; `raw-material/frontier-sources/state-of-ai-gpu-lifetime-2026.md`, `hbs-meta-ai-datacenter-depreciation-2026.md`, `moduledge-neocloud-unit-economics-2026.md`, `quinn-emanuel-ai-datacenter-litigation-2026.md`, `arxiv-2611-20242-markets-for-compute-and-inference.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Two Competing Clocks & Three Stakeholder Perspectives
+## 1. Physical Chip Life Runs 5–6 Years While Resale Value Drops Inside 24 Months
 GPU financing became a standalone asset class only in **2023**, when investors began checking and pricing GPU servers separately from real-estate data center shells (`05-gpu-residual-value-report-2026.txt`). Every GPU cluster runs on two fundamentally distinct clocks:
 1. **The Silicon / Accounting Clock (Physical & Book Life):** Silicon does not wear out mechanically like engines or turbines; with OEM warranties and third-party maintenance, a GPU generation can remain physically deployable for **up to 8 years** (`05-gpu-residual-value-report-2026.txt`). Major operators have consequently stretched straight-line accounting depreciation schedules:
    - **CoreWeave:** **6 years** (`16-the-neocloud-business-model.txt`, `state-of-ai-gpu-lifetime-2026.md`)
@@ -13,7 +13,7 @@ GPU financing became a standalone asset class only in **2023**, when investors b
    - *Earnings Distortion:* On a 10,000-GPU fleet (1,250 servers at $300k each), moving from a 4-year to a 6-year schedule cuts annual depreciation from $75k to $50k per server—boosting reported GAAP operating income by **$31 million per year** without changing cash flow by a single dollar (`16-the-neocloud-business-model.txt`).
 2. **The Economic Newer-chip price drops Clock (Market Clearing Value):** As KBRA's June 2026 research frames it, the real credit question is *"not simply whether GPUs or TPUs remain physically functional,"* but *"whether customers would continue using the capacity at an attractive price."* Each NVIDIA architecture jump delivers **2x–3x performance** roughly every two years, compressing prior-generation resale values by **30%–60% within 12–18 months** of a new launch (`14-residual-value-insurance-primer.txt`) and compressing H100 hourly rentals from **>$8.00/hr in 2023** to **$2.85–$3.50/hr in early 2026** (-64% to -75%; `moduledge-neocloud-unit-economics-2026.md`).
 
-### Why the Same Residual Number Means Completely Different Things to Three Parties (`05-gpu-residual-value-report-2026.txt`)
+### Why Operators, Lenders, and Accountants Read the Same Used-Chip Price Differently
 
 | Party | Role of Residual Value | What Happens When Residual Is Overbooked | Appropriate Band |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Pinned checking and pricing research (`05-gpu-residual-value-report-2026.txt`) i
 
 ---
 
-## 5. Residual Value Insurance (resale-price insurance) & Cross-Industry Precedent
+## 5. True Used-Chip Resale Floors vs. Fire-Only Policies That Pay $0 on Price Drops
 Unlike aircraft (ISTAT appraisals, 2001 Cape Town Convention, EETCs with **0%–3.6% 30-year cumulative loss rates**, Boeing/Marsh AFIC $6B+ program), autos (ALG, Manheim, KBB), or heavy machinery (Ritchie Bros. auctions), used GPUs lack a standardized wholesale price book (`14-residual-value-insurance-primer.txt`).
 
 **GPU resale-price insurance** bridges this gap by placing a rated, reinsured contractual floor under IT equipment (GPUs, InfiniBand/Ethernet switches, NVMe storage — *excluding* facility batteries, generators, and building shells) across three deal structures:
@@ -81,5 +81,5 @@ Unlike aircraft (ISTAT appraisals, 2001 Cape Town Convention, EETCs with **0%–
 2. **Tranched Senior Protection:** Carves out a fully protected 20%–25% super-senior slice covered by the term-end floor.
 3. **Equity / FMV Lessor Exit Floor:** Protects the 20%–30% equity or lessor residual trapped behind 3 years of debt service.
 
-### Fundamental Limit (`boundary_constraint`)
+### Hard Economic Boundary: Faster New Chips Set a Ceiling on Old-Chip Resale
 Physical silicon longevity (5–8 years) cannot override the semiconductor performance-per-watt frontier advancing every 18–24 months. Once newer architectures lower unit compute cost below an older server's power + colocation + debt-service floor, no accounting schedule can preserve economic financed servers value.

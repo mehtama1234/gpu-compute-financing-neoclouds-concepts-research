@@ -1,10 +1,10 @@
-# Reading the parts bill, Ampere-to-Blackwell Economics, and OEM/ODM Supply Chains
+# Padded Parts Bills (+12.5%) and Fast Chip Generations Decide Whether Year-2 Debt Stays Covered
 
 > **Dossier Depth:** Institutional First-Principles Masterclass · Synthesized exclusively from SHA-256 pinned local sources (`raw-material/extracted/05`, `09`, `18`, `29`, `30`; `raw-material/frontier-sources/state-of-ai-gpu-lifetime-2026.md`).
 
 ---
 
-## 1. First-Principles Mechanism: Why "GPU Count" Is a Broken Unit of Financed servers
+## 1. Counting Chips Without Checking Cooling, Networking, and Parts Markups Hides Real Value
 Underwriting an AI cluster by headline chip count ("512 H100s" or "256 B200s") ignores **~25% of the Bill of Materials (parts bill)** and **100% of the hosting, interconnect, and resale-available cash boundaries** (`05-gpu-residual-value-report-2026.txt`, `09-how-to-read-the-bom.txt`, `30-best-oems-for-gpu-servers.txt`):
 - **parts bill Composition:** GPUs represent **~75% of a flagship server's parts bill**; DRAM retains value surprisingly well, whereas CPUs, NVMe storage, and networking switches depreciate into the teens or lower (`05-gpu-residual-value-report-2026.txt`).
 - **Node Pricing Spread:** An 8x H100 node costs **$200,000–$300,000** bare-bones and up to **$400,000** fully configured with InfiniBand NICs, optics, switches, and storage; an 8x B200 liquid-cooled server (e.g., Dell XE9680L) runs **$500,000–$600,000**; a 72-GPU **GB200 NVL72** rack costs **~$3 million** (`18-private-credit-and-abs-for-gpus.txt`, `30-best-oems-for-gpu-servers.txt`).
@@ -15,7 +15,7 @@ Underwriting an AI cluster by headline chip count ("512 H100s" or "256 B200s") i
 ## 2. Seven-Generation Architecture Evolution: Volta (2017) to Rubin (2026)
 Matrix multiplications represent **80%–90%** of neural network training and inference compute (Ailon et al., 2025; `29-nvidia-gpus-ampere-to-blackwell.txt`). Yet headline TFLOPS (especially marketing "with-sparsity" 2:4 numbers rather than dense TFLOPS) mislead underwriters because **training** is bounded by dense Tensor Core throughput + NVLink/InfiniBand fabric, while **inference** is bounded by **HBM capacity + memory bandwidth** (since every generated token reads all model weights plus a growing **KV cache**).
 
-### Verified SXM Dense Specification Table (`29-nvidia-gpus-ampere-to-blackwell.txt`)
+### Verified Chip Generation Specifications (Volta 2017 to Rubin 2026)
 
 | Metric (SXM Dense) | V100 (Volta, 2017) | A100 (Ampere, 2020) | H100 (Hopper, 2022) | H200 (Hopper, 2024) | B200 (Blackwell, 2025) | B300 (Blackwell Ultra, 2025) | R200 (Rubin, 2026) |
 |---|---|---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Matrix multiplications represent **80%–90%** of neural network training and in
 ## 3. The AI Server Supply Chain: OEMs vs. ODMs & Governance Risks
 Every H100/B200 die comes off the same **TSMC** fab line and NVIDIA **HGX baseboard** (`30-best-oems-for-gpu-servers.txt`). Hyperscalers (AWS, Google, Meta, Microsoft, Oracle) bypass OEMs and contract directly with Taiwanese **ODMs** (**Foxconn, Quanta, Wistron, Inventec**). Enterprises and neoclouds buy through **OEMs** (or Authorized **VARs** for small-operator pricing—guarding against bait-and-switch VARs), paying an OEM markup for enclosure thermals, BMC firmware (`iDRAC`, `iLO`, `XClarity`), validation, 24/7 support, and **transferable warranties**.
 
-### 2026 Tier-1 OEM Comparison & Credit Underwriting Profile (`30-best-oems-for-gpu-servers.txt`, `05-gpu-residual-value-report-2026.txt`)
+### Server Maker Comparison: Repair Plans, Resale Liquidity, and Audit Risk
 
 | OEM | Est. 2025 Server Rev | Flagship AI Platforms | Lead Time & Pricing | Credit / Resale / Governance Notes |
 |---|---|---|---|---|
@@ -48,5 +48,5 @@ Every H100/B200 die comes off the same **TSMC** fab line and NVIDIA **HGX basebo
 | **Lenovo** | **$14.5B** ISG ($69.1B total rev; IBM x86 heritage) | ThinkSystem SR680b (B300), SR675 V3 (H100/H200), SD665 N V3 (Neptune 45–50°C) | Aggressive pricing vs Dell/HPE | Premier Support across **100+ markets** (ideal for multinational clusters); IBM ThinkSystem engineering pedigree. |
 | **Gigabyte / Cisco** | Gigabyte **~$7.3B** (94% growth); Cisco niche | Gigabyte GB200 priority (CoreWeave orders, US line Jul 2025); Cisco UCS C880A/C885A | Gigabyte competitive; Cisco tied to Nexus shops | Lesser-known OEMs carry wider secondary-market resale discounts (~18% below Dell); verify sanctions/Chinese-affiliated OEM exclusions in offtake MSAs. |
 
-### Fundamental Limit (`boundary_constraint`)
+### Hard Physical & Cost Boundary: You Cannot Finance Chips Above Their Verified Parts Value
 HBM bandwidth, NVLink fabric domains, 40–600 kW rack thermal envelopes, and transferable Tier-1 OEM warranties impose hard physical and compatibility boundaries on both real-world cluster throughput and the pool of secondary buyers capable of purchasing and hosting liquidated financed servers.
