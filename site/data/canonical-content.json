@@ -1,6 +1,6 @@
 {
   "schema_version": "canonical-plain-md-v2",
-  "generated_utc": "2026-12-25T08:35:32Z",
+  "generated_utc": "2026-12-25T09:14:57Z",
   "document_count": 19,
   "audit_standard": "scripts/audit_plain_md.py (19 handcrafted .md files; 0 jargon, 0 clichés, 0 analogies, standalone headers, deep Why-questions)",
   "documents": [
@@ -8,44 +8,44 @@
       "slug": "whitepaper-gpu-compute-financing-2026",
       "kind": "flagship_writeup",
       "source_path": "research/whitepaper-gpu-compute-financing-2026.md",
-      "source_sha256": "2212447b33fd0225d6477edd4b14edd445ee20c0aefe7cf6f5d32ec586ee5723",
+      "source_sha256": "c89a4bcf7ec745e7b6835b702c65d3b55fb8800f3741b962f2c6f6185963b848",
       "title": "How AI Computer Loans Actually Work (2023–2026)",
       "start_from_scratch": "Before looking at a single chart, here is what is physically happening in the real world:",
       "why_question_count": 2,
       "why_questions": [
         {
-          "question": "1. Why Two Loans Buying the Exact Same AI Chips Can Pay Twice the Interest",
+          "question": "Why Two Loans Buying the Exact Same AI Chips Can Pay Twice the Interest",
           "answer": "Four real physical and legal facts make AI computer loans tricky:\n\n1. **Used AI chips lose resale value much faster than paper accounting shows.** When a company buys $10 million of servers, accounting rules let it pretend the servers lose value slowly and evenly over 6 years—so after 3 years, the company's paper books still say the servers are worth **$5.0 million**. In reality, as soon as a faster new chip goes on sale, buyers will only pay 30% to 60% less for older chips—dropping the real sale price to **$3.01 million** .\n2. **An unused computer hour is gone forever, while bills never stop.** If an AI server sits empty for an hour, you cannot save that hour and sell it next month. Meanwhile, the electric bill, building rent, staff pay, and monthly loan bill keep running every single day .\n3. **AI chips are useless without a building's electricity and cooling.** Unplugged AI racks are just heavy metal boxes. Most cloud companies do not own the building; they rent space inside a specialized power building (a **data center**). That contract is a short service permission, not a real building lease. The building owner caps its own damage payout at about three months of fees (**$0.9 million** on **$25 million** of servers), and can shut off power if bills go unpaid.\n4. **Bankruptcy court freezes the machines for over a year.** If a borrower runs out of cash and files for bankruptcy court protection, a judge freezes everyone from taking anything while the court sorts out who gets paid. Federal law gives lenders a special 60-day fast-return rule for commercial planes, ships, and trains—but **not** for AI servers. So AI chips sit locked inside a failing company for **13 to 15 months** while their used sale price keeps falling .\n\nBecause of these four facts, loan prices split into two completely different groups between 2023 and 2026:\n- **Loans backed by one signed, cash-rich customer** dropped in cost by **7.37 percentage points**—down to **6.36% yearly interest**, requiring only **$20 million** of the borrower's own cash per $100 million of servers.\n- **Loans backed by weaker customers or no signed customer** cost **8.73% to 14.04% yearly interest**, require **$50 million** of the borrower's own cash per $100 million, burn cash fast if usage falls below **69.79%**, and get back only **45.0%** if the lender has to unplug and sell the servers .\n\n---"
         },
         {
-          "question": "2. Why AI Server Loans Lose Money: The Hidden Physical and Legal Traps",
+          "question": "Why AI Server Loans Lose Money: The Hidden Physical and Legal Traps",
           "answer": "Every loss in AI computer lending hits one of six real walls. No clever contract can make a wall disappear unless it actually changes the underlying fact:\n\n1. **Missing truth (`information`):** Anything a lender does not check before sending money—whether the customer can pay, whether the parts bill is padded, whether the customer can cancel—turns into a surprise loss later.\n2. **Split goals (`incentive_or_proxy_gap`):** The person who gets to vote on a delay—or who writes a big public promise—does not always lose the same cash as the lender holding the loan.\n3. **Cost of waiting (`feedback_or_delay`):** Every month of delay adds daily interest bills while used chip prices keep dropping.\n4. **Too few real sales (`sample_support`):** When only a few used chips or rental hours are sold in public, published price lists jump around and mislead lenders.\n5. **Fixed monthly bills vs. vanishing hours (`waiting_or_movement`):** Power, room rent, and loan bills stay the same every month, while unsold computer hours disappear every night.\n6. **Physical and legal walls (`boundary_constraint`):** Locked server-room doors, electric shutoffs, manufacturer repair-plan rules, and court freezes decide who actually controls the machines.\n\n---"
         }
       ],
       "falsification_and_fix": "",
       "sections": [
         {
-          "heading": "0. A $100M Server Room, an $80M Bank Loan, and Two Questions That Decide Everything",
+          "heading": "Start From Scratch: A Server Room, a Bank Loan, and Two Questions That Decide Everything",
           "word_count": 297
         },
         {
-          "heading": "1. Why Two Loans Buying the Exact Same AI Chips Can Pay Twice the Interest",
+          "heading": "Why Two Loans Buying the Exact Same AI Chips Can Pay Twice the Interest",
           "word_count": 403
         },
         {
-          "heading": "2. Why AI Server Loans Lose Money: The Hidden Physical and Legal Traps",
+          "heading": "Why AI Server Loans Lose Money: The Hidden Physical and Legal Traps",
           "word_count": 187
         },
         {
-          "heading": "3. How One Skipped Check on Day 1 Quietly Unravels an Entire Loan",
+          "heading": "How One Skipped Check on Day 1 Quietly Unravels an Entire Loan",
           "word_count": 3104
         },
         {
-          "heading": "4. One Whole-Cent System Holds Missing Proof Automatically and Verifies Every Dollar Offline",
+          "heading": "How One Shared Record Holds Missing Proof and Verifies Every Dollar Offline",
           "word_count": 169
         },
         {
-          "heading": "5. What Software Can Prove — And What Only Real Banks and Landlords Can Prove",
+          "heading": "What Software Can Prove — And What Only Real Banks and Landlords Can Prove",
           "word_count": 144
         }
       ]
@@ -54,14 +54,14 @@
       "slug": "startup-landscape-sota-patents-2026",
       "kind": "flagship_writeup",
       "source_path": "research/startup-landscape-sota-patents-2026.md",
-      "source_sha256": "9ecbd39e6100ba268f32db78d7a1c37adfc3d7f9593f7a023f235b2cfbc2deef",
+      "source_sha256": "9690734f40cdfcb88ed933b2937ace3eefddd599e21f19c5555affd4196d8c3e",
       "title": "Dozens of Startups Are Solving Pieces of AI Server Lending — Yet Nobody Connects the Whole Loan",
       "start_from_scratch": "A single room of AI computer chips costs **$10 million to $100 million**. Cloud companies borrow most of that money from banks and pay the loan back out of monthly customer rent. Between 2025 and December 2026, a wave of new startups launched to fix different pieces of this market—tracking hourly rent prices, lending to smaller operators, insuring used-chip resale value, and proving chip authenticity in silicon.",
       "why_question_count": 1,
       "why_questions": [
         {
           "question": "1. Why Every Active Startup Stops Short of the Lender's Cash Switch",
-          "answer": "### 1. Hourly Rent Markets Are Booming ($2.58/hr H100) — Used-Chip Resale Is Still Blind\n- **Named companies:** **Ornn** (`ornn.com`, partnered with **Intercontinental Exchange / ICE** in May 2026 to launch GPU compute futures), **Silicon Data** (`silicondata.com`, raised **$30.5M**), **SF Compute**, **Compute Desk**, **Liquid Compute**, **Architect**.\n- **Problem they solve:** Buyers and lenders had no public daily price for renting AI chips. Ornn's Compute Price Index settled **H100 SXM at $2.58/GPU-hour** (~$1,857.60/month) on December 23, 2026; Silicon Data tracks GPU rental rates and LLM token indices.\n- **Research Frontier:** *(Early) AI Compute Asset Pricing* (`arXiv:2607.12156v1`, July 2026) studies daily rental price trends across Silicon Data and Ornn.\n- **Where they stop (White Space):** Public price lists track **hourly rent**, NOT verified **used-hardware resale sales**—and thin public trading still causes large historical rewrites (`83.1%` of days rewritten in).\n\n### 2. A 9-Point Borrowing Gap Separates Top Clouds (~5.9%) From Tier-2 Operators (Up to 15%)\n- **Named companies & 2026 market rates:** **USD.AI** (financing smaller operators who own H100/B200 rooms), **Compute Labs** (asset-backed chip financing), alongside large borrowers **CoreWeave**, **IREN**, **Nscale**, and **Corvex**.\n- **Problem they solve:** Big banks happily lend to top operators backed by huge tech customers—CoreWeave's March 2026 `$8.5B` loan (Moody's A3) priced around **5.9% fixed** (`SOFR + 2.25%`)—while weaker-buyer loans cost far more: CoreWeave's May 2026 `$3.1B` loan priced at `SOFR + 4.50%`, **IREN** paid **9.0% fixed** (30-month term), **Nscale** paid `Term SOFR + 5.00%`, and **Tier-2 operators like Corvex** (Dec 2026) paid up to **15%**.\n- **Where they stop (White Space):** Smaller lenders and silent group-loan participants still rely on scattered PDFs and spreadsheets—leaving them exposed to padded parts bills, missing serial checks (`$241.7M` at risk in), and zero voting rights (`+$27.75M` extra loss in).\n\n### 3. First True Resale-Floor Policies Launch at 20%+ — Replacing $0 Fire-Only Policies\n- **Named companies:** **American Compute** (partnered with **Incline & Accelerant** in October 2026 to launch GPU resale-price insurance with a **20%+ recovery floor** and startup-buyer cash-runway scoring); **NVIDIA** (early-stage talks with insurers reported September 2026).\n- **Problem they solve:** Standard fire-and-storm hardware insurance pays **$0.0M** when newer chips drop older resale prices 30%–60%. A written resale-price policy pays the shortfall if chips insured at a 20% floor sell for 5%.\n- **Where they stop (White Space):** Insurers cannot scale coverage without independent serial-number custody, proof that the maker's repair plan transfers, and manipulation-resistant used-chip sales data.\n\n### 4. Silicon Proof Verifies the Chip Inside the Box — Not the Loan Rules or the Room Door\n- **Named companies & tech:** **NVIDIA Confidential Computing & Attestation** (`HGX B200` / `B300`, July 2026, encrypting chip-to-chip links across up to 8 GPUs), **AMD SEV-SNP**, **Intel TDX**, **io.net** (cloud GPU verification).\n- **Problem they solve:** Remote buyers and lenders need mathematical proof that a room actually holds genuine, untampered AI chips—not emulated or misrepresented hardware.\n- **Research Frontier:** *NVIDIA GPU Confidential Computing Demystified* (`arXiv:2507.02770`, 2025) documents hardware Device Identity Keys and attestation checks.\n- **Where they stop (White Space):** Silicon proof verifies the *chip*—it does NOT verify the *loan*, the *parts bill*, the *landlord's door lock*, or whether *monthly rent* arrived in whole cents.\n\n### 5. Power Rooms and Liquid Cooling Control Delivery Dates — Not Loan Cash Holds\n- **Industry reality (2026):** As American Compute noted in 2026, customer demand is easy to find—the real risk is **physical deployment** (power substations, permits, liquid cooling, and delivery deadlines).\n- **Where they stop (White Space):** Almost **no certified backup-operator network** exists with pre-signed three-way landlord entry agreements—even though keeping power on recovers **89.5% ($89.5M)** vs. **45.0% ($45.0M)** in a forced pull-out .\n\n### 6. Open Center: Connecting Contract Rules, Serial-Checked Wires, Cash Radar, Room Access & Offline Proof\n- **What is missing across the entire market:** A neutral, exact-cent, offline-verifiable operating record that connects **Arena 1** (checked prices), **Arena 2** (serial-gated loan draws), **Arena 3** (resale-floor proof), **Arena 4** (hardware identity), and **Arena 5** (keep-power-on room handovers) so any second officer can verify every dollar without trusting a live vendor server.\n\n---"
+          "answer": "### Hourly Rent Markets Are Booming — Yet Used-Chip Resale Is Still Blind\n- **Named companies:** **Ornn** (`ornn.com`, partnered with **Intercontinental Exchange / ICE** in May 2026 to launch GPU compute futures), **Silicon Data** (`silicondata.com`, raised **$30.5M**), **SF Compute**, **Compute Desk**, **Liquid Compute**, **Architect**.\n- **Problem they solve:** Buyers and lenders had no public daily price for renting AI chips. Ornn's Compute Price Index settled **H100 SXM at $2.58/GPU-hour** (~$1,857.60/month) on December 23, 2026; Silicon Data tracks GPU rental rates and LLM token indices.\n- **Research Frontier:** *(Early) AI Compute Asset Pricing* (`arXiv:2607.12156v1`, July 2026) studies daily rental price trends across Silicon Data and Ornn.\n- **Where they stop (White Space):** Public price lists track **hourly rent**, NOT verified **used-hardware resale sales**—and thin public trading still causes large historical rewrites (`83.1%` of days rewritten in).\n\n### Why Top Clouds Borrow Near 5.9% While Smaller Clouds Pay Up to 15%\n- **Named companies & 2026 market rates:** **USD.AI** (financing smaller operators who own H100/B200 rooms), **Compute Labs** (asset-backed chip financing), alongside large borrowers **CoreWeave**, **IREN**, **Nscale**, and **Corvex**.\n- **Problem they solve:** Big banks happily lend to top operators backed by huge tech customers—CoreWeave's March 2026 `$8.5B` loan (Moody's A3) priced around **5.9% fixed** (`SOFR + 2.25%`)—while weaker-buyer loans cost far more: CoreWeave's May 2026 `$3.1B` loan priced at `SOFR + 4.50%`, **IREN** paid **9.0% fixed** (30-month term), **Nscale** paid `Term SOFR + 5.00%`, and **Tier-2 operators like Corvex** (Dec 2026) paid up to **15%**.\n- **Where they stop (White Space):** Smaller lenders and silent group-loan participants still rely on scattered PDFs and spreadsheets—leaving them exposed to padded parts bills, missing serial checks (`$241.7M` at risk in), and zero voting rights (`+$27.75M` extra loss in).\n\n### Why Standard Fire-Only Insurance Pays $0 on Chip Price Drops — And What Replaces It\n- **Named companies:** **American Compute** (partnered with **Incline & Accelerant** in October 2026 to launch GPU resale-price insurance with a **20%+ recovery floor** and startup-buyer cash-runway scoring); **NVIDIA** (early-stage talks with insurers reported September 2026).\n- **Problem they solve:** Standard fire-and-storm hardware insurance pays **$0.0M** when newer chips drop older resale prices 30%–60%. A written resale-price policy pays the shortfall if chips insured at a 20% floor sell for 5%.\n- **Where they stop (White Space):** Insurers cannot scale coverage without independent serial-number custody, proof that the maker's repair plan transfers, and manipulation-resistant used-chip sales data.\n\n### Silicon Proof Verifies the Chip — Not the Loan Rules or the Landlord's Door\n- **Named companies & tech:** **NVIDIA Confidential Computing & Attestation** (`HGX B200` / `B300`, July 2026, encrypting chip-to-chip links across up to 8 GPUs), **AMD SEV-SNP**, **Intel TDX**, **io.net** (cloud GPU verification).\n- **Problem they solve:** Remote buyers and lenders need mathematical proof that a room actually holds genuine, untampered AI chips—not emulated or misrepresented hardware.\n- **Research Frontier:** *NVIDIA GPU Confidential Computing Demystified* (`arXiv:2507.02770`, 2025) documents hardware Device Identity Keys and attestation checks.\n- **Where they stop (White Space):** Silicon proof verifies the *chip*—it does NOT verify the *loan*, the *parts bill*, the *landlord's door lock*, or whether *monthly rent* arrived in whole cents.\n\n### Power Rooms and Liquid Cooling Control Delivery Dates — Not Bank Wire Holds\n- **Industry reality (2026):** As American Compute noted in 2026, customer demand is easy to find—the real risk is **physical deployment** (power substations, permits, liquid cooling, and delivery deadlines).\n- **Where they stop (White Space):** Almost **no certified backup-operator network** exists with pre-signed three-way landlord entry agreements—even though keeping power on recovers **89.5% ($89.5M)** vs. **45.0% ($45.0M)** in a forced pull-out .\n\n### The Open Center: Connecting Hardware Proof Directly to Whole-Cent Loan Control\n- **What is missing across the entire market:** A neutral, exact-cent, offline-verifiable operating record that connects **Arena 1** (checked prices), **Arena 2** (serial-gated loan draws), **Arena 3** (resale-floor proof), **Arena 4** (hardware identity), and **Arena 5** (keep-power-on room handovers) so any second officer can verify every dollar without trusting a live vendor server.\n\n---"
         }
       ],
       "falsification_and_fix": "",
@@ -72,7 +72,7 @@
         },
         {
           "heading": "1. Why Every Active Startup Stops Short of the Lender's Cash Switch",
-          "word_count": 669
+          "word_count": 658
         },
         {
           "heading": "2. Chip Giants Crowd Silicon Patents (9/10); Loan Custody & Offline Audit Are Wide Open (2/10)",
@@ -88,20 +88,15 @@
       "slug": "sota-taxonomy-and-research-map",
       "kind": "flagship_writeup",
       "source_path": "research/sota-taxonomy-and-research-map.md",
-      "source_sha256": "2125120fbb8c6e959f96245d8b0e5580c6bce5d23aca3488e40263e1ee1fb14c",
+      "source_sha256": "364c40e4d975505c258f29ce52f82b5e352f5618e3efb52553084007de11f404",
       "title": "Why AI Server Loans Break — And How Lenders, Insurers, and Engineers Fix Each Trap",
       "start_from_scratch": "1. **The machines:** One room of AI computer chips (GPUs), metal racks, cables, and cooling pipes costs **$10 million to $100 million**.\n2. **The loan:** A cloud company puts in some of its own cash (say **$20 million**), borrows the rest (**$80 million**) from banks, and rents the chips by the hour or month to pay back the loan plus yearly interest.\n3. **The two lender questions:**\n - **A)** Will monthly rent coming in pay monthly power, building rent, staff, and loan bills?\n - **B)** If the borrower stops paying, can the lender keep the chips running or sell them used to get its money back?",
-      "why_question_count": 1,
-      "why_questions": [
-        {
-          "question": "0. A $100M Server Room, an $80M Bank Loan, and Why Skipped Day-1 Checks Cost Tens of Millions",
-          "answer": "1. **The machines:** One room of AI computer chips (GPUs), metal racks, cables, and cooling pipes costs **$10 million to $100 million**.\n2. **The loan:** A cloud company puts in some of its own cash (say **$20 million**), borrows the rest (**$80 million**) from banks, and rents the chips by the hour or month to pay back the loan plus yearly interest.\n3. **The two lender questions:**\n - **A)** Will monthly rent coming in pay monthly power, building rent, staff, and loan bills?\n - **B)** If the borrower stops paying, can the lender keep the chips running or sell them used to get its money back?\n\n---"
-        }
-      ],
+      "why_question_count": 0,
+      "why_questions": [],
       "falsification_and_fix": "",
       "sections": [
         {
-          "heading": "0. A $100M Server Room, an $80M Bank Loan, and Why Skipped Day-1 Checks Cost Tens of Millions",
+          "heading": "Start From Scratch: How One Skipped Day-1 Check Unravels an AI Server Loan",
           "word_count": 107
         },
         {
