@@ -11,7 +11,7 @@ A complete, evidence-pinned **Signal-Desk OS** research repository synthesizing 
 
 ---
 
-## Six Real-World Walls Behind $9M–$44M Cash Losses (and Verified Numbers)
+## Why AI Server Loans Break — From Ground Zero
 
 The lab figures below are deterministic outputs from stated illustrative assumptions. They are not observed loan terms, customer savings, realized recovery rates, current market prices, or forecasts. Source-backed historical facts are described in the linked research briefs and retain their own scope and limitations.
 
@@ -28,7 +28,7 @@ The lab figures below are deterministic outputs from stated illustrative assumpt
 
 ---
 
-## What Is Verified Today — and Five Real-World Institutional Checks Still Open
+## What Software Proves Today — And What Still Requires Real Bank Proof
 - **Pinned Primary Sources:** 30/30 course links (`raw-material/extracted/index.json`) + 8/8 external frontier sources (`raw-material/frontier-sources/index.json`), all SHA-256 verified.
 - **MML Validation Gate:** 8/8 packets pass `why_ladder.py validate` (`exit 0`), preserving `review_status: "draft_awaiting_meaning_review"` and `claims_allowed: false` pending human Meaning Review.
 - **Zero-GPU Labs:** 8/8 labs pass `python3 labs/run_all_labs.py` (`data/exports/lab-verification-results.json`).

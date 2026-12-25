@@ -1,4 +1,4 @@
-# Same Chips, Half the Interest: Why Strong Buyers Cut Loan Rates 7.37 Points (14%+ → 6.36%)
+# Banks Do Not Lend Against AI Chips — They Lend Against the Customer's Rent Check
 
 - **Verified Local Sources:** `raw-material/frontier-sources/amcompute-gpu-debt-pricing-2026-12.md`, `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

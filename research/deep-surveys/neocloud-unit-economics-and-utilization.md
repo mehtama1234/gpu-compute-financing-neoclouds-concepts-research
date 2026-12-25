@@ -1,4 +1,4 @@
-# The 69.79% Busy Cliff: Why Fixed Power and Debt Bills Flip Neocloud Cash Negative Fast
+# An Empty Server Hour Disappears at Midnight While the Electricity Bill Never Stops
 
 - **Verified Local Sources:** `raw-material/extracted/16-the-neocloud-business-model.txt`, `raw-material/extracted/17-state-of-the-neoclouds-2026.txt`, `raw-material/frontier-sources/moduledge-neocloud-unit-economics-2026.md`, `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

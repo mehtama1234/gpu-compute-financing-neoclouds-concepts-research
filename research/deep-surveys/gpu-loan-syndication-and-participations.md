@@ -1,4 +1,4 @@
-# Lead Banks Hold 72.4% of Votes — Leaving Silent Group Lenders With +$27.75M Extra Loss
+# Silent Lenders Put Up the Cash, While the Lead Bank Holds the Vote to Delay Foreclosure
 
 - **Verified Local Sources:** `raw-material/frontier-sources/amcompute-gpu-loan-syndication-2026-12.md`, `raw-material/frontier-sources/linkedin-brenden-23-link-reading-list-2026-12-07.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

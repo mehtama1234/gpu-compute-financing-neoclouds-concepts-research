@@ -1,4 +1,4 @@
-# Thin Rental Price Lists Rewrite 83.1% of Days and Shift 5.71% on Just $480
+# Public GPU Price Lists Can Move on One Small Trade Because Most Real Deals Stay Private
 
 - **Verified Local Sources:** `raw-material/extracted/04-kbra-on-gpu-re-leasing-risk.txt`, `raw-material/extracted/05-gpu-residual-value-report-2026.txt`, `raw-material/extracted/17-state-of-the-neoclouds-2026.txt`, `raw-material/frontier-sources/arxiv-2611-20242-markets-for-compute-and-inference.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

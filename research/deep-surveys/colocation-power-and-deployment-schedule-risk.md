@@ -1,4 +1,4 @@
-# Revocable Room Licenses and 45-Day Power Delays Expose Lenders to $25M+ Losses
+# A Data-Center Contract Is a Revocable Permission, Not a Lease — So the Landlord Holds the Power Switch
 
 - **Verified Local Sources:** `raw-material/extracted/02-data-center-power-and-schedule.txt`, `raw-material/extracted/06-gpu-loan-default-playbook.txt`, `raw-material/extracted/25-how-to-read-colocation-contracts.txt`, `raw-material/frontier-sources/quinn-emanuel-ai-datacenter-litigation-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)

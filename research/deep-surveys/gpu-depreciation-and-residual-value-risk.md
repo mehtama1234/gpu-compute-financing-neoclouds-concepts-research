@@ -1,4 +1,4 @@
-# Why 6-Year Accounting Hides a 2-Year Resale Cliff — Pushing Year-2 Debt to $93.50 per $100
+# Accounting Spreads a Chip's Cost Over 6 Years — While a Faster Chip Cuts Its Resale Value in 2
 
 - **Verified Local Sources:** `raw-material/extracted/05-gpu-residual-value-report-2026.txt`, `raw-material/extracted/18-private-credit-and-abs-for-gpus.txt`, `raw-material/extracted/29-nvidia-gpus-ampere-to-blackwell.txt`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
