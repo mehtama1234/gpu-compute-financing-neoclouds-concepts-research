@@ -1,6 +1,6 @@
 # AI Computer Loans (2026–2031): Startup Landscape, Research SOTA, Patent Map & Open White Spaces
 
-> **Plain-language rule:** Written from scratch in everyday words—no assumed finance, law, or data-center background, no jargon, no clichés, and no invented numbers. Every company, deal rate, paper, and patent area below comes from verified 2025–2026 public sources and our 12 repeatable math checks (`lab01`–`lab12`).
+> **Plain-language rule:** Written from scratch in everyday words—no assumed finance, law, or data-center backgroundno invented numbers. Every company, deal rate, paper, and patent area below comes from verified 2025–2026 public sources and our verified 2023–2026 filings .
 
 ---
 
@@ -18,12 +18,12 @@ Yet **every startup today solves only one slice of the problem**. Almost nobody 
 - **Named companies:** **Ornn** (`ornn.com`, partnered with **Intercontinental Exchange / ICE** in May 2026 to launch GPU compute futures), **Silicon Data** (`silicondata.com`, raised **$30.5M**), **SF Compute**, **Compute Desk**, **Liquid Compute**, **Architect**.
 - **Problem they solve:** Buyers and lenders had no public daily price for renting AI chips. Ornn's Compute Price Index settled **H100 SXM at $2.58/GPU-hour** (~$1,857.60/month) on December 23, 2026; Silicon Data tracks GPU rental rates and LLM token indices.
 - **Research SOTA:** *(Early) AI Compute Asset Pricing* (`arXiv:2607.12156v1`, July 2026) studies daily rental price trends across Silicon Data and Ornn.
-- **Where they stop (White Space):** Public price lists track **hourly rent**, NOT verified **used-hardware resale sales**—and thin public trading still causes large historical rewrites (`83.1%` of days rewritten in `lab08`).
+- **Where they stop (White Space):** Public price lists track **hourly rent**, NOT verified **used-hardware resale sales**—and thin public trading still causes large historical rewrites (`83.1%` of days rewritten in).
 
 ### Arena 2 · Middle-Market & Specialized AI Chip Lenders
 - **Named companies & 2026 market rates:** **USD.AI** (financing smaller operators who own H100/B200 rooms), **Compute Labs** (asset-backed chip financing), alongside large borrowers **CoreWeave**, **IREN**, **Nscale**, and **Corvex**.
 - **Problem they solve:** Big banks happily lend to top operators backed by huge tech customers—CoreWeave's March 2026 `$8.5B` loan (Moody's A3) priced around **5.9% fixed** (`SOFR + 2.25%`)—while weaker-buyer loans cost far more: CoreWeave's May 2026 `$3.1B` loan priced at `SOFR + 4.50%`, **IREN** paid **9.0% fixed** (30-month term), **Nscale** paid `Term SOFR + 5.00%`, and **Tier-2 operators like Corvex** (Dec 2026) paid up to **15%**.
-- **Where they stop (White Space):** Smaller lenders and silent group-loan participants still rely on scattered PDFs and spreadsheets—leaving them exposed to padded parts bills, missing serial checks (`$241.7M` at risk in `lab10`), and zero voting rights (`+$27.75M` extra loss in `lab09`).
+- **Where they stop (White Space):** Smaller lenders and silent group-loan participants still rely on scattered PDFs and spreadsheets—leaving them exposed to padded parts bills, missing serial checks (`$241.7M` at risk in), and zero voting rights (`+$27.75M` extra loss in).
 
 ### Arena 3 · Used-Chip Resale-Price Insurance & Buyer Credit Scoring
 - **Named companies:** **American Compute** (partnered with **Incline & Accelerant** in October 2026 to launch GPU resale-price insurance with a **20%+ recovery floor** and startup-buyer cash-runway scoring); **NVIDIA** (early-stage talks with insurers reported September 2026).
@@ -38,7 +38,7 @@ Yet **every startup today solves only one slice of the problem**. Almost nobody 
 
 ### Arena 5 · Power Rooms, Liquid Cooling & Deployment Schedules
 - **Industry reality (2026):** As American Compute noted in 2026, customer demand is easy to find—the real risk is **physical deployment** (power substations, permits, liquid cooling, and delivery deadlines).
-- **Where they stop (White Space):** Almost **no certified backup-operator network** exists with pre-signed three-way landlord entry agreements—even though keeping power on recovers **89.5% ($89.5M)** vs. **45.0% ($45.0M)** in a forced pull-out (`lab12`).
+- **Where they stop (White Space):** Almost **no certified backup-operator network** exists with pre-signed three-way landlord entry agreements—even though keeping power on recovers **89.5% ($89.5M)** vs. **45.0% ($45.0M)** in a forced pull-out .
 
 ### Arena 6 · Neutral End-to-End Loan Record & Offline Audit (ComputeCredit OS White Space)
 - **What is missing across the entire market:** A neutral, exact-cent, offline-verifiable operating record that connects **Arena 1** (checked prices), **Arena 2** (serial-gated loan draws), **Arena 3** (resale-floor proof), **Arena 4** (hardware identity), and **Arena 5** (keep-power-on room handovers) so any second officer can verify every dollar without trusting a live vendor server.

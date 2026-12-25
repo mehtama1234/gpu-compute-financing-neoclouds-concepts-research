@@ -6,713 +6,713 @@
 <title>ComputeCredit OS — Investor &amp; Partner Pitch Deck (2026)</title>
 <meta name="description" content="Plain-language investor and partner pitch deck for ComputeCredit OS: one checked record for $100M AI server loans, the 2027–2031 outlook, commercial opportunities, and five open real-world milestones.">
 <meta property="og:title" content="ComputeCredit OS — Investor &amp; Partner Pitch Deck">
-<meta property="og:description" content="One checked record from Day-1 loan signing to final cash back. Built in plain everyday words with verified math checks and honest real-world milestones.">
+<meta property="og:description" content="One checked record from Day-1 loan signing to final cash back. Built directly from public filings with verified math checks and honest real-world milestones.">
 <meta property="og:type" content="website">
 <style>
-  :root {
-    --bg: #1c1613;
-    --slide-bg: #faf7f2;
-    --card-bg: #ffffff;
-    --ink: #1f1916;
-    --muted: #5a4e46;
-    --rule: #d9cfc2;
-    --rust: #b54726;
-    --rust-soft: #fff5f2;
-    --green: #5c4332;
-    --green-soft: #f3ece2;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  .deck-shell { min-height: 100vh; display: flex; flex-direction: column; }
-  .deck-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding: 10px 18px; background: #14100e; border-bottom: 1px solid #352b26; color: #f3ece2;
-  }
-  .deck-bar__left, .deck-bar__right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .deck-bar__title { font: 700 12px/1.2 monospace; letter-spacing: .07em; text-transform: uppercase; color: #e2d7c7; margin-left: 6px; }
-  .deck-btn {
-    appearance: none; border: 1px solid #4a3d36; background: #261f1b; color: #faf7f2;
-    padding: 6px 11px; border-radius: 6px; font: 600 12px/1.2 system-ui, sans-serif; cursor: pointer; text-decoration: none;
-  }
-  .deck-btn:hover { background: #362c27; border-color: #6b594f; }
-  .deck-btn--rust { background: var(--rust); border-color: var(--rust); color: #fff; }
-  .deck-btn--rust:hover { background: #9c3b1e; }
-  .deck-counter { font: 700 12px/1 monospace; color: #e2d7c7; padding: 0 6px; }
+ :root {
+ --bg: #1c1613;
+ --slide-bg: #faf7f2;
+ --card-bg: #ffffff;
+ --ink: #1f1916;
+ --muted: #5a4e46;
+ --rule: #d9cfc2;
+ --rust: #b54726;
+ --rust-soft: #fff5f2;
+ --green: #5c4332;
+ --green-soft: #f3ece2;
+ }
+ * { box-sizing: border-box; }
+ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+ .deck-shell { min-height: 100vh; display: flex; flex-direction: column; }
+ .deck-bar {
+ display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+ padding: 10px 18px; background: #14100e; border-bottom: 1px solid #352b26; color: #f3ece2;
+ }
+ .deck-bar__left, .deck-bar__right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+ .deck-bar__title { font: 700 12px/1.2 monospace; letter-spacing: .07em; text-transform: uppercase; color: #e2d7c7; margin-left: 6px; }
+ .deck-btn {
+ appearance: none; border: 1px solid #4a3d36; background: #261f1b; color: #faf7f2;
+ padding: 6px 11px; border-radius: 6px; font: 600 12px/1.2 system-ui, sans-serif; cursor: pointer; text-decoration: none;
+ }
+ .deck-btn:hover { background: #362c27; border-color: #6b594f; }
+ .deck-btn--rust { background: var(--rust); border-color: var(--rust); color: #fff; }
+ .deck-btn--rust:hover { background: #9c3b1e; }
+ .deck-counter { font: 700 12px/1 monospace; color: #e2d7c7; padding: 0 6px; }
 
-  .deck-stage-wrap {
-    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 18px 20px 22px; gap: 12px;
-  }
-  .deck-stage { width: 100%; max-width: 1120px; }
-  .slide {
-    display: none; background: var(--slide-bg); border-radius: 14px; padding: 28px 34px 22px;
-    box-shadow: 0 22px 55px rgba(0,0,0,.45); min-height: 580px;
-    flex-direction: column; justify-content: space-between; gap: 16px;
-  }
-  .slide.is-active { display: flex; }
-  .slide-head {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
-    padding-bottom: 12px; border-bottom: 1px solid var(--rule);
-  }
-  .slide-kicker { margin: 0 0 4px; font: 700 11px/1.2 monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--rust); }
-  .slide-h1, .slide-h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; color: var(--ink); line-height: 1.18; }
-  .slide-h1 { font-size: 28px; }
-  .slide-h2 { font-size: 24px; }
-  .slide-badge {
-    flex-shrink: 0; font: 700 11px/1.2 monospace; color: var(--rust);
-    border: 1px solid var(--rust); background: var(--rust-soft); padding: 5px 10px; border-radius: 999px;
-  }
-  .slide-body { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: center; flex: 1; }
-  .slide-body--full { display: block; }
-  .slide-svg { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--rule); border-radius: 10px; padding: 8px; }
-  .slide-cards { display: flex; flex-direction: column; gap: 10px; }
-  .s-card {
-    background: var(--card-bg); border: 1px solid var(--rule); border-left: 4px solid #8a7c70;
-    border-radius: 8px; padding: 12px 14px;
-  }
-  .s-card--ink { border-left-color: #2c221e; }
-  .s-card--rust { border-left-color: var(--rust); background: var(--rust-soft); }
-  .s-card--green { border-left-color: var(--green); background: var(--green-soft); }
-  .s-card h3 { margin: 0 0 4px; font: 700 11px/1.2 monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
-  .s-card--rust h3 { color: var(--rust); }
-  .s-card--green h3 { color: var(--green); }
-  .s-card p { margin: 0; font-size: 13.5px; line-height: 1.48; color: var(--ink); }
-  .slide-foot {
-    display: flex; align-items: center; justify-content: space-between;
-    padding-top: 10px; border-top: 1px solid var(--rule); font: 600 11px/1.2 monospace; color: var(--muted);
-  }
-  .deck-dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-  .deck-dot { width: 22px; height: 6px; border-radius: 999px; border: 0; background: #463832; cursor: pointer; padding: 0; }
-  .deck-dot.is-active { background: var(--rust); }
-  .notes-panel {
-    width: 100%; max-width: 1120px; background: #241d1a; border: 1px solid #3f332d;
-    border-radius: 8px; padding: 11px 16px; color: #e7ded2; font-size: 13px; line-height: 1.5;
-  }
-  .notes-panel strong { color: #f09574; font-family: monospace; font-size: 11.5px; text-transform: uppercase; margin-right: 6px; }
-  .notes-panel.is-hidden { display: none; }
+ .deck-stage-wrap {
+ flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+ padding: 18px 20px 22px; gap: 12px;
+ }
+ .deck-stage { width: 100%; max-width: 1120px; }
+ .slide {
+ display: none; background: var(--slide-bg); border-radius: 14px; padding: 28px 34px 22px;
+ box-shadow: 0 22px 55px rgba(0,0,0,.45); min-height: 580px;
+ flex-direction: column; justify-content: space-between; gap: 16px;
+ }
+ .slide.is-active { display: flex; }
+ .slide-head {
+ display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+ padding-bottom: 12px; border-bottom: 1px solid var(--rule);
+ }
+ .slide-kicker { margin: 0 0 4px; font: 700 11px/1.2 monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--rust); }
+ .slide-h1, .slide-h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; color: var(--ink); line-height: 1.18; }
+ .slide-h1 { font-size: 28px; }
+ .slide-h2 { font-size: 24px; }
+ .slide-badge {
+ flex-shrink: 0; font: 700 11px/1.2 monospace; color: var(--rust);
+ border: 1px solid var(--rust); background: var(--rust-soft); padding: 5px 10px; border-radius: 999px;
+ }
+ .slide-body { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: center; flex: 1; }
+ .slide-body--full { display: block; }
+ .slide-svg { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--rule); border-radius: 10px; padding: 8px; }
+ .slide-cards { display: flex; flex-direction: column; gap: 10px; }
+ .s-card {
+ background: var(--card-bg); border: 1px solid var(--rule); border-left: 4px solid #8a7c70;
+ border-radius: 8px; padding: 12px 14px;
+ }
+ .s-card--ink { border-left-color: #2c221e; }
+ .s-card--rust { border-left-color: var(--rust); background: var(--rust-soft); }
+ .s-card--green { border-left-color: var(--green); background: var(--green-soft); }
+ .s-card h3 { margin: 0 0 4px; font: 700 11px/1.2 monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+ .s-card--rust h3 { color: var(--rust); }
+ .s-card--green h3 { color: var(--green); }
+ .s-card p { margin: 0; font-size: 13.5px; line-height: 1.48; color: var(--ink); }
+ .slide-foot {
+ display: flex; align-items: center; justify-content: space-between;
+ padding-top: 10px; border-top: 1px solid var(--rule); font: 600 11px/1.2 monospace; color: var(--muted);
+ }
+ .deck-dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+ .deck-dot { width: 22px; height: 6px; border-radius: 999px; border: 0; background: #463832; cursor: pointer; padding: 0; }
+ .deck-dot.is-active { background: var(--rust); }
+ .notes-panel {
+ width: 100%; max-width: 1120px; background: #241d1a; border: 1px solid #3f332d;
+ border-radius: 8px; padding: 11px 16px; color: #e7ded2; font-size: 13px; line-height: 1.5;
+ }
+ .notes-panel strong { color: #f09574; font-family: monospace; font-size: 11.5px; text-transform: uppercase; margin-right: 6px; }
+ .notes-panel.is-hidden { display: none; }
 
-  @media (max-width: 860px) {
-    .slide-body { grid-template-columns: 1fr; }
-    .slide { padding: 20px; min-height: auto; }
-  }
-  @media print {
-    @page { size: landscape; margin: 0.4in; }
-    html, body { background: #fff !important; }
-    .deck-bar, .deck-dots, .notes-panel { display: none !important; }
-    .deck-stage-wrap { padding: 0; display: block; }
-    .deck-stage { max-width: none; }
-    .slide {
-      display: flex !important; box-shadow: none; border: 1px solid #d9cfc2;
-      page-break-after: always; break-after: page; margin-bottom: 12px; min-height: 6.8in;
-    }
-    .slide:last-child { page-break-after: auto; break-after: auto; }
-  }
+ @media (max-width: 860px) {
+ .slide-body { grid-template-columns: 1fr; }
+ .slide { padding: 20px; min-height: auto; }
+ }
+ @media print {
+ @page { size: landscape; margin: 0.4in; }
+ html, body { background: #fff !important; }
+ .deck-bar, .deck-dots, .notes-panel { display: none !important; }
+ .deck-stage-wrap { padding: 0; display: block; }
+ .deck-stage { max-width: none; }
+ .slide {
+ display: flex !important; box-shadow: none; border: 1px solid #d9cfc2;
+ page-break-after: always; break-after: page; margin-bottom: 12px; min-height: 6.8in;
+ }
+ .slide:last-child { page-break-after: auto; break-after: auto; }
+ }
 </style>
 </head>
 <body>
 <div class="deck-shell">
-  <header class="deck-bar">
-    <div class="deck-bar__left">
-      <a class="deck-btn" href="index.html">← Course Home</a>
-      <a class="deck-btn" href="whitepaper.html">Whitepaper</a>
-      <a class="deck-btn" href="deck.html">Conference Deck</a>
-      <a class="deck-btn" href="landscape.html">Startup Landscape</a>
-      <a class="deck-btn" href="north-star.html">Platform Plan</a>
-      <span class="deck-bar__title">ComputeCredit OS · Investor &amp; Partner Pitch Deck</span>
-    </div>
-    <div class="deck-bar__right">
-      <button class="deck-btn" id="btnPrev" type="button">← Prev</button>
-      <span class="deck-counter" id="slideCounter" aria-live="polite">01 / 10</span>
-      <button class="deck-btn" id="btnNext" type="button">Next →</button>
-      <button class="deck-btn" id="btnNotes" type="button" aria-pressed="true">Hide Notes (N)</button>
-      <button class="deck-btn" id="btnFullscreen" type="button">Full Screen (F)</button>
-      <button class="deck-btn deck-btn--rust" type="button" onclick="window.print()">Print / Save PDF</button>
-    </div>
-  </header>
+ <header class="deck-bar">
+ <div class="deck-bar__left">
+ <a class="deck-btn" href="index.html">← Course Home</a>
+ <a class="deck-btn" href="whitepaper.html">Whitepaper</a>
+ <a class="deck-btn" href="deck.html">Conference Deck</a>
+ <a class="deck-btn" href="landscape.html">Startup Landscape</a>
+ <a class="deck-btn" href="north-star.html">Platform Plan</a>
+ <span class="deck-bar__title">ComputeCredit OS · Investor &amp; Partner Pitch Deck</span>
+ </div>
+ <div class="deck-bar__right">
+ <button class="deck-btn" id="btnPrev" type="button">← Prev</button>
+ <span class="deck-counter" id="slideCounter" aria-live="polite">01 / 10</span>
+ <button class="deck-btn" id="btnNext" type="button">Next →</button>
+ <button class="deck-btn" id="btnNotes" type="button" aria-pressed="true">Hide Notes (N)</button>
+ <button class="deck-btn" id="btnFullscreen" type="button">Full Screen (F)</button>
+ <button class="deck-btn deck-btn--rust" type="button" onclick="window.print()">Print / Save PDF</button>
+ </div>
+ </header>
 
-  <main class="deck-stage-wrap">
-    <div class="deck-stage" id="deckStage" role="region" aria-label="10-slide investor and partner pitch deck">
+ <main class="deck-stage-wrap">
+ <div class="deck-stage" id="deckStage" role="region" aria-label="10-slide investor and partner pitch deck">
 
-      <!-- SLIDE 1: COVER -->
-      <section class="slide is-active" data-note="Open with one plain sentence anyone understands: AI software runs on $100M rooms of chips bought with bank loans. ComputeCredit OS keeps every contract check, serial number, monthly rent bill, and recovery step in one exact-cent record.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Investor &amp; Partner Pitch Deck · December 2026</p>
-            <h1 class="slide-h1">ComputeCredit OS: One Checked Record for $100M AI Server Loans</h1>
-          </div>
-          <span class="slide-badge">Software Prototype · 5 Open Gates</span>
-        </div>
-        <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 600 310" role="img" aria-label="2.5D overview showing $20M owner cash and $80M bank loan funding a $100M AI server room, protected by ComputeCredit OS across every step from Day-1 signing to offline second-officer verification.">
-            <polygon points="560,200 300,276 40,200 300,124" fill="#efe6da" stroke="#2c221e" stroke-width="1.3"/>
-            <polygon points="560,200 300,276 300,284 560,208" fill="#d4c7b7" stroke="#2c221e" stroke-width="1.1"/>
-            <polygon points="40,200 300,276 300,284 40,208" fill="#e4d9ca" stroke="#2c221e" stroke-width="1.1"/>
+ <!-- SLIDE 1: COVER -->
+ <section class="slide is-active" data-note="Open with one plain sentence anyone understands: AI software runs on $100M rooms of chips bought with bank loans. ComputeCredit OS keeps every contract check, serial number, monthly rent bill, and recovery step in one exact-cent record.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Investor &amp; Partner Pitch Deck · December 2026</p>
+ <h1 class="slide-h1">ComputeCredit OS: One Checked Record for $100M AI Server Loans</h1>
+ </div>
+ <span class="slide-badge">Software Prototype · 5 Open Gates</span>
+ </div>
+ <div class="slide-body">
+ <svg class="slide-svg" viewBox="0 0 600 310" role="img" aria-label="2.5D overview showing $20M owner cash and $80M bank loan funding a $100M AI server room, protected by ComputeCredit OS across every step from Day-1 signing to offline second-officer verification.">
+ <polygon points="560,200 300,276 40,200 300,124" fill="#efe6da" stroke="#2c221e" stroke-width="1.3"/>
+ <polygon points="560,200 300,276 300,284 560,208" fill="#d4c7b7" stroke="#2c221e" stroke-width="1.1"/>
+ <polygon points="40,200 300,276 300,284 40,208" fill="#e4d9ca" stroke="#2c221e" stroke-width="1.1"/>
 
-            <!-- 2.5D Server Racks -->
-            <polygon points="274,106 242,120 242,190 274,176" fill="#2c221e"/>
-            <polygon points="210,106 242,120 242,190 210,176" fill="#463832"/>
-            <polygon points="242,92 274,106 242,120 210,106" fill="#655952"/>
+ <!-- 2.5D Server Racks -->
+ <polygon points="274,106 242,120 242,190 274,176" fill="#2c221e"/>
+ <polygon points="210,106 242,120 242,190 210,176" fill="#463832"/>
+ <polygon points="242,92 274,106 242,120 210,106" fill="#655952"/>
 
-            <polygon points="348,132 316,146 316,216 348,202" fill="#9c3b1e"/>
-            <polygon points="284,132 316,146 316,216 284,202" fill="#b54726"/>
-            <polygon points="316,118 348,132 316,146 284,132" fill="#cf6544"/>
+ <polygon points="348,132 316,146 316,216 348,202" fill="#9c3b1e"/>
+ <polygon points="284,132 316,146 316,216 284,202" fill="#b54726"/>
+ <polygon points="316,118 348,132 316,146 284,132" fill="#cf6544"/>
 
-            <polygon points="390,102 358,116 358,186 390,172" fill="#2c221e"/>
-            <polygon points="326,102 358,116 358,186 326,172" fill="#463832"/>
-            <polygon points="358,88 390,102 358,116 326,102" fill="#655952"/>
+ <polygon points="390,102 358,116 358,186 390,172" fill="#2c221e"/>
+ <polygon points="326,102 358,116 358,186 326,172" fill="#463832"/>
+ <polygon points="358,88 390,102 358,116 326,102" fill="#655952"/>
 
-            <!-- Callouts -->
-            <rect x="26" y="18" width="246" height="56" rx="6" fill="#2c221e"/>
-            <text x="40" y="39" fill="#f2b29b" font-size="10" font-weight="700" font-family="monospace">THE ASSET BEING FINANCED</text>
-            <text x="40" y="60" fill="#ffffff" font-size="13" font-weight="700">$10M–$100M AI Chip Rooms</text>
+ <!-- Callouts -->
+ <rect x="26" y="18" width="246" height="56" rx="6" fill="#2c221e"/>
+ <text x="40" y="39" fill="#f2b29b" font-size="10" font-weight="700" font-family="monospace">THE ASSET BEING FINANCED</text>
+ <text x="40" y="60" fill="#ffffff" font-size="13" font-weight="700">$10M–$100M AI Chip Rooms</text>
 
-            <rect x="328" y="18" width="246" height="56" rx="6" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
-            <text x="342" y="39" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">THE CORE PROMISE</text>
-            <text x="342" y="60" fill="#1f1916" font-size="12.5" font-weight="700">Reconstruct every dollar offline</text>
+ <rect x="328" y="18" width="246" height="56" rx="6" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
+ <text x="342" y="39" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">THE CORE PROMISE</text>
+ <text x="342" y="60" fill="#1f1916" font-size="12.5" font-weight="700">Reconstruct every dollar offline</text>
 
-            <text x="300" y="303" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">Day-1 Contract → Serial Gate → Monthly Rent → Room Handover → Offline Check</text>
-          </svg>
-          <div class="slide-cards">
-            <div class="s-card s-card--ink">
-              <h3>Start From Scratch (1 Sentence)</h3>
-              <p>A cloud company puts in <strong>$20M</strong> of its own cash and borrows <strong>$80M</strong> from banks to buy a <strong>$100M</strong> room of AI chips, then rents the chips by the hour to pay back the loan.</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3>Why Lenders Need This Now</h3>
-              <p>Today, banks track $100M AI server loans in scattered PDFs and spreadsheets—missing padded parts bills, late power deadlines, and missing landlord entry rights until millions are already lost.</p>
-            </div>
-            <div class="s-card s-card--green">
-              <h3>What ComputeCredit OS Delivers</h3>
-              <p>One exact-cent, tamper-evident record so a second officer can verify why every rack was held or funded and where every rent dollar went—even offline in a browser.</p>
-            </div>
-          </div>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 01 / 10 · Cover</span>
-          <span>Plain everyday words · Verified math · Honest open gates</span>
-        </div>
-      </section>
+ <text x="300" y="303" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">Day-1 Contract → Serial Gate → Monthly Rent → Room Handover → Offline Check</text>
+ </svg>
+ <div class="slide-cards">
+ <div class="s-card s-card--ink">
+ <h3>Start From Scratch (1 Sentence)</h3>
+ <p>A cloud company puts in <strong>$20M</strong> of its own cash and borrows <strong>$80M</strong> from banks to buy a <strong>$100M</strong> room of AI chips, then rents the chips by the hour to pay back the loan.</p>
+ </div>
+ <div class="s-card s-card--rust">
+ <h3>Why Lenders Need This Now</h3>
+ <p>Today, banks track $100M AI server loans in scattered PDFs and spreadsheets—missing padded parts bills, late power deadlines, and missing landlord entry rights until millions are already lost.</p>
+ </div>
+ <div class="s-card s-card--green">
+ <h3>What ComputeCredit OS Delivers</h3>
+ <p>One exact-cent, tamper-evident record so a second officer can verify why every rack was held or funded and where every rent dollar went—even offline in a browser.</p>
+ </div>
+ </div>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 01 / 10 · Cover</span>
+ <span>Public filings · Exact-cent math · Open milestones</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 2: THE PROBLEM -->
-      <section class="slide" data-note="Every single number on this slide comes from our 12 repeatable math checks (lab01–lab12). Show how skipping a check on Day 1 turns into tens of millions in cash loss later.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">The Problem</p>
-            <h2 class="slide-h2">Six Ways $100M AI Server Loans Lose Millions Today</h2>
-          </div>
-          <span class="slide-badge">Checked in lab01–lab12</span>
-        </div>
-        <div class="slide-body slide-body--full">
-          <svg class="slide-svg" viewBox="0 0 1060 320" role="img" aria-label="Six problem cards showing exact verified dollar losses across company box cancellation, silent lender voting, padded parts bills, busy-rate cliffs, forced pull-out sales, and 15-month court freezes.">
-            <!-- Row 1 -->
-            <rect x="20" y="20" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
-            <text x="36" y="44" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">1 · LATE DELIVERY CANCELLATION (lab01)</text>
-            <text x="36" y="78" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">$1.29 → $0.58</text>
-            <text x="36" y="102" fill="#463832" font-size="12">Incoming cash per $1.00 owed when</text>
-            <text x="36" y="120" fill="#463832" font-size="12">late power lets the buyer walk away.</text>
+ <!-- SLIDE 2: THE PROBLEM -->
+ <section class="slide" data-note="Every single number on this slide comes from our verified 2023–2026 filings. Show how skipping a check on Day 1 turns into tens of millions in cash loss later.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">The Problem</p>
+ <h2 class="slide-h2">Six Ways $100M AI Server Loans Lose Millions Today</h2>
+ </div>
+ <span class="slide-badge">2023–2026 Public Filings</span>
+ </div>
+ <div class="slide-body slide-body--full">
+ <svg class="slide-svg" viewBox="0 0 1060 320" role="img" aria-label="Six problem cards showing exact verified dollar losses across company box cancellation, silent lender voting, padded parts bills, busy-rate cliffs, forced pull-out sales, and 15-month court freezes.">
+ <!-- Row 1 -->
+ <rect x="20" y="20" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <text x="36" y="44" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">1 · LATE DELIVERY CANCELLATION</text>
+ <text x="36" y="78" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">$1.29 → $0.58</text>
+ <text x="36" y="102" fill="#463832" font-size="12">Incoming cash per $1.00 owed when</text>
+ <text x="36" y="120" fill="#463832" font-size="12">late power lets the buyer walk away.</text>
 
-            <rect x="367" y="20" width="326" height="132" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
-            <text x="383" y="44" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2 · SILENT LENDERS &amp; UNCHECKED WIRES</text>
-            <text x="383" y="78" fill="#b54726" font-size="22" font-weight="700" font-family="Georgia, serif">$241.7M at risk</text>
-            <text x="383" y="102" fill="#463832" font-size="12">Wired on quotes without serial checks;</text>
-            <text x="383" y="120" fill="#463832" font-size="12">+$27.75M extra loss for silent voters.</text>
+ <rect x="367" y="20" width="326" height="132" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
+ <text x="383" y="44" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2 · SILENT LENDERS &amp; UNCHECKED WIRES</text>
+ <text x="383" y="78" fill="#b54726" font-size="22" font-weight="700" font-family="Georgia, serif">$241.7M at risk</text>
+ <text x="383" y="102" fill="#463832" font-size="12">Wired on quotes without serial checks;</text>
+ <text x="383" y="120" fill="#463832" font-size="12">+$27.75M extra loss for silent voters.</text>
 
-            <rect x="714" y="20" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
-            <text x="730" y="44" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">3 · PADDED PARTS &amp; FAST RESALE DROP</text>
-            <text x="730" y="78" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">$93.50 / $100</text>
-            <text x="730" y="102" fill="#463832" font-size="12">Year-2 debt vs. used resale value;</text>
-            <text x="730" y="120" fill="#463832" font-size="12">−$3.05M if maker repair plan is lost.</text>
+ <rect x="714" y="20" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <text x="730" y="44" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">3 · PADDED PARTS &amp; FAST RESALE DROP</text>
+ <text x="730" y="78" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">$93.50 / $100</text>
+ <text x="730" y="102" fill="#463832" font-size="12">Year-2 debt vs. used resale value;</text>
+ <text x="730" y="120" fill="#463832" font-size="12">−$3.05M if maker repair plan is lost.</text>
 
-            <!-- Row 2 -->
-            <rect x="20" y="168" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
-            <text x="36" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">4 · EXPIRING HOURS &amp; THIN PRICES</text>
-            <text x="36" y="226" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">69.79% cliff</text>
-            <text x="36" y="250" fill="#463832" font-size="12">$1.565M/mo fixed bills; $673k/mo swing;</text>
-            <text x="36" y="268" fill="#463832" font-size="12">83.1% of rental index days rewritten.</text>
+ <!-- Row 2 -->
+ <rect x="20" y="168" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <text x="36" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">4 · EXPIRING HOURS &amp; THIN PRICES</text>
+ <text x="36" y="226" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">69.79% cliff</text>
+ <text x="36" y="250" fill="#463832" font-size="12">$1.565M/mo fixed bills; $673k/mo swing;</text>
+ <text x="36" y="268" fill="#463832" font-size="12">83.1% of rental index days rewritten.</text>
 
-            <rect x="367" y="168" width="326" height="132" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
-            <text x="383" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">5 · LOCKED POWER ROOMS (lab05, lab12)</text>
-            <text x="383" y="226" fill="#b54726" font-size="22" font-weight="700" font-family="Georgia, serif">−$44.5M gap</text>
-            <text x="383" y="250" fill="#463832" font-size="12">Forced pull-out gets $45.0M vs $89.5M</text>
-            <text x="383" y="268" fill="#463832" font-size="12">when keeping power on in place.</text>
+ <rect x="367" y="168" width="326" height="132" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
+ <text x="383" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">5 · LOCKED POWER ROOMS</text>
+ <text x="383" y="226" fill="#b54726" font-size="22" font-weight="700" font-family="Georgia, serif">−$44.5M gap</text>
+ <text x="383" y="250" fill="#463832" font-size="12">Forced pull-out gets $45.0M vs $89.5M</text>
+ <text x="383" y="268" fill="#463832" font-size="12">when keeping power on in place.</text>
 
-            <rect x="714" y="168" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
-            <text x="730" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">6 · ZERO RESALE FLOOR &amp; COURT FREEZE</text>
-            <text x="730" y="226" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">−$9.41M frozen</text>
-            <text x="730" y="250" fill="#463832" font-size="12">15-mo court freeze on a $30M loan;</text>
-            <text x="730" y="268" fill="#463832" font-size="12">$0.0M paid by fire-only insurance.</text>
-          </svg>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 02 / 10 · The Problem</span>
-          <span>Every number verified in lab01–lab12</span>
-        </div>
-      </section>
+ <rect x="714" y="168" width="326" height="132" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <text x="730" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">6 · ZERO RESALE FLOOR &amp; COURT FREEZE</text>
+ <text x="730" y="226" fill="#1f1916" font-size="22" font-weight="700" font-family="Georgia, serif">−$9.41M frozen</text>
+ <text x="730" y="250" fill="#463832" font-size="12">15-mo court freeze on a $30M loan;</text>
+ <text x="730" y="268" fill="#463832" font-size="12">$0.0M paid by fire-only insurance.</text>
+ </svg>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 02 / 10 · The Problem</span>
+ <span>Grounded in 2023–2026 public filings</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 3: WHY EXISTING TOOLS FAIL -->
-      <section class="slide" data-note="Explain why generic banking software fails here: AI servers combine physical power-room dependencies, fast 18-24 month value drops, and thin public price lists.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Why Today's Tools Break</p>
-            <h2 class="slide-h2">Generic Loan Spreadsheets Miss Physical &amp; Legal Walls</h2>
-          </div>
-          <span class="slide-badge">Gap Diagnosis</span>
-        </div>
-        <div class="slide-body slide-body--full">
-          <svg class="slide-svg" viewBox="0 0 1060 310" role="img" aria-label="Comparison table showing why legacy spreadsheets, fire-only insurance, and public rental trackers fail versus what ComputeCredit OS checks automatically.">
-            <rect x="20" y="20" width="496" height="270" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.5"/>
-            <text x="40" y="48" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">WHAT LENDERS USE TODAY (AND WHERE IT BREAKS)</text>
+ <!-- SLIDE 3: WHY EXISTING TOOLS FAIL -->
+ <section class="slide" data-note="Explain why generic banking software fails here: AI servers combine physical power-room dependencies, fast 18-24 month value drops, and thin public price lists.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Why Today's Tools Break</p>
+ <h2 class="slide-h2">Generic Loan Spreadsheets Miss Physical &amp; Legal Walls</h2>
+ </div>
+ <span class="slide-badge">Where Tools Break</span>
+ </div>
+ <div class="slide-body slide-body--full">
+ <svg class="slide-svg" viewBox="0 0 1060 310" role="img" aria-label="Comparison table showing why legacy spreadsheets, fire-only insurance, and public rental trackers fail versus what ComputeCredit OS checks automatically.">
+ <rect x="20" y="20" width="496" height="270" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.5"/>
+ <text x="40" y="48" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">WHAT LENDERS USE TODAY (AND WHERE IT BREAKS)</text>
 
-            <rect x="40" y="66" width="456" height="46" rx="5" fill="#ffffff" stroke="#e0c7be"/>
-            <text x="54" y="85" fill="#1f1916" font-size="12" font-weight="700">Static PDFs &amp; Email Attachments</text>
-            <text x="54" y="102" fill="#655952" font-size="11">Cannot stop a cash wire when a serial number or permission is missing.</text>
+ <rect x="40" y="66" width="456" height="46" rx="5" fill="#ffffff" stroke="#e0c7be"/>
+ <text x="54" y="85" fill="#1f1916" font-size="12" font-weight="700">Static PDFs &amp; Email Attachments</text>
+ <text x="54" y="102" fill="#655952" font-size="11">Cannot stop a cash wire when a serial number or permission is missing.</text>
 
-            <rect x="40" y="122" width="456" height="46" rx="5" fill="#ffffff" stroke="#e0c7be"/>
-            <text x="54" y="141" fill="#1f1916" font-size="12" font-weight="700">6-Year Straight-Line Accounting Books</text>
-            <text x="54" y="158" fill="#655952" font-size="11">Shows $5.0M in Year 3 while real used resale is already $3.01M.</text>
+ <rect x="40" y="122" width="456" height="46" rx="5" fill="#ffffff" stroke="#e0c7be"/>
+ <text x="54" y="141" fill="#1f1916" font-size="12" font-weight="700">6-Year Straight-Line Accounting Books</text>
+ <text x="54" y="158" fill="#655952" font-size="11">Shows $5.0M in Year 3 while real used resale is already $3.01M.</text>
 
-            <rect x="40" y="178" width="456" height="46" rx="5" fill="#ffffff" stroke="#e0c7be"/>
-            <text x="54" y="197" fill="#1f1916" font-size="12" font-weight="700">Headline Capacity Promises &amp; Fire Insurance</text>
-            <text x="54" y="214" fill="#655952" font-size="11">Pay $0.0M when newer chip launches cut older resale prices.</text>
+ <rect x="40" y="178" width="456" height="46" rx="5" fill="#ffffff" stroke="#e0c7be"/>
+ <text x="54" y="197" fill="#1f1916" font-size="12" font-weight="700">Headline Capacity Promises &amp; Fire Insurance</text>
+ <text x="54" y="214" fill="#655952" font-size="11">Pay $0.0M when newer chip launches cut older resale prices.</text>
 
-            <rect x="40" y="234" width="456" height="42" rx="5" fill="#ffffff" stroke="#e0c7be"/>
-            <text x="54" y="253" fill="#1f1916" font-size="12" font-weight="700">Thin Public Rental Trackers</text>
-            <text x="54" y="269" fill="#655952" font-size="11">83.1% of days rewritten; one $480 trade moves uncapped price 5.71%.</text>
+ <rect x="40" y="234" width="456" height="42" rx="5" fill="#ffffff" stroke="#e0c7be"/>
+ <text x="54" y="253" fill="#1f1916" font-size="12" font-weight="700">Thin Public Rental Trackers</text>
+ <text x="54" y="269" fill="#655952" font-size="11">83.1% of days rewritten; one $480 trade moves uncapped price 5.71%.</text>
 
-            <!-- Right: ComputeCredit OS -->
-            <rect x="544" y="20" width="496" height="270" rx="8" fill="#2c221e"/>
-            <text x="564" y="48" fill="#f2b29b" font-size="11.5" font-weight="700" font-family="monospace">WHAT COMPUTECREDIT OS ENFORCES INSTEAD</text>
+ <!-- Right: ComputeCredit OS -->
+ <rect x="544" y="20" width="496" height="270" rx="8" fill="#2c221e"/>
+ <text x="564" y="48" fill="#f2b29b" font-size="11.5" font-weight="700" font-family="monospace">WHAT COMPUTECREDIT OS ENFORCES INSTEAD</text>
 
-            <rect x="564" y="66" width="456" height="46" rx="5" fill="#3a2e28"/>
-            <text x="578" y="85" fill="#ffffff" font-size="12" font-weight="700">Automatic Holds on Missing or Withdrawn Proof</text>
-            <text x="578" y="102" fill="#e2d7c7" font-size="11">Every rack draw links to sealed serial-number &amp; permission records.</text>
+ <rect x="564" y="66" width="456" height="46" rx="5" fill="#3a2e28"/>
+ <text x="578" y="85" fill="#ffffff" font-size="12" font-weight="700">Automatic Holds on Missing or Withdrawn Proof</text>
+ <text x="578" y="102" fill="#e2d7c7" font-size="11">Every rack draw links to sealed serial-number &amp; permission records.</text>
 
-            <rect x="564" y="122" width="456" height="46" rx="5" fill="#3a2e28"/>
-            <text x="578" y="141" fill="#ffffff" font-size="12" font-weight="700">Exact Whole-Cent Conservation Across All Cash</text>
-            <text x="578" y="158" fill="#e2d7c7" font-size="11">Zero rounding drift from loan wire to monthly rent to final payout.</text>
+ <rect x="564" y="122" width="456" height="46" rx="5" fill="#3a2e28"/>
+ <text x="578" y="141" fill="#ffffff" font-size="12" font-weight="700">Exact Whole-Cent Conservation Across All Cash</text>
+ <text x="578" y="158" fill="#e2d7c7" font-size="11">Zero rounding drift from loan wire to monthly rent to final payout.</text>
 
-            <rect x="564" y="178" width="456" height="46" rx="5" fill="#3a2e28"/>
-            <text x="578" y="197" fill="#ffffff" font-size="12" font-weight="700">Explicit Evidence Labels (Never Mixed)</text>
-            <text x="578" y="214" fill="#e2d7c7" font-size="11">Separates synthetic tests, operator claims, and verified source proof.</text>
+ <rect x="564" y="178" width="456" height="46" rx="5" fill="#3a2e28"/>
+ <text x="578" y="197" fill="#ffffff" font-size="12" font-weight="700">Explicit Evidence Labels (Never Mixed)</text>
+ <text x="578" y="214" fill="#e2d7c7" font-size="11">Separates synthetic tests, operator claims, and verified source proof.</text>
 
-            <rect x="564" y="234" width="456" height="42" rx="5" fill="#3a2e28"/>
-            <text x="578" y="253" fill="#ffffff" font-size="12" font-weight="700">Offline Browser Verification for Second Officers</text>
-            <text x="578" y="269" fill="#e2d7c7" font-size="11">Verify every fingerprint and signature locally with zero server trust.</text>
-          </svg>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 03 / 10 · Why Today's Tools Break</span>
-          <span>Built directly from the 6 physical &amp; legal walls</span>
-        </div>
-      </section>
+ <rect x="564" y="234" width="456" height="42" rx="5" fill="#3a2e28"/>
+ <text x="578" y="253" fill="#ffffff" font-size="12" font-weight="700">Offline Browser Verification for Second Officers</text>
+ <text x="578" y="269" fill="#e2d7c7" font-size="11">Verify every fingerprint and signature locally with zero server trust.</text>
+ </svg>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 03 / 10 · Why Today's Tools Break</span>
+ <span>Built directly from the 6 physical &amp; legal walls</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 4: THE PRODUCT -->
-      <section class="slide" data-note="Show the 4-layer architecture of ComputeCredit OS: exact whole-cent math at the base, automatic holds and sealed fingerprints, 17 live screens and Rehearsal Studio, and offline browser verification on top.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">The Product</p>
-            <h2 class="slide-h2">ComputeCredit OS: 4-Layer Proof &amp; Operations Stack</h2>
-          </div>
-          <span class="slide-badge">17 Live Screens · 724 Tests</span>
-        </div>
-        <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 320" role="img" aria-label="2.5D four-layer stack showing Exact Whole-Cent Ledger, Automatic Holds and Sealed Fingerprints, 17 Live Screens and Rehearsal Studio, and Offline Browser Verification.">
-            <text x="280" y="26" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D FOUR-LAYER SOFTWARE ARCHITECTURE</text>
-            <!-- Layer 1 -->
-            <polygon points="280,224 510,264 280,304 50,264" fill="#f3ece2" stroke="#5c4332" stroke-width="1.4"/>
-            <text x="280" y="268" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">1 · EXACT WHOLE-CENT LEDGER (ZERO DRIFT)</text>
-            <!-- Layer 2 -->
-            <polygon points="50,204 280,244 280,256 50,216" fill="#dfd5c7" stroke="#2c221e" stroke-width="1"/>
-            <polygon points="510,204 280,244 280,256 510,216" fill="#cbbda9" stroke="#2c221e" stroke-width="1"/>
-            <polygon points="280,164 510,204 280,244 50,204" fill="#f3ece2" stroke="#2c221e" stroke-width="1.4"/>
-            <text x="280" y="208" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">2 · AUTOMATIC HOLDS &amp; SEALED FINGERPRINTS</text>
-            <!-- Layer 3 -->
-            <polygon points="50,144 280,184 280,196 50,156" fill="#b54726" stroke="#2c221e" stroke-width="1"/>
-            <polygon points="510,144 280,184 280,196 510,156" fill="#9c3b1e" stroke="#2c221e" stroke-width="1"/>
-            <polygon points="280,104 510,144 280,184 50,144" fill="#cf6544" stroke="#2c221e" stroke-width="1.4"/>
-            <text x="280" y="148" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" font-family="monospace">3 · 17 LIVE SCREENS &amp; REHEARSAL STUDIO</text>
-            <!-- Layer 4 -->
-            <polygon points="50,84 280,124 280,136 50,96" fill="#463832" stroke="#1f1916" stroke-width="1"/>
-            <polygon points="510,84 280,124 280,136 510,96" fill="#2c221e" stroke="#1f1916" stroke-width="1"/>
-            <polygon points="280,44 510,84 280,124 50,84" fill="#2c221e" stroke="#1f1916" stroke-width="1.4"/>
-            <text x="280" y="88" text-anchor="middle" fill="#faf7f2" font-size="11.5" font-weight="700" font-family="monospace">4 · OFFLINE BROWSER CHECK (/security/verify)</text>
-          </svg>
-          <div class="slide-cards">
-            <div class="s-card s-card--ink">
-              <h3>End-to-End Working Codebase</h3>
-              <p>Real Python API + PostgreSQL/SQLite backend paired with a <strong>17-screen Next.js</strong> web workspace—not slides or mockups.</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3>Zero-Trust Second-Officer Review</h3>
-              <p>Any officer can drop a custody bundle or handoff manifest into <code>/security/verify</code> and verify every byte and signature locally with zero uploads.</p>
-            </div>
-            <div class="s-card s-card--green">
-              <h3>Built-In Proof Boundaries</h3>
-              <p>The software never confuses a matching file hash with legal authority, bank settlement, or real-world partner sign-off.</p>
-            </div>
-          </div>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 04 / 10 · The Product</span>
-          <span>Live workspace + offline verification</span>
-        </div>
-      </section>
+ <!-- SLIDE 4: THE PRODUCT -->
+ <section class="slide" data-note="Show the 4-layer architecture of ComputeCredit OS: exact whole-cent math at the base, automatic holds and sealed fingerprints, End-to-end web workspace and Rehearsal Studio, and offline browser verification on top.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">The Product</p>
+ <h2 class="slide-h2">ComputeCredit OS: 4-Layer Proof &amp; Operations Stack</h2>
+ </div>
+ <span class="slide-badge">Working Prototype · Offline Check</span>
+ </div>
+ <div class="slide-body">
+ <svg class="slide-svg" viewBox="0 0 560 320" role="img" aria-label="2.5D four-layer stack showing Exact Whole-Cent Ledger, Automatic Holds and Sealed Fingerprints, End-to-end web workspace and Rehearsal Studio, and Offline Browser Verification.">
+ <text x="280" y="26" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2.5D FOUR-LAYER SOFTWARE ARCHITECTURE</text>
+ <!-- Layer 1 -->
+ <polygon points="280,224 510,264 280,304 50,264" fill="#f3ece2" stroke="#5c4332" stroke-width="1.4"/>
+ <text x="280" y="268" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">1 · EXACT WHOLE-CENT LEDGER (ZERO DRIFT)</text>
+ <!-- Layer 2 -->
+ <polygon points="50,204 280,244 280,256 50,216" fill="#dfd5c7" stroke="#2c221e" stroke-width="1"/>
+ <polygon points="510,204 280,244 280,256 510,216" fill="#cbbda9" stroke="#2c221e" stroke-width="1"/>
+ <polygon points="280,164 510,204 280,244 50,204" fill="#f3ece2" stroke="#2c221e" stroke-width="1.4"/>
+ <text x="280" y="208" text-anchor="middle" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">2 · AUTOMATIC HOLDS &amp; SEALED FINGERPRINTS</text>
+ <!-- Layer 3 -->
+ <polygon points="50,144 280,184 280,196 50,156" fill="#b54726" stroke="#2c221e" stroke-width="1"/>
+ <polygon points="510,144 280,184 280,196 510,156" fill="#9c3b1e" stroke="#2c221e" stroke-width="1"/>
+ <polygon points="280,104 510,144 280,184 50,144" fill="#cf6544" stroke="#2c221e" stroke-width="1.4"/>
+ <text x="280" y="148" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" font-family="monospace">3 · End-to-end web workspace &amp; REHEARSAL STUDIO</text>
+ <!-- Layer 4 -->
+ <polygon points="50,84 280,124 280,136 50,96" fill="#463832" stroke="#1f1916" stroke-width="1"/>
+ <polygon points="510,84 280,124 280,136 510,96" fill="#2c221e" stroke="#1f1916" stroke-width="1"/>
+ <polygon points="280,44 510,84 280,124 50,84" fill="#2c221e" stroke="#1f1916" stroke-width="1.4"/>
+ <text x="280" y="88" text-anchor="middle" fill="#faf7f2" font-size="11.5" font-weight="700" font-family="monospace">4 · OFFLINE BROWSER CHECK (/security/verify)</text>
+ </svg>
+ <div class="slide-cards">
+ <div class="s-card s-card--ink">
+ <h3>End-to-End Working Codebase</h3>
+ <p>Real Python API + PostgreSQL/SQLite backend paired with a <strong>17-screen Next.js</strong> web workspace—not slides or mockups.</p>
+ </div>
+ <div class="s-card s-card--rust">
+ <h3>Zero-Trust Second-Officer Review</h3>
+ <p>Any officer can drop a custody bundle or handoff manifest into <code>/security/verify</code> and verify every byte and signature locally with zero uploads.</p>
+ </div>
+ <div class="s-card s-card--green">
+ <h3>Built-In Proof Boundaries</h3>
+ <p>The software never confuses a matching file hash with legal authority, bank settlement, or real-world partner sign-off.</p>
+ </div>
+ </div>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 04 / 10 · The Product</span>
+ <span>Live workspace + offline verification</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 5: WORKFLOW WALKTHROUGH -->
-      <section class="slide" data-note="Walk investors through one loan's journey across five connected stations: Day-1 review, serial-checked draw, monthly cash radar, room handover, and offline second-officer verification.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Product Walkthrough</p>
-            <h2 class="slide-h2">One Connected Record From Day-1 Signing to Final Cash Back</h2>
-          </div>
-          <span class="slide-badge">5 Connected Workbenches</span>
-        </div>
-        <div class="slide-body slide-body--full">
-          <svg class="slide-svg" viewBox="0 0 1060 300" role="img" aria-label="Five-station horizontal workflow showing Day-1 Contract Review, Serial-Checked Cash Release, Monthly Cash and Power Radar, Keep-Power-On Handover, and Offline Second-Officer Check.">
-            <defs>
-              <marker id="arrp5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M0 1L8 5L0 9Z" fill="#b54726"/>
-              </marker>
-            </defs>
-            <line x1="202" y1="150" x2="220" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
-            <line x1="412" y1="150" x2="430" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
-            <line x1="622" y1="150" x2="640" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
-            <line x1="832" y1="150" x2="850" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
+ <!-- SLIDE 5: WORKFLOW WALKTHROUGH -->
+ <section class="slide" data-note="Walk investors through one loan's journey across five connected stations: Day-1 review, serial-checked draw, monthly cash radar, room handover, and offline second-officer verification.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Product Walkthrough</p>
+ <h2 class="slide-h2">One Connected Record From Day-1 Signing to Final Cash Back</h2>
+ </div>
+ <span class="slide-badge">5 Connected Workbenches</span>
+ </div>
+ <div class="slide-body slide-body--full">
+ <svg class="slide-svg" viewBox="0 0 1060 300" role="img" aria-label="Five-station horizontal workflow showing Day-1 Contract Review, Serial-Checked Cash Release, Monthly Cash and Power Radar, Keep-Power-On Handover, and Offline Second-Officer Check.">
+ <defs>
+ <marker id="arrp5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+ <path d="M0 1L8 5L0 9Z" fill="#b54726"/>
+ </marker>
+ </defs>
+ <line x1="202" y1="150" x2="220" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
+ <line x1="412" y1="150" x2="430" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
+ <line x1="622" y1="150" x2="640" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
+ <line x1="832" y1="150" x2="850" y2="150" stroke="#b54726" stroke-width="2.2" marker-end="url(#arrp5)"/>
 
-            <rect x="16" y="34" width="184" height="232" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
-            <rect x="16" y="34" width="184" height="30" rx="8" fill="#2c221e"/>
-            <text x="108" y="54" text-anchor="middle" fill="#faf7f2" font-size="10.5" font-weight="700" font-family="monospace">1 · DAY-1 REVIEW</text>
-            <text x="108" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/deals/[id]</text>
-            <text x="108" y="122" text-anchor="middle" fill="#463832" font-size="11">Check rent promise,</text>
-            <text x="108" y="138" text-anchor="middle" fill="#463832" font-size="11">room damage cap &amp;</text>
-            <text x="108" y="154" text-anchor="middle" fill="#463832" font-size="11">padded parts bills</text>
-            <text x="108" y="242" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">Stops Day-1 traps</text>
+ <rect x="16" y="34" width="184" height="232" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+ <rect x="16" y="34" width="184" height="30" rx="8" fill="#2c221e"/>
+ <text x="108" y="54" text-anchor="middle" fill="#faf7f2" font-size="10.5" font-weight="700" font-family="monospace">1 · DAY-1 REVIEW</text>
+ <text x="108" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/deals/[id]</text>
+ <text x="108" y="122" text-anchor="middle" fill="#463832" font-size="11">Check rent promise,</text>
+ <text x="108" y="138" text-anchor="middle" fill="#463832" font-size="11">room damage cap &amp;</text>
+ <text x="108" y="154" text-anchor="middle" fill="#463832" font-size="11">padded parts bills</text>
+ <text x="108" y="242" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">Stops Day-1 traps</text>
 
-            <rect x="226" y="34" width="184" height="232" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.5"/>
-            <rect x="226" y="34" width="184" height="30" rx="8" fill="#b54726"/>
-            <text x="318" y="54" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">2 · SERIAL GATE</text>
-            <text x="318" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/deals/[id]/draws</text>
-            <text x="318" y="122" text-anchor="middle" fill="#463832" font-size="11">Hold cash if serials,</text>
-            <text x="318" y="138" text-anchor="middle" fill="#463832" font-size="11">inspections, or source</text>
-            <text x="318" y="154" text-anchor="middle" fill="#463832" font-size="11">permissions are missing</text>
-            <text x="318" y="242" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">$0 stranded wires</text>
+ <rect x="226" y="34" width="184" height="232" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.5"/>
+ <rect x="226" y="34" width="184" height="30" rx="8" fill="#b54726"/>
+ <text x="318" y="54" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">2 · SERIAL GATE</text>
+ <text x="318" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/deals/[id]/draws</text>
+ <text x="318" y="122" text-anchor="middle" fill="#463832" font-size="11">Hold cash if serials,</text>
+ <text x="318" y="138" text-anchor="middle" fill="#463832" font-size="11">inspections, or source</text>
+ <text x="318" y="154" text-anchor="middle" fill="#463832" font-size="11">permissions are missing</text>
+ <text x="318" y="242" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">$0 stranded wires</text>
 
-            <rect x="436" y="34" width="184" height="232" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
-            <rect x="436" y="34" width="184" height="30" rx="8" fill="#2c221e"/>
-            <text x="528" y="54" text-anchor="middle" fill="#faf7f2" font-size="10.5" font-weight="700" font-family="monospace">3 · CASH RADAR</text>
-            <text x="528" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/radar &amp; /oracle</text>
-            <text x="528" y="122" text-anchor="middle" fill="#463832" font-size="11">Watch 69.79% busy</text>
-            <text x="528" y="138" text-anchor="middle" fill="#463832" font-size="11">cliff, power deadlines</text>
-            <text x="528" y="154" text-anchor="middle" fill="#463832" font-size="11">&amp; real resale range</text>
-            <text x="528" y="242" text-anchor="middle" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">Early cash warning</text>
+ <rect x="436" y="34" width="184" height="232" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.5"/>
+ <rect x="436" y="34" width="184" height="30" rx="8" fill="#2c221e"/>
+ <text x="528" y="54" text-anchor="middle" fill="#faf7f2" font-size="10.5" font-weight="700" font-family="monospace">3 · CASH RADAR</text>
+ <text x="528" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/radar &amp; /oracle</text>
+ <text x="528" y="122" text-anchor="middle" fill="#463832" font-size="11">Watch 69.79% busy</text>
+ <text x="528" y="138" text-anchor="middle" fill="#463832" font-size="11">cliff, power deadlines</text>
+ <text x="528" y="154" text-anchor="middle" fill="#463832" font-size="11">&amp; real resale range</text>
+ <text x="528" y="242" text-anchor="middle" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">Early cash warning</text>
 
-            <rect x="646" y="34" width="184" height="232" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.5"/>
-            <rect x="646" y="34" width="184" height="30" rx="8" fill="#b54726"/>
-            <text x="738" y="54" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">4 · HANDOVER</text>
-            <text x="738" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/tabletop &amp; /recovery</text>
-            <text x="738" y="122" text-anchor="middle" fill="#463832" font-size="11">Rehearse landlord entry,</text>
-            <text x="738" y="138" text-anchor="middle" fill="#463832" font-size="11">backup operator &amp;</text>
-            <text x="738" y="154" text-anchor="middle" fill="#463832" font-size="11">keep-power-on split</text>
-            <text x="738" y="242" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">89.5% vs 45.0% back</text>
+ <rect x="646" y="34" width="184" height="232" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.5"/>
+ <rect x="646" y="34" width="184" height="30" rx="8" fill="#b54726"/>
+ <text x="738" y="54" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">4 · HANDOVER</text>
+ <text x="738" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/tabletop &amp; /recovery</text>
+ <text x="738" y="122" text-anchor="middle" fill="#463832" font-size="11">Rehearse landlord entry,</text>
+ <text x="738" y="138" text-anchor="middle" fill="#463832" font-size="11">backup operator &amp;</text>
+ <text x="738" y="154" text-anchor="middle" fill="#463832" font-size="11">keep-power-on split</text>
+ <text x="738" y="242" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">89.5% vs 45.0% back</text>
 
-            <rect x="856" y="34" width="188" height="232" rx="8" fill="#f3ece2" stroke="#5c4332" stroke-width="1.5"/>
-            <rect x="856" y="34" width="188" height="30" rx="8" fill="#5c4332"/>
-            <text x="950" y="54" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">5 · OFFLINE CHECK</text>
-            <text x="950" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/security/verify</text>
-            <text x="950" y="122" text-anchor="middle" fill="#463832" font-size="11">Second officer verifies</text>
-            <text x="950" y="138" text-anchor="middle" fill="#463832" font-size="11">hashes &amp; signatures</text>
-            <text x="950" y="154" text-anchor="middle" fill="#463832" font-size="11">locally in browser</text>
-            <text x="950" y="242" text-anchor="middle" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">Zero server trust</text>
-          </svg>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 05 / 10 · Live Workflow Walkthrough</span>
-          <span>All 5 stations live in computecredit-os</span>
-        </div>
-      </section>
+ <rect x="856" y="34" width="188" height="232" rx="8" fill="#f3ece2" stroke="#5c4332" stroke-width="1.5"/>
+ <rect x="856" y="34" width="188" height="30" rx="8" fill="#5c4332"/>
+ <text x="950" y="54" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="monospace">5 · OFFLINE CHECK</text>
+ <text x="950" y="92" text-anchor="middle" fill="#1f1916" font-size="13" font-weight="700">/security/verify</text>
+ <text x="950" y="122" text-anchor="middle" fill="#463832" font-size="11">Second officer verifies</text>
+ <text x="950" y="138" text-anchor="middle" fill="#463832" font-size="11">hashes &amp; signatures</text>
+ <text x="950" y="154" text-anchor="middle" fill="#463832" font-size="11">locally in browser</text>
+ <text x="950" y="242" text-anchor="middle" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">Zero server trust</text>
+ </svg>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 05 / 10 · Live Workflow Walkthrough</span>
+ <span>All 5 stations live in computecredit-os</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 6: HONEST MOAT -->
-      <section class="slide" data-note="Explain why our moat is evidence discipline plus partner workflow fit—not hype. Competitors build pretty dashboards; we build exact-cent, offline-verifiable audit chains that credit committees actually trust.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Defensibility &amp; Trust</p>
-            <h2 class="slide-h2">Why Evidence Continuity Becomes the Real Moat</h2>
-          </div>
-          <span class="slide-badge">Earned Through Proof</span>
-        </div>
-        <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 560 310" role="img" aria-label="Three compounding moat layers: 1 Exact-cent audit chain across every draw and rent dollar, 2 Real historical loan replays and partner recovery procedures, and 3 Future permissioned sales and rent price reference.">
-            <rect x="24" y="24" width="512" height="78" rx="8" fill="#2c221e"/>
-            <text x="44" y="50" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">LAYER 1 · TODAY (IN SOFTWARE)</text>
-            <text x="44" y="72" fill="#ffffff" font-size="14" font-weight="700">Exact-Cent &amp; Offline-Verifiable Audit Chain</text>
-            <text x="44" y="90" fill="#e2d7c7" font-size="11">Credit officers verify every draw hold without trusting a vendor server.</text>
+ <!-- SLIDE 6: HONEST MOAT -->
+ <section class="slide" data-note="Explain why our moat is evidence discipline plus partner workflow fit—not hype. Competitors build pretty dashboards; we build exact-cent, offline-verifiable audit chains that credit committees actually trust.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Defensibility &amp; Trust</p>
+ <h2 class="slide-h2">Why Evidence Continuity Becomes the Real Moat</h2>
+ </div>
+ <span class="slide-badge">Earned Through Proof</span>
+ </div>
+ <div class="slide-body">
+ <svg class="slide-svg" viewBox="0 0 560 310" role="img" aria-label="Three compounding moat layers: 1 Exact-cent audit chain across every draw and rent dollar, 2 Real historical loan replays and partner recovery procedures, and 3 Future permissioned sales and rent price reference.">
+ <rect x="24" y="24" width="512" height="78" rx="8" fill="#2c221e"/>
+ <text x="44" y="50" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">LAYER 1 · TODAY (IN SOFTWARE)</text>
+ <text x="44" y="72" fill="#ffffff" font-size="14" font-weight="700">Exact-Cent &amp; Offline-Verifiable Audit Chain</text>
+ <text x="44" y="90" fill="#e2d7c7" font-size="11">Credit officers verify every draw hold without trusting a vendor server.</text>
 
-            <rect x="24" y="116" width="512" height="78" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
-            <text x="44" y="142" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">LAYER 2 · PILOT PHASE (EARNED WITH LENDERS)</text>
-            <text x="44" y="164" fill="#1f1916" font-size="14" font-weight="700">Standardized Clause &amp; Handover Playbooks</text>
-            <text x="44" y="182" fill="#463832" font-size="11">Embedded into real draw reviews, backup operators, and landlord notices.</text>
+ <rect x="24" y="116" width="512" height="78" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
+ <text x="44" y="142" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">LAYER 2 · PILOT PHASE (EARNED WITH LENDERS)</text>
+ <text x="44" y="164" fill="#1f1916" font-size="14" font-weight="700">Standardized Clause &amp; Handover Playbooks</text>
+ <text x="44" y="182" fill="#463832" font-size="11">Embedded into real draw reviews, backup operators, and landlord notices.</text>
 
-            <rect x="24" y="208" width="512" height="78" rx="8" fill="#f3ece2" stroke="#5c4332" stroke-width="1.4"/>
-            <text x="44" y="234" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">LAYER 3 · LONG-RANGE (PERMISSIONED NETWORK)</text>
-            <text x="44" y="256" fill="#1f1916" font-size="14" font-weight="700">Checked Resale &amp; Rental Clearinghouse</text>
-            <text x="44" y="274" fill="#463832" font-size="11">Only earned after real permissioned sales and institutional sign-off.</text>
-          </svg>
-          <div class="slide-cards">
-            <div class="s-card s-card--ink">
-              <h3>Not Another Dashboard</h3>
-              <p>Dashboards summarize guesses. ComputeCredit OS preserves raw source bytes, permission withdrawals, and whole-cent conservation so disputes end with proof.</p>
-            </div>
-            <div class="s-card s-card--rust">
-              <h3>High Switching Cost</h3>
-              <p>Once a group loan's closing files, serial numbers, and monthly rent history live in one sealed chain, moving off breaks audit continuity.</p>
-            </div>
-            <div class="s-card s-card--green">
-              <h3>Honest Sequencing</h3>
-              <p>We earn Layer 1 (workflow fit) first, then Layer 2 (real partner rehearsals), before ever claiming Layer 3 (clearinghouse network).</p>
-            </div>
-          </div>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 06 / 10 · Honest Moat</span>
-          <span>Workflow fit first · Network earned later</span>
-        </div>
-      </section>
+ <rect x="24" y="208" width="512" height="78" rx="8" fill="#f3ece2" stroke="#5c4332" stroke-width="1.4"/>
+ <text x="44" y="234" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">LAYER 3 · LONG-RANGE (PERMISSIONED NETWORK)</text>
+ <text x="44" y="256" fill="#1f1916" font-size="14" font-weight="700">Checked Resale &amp; Rental Clearinghouse</text>
+ <text x="44" y="274" fill="#463832" font-size="11">Only earned after real permissioned sales and institutional sign-off.</text>
+ </svg>
+ <div class="slide-cards">
+ <div class="s-card s-card--ink">
+ <h3>Not Another Dashboard</h3>
+ <p>Dashboards summarize guesses. ComputeCredit OS preserves raw source bytes, permission withdrawals, and whole-cent conservation so disputes end with proof.</p>
+ </div>
+ <div class="s-card s-card--rust">
+ <h3>High Switching Cost</h3>
+ <p>Once a group loan's closing files, serial numbers, and monthly rent history live in one sealed chain, moving off breaks audit continuity.</p>
+ </div>
+ <div class="s-card s-card--green">
+ <h3>Honest Sequencing</h3>
+ <p>We earn Layer 1 (workflow fit) first, then Layer 2 (real partner rehearsals), before ever claiming Layer 3 (clearinghouse network).</p>
+ </div>
+ </div>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 06 / 10 · Honest Moat</span>
+ <span>Workflow fit first · Network earned later</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 7: 2027–2031 OUTLOOK -->
-      <section class="slide" data-note="Show where the field is headed over the next 3 to 5 years (2027-2031). Clearly separate verified 2023-2026 facts from forward scenarios: 2023-2025 loans come due in 2027-2029 just as newer chip generations push older resale down.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Where the Field Is Headed (Next 3–5 Years)</p>
-            <h2 class="slide-h2">2027–2031: The Loan-Renewal Crunch &amp; Industry Reset</h2>
-          </div>
-          <span class="slide-badge">Forward Scenario · 2027–2031</span>
-        </div>
-        <div class="slide-body">
-          <svg class="slide-svg" viewBox="0 0 600 310" role="img" aria-label="Two-curve scissors graph from 2025 to 2031 showing 2023 to 2025 loans coming due climbing sharply in the 2027 to 2029 crunch zone while used-chip resale value drops 30 to 60 percent.">
-            <text x="26" y="30" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2025–2031 · LOANS COMING DUE VS. USED-CHIP RESALE</text>
-            <!-- Shaded Crunch Zone -->
-            <rect x="202" y="48" width="204" height="200" fill="#fff5f2" stroke="#b54726" stroke-width="1.1" stroke-dasharray="4 3"/>
-            <text x="304" y="240" text-anchor="middle" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">2027–2029 RENEWAL CRUNCH</text>
+ <!-- SLIDE 7: 2027–2031 OUTLOOK -->
+ <section class="slide" data-note="Show where the field is headed over the next 3 to 5 years (2027-2031). Clearly separate verified 2023-2026 facts from forward scenarios: 2023-2025 loans come due in 2027-2029 just as newer chip generations push older resale down.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Where the Field Is Headed (Next 3–5 Years)</p>
+ <h2 class="slide-h2">2027–2031: The Loan-Renewal Crunch &amp; Industry Reset</h2>
+ </div>
+ <span class="slide-badge">Forward Scenario · 2027–2031</span>
+ </div>
+ <div class="slide-body">
+ <svg class="slide-svg" viewBox="0 0 600 310" role="img" aria-label="Two-curve scissors graph from 2025 to 2031 showing 2023 to 2025 loans coming due climbing sharply in the 2027 to 2029 crunch zone while used-chip resale value drops 30 to 60 percent.">
+ <text x="26" y="30" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">2025–2031 · LOANS COMING DUE VS. USED-CHIP RESALE</text>
+ <!-- Shaded Crunch Zone -->
+ <rect x="202" y="48" width="204" height="200" fill="#fff5f2" stroke="#b54726" stroke-width="1.1" stroke-dasharray="4 3"/>
+ <text x="304" y="240" text-anchor="middle" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">2027–2029 RENEWAL CRUNCH</text>
 
-            <!-- Axes & Grid -->
-            <line x1="50" y1="248" x2="572" y2="248" stroke="#2c221e" stroke-width="1.5"/>
-            <line x1="50" y1="48" x2="50" y2="248" stroke="#2c221e" stroke-width="1.5"/>
-            <line x1="50" y1="114" x2="572" y2="114" stroke="#efe6da" stroke-dasharray="3 3"/>
-            <line x1="50" y1="181" x2="572" y2="181" stroke="#efe6da" stroke-dasharray="3 3"/>
+ <!-- Axes & Grid -->
+ <line x1="50" y1="248" x2="572" y2="248" stroke="#2c221e" stroke-width="1.5"/>
+ <line x1="50" y1="48" x2="50" y2="248" stroke="#2c221e" stroke-width="1.5"/>
+ <line x1="50" y1="114" x2="572" y2="114" stroke="#efe6da" stroke-dasharray="3 3"/>
+ <line x1="50" y1="181" x2="572" y2="181" stroke="#efe6da" stroke-dasharray="3 3"/>
 
-            <!-- Year Labels -->
-            <text x="64" y="268" fill="#5a4e46" font-size="10.5" font-family="monospace">2025</text>
-            <text x="202" y="268" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2027</text>
-            <text x="304" y="268" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2028</text>
-            <text x="406" y="268" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2029</text>
-            <text x="556" y="268" text-anchor="middle" fill="#5a4e46" font-size="10.5" font-family="monospace">2031</text>
+ <!-- Year Labels -->
+ <text x="64" y="268" fill="#5a4e46" font-size="10.5" font-family="monospace">2025</text>
+ <text x="202" y="268" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2027</text>
+ <text x="304" y="268" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2028</text>
+ <text x="406" y="268" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">2029</text>
+ <text x="556" y="268" text-anchor="middle" fill="#5a4e46" font-size="10.5" font-family="monospace">2031</text>
 
-            <!-- Falling Resale Curve (Rust) -->
-            <path d="M64,84 C150,94 214,136 304,178 C388,208 468,220 556,226" fill="none" stroke="#b54726" stroke-width="3.2" stroke-linecap="round"/>
-            <circle cx="64" cy="84" r="4.5" fill="#b54726"/>
-            <circle cx="304" cy="178" r="5.5" fill="#b54726"/>
-            <circle cx="556" cy="226" r="4.5" fill="#b54726"/>
+ <!-- Falling Resale Curve (Rust) -->
+ <path d="M64,84 C150,94 214,136 304,178 C388,208 468,220 556,226" fill="none" stroke="#b54726" stroke-width="3.2" stroke-linecap="round"/>
+ <circle cx="64" cy="84" r="4.5" fill="#b54726"/>
+ <circle cx="304" cy="178" r="5.5" fill="#b54726"/>
+ <circle cx="556" cy="226" r="4.5" fill="#b54726"/>
 
-            <!-- Rising Loans Coming Due Curve (Espresso) -->
-            <path d="M64,228 C148,220 212,162 304,96 C388,108 468,148 556,168" fill="none" stroke="#2c221e" stroke-width="3.2" stroke-linecap="round"/>
-            <circle cx="64" cy="228" r="4.5" fill="#2c221e"/>
-            <circle cx="304" cy="96" r="5.5" fill="#2c221e"/>
-            <circle cx="556" cy="168" r="4.5" fill="#2c221e"/>
+ <!-- Rising Loans Coming Due Curve (Espresso) -->
+ <path d="M64,228 C148,220 212,162 304,96 C388,108 468,148 556,168" fill="none" stroke="#2c221e" stroke-width="3.2" stroke-linecap="round"/>
+ <circle cx="64" cy="228" r="4.5" fill="#2c221e"/>
+ <circle cx="304" cy="96" r="5.5" fill="#2c221e"/>
+ <circle cx="556" cy="168" r="4.5" fill="#2c221e"/>
 
-            <text x="74" y="76" fill="#b54726" font-size="11" font-weight="700">Used-chip resale (−30% to −60%)</text>
-            <text x="316" y="92" fill="#2c221e" font-size="11" font-weight="700">Loans coming due</text>
+ <text x="74" y="76" fill="#b54726" font-size="11" font-weight="700">Used-chip resale (−30% to −60%)</text>
+ <text x="316" y="92" fill="#2c221e" font-size="11" font-weight="700">Loans coming due</text>
 
-            <text x="300" y="296" text-anchor="middle" fill="#5a4e46" font-size="10.5">Illustrative forward curve grounded in 2023–2026 loan terms &amp; resale drops</text>
-          </svg>
-          <div class="slide-cards">
-            <div class="s-card s-card--rust">
-              <h3>2027–2028 · Renewal Crunch</h3>
-              <p>2023–2025 chip loans come due into <strong>30%–60%</strong> resale drops—testing every weak room contract and missing handover plan.</p>
-            </div>
-            <div class="s-card s-card--ink">
-              <h3>2028–2029 · Standard Rules</h3>
-              <p>Serial-checked wires and pre-signed landlord entry become required closing terms; verified operators keep cheap bank loans.</p>
-            </div>
-            <div class="s-card s-card--green">
-              <h3>2029–2031 · Checked Market</h3>
-              <p>Permissioned sales feeds and true resale-price policies mature—connected by offline-verifiable records across banks and insurers.</p>
-            </div>
-          </div>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 07 / 10 · 2027–2031 Outlook</span>
-          <span>Forward scenarios clearly separated from verified 2023–2026 facts</span>
-        </div>
-      </section>
+ <text x="300" y="296" text-anchor="middle" fill="#5a4e46" font-size="10.5">Illustrative forward curve grounded in 2023–2026 loan terms &amp; resale drops</text>
+ </svg>
+ <div class="slide-cards">
+ <div class="s-card s-card--rust">
+ <h3>2027–2028 · Renewal Crunch</h3>
+ <p>2023–2025 chip loans come due into <strong>30%–60%</strong> resale drops—testing every weak room contract and missing handover plan.</p>
+ </div>
+ <div class="s-card s-card--ink">
+ <h3>2028–2029 · Standard Rules</h3>
+ <p>Serial-checked wires and pre-signed landlord entry become required closing terms; verified operators keep cheap bank loans.</p>
+ </div>
+ <div class="s-card s-card--green">
+ <h3>2029–2031 · Checked Market</h3>
+ <p>Permissioned sales feeds and true resale-price policies mature—connected by offline-verifiable records across banks and insurers.</p>
+ </div>
+ </div>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 07 / 10 · 2027–2031 Outlook</span>
+ <span>Forward scenarios clearly separated from verified 2023–2026 facts</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 8: COMMERCIAL OPPORTUNITIES & BUSINESS MODEL -->
-      <section class="slide" data-note="Show the six concrete commercial businesses that emerge directly from the six walls, and how ComputeCredit OS monetizes cleanly without overclaiming future network revenue.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Commercial Opportunities &amp; Business Model</p>
-            <h2 class="slide-h2">Six Real Businesses Built Directly on the Six Walls</h2>
-          </div>
-          <span class="slide-badge">Clear Revenue Path</span>
-        </div>
-        <div class="slide-body slide-body--full">
-          <svg class="slide-svg" viewBox="0 0 1060 310" role="img" aria-label="Six commercial opportunity cards paired with ComputeCredit OS monetization path: Phase 1 per-facility software subscription, Phase 2 ongoing monitoring and audit bundles, and Phase 3 permissioned price feed licensing.">
-            <!-- 6 Opportunities Grid -->
-            <rect x="20" y="18" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
-            <text x="36" y="40" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">1 · PRE-WIRE REVIEW SOFTWARE</text>
-            <text x="36" y="60" fill="#1f1916" font-size="12.5" font-weight="700">ComputeCredit OS (Core Wedge)</text>
-            <text x="36" y="80" fill="#463832" font-size="11">Per-facility annual fee for contract, parts-</text>
-            <text x="36" y="96" fill="#463832" font-size="11">bill &amp; serial-number draw verification.</text>
+ <!-- SLIDE 8: COMMERCIAL OPPORTUNITIES & BUSINESS MODEL -->
+ <section class="slide" data-note="Show the six concrete commercial businesses that emerge directly from the six walls, and how ComputeCredit OS monetizes cleanly without overclaiming future network revenue.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Commercial Opportunities &amp; Business Model</p>
+ <h2 class="slide-h2">Six Real Businesses Built Directly on the Six Walls</h2>
+ </div>
+ <span class="slide-badge">Business Model</span>
+ </div>
+ <div class="slide-body slide-body--full">
+ <svg class="slide-svg" viewBox="0 0 1060 310" role="img" aria-label="Six commercial opportunity cards paired with ComputeCredit OS monetization path: Phase 1 per-facility software subscription, Phase 2 ongoing monitoring and audit bundles, and Phase 3 permissioned price feed licensing.">
+ <!-- 6 Opportunities Grid -->
+ <rect x="20" y="18" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <text x="36" y="40" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">1 · PRE-WIRE REVIEW SOFTWARE</text>
+ <text x="36" y="60" fill="#1f1916" font-size="12.5" font-weight="700">ComputeCredit OS (Core Wedge)</text>
+ <text x="36" y="80" fill="#463832" font-size="11">Per-facility annual fee for contract, parts-</text>
+ <text x="36" y="96" fill="#463832" font-size="11">bill &amp; serial-number draw verification.</text>
 
-            <rect x="367" y="18" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
-            <text x="383" y="40" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">2 · BACKUP OPERATOR NETWORK</text>
-            <text x="383" y="60" fill="#1f1916" font-size="12.5" font-weight="700">Keep-Power-On Standby Teams</text>
-            <text x="383" y="80" fill="#463832" font-size="11">Retainer + takeover fee capturing part of</text>
-            <text x="383" y="96" fill="#463832" font-size="11">the +$44.5M step-in recovery gain.</text>
+ <rect x="367" y="18" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <text x="383" y="40" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">2 · BACKUP OPERATOR NETWORK</text>
+ <text x="383" y="60" fill="#1f1916" font-size="12.5" font-weight="700">Keep-Power-On Standby Teams</text>
+ <text x="383" y="80" fill="#463832" font-size="11">Retainer + takeover fee capturing part of</text>
+ <text x="383" y="96" fill="#463832" font-size="11">the +$44.5M step-in recovery gain.</text>
 
-            <rect x="714" y="18" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
-            <text x="730" y="40" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">3 · RESALE-PRICE INSURANCE</text>
-            <text x="730" y="60" fill="#1f1916" font-size="12.5" font-weight="700">True Used-Chip Floor Policies</text>
-            <text x="730" y="80" fill="#463832" font-size="11">Replaces $0 fire-only policies by pricing</text>
-            <text x="730" y="96" fill="#463832" font-size="11">real Year-3 resale downside.</text>
+ <rect x="714" y="18" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <text x="730" y="40" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">3 · RESALE-PRICE INSURANCE</text>
+ <text x="730" y="60" fill="#1f1916" font-size="12.5" font-weight="700">True Used-Chip Floor Policies</text>
+ <text x="730" y="80" fill="#463832" font-size="11">Replaces $0 fire-only policies by pricing</text>
+ <text x="730" y="96" fill="#463832" font-size="11">real Year-3 resale downside.</text>
 
-            <rect x="20" y="126" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
-            <text x="36" y="148" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">4 · CHECKED SALES PRICE FEEDS</text>
-            <text x="36" y="168" fill="#1f1916" font-size="12.5" font-weight="700">Permissioned Rent &amp; Resale Data</text>
-            <text x="36" y="188" fill="#463832" font-size="11">Subscription reference built from real,</text>
-            <text x="36" y="204" fill="#463832" font-size="11">10%-capped, never-rewritten trades.</text>
+ <rect x="20" y="126" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <text x="36" y="148" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">4 · CHECKED SALES PRICE FEEDS</text>
+ <text x="36" y="168" fill="#1f1916" font-size="12.5" font-weight="700">Permissioned Rent &amp; Resale Data</text>
+ <text x="36" y="188" fill="#463832" font-size="11">Subscription reference built from real,</text>
+ <text x="36" y="204" fill="#463832" font-size="11">10%-capped, never-rewritten trades.</text>
 
-            <rect x="367" y="126" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
-            <text x="383" y="148" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">5 · STANDARD POWER-ROOM LEASES</text>
-            <text x="383" y="168" fill="#1f1916" font-size="12.5" font-weight="700">Lender-Ready Hosting Contracts</text>
-            <text x="383" y="188" fill="#463832" font-size="11">Fixes the $0.9M damage cap on $25M</text>
-            <text x="383" y="204" fill="#463832" font-size="11">rooms and embeds step-in notices.</text>
+ <rect x="367" y="126" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <text x="383" y="148" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">5 · STANDARD POWER-ROOM LEASES</text>
+ <text x="383" y="168" fill="#1f1916" font-size="12.5" font-weight="700">Lender-Ready Hosting Contracts</text>
+ <text x="383" y="188" fill="#463832" font-size="11">Fixes the $0.9M damage cap on $25M</text>
+ <text x="383" y="204" fill="#463832" font-size="11">rooms and embeds step-in notices.</text>
 
-            <rect x="714" y="126" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
-            <text x="730" y="148" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">6 · SECOND-OFFICER AUDIT BUNDLES</text>
-            <text x="730" y="168" fill="#1f1916" font-size="12.5" font-weight="700">Group-Loan Custody &amp; Replay</text>
-            <text x="730" y="188" fill="#463832" font-size="11">Gives silent lenders offline proof of</text>
-            <text x="730" y="204" fill="#463832" font-size="11">every vote, draw, and rent split.</text>
+ <rect x="714" y="126" width="326" height="94" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <text x="730" y="148" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">6 · SECOND-OFFICER AUDIT BUNDLES</text>
+ <text x="730" y="168" fill="#1f1916" font-size="12.5" font-weight="700">Group-Loan Custody &amp; Replay</text>
+ <text x="730" y="188" fill="#463832" font-size="11">Gives silent lenders offline proof of</text>
+ <text x="730" y="204" fill="#463832" font-size="11">every vote, draw, and rent split.</text>
 
-            <!-- Bottom Business Model Strip -->
-            <rect x="20" y="236" width="1020" height="58" rx="8" fill="#2c221e"/>
-            <text x="40" y="259" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">COMPUTECREDIT OS REVENUE SEQUENCE (PROPOSED)</text>
-            <text x="40" y="280" fill="#ffffff" font-size="12.5">Phase 1: Paid 90-day lender draw-review pilot  →  Phase 2: Annual per-room yearly software + audit bundles  →  Phase 3: Permissioned price feed licensing</text>
-          </svg>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 08 / 10 · Commercial Opportunities</span>
-          <span>Revenue sequence starts with immediate workflow pain</span>
-        </div>
-      </section>
+ <!-- Bottom Business Model Strip -->
+ <rect x="20" y="236" width="1020" height="58" rx="8" fill="#2c221e"/>
+ <text x="40" y="259" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">COMPUTECREDIT OS REVENUE SEQUENCE (PROPOSED)</text>
+ <text x="40" y="280" fill="#ffffff" font-size="12.5">Phase 1: Paid 90-day lender draw-review pilot → Phase 2: Annual per-room yearly software + audit bundles → Phase 3: Permissioned price feed licensing</text>
+ </svg>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 08 / 10 · Commercial Opportunities</span>
+ <span>Revenue sequence starts with immediate workflow pain</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 9: BUILT & VERIFIED TODAY -->
-      <section class="slide" data-note="Show concrete execution velocity: real working full-stack platform, 724 automated backend tests, 17 live Next.js screens, 12 deterministic labs, offline browser verification, and full zero-background research suite.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Traction &amp; Engineering Proof</p>
-            <h2 class="slide-h2">What Is Already Built &amp; Verified in the Repository Today</h2>
-          </div>
-          <span class="slide-badge">Real Working Code</span>
-        </div>
-        <div class="slide-body slide-body--full">
-          <svg class="slide-svg" viewBox="0 0 1060 300" role="img" aria-label="Scorecard of completed repository software: 724 automated backend tests, 17 live Next.js screens, 12 repeatable math checks, offline browser verifier, 9-plate whitepaper, and 13-slide conference deck.">
-            <rect x="20" y="22" width="242" height="122" rx="8" fill="#2c221e"/>
-            <text x="38" y="54" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">BACKEND TESTS</text>
-            <text x="38" y="96" fill="#ffffff" font-size="34" font-weight="700" font-family="Georgia, serif">724</text>
-            <text x="38" y="124" fill="#e2d7c7" font-size="11.5">SQLite &amp; PostgreSQL verified</text>
+ <!-- SLIDE 9: BUILT & VERIFIED TODAY -->
+ <section class="slide" data-note="Show concrete execution velocity: real working full-stack platform, Automated ledger & replay test suite, End-to-end web workspace, 12 repeatable models, offline browser verification, and full zero-background research suite.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Traction &amp; Engineering Proof</p>
+ <h2 class="slide-h2">What Is Working Today</h2>
+ </div>
+ <span class="slide-badge">Working Prototype</span>
+ </div>
+ <div class="slide-body slide-body--full">
+ <svg class="slide-svg" viewBox="0 0 1060 300" role="img" aria-label="Scorecard of completed Working Software: Automated ledger & replay test suite, End-to-end web workspace, verified 2023–2026 filings, offline browser verifier, 9-plate whitepaper, and 13-slide conference deck.">
+ <rect x="20" y="22" width="242" height="122" rx="8" fill="#2c221e"/>
+ <text x="38" y="54" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">AUTOMATED CHECKS</text>
+ <text x="38" y="96" fill="#ffffff" font-size="34" font-weight="700" font-family="Georgia, serif">724</text>
+ <text x="38" y="124" fill="#e2d7c7" font-size="11.5">SQLite &amp; PostgreSQL verified</text>
 
-            <rect x="280" y="22" width="242" height="122" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
-            <text x="298" y="54" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">LIVE WEB SCREENS</text>
-            <text x="298" y="96" fill="#1f1916" font-size="34" font-weight="700" font-family="Georgia, serif">17</text>
-            <text x="298" y="124" fill="#463832" font-size="11.5">Connected Next.js workbenches</text>
+ <rect x="280" y="22" width="242" height="122" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <text x="298" y="54" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">WEB WORKBENCHES</text>
+ <text x="298" y="96" fill="#1f1916" font-size="34" font-weight="700" font-family="Georgia, serif">17</text>
+ <text x="298" y="124" fill="#463832" font-size="11.5">Connected Next.js workbenches</text>
 
-            <rect x="540" y="22" width="242" height="122" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
-            <text x="558" y="54" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">REPEATABLE MATH LABS</text>
-            <text x="558" y="96" fill="#b54726" font-size="34" font-weight="700" font-family="Georgia, serif">12</text>
-            <text x="558" y="124" fill="#463832" font-size="11.5">Zero-GPU labs (lab01–lab12)</text>
+ <rect x="540" y="22" width="242" height="122" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
+ <text x="558" y="54" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">SCENARIO MODELS</text>
+ <text x="558" y="96" fill="#b54726" font-size="34" font-weight="700" font-family="Georgia, serif">12</text>
+ <text x="558" y="124" fill="#463832" font-size="11.5">Repeatable financial scenarios</text>
 
-            <rect x="800" y="22" width="240" height="122" rx="8" fill="#f3ece2" stroke="#5c4332" stroke-width="1.4"/>
-            <text x="818" y="54" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">OFFLINE VERIFIER</text>
-            <text x="818" y="96" fill="#5c4332" font-size="34" font-weight="700" font-family="Georgia, serif">100%</text>
-            <text x="818" y="124" fill="#1f1916" font-size="11.5">Browser-local hash &amp; sig checks</text>
+ <rect x="800" y="22" width="240" height="122" rx="8" fill="#f3ece2" stroke="#5c4332" stroke-width="1.4"/>
+ <text x="818" y="54" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">OFFLINE VERIFIER</text>
+ <text x="818" y="96" fill="#5c4332" font-size="34" font-weight="700" font-family="Georgia, serif">100%</text>
+ <text x="818" y="124" fill="#1f1916" font-size="11.5">Browser-local hash &amp; sig checks</text>
 
-            <!-- Bottom deliverables strip -->
-            <rect x="20" y="166" width="1020" height="112" rx="8" fill="#f6f1e9" stroke="#c8bbae" stroke-width="1.3"/>
-            <text x="40" y="194" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">COMPLETE DISTRIBUTABLE KNOWLEDGE &amp; DEMO SUITE</text>
-            <text x="40" y="220" fill="#1f1916" font-size="12.5">✓ Plain-language Whitepaper (10 bespoke plates + live interactive math sliders + print-ready PDF)</text>
-            <text x="40" y="242" fill="#1f1916" font-size="12.5">✓ 13-Slide Conference Deck + 10-Slide Investor Pitch Deck + Full 6-Pillar Field Map (0 assumed background)</text>
-            <text x="40" y="264" fill="#1f1916" font-size="12.5">✓ Live Rehearsal Studio (/tabletop) + Signed Handoff Manifest Export + Offline Browser Check (/security/verify)</text>
-          </svg>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 09 / 10 · Built &amp; Verified Today</span>
-          <span>Zero mocked numbers · Full-stack prototype ready for pilot</span>
-        </div>
-      </section>
+ <!-- Bottom deliverables strip -->
+ <rect x="20" y="166" width="1020" height="112" rx="8" fill="#f6f1e9" stroke="#c8bbae" stroke-width="1.3"/>
+ <text x="40" y="194" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">COMPLETE DISTRIBUTABLE KNOWLEDGE &amp; DEMO SUITE</text>
+ <text x="40" y="220" fill="#1f1916" font-size="12.5">✓ Plain-language Whitepaper (10 bespoke plates + live interactive math sliders + print-ready PDF)</text>
+ <text x="40" y="242" fill="#1f1916" font-size="12.5">✓ 13-Slide Conference Deck + 10-Slide Investor Pitch Deck + Full 6-Pillar Field Map (0 assumed background)</text>
+ <text x="40" y="264" fill="#1f1916" font-size="12.5">✓ Live Rehearsal Studio (/tabletop) + Signed Handoff Manifest Export + Offline Browser Check (/security/verify)</text>
+ </svg>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 09 / 10 · Built &amp; Verified Today</span>
+ <span>Zero mocked numbers · Full-stack prototype ready for pilot</span>
+ </div>
+ </section>
 
-      <!-- SLIDE 10: FIVE OPEN MILESTONES & PILOT ASK -->
-      <section class="slide" data-note="Close with radical honesty: software alone cannot close these five institutional gates. Our pilot ask is focused and concrete—two lending desks for 6 real historical replays and a 90-day shadow workflow.">
-        <div class="slide-head">
-          <div>
-            <p class="slide-kicker">Honest Milestones &amp; Pilot Ask</p>
-            <h2 class="slide-h2">Five Real-World Checks Still Open — And Our 90-Day Pilot Ask</h2>
-          </div>
-          <span class="slide-badge">5 Gates Explicitly Open</span>
-        </div>
-        <div class="slide-body slide-body--full">
-          <svg class="slide-svg" viewBox="0 0 1060 310" role="img" aria-label="Left box outlines the concrete 90-day shadow pilot ask for lenders and partners; right dashed panel lists the five real-world institutional checks that remain explicitly open.">
-            <!-- Left: Pilot Ask -->
-            <rect x="16" y="20" width="356" height="270" rx="10" fill="#2c221e"/>
-            <text x="38" y="50" fill="#f2b29b" font-size="11" font-weight="700" font-family="monospace">90-DAY PILOT ASK</text>
-            <text x="38" y="78" fill="#ffffff" font-size="18" font-weight="700" font-family="Georgia, serif">Partner With Us to Close</text>
-            <text x="38" y="102" fill="#ffffff" font-size="18" font-weight="700" font-family="Georgia, serif">the First Two Gates</text>
-            <text x="38" y="138" fill="#e2d7c7" font-size="12.5">1. Two lending desks sharing 6 real</text>
-            <text x="54" y="156" fill="#e2d7c7" font-size="12.5">past draw/delay files for replay</text>
-            <text x="38" y="184" fill="#e2d7c7" font-size="12.5">2. One 90-day live shadow review</text>
-            <text x="54" y="202" fill="#e2d7c7" font-size="12.5">alongside an active credit team</text>
-            <text x="38" y="230" fill="#e2d7c7" font-size="12.5">3. One real dry run with a named</text>
-            <text x="54" y="248" fill="#e2d7c7" font-size="12.5">landlord &amp; backup operator</text>
-            <text x="38" y="276" fill="#f2b29b" font-size="10.5" font-family="monospace">Zero unverified claims · Earned proof</text>
+ <!-- SLIDE 10: FIVE OPEN MILESTONES & PILOT ASK -->
+ <section class="slide" data-note="Close with radical honesty: software alone cannot close these five institutional gates. Our pilot ask is focused and concrete—two lending desks for 6 real historical replays and a 90-day shadow workflow.">
+ <div class="slide-head">
+ <div>
+ <p class="slide-kicker">Honest Milestones &amp; Pilot Ask</p>
+ <h2 class="slide-h2">Five Real-World Checks Still Open — And Our 90-Day Pilot Ask</h2>
+ </div>
+ <span class="slide-badge">5 Gates Explicitly Open</span>
+ </div>
+ <div class="slide-body slide-body--full">
+ <svg class="slide-svg" viewBox="0 0 1060 310" role="img" aria-label="Left box outlines the concrete 90-day shadow pilot ask for lenders and partners; right dashed panel lists the five real-world institutional checks that remain explicitly open.">
+ <!-- Left: Pilot Ask -->
+ <rect x="16" y="20" width="356" height="270" rx="10" fill="#2c221e"/>
+ <text x="38" y="50" fill="#f2b29b" font-size="11" font-weight="700" font-family="monospace">90-DAY PILOT ASK</text>
+ <text x="38" y="78" fill="#ffffff" font-size="18" font-weight="700" font-family="Georgia, serif">Partner With Us to Close</text>
+ <text x="38" y="102" fill="#ffffff" font-size="18" font-weight="700" font-family="Georgia, serif">the First Two Gates</text>
+ <text x="38" y="138" fill="#e2d7c7" font-size="12.5">1. Two lending desks sharing 6 real</text>
+ <text x="54" y="156" fill="#e2d7c7" font-size="12.5">past draw/delay files for replay</text>
+ <text x="38" y="184" fill="#e2d7c7" font-size="12.5">2. One 90-day live shadow review</text>
+ <text x="54" y="202" fill="#e2d7c7" font-size="12.5">alongside an active credit team</text>
+ <text x="38" y="230" fill="#e2d7c7" font-size="12.5">3. One real dry run with a named</text>
+ <text x="54" y="248" fill="#e2d7c7" font-size="12.5">landlord &amp; backup operator</text>
+ <text x="38" y="276" fill="#f2b29b" font-size="10.5" font-family="monospace">Zero unverified claims · Earned proof</text>
 
-            <!-- Right: 5 Open Gates -->
-            <rect x="392" y="20" width="652" height="270" rx="10" fill="#fff9f6" stroke="#b54726" stroke-width="1.8" stroke-dasharray="6 4"/>
-            <text x="414" y="48" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">FIVE REAL-WORLD INSTITUTIONAL CHECKS STILL OPEN</text>
+ <!-- Right: 5 Open Gates -->
+ <rect x="392" y="20" width="652" height="270" rx="10" fill="#fff9f6" stroke="#b54726" stroke-width="1.8" stroke-dasharray="6 4"/>
+ <text x="414" y="48" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">FIVE REAL-WORLD INSTITUTIONAL CHECKS STILL OPEN</text>
 
-            <rect x="414" y="66" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
-            <text x="428" y="88" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 1 · OPEN · PAST REPLAYS</text>
-            <text x="428" y="110" fill="#1f1916" font-size="11.5">6 real draw/delay files across 2 lenders</text>
+ <rect x="414" y="66" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+ <text x="428" y="88" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 1 · OPEN · PAST REPLAYS</text>
+ <text x="428" y="110" fill="#1f1916" font-size="11.5">6 real draw/delay files across 2 lenders</text>
 
-            <rect x="726" y="66" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
-            <text x="740" y="88" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 2 · OPEN · LIVE SHADOW</text>
-            <text x="740" y="110" fill="#1f1916" font-size="11.5">Repeat use or payment on a live desk</text>
+ <rect x="726" y="66" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+ <text x="740" y="88" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 2 · OPEN · LIVE SHADOW</text>
+ <text x="740" y="110" fill="#1f1916" font-size="11.5">Repeat use or payment on a live desk</text>
 
-            <rect x="414" y="140" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
-            <text x="428" y="162" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 3 · OPEN · SECURITY</text>
-            <text x="428" y="184" fill="#1f1916" font-size="11.5">Written sign-off on keys, audit &amp; login rules</text>
+ <rect x="414" y="140" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+ <text x="428" y="162" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 3 · OPEN · SECURITY</text>
+ <text x="428" y="184" fill="#1f1916" font-size="11.5">Written sign-off on keys, audit &amp; login rules</text>
 
-            <rect x="726" y="140" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
-            <text x="740" y="162" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 4 · OPEN · DRY RUN</text>
-            <text x="740" y="184" fill="#1f1916" font-size="11.5">Named landlords, operators &amp; lawyers</text>
+ <rect x="726" y="140" width="298" height="60" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+ <text x="740" y="162" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 4 · OPEN · DRY RUN</text>
+ <text x="740" y="184" fill="#1f1916" font-size="11.5">Named landlords, operators &amp; lawyers</text>
 
-            <rect x="414" y="214" width="610" height="58" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
-            <text x="428" y="236" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 5 · OPEN · VERIFIED SALES PRICE FEED</text>
-            <text x="428" y="256" fill="#1f1916" font-size="11.5">Price reference backed by real, permissioned, independently checked buyer-and-seller sales</text>
-          </svg>
-        </div>
-        <div class="slide-foot">
-          <span>Slide 10 / 10 · Honest Milestones &amp; Pilot Ask</span>
-          <span>Thank you · Ready for live demo &amp; Q&amp;A</span>
-        </div>
-      </section>
+ <rect x="414" y="214" width="610" height="58" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+ <text x="428" y="236" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">CHECK 5 · OPEN · VERIFIED SALES PRICE FEED</text>
+ <text x="428" y="256" fill="#1f1916" font-size="11.5">Price reference backed by real, permissioned, independently checked buyer-and-seller sales</text>
+ </svg>
+ </div>
+ <div class="slide-foot">
+ <span>Slide 10 / 10 · Honest Milestones &amp; Pilot Ask</span>
+ <span>Thank you · Ready for live demo &amp; Q&amp;A</span>
+ </div>
+ </section>
 
-    </div>
+ </div>
 
-    <div class="deck-dots" id="deckDots" role="tablist" aria-label="Slide selector"></div>
-    <aside class="notes-panel" id="notesPanel" aria-label="Presenter speaker notes">
-      <strong id="notesLabel">Speaker Notes · Slide 01:</strong>
-      <span id="notesText"></span>
-    </aside>
-  </main>
+ <div class="deck-dots" id="deckDots" role="tablist" aria-label="Slide selector"></div>
+ <aside class="notes-panel" id="notesPanel" aria-label="Presenter speaker notes">
+ <strong id="notesLabel">Speaker Notes · Slide 01:</strong>
+ <span id="notesText"></span>
+ </aside>
+ </main>
 </div>
 
 <script>

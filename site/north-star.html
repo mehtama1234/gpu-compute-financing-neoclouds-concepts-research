@@ -5,186 +5,186 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ComputeCredit OS — Plain-Language Platform Plan</title>
 <style>
-  :root {
-    --bg: #0b0f17;
-    --panel: #121826;
-    --panel-2: #182032;
-    --border: #263147;
-    --text: #e6edf7;
-    --muted: #93a4bf;
-    --accent: #38bdf8;
-    --accent-2: #818cf8;
-    --green: #34d399;
-    --amber: #fbbf24;
-    --rose: #fb7185;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--text); line-height: 1.6;
-  }
-  header {
-    padding: 32px 24px 24px; max-width: 1200px; margin: 0 auto;
-    border-bottom: 1px solid var(--border);
-  }
-  .topnav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
-  .topnav a {
-    color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
-    padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px;
-  }
-  .topnav a:hover { color: var(--text); border-color: var(--accent); }
-  .eyebrow {
-    font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--accent); font-weight: 700; margin-bottom: 8px;
-  }
-  h1 { margin: 0 0 10px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
-  .subtitle { color: var(--muted); max-width: 860px; margin: 0 0 16px; font-size: 15px; }
-  .starter {
-    background: var(--panel); border: 1px solid var(--accent); border-radius: 12px;
-    padding: 18px 20px; margin: 18px 0; max-width: 980px;
-  }
-  .starter h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
-  .starter p { margin: 0; font-size: 14px; color: #dbe6f5; }
-  .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
-  .stat {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 14px; font-size: 13px;
-  }
-  .stat strong { color: var(--accent); font-size: 16px; margin-right: 6px; }
-  main { max-width: 1200px; margin: 0 auto; padding: 28px 24px 64px; }
-  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
-  .tab {
-    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
-    padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
-  }
-  .tab.active { background: var(--accent); color: #07111e; border-color: var(--accent); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
-  .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 20px; display: flex; flex-direction: column; gap: 10px;
-  }
-  .badge {
-    display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.06em; padding: 3px 9px; border-radius: 999px; width: fit-content;
-  }
-  .lim-incentive { background: rgba(251,191,36,0.14); color: var(--amber); }
-  .lim-boundary { background: rgba(56,189,248,0.14); color: var(--accent); }
-  .lim-waiting { background: rgba(129,140,248,0.16); color: var(--accent-2); }
-  .lim-feedback { background: rgba(251,113,133,0.15); color: var(--rose); }
-  .lim-info { background: rgba(52,211,153,0.15); color: var(--green); }
-  .card h3 { margin: 0; font-size: 18px; }
-  .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
-  .metric-box {
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-    padding: 10px 12px; font-size: 12.5px; color: #cbd5e1;
-  }
-  .metric-box strong { color: var(--green); }
-  ul.clean { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
-  ul.clean li { margin-bottom: 4px; }
-  .hidden { display: none; }
-  .flow {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-    justify-content: space-between;
-  }
-  .flow-step {
-    flex: 1 1 180px; background: var(--panel-2); border: 1px solid var(--border);
-    border-radius: 8px; padding: 12px; font-size: 12.5px;
-  }
-  .flow-step strong { display: block; color: var(--accent); margin-bottom: 4px; }
+ :root {
+ --bg: #0b0f17;
+ --panel: #121826;
+ --panel-2: #182032;
+ --border: #263147;
+ --text: #e6edf7;
+ --muted: #93a4bf;
+ --accent: #38bdf8;
+ --accent-2: #818cf8;
+ --green: #34d399;
+ --amber: #fbbf24;
+ --rose: #fb7185;
+ }
+ * { box-sizing: border-box; }
+ body {
+ margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+ background: var(--bg); color: var(--text); line-height: 1.6;
+ }
+ header {
+ padding: 32px 24px 24px; max-width: 1200px; margin: 0 auto;
+ border-bottom: 1px solid var(--border);
+ }
+ .topnav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+ .topnav a {
+ color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
+ padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px;
+ }
+ .topnav a:hover { color: var(--text); border-color: var(--accent); }
+ .eyebrow {
+ font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+ color: var(--accent); font-weight: 700; margin-bottom: 8px;
+ }
+ h1 { margin: 0 0 10px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+ .subtitle { color: var(--muted); max-width: 860px; margin: 0 0 16px; font-size: 15px; }
+ .starter {
+ background: var(--panel); border: 1px solid var(--accent); border-radius: 12px;
+ padding: 18px 20px; margin: 18px 0; max-width: 980px;
+ }
+ .starter h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
+ .starter p { margin: 0; font-size: 14px; color: #dbe6f5; }
+ .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+ .stat {
+ background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+ padding: 10px 14px; font-size: 13px;
+ }
+ .stat strong { color: var(--accent); font-size: 16px; margin-right: 6px; }
+ main { max-width: 1200px; margin: 0 auto; padding: 28px 24px 64px; }
+ .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+ .tab {
+ background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+ padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+ }
+ .tab.active { background: var(--accent); color: #07111e; border-color: var(--accent); }
+ .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+ .card {
+ background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+ padding: 20px; display: flex; flex-direction: column; gap: 10px;
+ }
+ .badge {
+ display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+ letter-spacing: 0.06em; padding: 3px 9px; border-radius: 999px; width: fit-content;
+ }
+ .lim-incentive { background: rgba(251,191,36,0.14); color: var(--amber); }
+ .lim-boundary { background: rgba(56,189,248,0.14); color: var(--accent); }
+ .lim-waiting { background: rgba(129,140,248,0.16); color: var(--accent-2); }
+ .lim-feedback { background: rgba(251,113,133,0.15); color: var(--rose); }
+ .lim-info { background: rgba(52,211,153,0.15); color: var(--green); }
+ .card h3 { margin: 0; font-size: 18px; }
+ .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+ .metric-box {
+ background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+ padding: 10px 12px; font-size: 12.5px; color: #cbd5e1;
+ }
+ .metric-box strong { color: var(--green); }
+ ul.clean { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+ ul.clean li { margin-bottom: 4px; }
+ .hidden { display: none; }
+ .flow {
+ background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+ padding: 18px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+ justify-content: space-between;
+ }
+ .flow-step {
+ flex: 1 1 180px; background: var(--panel-2); border: 1px solid var(--border);
+ border-radius: 8px; padding: 12px; font-size: 12.5px;
+ }
+ .flow-step strong { display: block; color: var(--accent); margin-bottom: 4px; }
 </style>
 </head>
 <body>
 <header>
-  <nav class="topnav" aria-label="Course pages">
-    <a href="index.html">← Course Home</a>
-    <a href="whitepaper.html">Plain-Language Whitepaper</a>
-    <a href="deck.html">12-Slide Deck</a>
-    <a href="sota.html">Full Field Map</a>
-    <a href="wave-2.html">Wave 2 Deep Dive</a>
-  </nav>
-  <div class="eyebrow">Platform Plan · Zero Background Needed</div>
-  <h1>ComputeCredit OS — One Checked Record for AI Server Loans</h1>
-  <p class="subtitle">
-    A five-tool software plan built around the physical, math, and legal walls found in our research. This is a product plan and working repository prototype—not a deployed bank system.
-  </p>
-  <div class="starter">
-    <h2>Start Here in 30 Seconds (No Finance or Data-Center Background Needed)</h2>
-    <p>
-      One room of AI computer chips costs <strong>$10M to $100M</strong>. A young cloud company borrows most of that money from banks and pays the loan back out of monthly customer rent.
-      Loans lose money when contracts hide walk-away clauses, parts bills are padded, used chip prices drop fast, servers sit empty, or a building owner shuts off power.
-      <strong>ComputeCredit OS</strong> keeps every contract check, serial number, monthly rent bill, and recovery step in one exact-cent record so a second officer can verify every dollar offline.
-    </p>
-  </div>
-  <div class="stats">
-    <div class="stat"><strong>5</strong> Planned Software Tools</div>
-    <div class="stat"><strong>6</strong> Real Walls · <strong>12</strong> Repeatable Math Checks</div>
-    <div class="stat"><strong>5</strong> Real-World Checks Still Open</div>
-  </div>
-  <p class="subtitle" style="margin-top:14px;">
-    Math-check numbers below come from repeatable scenarios built on pinned public filings—not live market quotes, guaranteed savings, or bank approvals.
-  </p>
+ <nav class="topnav" aria-label="Course pages">
+ <a href="index.html">← Course Home</a>
+ <a href="whitepaper.html">Plain-Language Whitepaper</a>
+ <a href="deck.html">12-Slide Deck</a>
+ <a href="sota.html">Full Field Map</a>
+ <a href="wave-2.html">Group Loans &amp; Entry</a>
+ </nav>
+ <div class="eyebrow">Platform Plan · Zero Background Needed</div>
+ <h1>ComputeCredit OS — One Checked Record for AI Server Loans</h1>
+ <p class="subtitle">
+ A five-tool software plan built around the physical, math, and legal walls found in our research. This is a product plan and working repository prototype—not a deployed bank system.
+ </p>
+ <div class="starter">
+ <h2>Start Here in 30 Seconds (No Finance or Data-Center Background Needed)</h2>
+ <p>
+ One room of AI computer chips costs <strong>$10M to $100M</strong>. A young cloud company borrows most of that money from banks and pays the loan back out of monthly customer rent.
+ Loans lose money when contracts hide walk-away clauses, parts bills are padded, used chip prices drop fast, servers sit empty, or a building owner shuts off power.
+ <strong>ComputeCredit OS</strong> keeps every contract check, serial number, monthly rent bill, and recovery step in one exact-cent record so a second officer can verify every dollar offline.
+ </p>
+ </div>
+ <div class="stats">
+ <div class="stat"><strong>5</strong> Planned Software Tools</div>
+ <div class="stat"><strong>6</strong> Real Walls · <strong>12</strong> Repeatable Math Checks</div>
+ <div class="stat"><strong>5</strong> Real-World Checks Still Open</div>
+ </div>
+ <p class="subtitle" style="margin-top:14px;">
+ Math-check numbers below come from repeatable scenarios built on pinned public filings—not live market quotes, guaranteed savings, or bank approvals.
+ </p>
 </header>
 
 <main>
-  <div class="tabs">
-    <button class="tab active" onclick="showTab('suite', this)">5 Planned Tools</button>
-    <button class="tab" onclick="showTab('taxonomy', this)">8 Topic Areas</button>
-    <button class="tab" onclick="showTab('roadmap', this)">3-Step Rollout &amp; Open Checks</button>
-  </div>
+ <div class="tabs">
+ <button class="tab active" onclick="showTab('suite', this)">5 Planned Tools</button>
+ <button class="tab" onclick="showTab('taxonomy', this)">8 Topic Areas</button>
+ <button class="tab" onclick="showTab('roadmap', this)">3-Step Rollout &amp; Open Checks</button>
+ </div>
 
-  <section id="tab-suite">
-    <div class="flow">
-      <div class="flow-step"><strong>1. Contract &amp; Parts Checker</strong>Check rent promise, room rules &amp; parts bill</div>
-      <div class="flow-step"><strong>2. Used-Chip Value Tracker</strong>Compare accounting books vs. real resale</div>
-      <div class="flow-step"><strong>3. Monthly Cash Watcher</strong>Track power deadlines &amp; 69.79% busy cliff</div>
-      <div class="flow-step"><strong>4. Room Handover Planner</strong>Track landlord entry &amp; backup operator</div>
-      <div class="flow-step"><strong>5. Checked Price Feed</strong>Separate rent prices from used-chip sales</div>
-    </div>
-    <div class="grid" id="suite-grid"></div>
-  </section>
+ <section id="tab-suite">
+ <div class="flow">
+ <div class="flow-step"><strong>1. Contract &amp; Parts Checker</strong>Check rent promise, room rules &amp; parts bill</div>
+ <div class="flow-step"><strong>2. Used-Chip Value Tracker</strong>Compare accounting books vs. real resale</div>
+ <div class="flow-step"><strong>3. Monthly Cash Watcher</strong>Track power deadlines &amp; 69.79% busy cliff</div>
+ <div class="flow-step"><strong>4. Room Handover Planner</strong>Track landlord entry &amp; backup operator</div>
+ <div class="flow-step"><strong>5. Checked Price Feed</strong>Separate rent prices from used-chip sales</div>
+ </div>
+ <div class="grid" id="suite-grid"></div>
+ </section>
 
-  <section id="tab-taxonomy" class="hidden">
-    <div class="grid" id="taxonomy-grid"></div>
-  </section>
+ <section id="tab-taxonomy" class="hidden">
+ <div class="grid" id="taxonomy-grid"></div>
+ </section>
 
-  <section id="tab-roadmap" class="hidden">
-    <div class="grid">
-      <div class="card">
-        <span class="badge lim-boundary">Phase 1 · Lender Decision Record</span>
-        <h3>Before Wiring Cash (Tools 1 &amp; 2)</h3>
-        <p>First test: help equipment lenders and private loan teams review cash draws and rule changes faster with an exact, repeatable record.</p>
-        <ul class="clean">
-          <li>Check building-room rules and customer rent contracts for hidden walk-away clauses</li>
-          <li>Separate real chip hardware from soft setup fees on the seller's parts bill</li>
-          <li>Compare loan paydown speed against realistic used-chip resale value</li>
-        </ul>
-        <div class="metric-box"><strong>Honest check:</strong> Compare real review time against a lender's normal process. No time savings are proven yet.</div>
-      </div>
-      <div class="card">
-        <span class="badge lim-waiting">Phase 2 · Monthly Tracking &amp; Handover</span>
-        <h3>While the Loan Runs (Tools 3 &amp; 4)</h3>
-        <p>Connect only the verified monthly rent, power-milestone, and room-access records approved by a real lending team.</p>
-        <ul class="clean">
-          <li>Track building-entry rights, notice deadlines, and backup-operator readiness</li>
-          <li>Record each power and delivery milestone with its exact source file</li>
-          <li>Keep busy-rate alerts tied to clear, written monthly-bill assumptions</li>
-        </ul>
-        <div class="metric-box"><strong>Open real-world check:</strong> Complete a dry run with named landlords, backup operators, and lawyers before claiming recovery speed.</div>
-      </div>
-      <div class="card">
-        <span class="badge lim-info">Phase 3 · Real Checked Price Reference</span>
-        <h3>Permissioned Sales &amp; Rent Feed (Tool 5)</h3>
-        <p>Publish reference prices only after real, permissioned, independently checked buyer-and-seller sales exist and a lender uses them in a real decision.</p>
-        <ul class="clean">
-          <li>Lock first published prices and cap any single trader's weight at 10%</li>
-          <li>Keep hourly rent trackers separate from used-hardware resale prices</li>
-          <li>Check serial numbers across loans only with written cross-lender permission</li>
-        </ul>
-        <div class="metric-box"><strong>Open real-world check:</strong> Math checks show why thin price lists fail; real market data is still required to build a trusted feed.</div>
-      </div>
-    </div>
-  </section>
+ <section id="tab-roadmap" class="hidden">
+ <div class="grid">
+ <div class="card">
+ <span class="badge lim-boundary">Phase 1 · Lender Decision Record</span>
+ <h3>Before Wiring Cash (Tools 1 &amp; 2)</h3>
+ <p>First test: help equipment lenders and private loan teams review cash draws and rule changes faster with an exact, repeatable record.</p>
+ <ul class="clean">
+ <li>Check building-room rules and customer rent contracts for hidden walk-away clauses</li>
+ <li>Separate real chip hardware from soft setup fees on the seller's parts bill</li>
+ <li>Compare loan paydown speed against realistic used-chip resale value</li>
+ </ul>
+ <div class="metric-box"><strong>Honest check:</strong> Compare real review time against a lender's normal process. No time savings are proven yet.</div>
+ </div>
+ <div class="card">
+ <span class="badge lim-waiting">Phase 2 · Monthly Tracking &amp; Handover</span>
+ <h3>While the Loan Runs (Tools 3 &amp; 4)</h3>
+ <p>Connect only the verified monthly rent, power-milestone, and room-access records approved by a real lending team.</p>
+ <ul class="clean">
+ <li>Track building-entry rights, notice deadlines, and backup-operator readiness</li>
+ <li>Record each power and delivery milestone with its exact source file</li>
+ <li>Keep busy-rate alerts tied to clear, written monthly-bill assumptions</li>
+ </ul>
+ <div class="metric-box"><strong>Open real-world check:</strong> Complete a dry run with named landlords, backup operators, and lawyers before claiming recovery speed.</div>
+ </div>
+ <div class="card">
+ <span class="badge lim-info">Phase 3 · Real Checked Price Reference</span>
+ <h3>Permissioned Sales &amp; Rent Feed (Tool 5)</h3>
+ <p>Publish reference prices only after real, permissioned, independently checked buyer-and-seller sales exist and a lender uses them in a real decision.</p>
+ <ul class="clean">
+ <li>Lock first published prices and cap any single trader's weight at 10%</li>
+ <li>Keep hourly rent trackers separate from used-hardware resale prices</li>
+ <li>Check serial numbers across loans only with written cross-lender permission</li>
+ </ul>
+ <div class="metric-box"><strong>Open real-world check:</strong> Math checks show why thin price lists fail; real market data is still required to build a trusted feed.</div>
+ </div>
+ </div>
+ </section>
 </main>
 
 <script>
