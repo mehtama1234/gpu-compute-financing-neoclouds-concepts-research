@@ -56,7 +56,7 @@
  1. Loans pay down slower than used chip prices fall after a new chip launch, leaving almost zero cushion in Year 2 (**$93.50** owed per $100 used value,).
  2. Padded parts bills push Day-1 debt from **$70.00** to **$78.70** per $100 of real hardware, and losing the maker's repair plan cuts Year-2 resale by **$3.05M** (**$9.86M → $6.81M**,).
 - **Direct Solutions:**
- 1. Pay down loan principal faster than chip resale falls and verify line-item maker invoices before wiring cash.
+ 1. Pay down loan balance faster than chip resale falls and verify line-item maker invoices before wiring cash.
  2. Require written manufacturer permission to transfer repair plans to the lender before closing.
 
 ---
@@ -71,7 +71,7 @@
  1. Unused server hours expire every night while fixed monthly bills never stop—creating a **$672,768/month** cash swing across 30 busy points .
  2. One **$480** trade moves an uncapped 1-hour average rental price by **5.71%** .
 - **Direct Solutions:**
- 1. Track real monthly cash after debt principal (never paper profit that hides loan payments).
+ 1. Track real monthly cash after debt loan balance (never paper profit that hides loan payments).
  2. Cap any single trader at **10%** of hourly volume (cutting the $480 swing from **5.71%** to **2.0%**) and verify real buyer-and-seller invoices .
 
 ---

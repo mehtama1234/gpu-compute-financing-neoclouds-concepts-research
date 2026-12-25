@@ -1,4 +1,4 @@
-# A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Principal
+# A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Balance
 
 - **Verified Local Sources:** `raw-material/extracted/14-gpu-cluster-insurance-stack.txt`, `raw-material/extracted/22-nvidia-s-financing-backstops.txt`, `raw-material/extracted/26-circular-financing-credit-risk.txt`, `raw-material/frontier-sources/newmarketpitch-ai-infrastructure-debt-boom-2026.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
@@ -17,11 +17,11 @@ Chip makers want cloud builders to keep ordering new racks without putting tens 
 - **Circular risk hits everyone at once:** When the chip maker invests in the cloud operator, supplies the chips, and promises to buy spare capacity, a broad AI slowdown hits the chip maker, the cloud operator, and the lender on the exact same day.
 
 ## Why Is It Hard to Fix? (The Hard Split-Incentive Wall)
-Chip makers earn revenue by shipping *new* chips, not by insuring the resale price of *old* chips. Expecting a vendor's capacity promise to act as a bank principal guarantee mistakes a commercial sales support tool for a legal loan repayment promise.
+Chip makers earn revenue by shipping *new* chips, not by insuring the resale price of *old* chips. Expecting a vendor's capacity promise to act as a bank loan balance guarantee mistakes a commercial sales support tool for a legal loan repayment promise.
 
 ## Direct Fix & What Would Prove This Wrong
-- **Direct fix:** Read every capacity promise word for word before sizing debt — check who gets paid, what triggers cancellation, and whether the promise pays a single dollar toward loan principal or used-chip resale. For true downside protection, require a dedicated third-party resale-price floor policy (not fire-only insurance).
-- **What Would Prove This Wrong:** If public SEC filings showed unconditional, full-principal chip-maker guarantees paying lenders directly whenever used GPU resale prices fall below remaining debt.
+- **Direct fix:** Read every capacity promise word for word before sizing debt — check who gets paid, what triggers cancellation, and whether the promise pays a single dollar toward loan balance or used-chip resale. For true downside protection, require a dedicated third-party resale-price floor policy (not fire-only insurance).
+- **What Would Prove This Wrong:** If public SEC filings showed unconditional, full-loan balance chip-maker guarantees paying lenders directly whenever used GPU resale prices fall below remaining debt.
 
 ## Honest Evidence Boundaries
 - All SEC-filed figures (**$36B** capacity backstops, **$6.3B** CoreWeave order through 2032, **$3.5B** lease guarantee cap, **$0** signed used-chip resale floor) come directly from the pinned local October 2026 sources listed above.

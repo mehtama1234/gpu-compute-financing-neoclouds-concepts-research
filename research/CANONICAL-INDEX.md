@@ -4,34 +4,34 @@ Every whitepaper, slide deck, investor pitch, and course lecture in this reposit
 
 ## Flagship Whitepapers & Field Maps (3)
 
-- **[How AI Computer Loans Actually Work (2023–2026)](../research/whitepaper-gpu-compute-financing-2026.md)** (`c89a4bcf7ec7`)
-- **[Dozens of Startups Are Solving Pieces of AI Server Lending — Yet Nobody Connects the Whole Loan](../research/startup-landscape-sota-patents-2026.md)** (`9690734f40cd`)
-- **[Why AI Server Loans Break — And How Lenders, Insurers, and Engineers Fix Each Trap](../research/sota-taxonomy-and-research-map.md)** (`364c40e4d975`)
+- **[How AI Computer Loans Actually Work (2023–2026)](../research/whitepaper-gpu-compute-financing-2026.md)** (`da701b88925a`)
+- **[startup-landscape-sota-patents-2026](../research/startup-landscape-sota-patents-2026.md)** (`e3b0c44298fc`)
+- **[Why AI Server Loans Break — And How Lenders, Insurers, and Engineers Fix Each Trap](../research/sota-taxonomy-and-research-map.md)** (`c7982bbb1983`)
 
 ## Handcrafted Slide Deck Scripts (3)
 
-- **[How AI Computer Loans Actually Work (2023–2026) — Handcrafted 13-Slide Conference Deck Script](../research/decks/conference-deck-13-slides.md)** (`f340371eac47`)
-- **[ComputeCredit OS: One Checked Record for $100M AI Server Loans — Handcrafted 10-Slide Investor & Partner Pitch Script](../research/decks/investor-pitch-10-slides.md)** (`e272953b1181`)
-- **[AI Computer Loans (2026–2031): Five Crowded Startup Slices Around One Open Center — Handcrafted 12-Slide Landscape Deck Script](../research/decks/startup-landscape-12-slides.md)** (`c2998f35129f`)
+- **[How AI Computer Loans Actually Work (2023–2026) — Handcrafted 13-Slide Conference Deck Script](../research/decks/conference-deck-13-slides.md)** (`eee31426858a`)
+- **[ComputeCredit OS: One Checked Record for $100M AI Server Loans — Handcrafted 10-Slide Investor & Partner Pitch Script](../research/decks/investor-pitch-10-slides.md)** (`65a121d98bdc`)
+- **[AI Computer Loans (2026–2031): Five Crowded Startup Slices Around One Open Center — Handcrafted 12-Slide Landscape Deck Script](../research/decks/startup-landscape-12-slides.md)** (`c650809bb4f7`)
 
 ## Handcrafted 6-Lecture First-Principles Course (1)
 
-- **[How AI Computer Loans Actually Work — Handcrafted 6-Lecture First-Principles Course](../research/lectures/course-lectures-first-principles.md)** (`d578e000371a`)
+- **[How AI Computer Loans Actually Work — Handcrafted 6-Lecture Ground-Zero Course](../research/lectures/course-lectures-first-principles.md)** (`8b198c2e651e`)
 
 ## Deep First-Principles Concept Guides (12)
 
-1. **[Counting Chips Misses a Quarter of the Bill — And Hides Day-1 Markups That Erase Loan Safety](../research/deep-surveys/bom-hardware-generations-and-oem-selection.md)** — 3 deep Why-sections (`15236dd8357f`)
-2. **[Unplugged AI Servers Lose Half Their Value Overnight — Keeping Power On Decides Recovery](../research/deep-surveys/colo-step-in-rights-and-backup-servicers.md)** — 3 deep Why-sections (`a0d4d0cfb515`)
-3. **[A Data-Center Contract Is a Revocable Permission, Not a Lease — So the Landlord Holds the Power Switch](../research/deep-surveys/colocation-power-and-deployment-schedule-risk.md)** — 3 deep Why-sections (`ba79722d328a`)
-4. **[Public GPU Price Lists Can Move on One Small Trade Because Most Real Deals Stay Private](../research/deep-surveys/compute-price-indices-and-market-risk.md)** — 3 deep Why-sections (`f59e1859eb85`)
-5. **[Unlike Airplanes, U.S. Bankruptcy Law Has No 60-Day Fast Track to Get AI Servers Back](../research/deep-surveys/default-recovery-and-bankruptcy-stay.md)** — 3 deep Why-sections (`27e5d191e894`)
-6. **[Wiring Cash on a Paper Quote Means Paying for Racks Before Anyone Checks a Single Serial Number](../research/deep-surveys/delayed-draw-term-loans-and-covenants.md)** — 3 deep Why-sections (`3e57a92c8884`)
-7. **[Accounting Spreads a Chip's Cost Over 6 Years — While a Faster Chip Cuts Its Resale Value in 2](../research/deep-surveys/gpu-depreciation-and-residual-value-risk.md)** — 3 deep Why-sections (`8e27befcf70c`)
-8. **[Banks Do Not Lend Against AI Chips — They Lend Against the Customer's Rent Check](../research/deep-surveys/gpu-loan-spread-compression-and-rated-abs.md)** — 3 deep Why-sections (`6846df8b6334`)
-9. **[Silent Lenders Put Up the Cash, While the Lead Bank Holds the Vote to Delay Foreclosure](../research/deep-surveys/gpu-loan-syndication-and-participations.md)** — 3 deep Why-sections (`33439a4e9fde`)
+1. **[Counting Chips Misses a Quarter of the Bill — And Hides Day-1 Markups That Erase Loan Safety](../research/deep-surveys/bom-hardware-generations-and-oem-selection.md)** — 3 deep Why-sections (`cf0eca1e8c51`)
+2. **[Unplugged AI Servers Lose Half Their Value Overnight — Keeping Power On Decides Recovery](../research/deep-surveys/colo-step-in-rights-and-backup-servicers.md)** — 3 deep Why-sections (`e4883fe99638`)
+3. **[A Data-Center Contract Is a Revocable Permission, Not a Lease — So the Landlord Holds the Power Switch](../research/deep-surveys/colocation-power-and-deployment-schedule-risk.md)** — 3 deep Why-sections (`ff2b4a3d62cc`)
+4. **[Public GPU Price Lists Can Move on One Small Trade Because Most Real Deals Stay Private](../research/deep-surveys/compute-price-indices-and-market-risk.md)** — 3 deep Why-sections (`70dc53ca5d12`)
+5. **[Unlike Airplanes, U.S. Bankruptcy Law Has No 60-Day Fast Track to Get AI Servers Back](../research/deep-surveys/default-recovery-and-bankruptcy-stay.md)** — 3 deep Why-sections (`714498517157`)
+6. **[Wiring Cash on a Paper Quote Means Paying for Racks Before Anyone Checks a Single Serial Number](../research/deep-surveys/delayed-draw-term-loans-and-covenants.md)** — 3 deep Why-sections (`ab7123d67927`)
+7. **[Accounting Spreads a Chip's Cost Over 6 Years — While a Faster Chip Cuts Its Resale Value in 2](../research/deep-surveys/gpu-depreciation-and-residual-value-risk.md)** — 3 deep Why-sections (`3e423c8ff45a`)
+8. **[Banks Do Not Lend Against AI Chips — They Lend Against the Customer's Rent Check](../research/deep-surveys/gpu-loan-spread-compression-and-rated-abs.md)** — 3 deep Why-sections (`d6e27bff4578`)
+9. **[Silent Lenders Put Up the Cash, While the Lead Bank Holds the Vote to Delay Taking Back Servers](../research/deep-surveys/gpu-loan-syndication-and-participations.md)** — 3 deep Why-sections (`18489c8cc189`)
 10. **[An Empty Server Hour Disappears at Midnight While the Electricity Bill Never Stops](../research/deep-surveys/neocloud-unit-economics-and-utilization.md)** — 3 deep Why-sections (`bd1d5b008a28`)
-11. **[A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Principal](../research/deep-surveys/nvidia-backstops-and-circular-financing.md)** — 3 deep Why-sections (`c56ea2729844`)
-12. **[Putting One Strong Buyer in a Separate Legal Box Cuts Interest in Half — Until Power Turns On Late](../research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md)** — 3 deep Why-sections (`6727aa507cf7`)
+11. **[A Chip Maker's Capacity Promise Protects Sales Volume — Not the Lender's Loan Balance](../research/deep-surveys/nvidia-backstops-and-circular-financing.md)** — 3 deep Why-sections (`374242797e25`)
+12. **[Putting One Strong Buyer in a Separate Legal Box Cuts Interest in Half — Until Power Turns On Late](../research/deep-surveys/spv-debt-stack-and-offtake-underwriting.md)** — 3 deep Why-sections (`3dc9066f685d`)
 
 ## Rebuild & Verify Pipeline
 ```bash

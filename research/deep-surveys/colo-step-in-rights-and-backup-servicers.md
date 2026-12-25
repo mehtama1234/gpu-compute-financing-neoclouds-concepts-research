@@ -6,7 +6,7 @@
 ## Start From Scratch (30-Second Plain Picture)
 An AI server rack unplugged on a loading dock earns **$0 a day**. To keep earning rent, it needs continuous megawatt power, liquid cooling, fiber internet, a paid room contract, and trained staff. When a cloud operator runs out of cash, lenders who keep the machines running inside the room recover **80%–100%** of what they are owed (about **$89.5M** on a $100M case). Lenders forced to unplug racks and sell them off recover only **37%–65%** (about **$45.0M**).
 
-## Why Does a Standard Equipment Lien Fail When an Operator Stops Paying?
+## Why Does a Standard Ownership Claim Fail When an Operator Stops Paying?
 A paper claim on the physical machines does not give the lender the building badge, the power switch, or the admin passwords:
 1. **Landlords hold the door key:** Many data-center room contracts let the landlord cut power and claim a right to sell unpaid tenant servers within roughly **3 weeks**.
 2. **Court freezes block fast repossession:** Under U.S. bankruptcy law (`11 U.S.C. §362`), a bankruptcy filing freezes repossession immediately. Unlike airplane lenders (`11 U.S.C. §1110`), who get machines back in **60 days** unless paid, AI server lenders have no fast-track rule.
@@ -25,5 +25,5 @@ Three separate parties — the borrower, the building owner, and the lender — 
 - **What Would Prove This Wrong:** If forced pull-out auctions of unplugged AI server clusters consistently recovered 80%–100% of remaining debt without landlord access agreements or backup operators.
 
 ## Honest Evidence Boundaries
-- Through October 2026, no public foreclosure auction of a major AI server loan had occurred; recovery percentages come from verified 2022–2023 computing-farm defaults and public legal precedents cited in the local source files.
+- Through October 2026, no public taking back servers auction of a major AI server loan had occurred; recovery percentages come from verified 2022–2023 computing-farm defaults and public legal precedents cited in the local source files.
 - A live partner recovery rehearsal with named building owners and backup operators remains an open real-world check.

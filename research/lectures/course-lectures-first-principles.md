@@ -1,4 +1,4 @@
-# How AI Computer Loans Actually Work — Handcrafted 6-Lecture First-Principles Course
+# How AI Computer Loans Actually Work — Handcrafted 6-Lecture Ground-Zero Course
 
 - **Canonical Source For:** Course Lectures, Interactive Study Modules (`site/sota.html`, `site/wave-2.html`, `site/index.html`)
 - **Audience:** Zero finance, legal, or data-center background assumed. Every concept is built from ground zero using simple everyday words and deep conceptual Why-questions.
@@ -27,9 +27,9 @@ If uncontracted servers held inside a general parent company routinely borrowed 
 ### Why do large AI server loans split across groups of lenders?
 Above **$1B**, single banks rarely hold the entire loan alone (**26 of 43** billion-dollar AI loans in 2023–2026 brought in multiple lenders). Smaller funds join as participants to get exposure without building a 20-person technical team.
 ### Why do silent lenders lose +$27.75M more than direct voting lenders?
-In a silent sub-participation, the smaller fund signs a side contract with the lead bank instead of the main loan. Across **88 public AI loans**, lead banks hold **72.4%** of lead-seat voting power — letting them grant soft payment extensions that protect their banking fees while used chips lose resale value every month.
+In a silent side-contract slice, the smaller fund signs a side contract with the lead bank instead of the main loan. Across **88 public AI loans**, lead banks hold **72.4%** of lead-seat voting power — letting them grant soft payment extensions that protect their banking fees while used chips lose resale value every month.
 ### Why does wiring cash on paper quotes strand $241.67M?
-Server racks arrive in waves over months as power turns on. Wiring **$100M** on Day 1 against a paper quote burns **$7.54M** in idle interest and sends money out before real machines exist on site. Releasing cash rack by rack only after an independent inspector verifies physical serial numbers, public lien filings, and a **24-to-72-hour** full-load heat test blocks stranded wires before cash leaves the bank.
+Server racks arrive in waves over months as power turns on. Wiring **$100M** on Day 1 against a paper quote burns **$7.54M** in idle interest and sends money out before real machines exist on site. Releasing cash rack by rack only after an independent inspector verifies physical serial numbers, public ownership claims, and a **24-to-72-hour** full-load heat test blocks stranded wires before cash leaves the bank.
 ### What would prove this wrong?
 If silent non-voting lenders consistently recovered the same cents on the dollar as direct voting lenders, and quote-funded loans never suffered stranded cash when power rooms missed deadlines.
 
@@ -58,12 +58,12 @@ If a financed cloud operator carrying 70% debt consistently earned positive free
 ---
 
 ## Lecture 5 — Why Keeping Power On In Place Recovers $89.5M vs. $45.0M Pull-Out
-### Why does a data-center landlord's door badge matter more than the server lien?
+### Why does a data-center landlord's door badge matter more than the server ownership claim?
 A standard U.S. data-center contract is a revocable service permission, not a real-estate lease. If the cloud operator misses rent, the landlord can cut power and lock the cage fast — and even when the landlord causes an outage, standard contracts cap landlord liability at **3 months of room rent (~$0.9M)** against **$25M+** in lost AI contracts.
 ### Why does keeping racks powered recover +$44.5M more?
 Unplugged servers on a loading dock earn **$0/day** and sell at distress discounts (**37%–65%** recovery, ~**$45.0M**). Keeping power on inside the room with a pre-signed three-party landlord room-entry agreement and a ready 30-day backup operator recovers **80%–100%** (~**$89.5M**).
 ### What would prove this wrong?
-If unplugged, forced pull-out auctions of used AI server clusters consistently recovered 80%–100% of remaining loan principal.
+If unplugged, forced pull-out auctions of used AI server clusters consistently recovered 80%–100% of remaining loan balance.
 
 ---
 
@@ -73,5 +73,5 @@ Public October 2026 SEC filings show **$36 billion** in unsold-capacity backstop
 ### Why does U.S. bankruptcy law punish AI server lenders harder than airplane lenders?
 Airplane lenders have a federal 60-day fast-track return rule (`11 U.S.C. §1110`). AI server lenders do not (`11 U.S.C. §362`). A **15-month** federal court freeze on a **$30M** loan burns **−$9.41M** in unpaid interest, legal fees, and falling resale value while racks sit trapped.
 ### What is the direct fix — and what five real-world checks remain open?
-Pair shorter contracts with true third-party used-chip resale floor insurance (**20%+** floors launched in 2026), keep racks earning in place, and seal every check into one whole-cent record. Software proves exact math and byte integrity, while **five real-world institutional checks remain explicitly open**: six past loan replays across two lending desks, live shadow workflow use, security sign-off, a partner recovery rehearsal, and a permissioned arm's-length used-sales price feed.
+Pair shorter contracts with true third-party used-chip resale floor insurance (**20%+** floors launched in 2026), keep racks earning in place, and seal every check into one whole-cent record. Software proves exact math and byte integrity, while **five real-world institutional checks remain explicitly open**: six past loan replays across two lending desks, live shadow workflow use, security sign-off, a partner recovery rehearsal, and a permissioned independent real-money used-sales price feed.
 """,Description:

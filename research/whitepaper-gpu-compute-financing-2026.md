@@ -145,7 +145,7 @@ When the room stays **85% busy**, the operator collects enough rent to pay all $
 - **Unreliable public rental price lists:** Public GPU rental trackers have very little real trading. Historical GPU Rental Prices were revised downward by **−10.77%**; the Ornn tracker rewrote **83.1%** of past days (up to **5.6%** in one day); and one tiny **$480** trade moves an uncapped 1-hour average price by **5.71%**, compared to **2.0%** when one trader is capped at **10%** of hourly volume.
 
 #### Why It Is Hard to Fix
-Standard profit numbers hide the cash cliff because they leave out monthly loan principal payments. Building an honest rental price list requires real buyer-and-seller invoices that private cloud companies rarely share in public.
+Standard profit numbers hide the cash cliff because they leave out monthly loan balance payments. Building an honest rental price list requires real buyer-and-seller invoices that private cloud companies rarely share in public.
 
 #### Why This Happens
 1. **Why does a 30-point drop in busy time (85% → 55%) swing monthly cash by $672,768?** Because power, room rent, staff, and loan bills ($1.565 million/month) do not shrink when servers sit empty.
@@ -179,7 +179,7 @@ Data-center owners control scarce electrical power and do not want to give lende
 3. **Why does a 45-day power delay threaten the entire loan?** Because daily interest ($34,821.92/day) burns cash while crossing the 150-day deadline lets the customer cancel.
 4. **Why won't the building owner pay if servers are damaged?** Because standard hosting permissions cap the building's liability at three months of fees ($0.9 million on $25 million of hardware).
 5. **Real walls (`boundary_constraint` & `feedback_or_delay`):** Physical room doors and power shutoffs decide whether servers stay alive, and building delays trigger customer cancellation.
-- **Test that proves this wrong:** If lenders routinely unbolt defaulted AI racks, ship them out, and recover 85%+ of loan principal with no pre-signed landlord entry agreement, this explanation is wrong.
+- **Test that proves this wrong:** If lenders routinely unbolt defaulted AI racks, ship them out, and recover 85%+ of loan balance with no pre-signed landlord entry agreement, this explanation is wrong.
 
 ---
 

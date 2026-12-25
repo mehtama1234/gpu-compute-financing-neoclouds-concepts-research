@@ -21,8 +21,8 @@ Data-center owners run shared high-voltage power plants and cooling loops servin
 Utility substations, high-voltage transformers, and liquid-cooling chillers take years to manufacture and permit. No contract clause can force a utility company to energize a transformer faster once construction slips.
 
 ## Direct Fix & What Would Prove This Wrong
-- **Direct fix:** Align three dates in writing before closing — hardware delivery, confirmed utility power date, and the customer's cancellation deadline (leaving a wide safety buffer). Require a signed landlord access waiver before wiring any loan cash.
-- **What Would Prove This Wrong:** If data-center power schedules consistently hit Day-1 targets without delays, or if building owners began paying full consequential damages (above 3-month fee caps) when power turns on late.
+- **Direct fix:** Align three dates in writing before closing — hardware delivery, confirmed utility power date, and the customer's cancellation deadline (leaving a wide safety buffer). Require a signed landlord access rule exception before wiring any loan cash.
+- **What Would Prove This Wrong:** If data-center power schedules consistently hit Day-1 targets without delays, or if building owners began paying full downstream damages (above 3-month fee caps) when power turns on late.
 
 ## Honest Evidence Boundaries
 - Contract terms, 80% circuit limits, 3-month liability caps, and 2025 project delay statistics come directly from the pinned local legal and market sources listed above.

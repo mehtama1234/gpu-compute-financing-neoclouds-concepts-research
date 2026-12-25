@@ -4,7 +4,7 @@
 - **Grounded In:** `research/whitepaper-gpu-compute-financing-2026.md` and `research/deep-surveys/*.md`
 - **Review Status:** `draft_awaiting_meaning_review` (`claims_allowed: false`)
 
-## Start From Scratch (Zero Background Needed)
+## Start From Scratch (From Scratch)
 Banks and credit funds are lending tens of billions of dollars to buy rooms of AI servers, yet they still track those loans using scattered PDFs, vendor quotes, and spreadsheets. ComputeCredit OS is one whole-cent record that holds cash automatically whenever serial numbers, parts checks, or landlord access papers are missing — and lets a second officer verify the entire history offline in a browser.
 
 ---
@@ -28,11 +28,11 @@ Banks and credit funds are lending tens of billions of dollars to buy rooms of A
 
 ## Slide 05 — Five Connected Checks Catch Padded Bills, Missing Serials & Late Power
 - **Visual Plate:** 5-station pipeline diagram: (1) Parts-Bill & Contract Check, (2) Serial-Gated Wire Release, (3) Monthly Cash & Busy-Rate Radar, (4) Landlord Room-Entry & Backup Handover, (5) Offline Custody Dossier.
-- **Why Connected Beats Separate:** Every downstream cash decision is linked by cryptographic digest to the prior sealed record.
+- **Why Connected Beats Separate:** Every downstream cash decision is linked by tamper-proof digest to the prior sealed record.
 
-## Slide 06 — Sealed Whole-Cent Records Create Switching Costs Dashboards Cannot Match
+## Slide 06 — Sealed Whole-Cent Records Create Lasting Value Dashboards Cannot Match
 - **Visual Plate:** Control-plane vs. passive-dashboard comparison card stack.
-- **Why It Sticks:** Once a lending desk seals its draw decisions, serial schedules, and landlord waivers into one audit spine, ripping it out breaks the deal's historical chain of custody.
+- **Why It Sticks:** Once a lending desk seals its draw decisions, serial schedules, and landlord rule exceptions into one permanent loan record, ripping it out breaks the deal's historical chain of custody.
 - **Honest Sequencing:** Prove six past loan replays across two desks first; earn institutional clearinghouse status through real usage, never software claims alone.
 
 ## Slide 07 — 2027–2031: The Loan-Renewal Crunch & Industry Reset
@@ -40,9 +40,9 @@ Banks and credit funds are lending tens of billions of dollars to buy rooms of A
 - **Three Phases:** 2027–2028 Renewal Crunch → 2028–2029 Standard Checked Rules → 2029–2031 Verified Clearing Market.
 
 ## Slide 08 — Start With Paid Draw-Review Pilots, Then Expand Into Audit & Price Feeds
-- **Visual Plate:** 3-stage commercial ladder from paid draw-review & replay pilots to ongoing loan custody subscriptions and permissioned arm's-length sales feeds.
+- **Visual Plate:** 3-stage commercial ladder from paid draw-review & replay pilots to ongoing loan custody subscriptions and permissioned independent real-money sales feeds.
 
-## Slide 09 — Full-Stack Prototype Live Today: Exact-Cent Ledger, Workbenches & Offline Verifier
+## Slide 09 — Full-Stack Prototype Live Today: Exact-Cent Ledger, Review Tools & Offline Verifier
 - **Visual Plate:** Product proof board listing live deal-checking, draw review, recovery radar, custody dossier, and offline browser verifier capabilities.
 
 ## Slide 10 — Pilot Ask: 2 Lending Desks, 6 Past Loan Replays & 1 Landlord Dry Run

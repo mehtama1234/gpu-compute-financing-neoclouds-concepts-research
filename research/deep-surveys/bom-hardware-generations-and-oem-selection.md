@@ -26,4 +26,4 @@ You cannot safely lend more than the verified market cost of the physical machin
 
 ## Honest Evidence Boundaries
 - All hardware prices, 77% chip share, 30-day quote windows, and repair-plan impacts come directly from the pinned local 2025–2026 market sources listed above.
-- Five real-world institutional checks remain open: six past loan replays across two lending desks, live shadow workflow use, security sign-off, a partner recovery rehearsal, and a permissioned arm's-length used-sales price feed.
+- Five real-world institutional checks remain open: six past loan replays across two lending desks, live shadow workflow use, security sign-off, a partner recovery rehearsal, and a permissioned independent real-money used-sales price feed.

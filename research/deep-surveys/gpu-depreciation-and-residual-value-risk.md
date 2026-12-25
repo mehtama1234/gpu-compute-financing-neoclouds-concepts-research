@@ -21,7 +21,7 @@ Three different people look at the exact same 2-year-old server and see three co
 No lender or borrower can stop chip makers from shipping faster silicon every 12 to 24 months. The resale price of an older server has a hard ceiling: nobody will pay more for an old chip than the cost of running the same work on a newer, faster, lower-power chip.
 
 ## Direct Fix & What Would Prove This Wrong
-- **Direct fix:** Pay down loan principal faster than used resale prices fall (heavy early paydown inside the signed customer contract term), size the loan off verified used resale curves rather than 6-year accounting books, keep transferable maker repair plans active, and pair shorter contracts with real resale-price floor insurance (which launched in 2026 at **20%+** insured floors, replacing fire-only policies that pay **$0** on price drops).
+- **Direct fix:** Pay down loan balance faster than used resale prices fall (heavy early paydown inside the signed customer contract term), size the loan off verified used resale curves rather than 6-year accounting books, keep transferable maker repair plans active, and pair shorter contracts with real resale-price floor insurance (which launched in 2026 at **20%+** insured floors, replacing fire-only policies that pay **$0** on price drops).
 - **What Would Prove This Wrong:** If 3-year-old AI servers consistently resold for 75%+ of original invoice price even after two newer chip generations shipped at lower cost per watt.
 
 ## Honest Evidence Boundaries

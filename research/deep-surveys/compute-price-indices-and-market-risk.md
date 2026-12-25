@@ -15,12 +15,12 @@ Even the strongest multi-year customer contracts eventually expire. Rating agenc
 - **Hourly rent is not resale value:** A temporary spike in hourly spot rent does not mean a buyer will pay cash to own a 3-year-old server rack outright.
 
 ## Why Is It Hard to Fix? (The Hard Information Wall)
-Most real multi-year AI server rentals and used-cluster sales happen privately behind non-disclosure agreements. Without a large pool of signed, real-money arm's-length trades, any public price list is guessing from a small, noisy corner of the market.
+Most real multi-year AI server rentals and used-cluster sales happen privately behind non-disclosure agreements. Without a large pool of signed, real-money independent real-money trades, any public price list is guessing from a small, noisy corner of the market.
 
 ## Direct Fix & What Would Prove This Wrong
-- **Direct fix:** Never tie loan cash payouts or margin calls to an uncapped public spot list. Require four rules before trusting any price feed: (1) locked daily history that cannot be silently rewritten, (2) signed real-money transactions rather than posted quotes, (3) strict caps so no single seller or small order can move the daily average, and (4) separate feeds for hourly rent versus used-hardware resale.
+- **Direct fix:** Never tie loan cash payouts or cash top-up demands to an uncapped public spot list. Require four rules before trusting any price feed: (1) locked daily history that cannot be silently rewritten, (2) signed real-money transactions rather than posted quotes, (3) strict caps so no single seller or small order can move the daily average, and (4) separate feeds for hourly rent versus used-hardware resale.
 - **What Would Prove This Wrong:** If a public GPU rental list runs for 12+ months with zero silent revisions, deep verified daily volume, and tight tracking against audited private resale prices.
 
 ## Honest Evidence Boundaries
 - All index revision rates (83.1%), $480 / 5.71% manipulation results, and KBRA rating observations come directly from the pinned local 2026 sources listed above.
-- Building an institution-used, permissioned, arm's-length sales price feed remains one of the five open real-world gates.
+- Building an institution-used, permissioned, independent real-money sales price feed remains one of the five open real-world gates.
