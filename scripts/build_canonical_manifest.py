@@ -68,35 +68,55 @@ def main() -> None:
         os.path.join(REPO, "research/sota-taxonomy-and-research-map.md"),
     ]
     surveys = sorted(glob.glob(os.path.join(REPO, "research/deep-surveys/*.md")))
+    decks = sorted(glob.glob(os.path.join(REPO, "research/decks/*.md")))
+    lectures = sorted(glob.glob(os.path.join(REPO, "research/lectures/*.md")))
 
-    items = [parse_md(p, "flagship_writeup") for p in flagships] + [
-        parse_md(p, "deep_concept_guide") for p in surveys
-    ]
+    items = (
+        [parse_md(p, "flagship_writeup") for p in flagships]
+        + [parse_md(p, "deep_concept_guide") for p in surveys]
+        + [parse_md(p, "slide_deck_script") for p in decks]
+        + [parse_md(p, "course_lecture_series") for p in lectures]
+    )
 
     out_json = os.path.join(REPO, "site/data/canonical-content.json")
     os.makedirs(os.path.dirname(out_json), exist_ok=True)
     payload = {
-        "schema_version": "canonical-plain-md-v1",
+        "schema_version": "canonical-plain-md-v2",
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "document_count": len(items),
-        "audit_standard": "scripts/audit_plain_md.py (0 jargon, 0 clichés, 0 analogies, standalone headers, deep Why-questions)",
+        "audit_standard": "scripts/audit_plain_md.py (19 handcrafted .md files; 0 jargon, 0 clichés, 0 analogies, standalone headers, deep Why-questions)",
         "documents": items,
     }
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
-    # Build human-readable CANONICAL-INDEX.md
     lines = [
-        "# Canonical First-Principles Markdown Library (Single Source of Truth)",
+        "# Canonical First-Principles Markdown Library (19 Handcrafted Files — Single Source of Truth)",
         "",
-        "Every whitepaper, slide deck, investor pitch, and course guide in this repository pulls from these **15 audited plain-language markdown files**. Each file is verified by `python3 scripts/audit_plain_md.py` for zero jargon, zero clichés, zero analogies, standalone executive headers, and deep first-principles Why-questions.",
+        "Every whitepaper, slide deck, investor pitch, and course lecture in this repository pulls from these **19 handcrafted, audited plain-language markdown files**. Each file is verified by `python3 scripts/audit_plain_md.py` for zero jargon, zero clichés, zero analogies, standalone executive headers, and deep first-principles Why-questions.",
         "",
         "## Flagship Whitepapers & Field Maps (3)",
         "",
     ]
     for it in items:
         if it["kind"] == "flagship_writeup":
+            lines.append(f"- **[{it['title']}](../{it['source_path']})** (`{it['source_sha256'][:12]}`)")
+    lines += [
+        "",
+        "## Handcrafted Slide Deck Scripts (3)",
+        "",
+    ]
+    for it in items:
+        if it["kind"] == "slide_deck_script":
+            lines.append(f"- **[{it['title']}](../{it['source_path']})** (`{it['source_sha256'][:12]}`)")
+    lines += [
+        "",
+        "## Handcrafted 6-Lecture First-Principles Course (1)",
+        "",
+    ]
+    for it in items:
+        if it["kind"] == "course_lecture_series":
             lines.append(f"- **[{it['title']}](../{it['source_path']})** (`{it['source_sha256'][:12]}`)")
     lines += [
         "",
@@ -111,6 +131,7 @@ def main() -> None:
         "```bash",
         "python3 scripts/audit_plain_md.py",
         "python3 scripts/build_canonical_manifest.py",
+        "python3 scripts/audit_html_sync.py",
         "```",
         "",
     ]
@@ -118,7 +139,7 @@ def main() -> None:
     with open(out_idx, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
-    print(f"BUILT {os.path.relpath(out_json, REPO)} ({len(items)} canonical docs) and {os.path.relpath(out_idx, REPO)}")
+    print(f"BUILT {os.path.relpath(out_json, REPO)} ({len(items)} handcrafted canonical docs) and {os.path.relpath(out_idx, REPO)}")
 
 
 if __name__ == "__main__":

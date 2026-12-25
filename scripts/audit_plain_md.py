@@ -46,9 +46,10 @@ BANNED_HEADER_PATTERNS = [
 
 
 def strip_code_spans(text: str) -> str:
-    """Remove fenced code blocks and inline backtick file/id spans before prose checks."""
+    """Remove fenced code blocks, inline backticks, and markdown link URLs before prose checks."""
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = re.sub(r"`[^`]+`", " ", text)
+    text = re.sub(r"\]\([^)]+\)", "]", text)
     return text
 
 
@@ -93,14 +94,17 @@ def main() -> int:
         os.path.join(REPO, "research/sota-taxonomy-and-research-map.md"),
     ]
     surveys = sorted(glob.glob(os.path.join(REPO, "research/deep-surveys/*.md")))
+    decks = sorted(glob.glob(os.path.join(REPO, "research/decks/*.md")))
+    lectures = sorted(glob.glob(os.path.join(REPO, "research/lectures/*.md")))
 
     all_issues: list[str] = []
-    for p in flagships:
+    for p in flagships + decks + lectures:
         all_issues.extend(audit_file(p, is_survey=False))
     for p in surveys:
         all_issues.extend(audit_file(p, is_survey=True))
 
-    print(f"Audited {len(flagships)} flagship writeups + {len(surveys)} deep concept guides ({len(flagships)+len(surveys)} canonical .md files).")
+    total = len(flagships) + len(surveys) + len(decks) + len(lectures)
+    print(f"Audited {len(flagships)} flagships + {len(surveys)} deep guides + {len(decks)} deck scripts + {len(lectures)} lecture series ({total} canonical .md files).")
     if all_issues:
         print(f"FAIL: {len(all_issues)} issues found:")
         for issue in all_issues[:40]:
@@ -109,7 +113,7 @@ def main() -> int:
             print(f"  ... and {len(all_issues) - 40} more")
         return 1
 
-    print("PASS: 15/15 canonical markdown files passed with 0 jargon, 0 clichés, 0 analogies, and full Deep-Why structure.")
+    print(f"PASS: {total}/{total} handcrafted canonical markdown files passed with 0 jargon, 0 clichés, 0 analogies, and full Deep-Why structure.")
     return 0
 
 

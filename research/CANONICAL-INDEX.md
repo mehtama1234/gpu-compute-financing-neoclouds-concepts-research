@@ -1,12 +1,22 @@
-# Canonical First-Principles Markdown Library (Single Source of Truth)
+# Canonical First-Principles Markdown Library (19 Handcrafted Files — Single Source of Truth)
 
-Every whitepaper, slide deck, investor pitch, and course guide in this repository pulls from these **15 audited plain-language markdown files**. Each file is verified by `python3 scripts/audit_plain_md.py` for zero jargon, zero clichés, zero analogies, standalone executive headers, and deep first-principles Why-questions.
+Every whitepaper, slide deck, investor pitch, and course lecture in this repository pulls from these **19 handcrafted, audited plain-language markdown files**. Each file is verified by `python3 scripts/audit_plain_md.py` for zero jargon, zero clichés, zero analogies, standalone executive headers, and deep first-principles Why-questions.
 
 ## Flagship Whitepapers & Field Maps (3)
 
 - **[How AI Computer Loans Actually Work (2023–2026)](../research/whitepaper-gpu-compute-financing-2026.md)** (`fdd59974faf7`)
 - **[AI Computer Loans (2026–2031): Five Crowded Startup Slices Around One Open Center](../research/startup-landscape-sota-patents-2026.md)** (`ca7ed06f5df4`)
 - **[Six Real Walls, 12 Open Research Problems, and Direct Fixes in AI Computer Loans (2023–2026)](../research/sota-taxonomy-and-research-map.md)** (`3c9ab4b0b4a2`)
+
+## Handcrafted Slide Deck Scripts (3)
+
+- **[How AI Computer Loans Actually Work (2023–2026) — Handcrafted 13-Slide Conference Deck Script](../research/decks/conference-deck-13-slides.md)** (`f340371eac47`)
+- **[ComputeCredit OS: One Checked Record for $100M AI Server Loans — Handcrafted 10-Slide Investor & Partner Pitch Script](../research/decks/investor-pitch-10-slides.md)** (`e272953b1181`)
+- **[AI Computer Loans (2026–2031): Five Crowded Startup Slices Around One Open Center — Handcrafted 12-Slide Landscape Deck Script](../research/decks/startup-landscape-12-slides.md)** (`c2998f35129f`)
+
+## Handcrafted 6-Lecture First-Principles Course (1)
+
+- **[How AI Computer Loans Actually Work — Handcrafted 6-Lecture First-Principles Course](../research/lectures/course-lectures-first-principles.md)** (`d578e000371a`)
 
 ## Deep First-Principles Concept Guides (12)
 
@@ -27,4 +37,5 @@ Every whitepaper, slide deck, investor pitch, and course guide in this repositor
 ```bash
 python3 scripts/audit_plain_md.py
 python3 scripts/build_canonical_manifest.py
+python3 scripts/audit_html_sync.py
 ```
