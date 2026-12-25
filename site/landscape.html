@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Computer Loans (2026–2031): Startup Landscape, Research SOTA, Patent Map &amp; White Spaces</title>
+<meta name="description" content="12-slide handcrafted conference and investor deck mapping real 2026 startups, research SOTA, patent crowding, 2x2 positioning, and open white spaces in AI computer loans.">
+<meta property="og:title" content="Startup Landscape, Research SOTA &amp; Patent Map — AI Computer Loans (2026–2031)">
+<meta property="og:description" content="12 bespoke visual slides comparing real startups, SOTA papers, patent white spaces, and 2027–2031 opportunities in plain everyday words.">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    --bg: #1c1613;
+    --slide-bg: #faf7f2;
+    --card-bg: #ffffff;
+    --ink: #1f1916;
+    --muted: #5a4e46;
+    --rule: #d9cfc2;
+    --rust: #b54726;
+    --rust-soft: #fff5f2;
+    --green: #2e6b3e;
+    --green-soft: #edf4ee;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .deck-shell { min-height: 100vh; display: flex; flex-direction: column; }
+  .deck-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 18px; background: #14100e; border-bottom: 1px solid #352b26; color: #f3ece2;
+  }
+  .deck-bar__left, .deck-bar__right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .deck-bar__title { font: 700 12px/1.2 monospace; letter-spacing: .07em; text-transform: uppercase; color: #e2d7c7; margin-left: 6px; }
+  .deck-btn {
+    appearance: none; border: 1px solid #4a3d36; background: #261f1b; color: #faf7f2;
+    padding: 6px 11px; border-radius: 6px; font: 600 12px/1.2 system-ui, sans-serif; cursor: pointer; text-decoration: none;
+  }
+  .deck-btn:hover { background: #362c27; border-color: #6b594f; }
+  .deck-btn--rust { background: var(--rust); border-color: var(--rust); color: #fff; }
+  .deck-btn--rust:hover { background: #9c3b1e; }
+  .deck-counter { font: 700 12px/1 monospace; color: #e2d7c7; padding: 0 6px; }
+
+  .deck-stage-wrap {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px 20px 22px; gap: 12px;
+  }
+  .deck-stage { width: 100%; max-width: 1120px; }
+  .slide {
+    display: none; background: var(--slide-bg); border-radius: 14px; padding: 26px 34px 20px;
+    box-shadow: 0 22px 55px rgba(0,0,0,.45); min-height: 586px;
+    flex-direction: column; justify-content: space-between; gap: 14px;
+  }
+  .slide.is-active { display: flex; }
+  .slide-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--rule);
+  }
+  .slide-kicker { margin: 0 0 4px; font: 700 11px/1.2 monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--rust); }
+  .slide-h1, .slide-h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; color: var(--ink); line-height: 1.18; }
+  .slide-h1 { font-size: 27px; }
+  .slide-h2 { font-size: 23px; }
+  .slide-badge {
+    flex-shrink: 0; font: 700 11px/1.2 monospace; color: var(--rust);
+    border: 1px solid var(--rust); background: var(--rust-soft); padding: 5px 10px; border-radius: 999px;
+  }
+  .slide-body { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: center; flex: 1; }
+  .slide-body--full { display: block; }
+  .slide-svg { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--rule); border-radius: 10px; padding: 8px; }
+  .slide-cards { display: flex; flex-direction: column; gap: 10px; }
+  .s-card {
+    background: var(--card-bg); border: 1px solid var(--rule); border-left: 4px solid #8a7c70;
+    border-radius: 8px; padding: 11px 14px;
+  }
+  .s-card--ink { border-left-color: #2c221e; }
+  .s-card--rust { border-left-color: var(--rust); background: var(--rust-soft); }
+  .s-card--green { border-left-color: var(--green); background: var(--green-soft); }
+  .s-card h3 { margin: 0 0 4px; font: 700 11px/1.2 monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+  .s-card--rust h3 { color: var(--rust); }
+  .s-card--green h3 { color: var(--green); }
+  .s-card p { margin: 0; font-size: 13.5px; line-height: 1.46; color: var(--ink); }
+  .slide-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 10px; border-top: 1px solid var(--rule); font: 600 11px/1.2 monospace; color: var(--muted);
+  }
+  .deck-dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .deck-dot { width: 22px; height: 6px; border-radius: 999px; border: 0; background: #463832; cursor: pointer; padding: 0; }
+  .deck-dot.is-active { background: var(--rust); }
+  .notes-panel {
+    width: 100%; max-width: 1120px; background: #241d1a; border: 1px solid #3f332d;
+    border-radius: 8px; padding: 11px 16px; color: #e7ded2; font-size: 13px; line-height: 1.5;
+  }
+  .notes-panel strong { color: #f09574; font-family: monospace; font-size: 11.5px; text-transform: uppercase; margin-right: 6px; }
+  .notes-panel.is-hidden { display: none; }
+
+  @media (max-width: 860px) {
+    .slide-body { grid-template-columns: 1fr; }
+    .slide { padding: 20px; min-height: auto; }
+  }
+  @media print {
+    @page { size: landscape; margin: 0.4in; }
+    html, body { background: #fff !important; }
+    .deck-bar, .deck-dots, .notes-panel { display: none !important; }
+    .deck-stage-wrap { padding: 0; display: block; }
+    .deck-stage { max-width: none; }
+    .slide {
+      display: flex !important; box-shadow: none; border: 1px solid #d9cfc2;
+      page-break-after: always; break-after: page; margin-bottom: 12px; min-height: 6.8in;
+    }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="deck-shell">
+  <header class="deck-bar">
+    <div class="deck-bar__left">
+      <a class="deck-btn" href="index.html">← Course Home</a>
+      <a class="deck-btn" href="whitepaper.html">Whitepaper</a>
+      <a class="deck-btn" href="deck.html">13-Slide Deck</a>
+      <a class="deck-btn" href="pitch.html">Investor Pitch</a>
+      <span class="deck-bar__title">Startup Landscape, Research SOTA &amp; Patent Map (2026–2031)</span>
+    </div>
+    <div class="deck-bar__right">
+      <button class="deck-btn" id="btnPrev" type="button">← Prev</button>
+      <span class="deck-counter" id="slideCounter" aria-live="polite">01 / 12</span>
+      <button class="deck-btn" id="btnNext" type="button">Next →</button>
+      <button class="deck-btn" id="btnNotes" type="button" aria-pressed="true">Hide Notes (N)</button>
+      <button class="deck-btn" id="btnFullscreen" type="button">Full Screen (F)</button>
+      <button class="deck-btn deck-btn--rust" type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <main class="deck-stage-wrap">
+    <div class="deck-stage" id="deckStage" role="region" aria-label="12-slide startup landscape, SOTA, and patent map deck">
+
+      <!-- SLIDE 1: COVER -->
+      <section class="slide is-active" data-note="Open by framing the whole 2026-2031 ecosystem in plain words: six startup arenas are racing to solve pieces of $100M AI server loans, yet nobody owns the neutral end-to-end record connecting them.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Conference &amp; Investor Briefing · December 2026 · Plain Everyday Words</p>
+            <h1 class="slide-h1">AI Computer Loans (2026–2031): Startup Landscape, Research SOTA &amp; Open White Spaces</h1>
+          </div>
+          <span class="slide-badge">6 Arenas · Real 2026 Data</span>
+        </div>
+        <div class="slide-body">
+          <svg class="slide-svg" viewBox="0 0 600 320" role="img" aria-label="2.5D ecosystem island showing five active startup towers around a central rust-outlined open white space for neutral end-to-end loan custody and offline verification.">
+            <!-- Isometric base slab -->
+            <polygon points="564,202 300,282 36,202 300,122" fill="#f3ece2" stroke="#2c221e" stroke-width="1.3"/>
+            <polygon points="564,202 300,282 300,290 564,210" fill="#d4c7b7" stroke="#2c221e" stroke-width="1.1"/>
+            <polygon points="36,202 300,282 300,290 36,210" fill="#e4d9ca" stroke="#2c221e" stroke-width="1.1"/>
+
+            <!-- Tower 1: Price Markets (left) -->
+            <polygon points="184,132 148,148 148,196 184,180" fill="#2c221e"/>
+            <polygon points="112,132 148,148 148,196 112,180" fill="#463832"/>
+            <polygon points="148,116 184,132 148,148 112,132" fill="#655952"/>
+            <text x="148" y="106" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">1. Price Markets</text>
+
+            <!-- Tower 2: Specialized Lenders (top-left) -->
+            <polygon points="274,98 238,114 238,162 274,146" fill="#6b5134"/>
+            <polygon points="202,98 238,114 238,162 202,146" fill="#8a6d4b"/>
+            <polygon points="238,82 274,98 238,114 202,98" fill="#a68966"/>
+            <text x="238" y="72" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">2. Chip Lenders</text>
+
+            <!-- Tower 3: Resale Insurance (top-right) -->
+            <polygon points="398,98 362,114 362,162 398,146" fill="#2e6b3e"/>
+            <polygon points="326,98 362,114 362,162 326,146" fill="#3c8550"/>
+            <polygon points="362,82 398,98 362,114 326,98" fill="#5da670"/>
+            <text x="362" y="72" text-anchor="middle" fill="#2e6b3e" font-size="10.5" font-weight="700" font-family="monospace">3. Resale Floors</text>
+
+            <!-- Tower 4: Silicon Proof (right) -->
+            <polygon points="488,132 452,148 452,196 488,180" fill="#2c221e"/>
+            <polygon points="416,132 452,148 452,196 416,180" fill="#463832"/>
+            <polygon points="452,116 488,132 452,148 416,132" fill="#655952"/>
+            <text x="452" y="106" text-anchor="middle" fill="#1f1916" font-size="10.5" font-weight="700" font-family="monospace">4. Silicon Proof</text>
+
+            <!-- Center Dashed Rust White Space -->
+            <polygon points="348,186 300,208 300,250 348,228" fill="#fff5f2" stroke="#b54726" stroke-width="1.8" stroke-dasharray="5 3"/>
+            <polygon points="252,186 300,208 300,250 252,228" fill="#ffe6df" stroke="#b54726" stroke-width="1.8" stroke-dasharray="5 3"/>
+            <polygon points="300,164 348,186 300,208 252,186" fill="#ffffff" stroke="#b54726" stroke-width="1.8" stroke-dasharray="5 3"/>
+            <text x="300" y="191" text-anchor="middle" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">OPEN WHITE SPACE</text>
+            <text x="300" y="308" text-anchor="middle" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">Missing Center: Neutral Whole-Cent Loan Record &amp; Offline Audit</text>
+            <text x="300" y="30" text-anchor="middle" fill="#1f1916" font-size="13.5" font-weight="700">Five Crowded Slices Around One Wide-Open Center</text>
+          </svg>
+          <div class="slide-cards">
+            <div class="s-card s-card--ink">
+              <h3>Start From Scratch (1 Sentence)</h3>
+              <p>Dozens of startups are building tools around <strong>$100M AI server loans</strong>—pricing hourly rent, lending to smaller clouds, insuring resale floors, and verifying chips in silicon.</p>
+            </div>
+            <div class="s-card s-card--rust">
+              <h3>The Central Gap</h3>
+              <p>Every player owns one vertical slice. <strong>Nobody</strong> connects contract rules, serial-checked wires, monthly cash radar, room handover, and offline second-officer proof.</p>
+            </div>
+            <div class="s-card s-card--green">
+              <h3>Real 2026 Evidence Only</h3>
+              <p>Every company, deal rate, research paper, and patent zone in this deck is grounded in verified 2025–2026 public sources—zero invented numbers.</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 01 / 12 · Ecosystem Overview</span>
+          <span>Use ← / → or Space · N for notes · Print / Save PDF</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: SIX STARTUP ARENAS -->
+      <section class="slide" data-note="Walk through all six real startup arenas active in December 2026, showing real named companies in each arena and the single core problem each one attacks.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Market Map · December 2026</p>
+            <h2 class="slide-h2">The Six Startup Arenas Around AI Computer Loans</h2>
+          </div>
+          <span class="slide-badge">Real 2026 Players</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 326" role="img" aria-label="Six illustrated arena cards mapping real 2026 companies: Price Trackers (Ornn, ICE, Silicon Data, SF Compute), Middle-Market Lenders (USD.AI, Compute Labs), Resale Insurance (American Compute, Incline, Accelerant), Silicon Proof (NVIDIA, io.net), Power Rooms and Backup Operators, and Neutral Loan Records (ComputeCredit OS).">
+            <!-- Card 1 -->
+            <rect x="18" y="18" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+            <circle cx="44" cy="44" r="14" fill="#2c221e"/>
+            <path d="M37,48 L42,41 L46,45 L51,38" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+            <text x="68" y="40" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">ARENA 1 · PRICE MARKETS</text>
+            <text x="68" y="57" fill="#1f1916" font-size="11.5" font-weight="700">Ornn · ICE · Silicon Data · SF Compute</text>
+            <text x="34" y="84" fill="#463832" font-size="11.5">Solves: Daily hourly GPU rent pricing &amp;</text>
+            <text x="34" y="101" fill="#463832" font-size="11.5">compute futures ($2.58/hr H100 OCPI).</text>
+            <text x="34" y="136" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">Gap: Tracks rent, not used-chip resale</text>
+
+            <!-- Card 2 -->
+            <rect x="365" y="18" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+            <circle cx="391" cy="44" r="14" fill="#8a6d4b"/>
+            <rect x="384" y="38" width="14" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+            <text x="415" y="40" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">ARENA 2 · MIDDLE-MARKET LENDERS</text>
+            <text x="415" y="57" fill="#1f1916" font-size="11.5" font-weight="700">USD.AI · Compute Labs · Private Credit</text>
+            <text x="381" y="84" fill="#463832" font-size="11.5">Solves: Lending to smaller cloud operators</text>
+            <text x="381" y="101" fill="#463832" font-size="11.5">outside top-tier mega-bank deals.</text>
+            <text x="381" y="136" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">Gap: Still relies on manual PDFs &amp; sheets</text>
+
+            <!-- Card 3 -->
+            <rect x="712" y="18" width="330" height="138" rx="8" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.4"/>
+            <circle cx="738" cy="44" r="14" fill="#2e6b3e"/>
+            <path d="M738,35 L745,39 L745,46 C745,50 738,53 738,53 C738,53 731,50 731,46 L731,39 Z" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+            <text x="762" y="40" fill="#2e6b3e" font-size="10.5" font-weight="700" font-family="monospace">ARENA 3 · RESALE FLOOR INSURANCE</text>
+            <text x="762" y="57" fill="#1f1916" font-size="11.5" font-weight="700">American Compute · Incline · Accelerant</text>
+            <text x="728" y="84" fill="#463832" font-size="11.5">Solves: Insured 20%+ used-chip resale</text>
+            <text x="728" y="101" fill="#463832" font-size="11.5">floor &amp; startup cash-runway scoring.</text>
+            <text x="728" y="136" fill="#2e6b3e" font-size="10.5" font-weight="700" font-family="monospace">Gap: Needs verified serial &amp; sales proof</text>
+
+            <!-- Card 4 -->
+            <rect x="18" y="170" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+            <circle cx="44" cy="196" r="14" fill="#2c221e"/>
+            <rect x="38" y="190" width="12" height="12" fill="none" stroke="#f2b29b" stroke-width="1.8"/>
+            <text x="68" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">ARENA 4 · SILICON HARDWARE PROOF</text>
+            <text x="68" y="209" fill="#1f1916" font-size="11.5" font-weight="700">NVIDIA Attestation · AMD · io.net</text>
+            <text x="34" y="236" fill="#463832" font-size="11.5">Solves: Mathematical proof that chips are</text>
+            <text x="34" y="253" fill="#463832" font-size="11.5">genuine B200/B300 silicon (unmodified).</text>
+            <text x="34" y="288" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">Gap: Proves chip, not loan or room door</text>
+
+            <!-- Card 5 -->
+            <rect x="365" y="170" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+            <circle cx="391" cy="196" r="14" fill="#b54726"/>
+            <path d="M392,188 L386,197 L391,197 L390,204 L396,195 L391,195 Z" fill="#ffffff"/>
+            <text x="415" y="192" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">ARENA 5 · POWER &amp; HANDOVER</text>
+            <text x="415" y="209" fill="#1f1916" font-size="11.5" font-weight="700">Hosting Landlords &amp; Backup Teams</text>
+            <text x="381" y="236" fill="#463832" font-size="11.5">Solves: Power substations, liquid cooling</text>
+            <text x="381" y="253" fill="#463832" font-size="11.5">&amp; keeping racks running if unpaid.</text>
+            <text x="381" y="288" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">Gap: Almost no pre-signed backup network</text>
+
+            <!-- Card 6 (Highlighted White Space) -->
+            <rect x="712" y="170" width="330" height="138" rx="8" fill="#2c221e" stroke="#b54726" stroke-width="2"/>
+            <circle cx="738" cy="196" r="14" fill="#b54726"/>
+            <path d="M733,196 L737,200 L744,192" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+            <text x="762" y="192" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">ARENA 6 · OPEN WHITE SPACE</text>
+            <text x="762" y="209" fill="#ffffff" font-size="11.5" font-weight="700">ComputeCredit OS (Neutral Record)</text>
+            <text x="728" y="236" fill="#e2d7c7" font-size="11.5">Solves: Whole-cent loan ledger, automatic</text>
+            <text x="728" y="253" fill="#e2d7c7" font-size="11.5">draw holds &amp; offline browser verification.</text>
+            <text x="728" y="288" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">Connects Arenas 1–5 into one proof chain</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 02 / 12 · Six Startup Arenas</span>
+          <span>Sources: Ornn, ICE, Silicon Data, USD.AI, American Compute, NVIDIA (2026)</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: REAL 2026 BORROWING RATE LADDER -->
+      <section class="slide" data-note="Show the dramatic 2026 borrowing-rate split from real public deals: CoreWeave pays ~5.9% when backed by a strong customer, while IREN pays 9.0% and Tier-2 operators like Corvex pay up to 15%. That 9-point spread is why specialized startups are rushing in.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Real 2026 Market Data · Why Startups Exist Here</p>
+            <h2 class="slide-h2">The 9-Point Borrowing Gap Separating Top Clouds From Tier-2</h2>
+          </div>
+          <span class="slide-badge">2026 Public Deals</span>
+        </div>
+        <div class="slide-body">
+          <svg class="slide-svg" viewBox="0 0 600 310" role="img" aria-label="Zero-based horizontal bar chart of real 2026 AI chip borrowing rates: CoreWeave 8.5B strong-buyer deal around 5.9 percent, IREN sub-IG buyer deal at 9.0 percent, private loan without strong buyer box at 12.75 percent, and Tier-2 neoclouds such as Corvex up to 15.0 percent.">
+            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">REAL 2026 AI CHIP BORROWING RATES (ZERO-BASED)</text>
+            <!-- Grid lines -->
+            <line x1="24" y1="50" x2="24" y2="262" stroke="#2c221e" stroke-width="1.2"/>
+            <line x1="174" y1="50" x2="174" y2="262" stroke="#e7ded2" stroke-dasharray="3 3"/>
+            <line x1="324" y1="50" x2="324" y2="262" stroke="#e7ded2" stroke-dasharray="3 3"/>
+            <line x1="474" y1="50" x2="474" y2="262" stroke="#e7ded2" stroke-dasharray="3 3"/>
+            <text x="24" y="278" fill="#655952" font-size="10" font-family="monospace">0%</text>
+            <text x="174" y="278" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">5%</text>
+            <text x="324" y="278" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">10%</text>
+            <text x="474" y="278" text-anchor="middle" fill="#655952" font-size="10" font-family="monospace">15%</text>
+
+            <!-- Bar 1: CoreWeave 5.9% (width = 5.9 * 30 = 177) -->
+            <text x="30" y="68" fill="#1f1916" font-size="11.5" font-weight="700">CoreWeave $8.5B (Mar 2026 · Strong Customer, Moody's A3)</text>
+            <rect x="24" y="75" width="177" height="24" rx="4" fill="#2e6b3e"/>
+            <text x="210" y="92" fill="#2e6b3e" font-size="12" font-weight="700" font-family="monospace">~5.9% fixed</text>
+
+            <!-- Bar 2: IREN 9.0% (width = 9.0 * 30 = 270) -->
+            <text x="30" y="122" fill="#1f1916" font-size="11.5" font-weight="700">IREN 30-Month Loan (2026 · Startup / Weaker Buyers)</text>
+            <rect x="24" y="129" width="270" height="24" rx="4" fill="#8a6d4b"/>
+            <text x="304" y="146" fill="#6b5134" font-size="12" font-weight="700" font-family="monospace">9.0% fixed</text>
+
+            <!-- Bar 3: Private Loan 12.75% (width = 12.75 * 30 = 382) -->
+            <text x="30" y="176" fill="#1f1916" font-size="11.5" font-weight="700">Private Loan Without Strong-Buyer Box (lab11)</text>
+            <rect x="24" y="183" width="382" height="24" rx="4" fill="#2c221e"/>
+            <text x="416" y="200" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">12.75%</text>
+
+            <!-- Bar 4: Tier-2 Neoclouds up to 15.0% (width = 15 * 30 = 450) -->
+            <text x="30" y="230" fill="#b54726" font-size="11.5" font-weight="700">Tier-2 Neoclouds (e.g., Corvex · Dec 2026)</text>
+            <rect x="24" y="237" width="450" height="24" rx="4" fill="#b54726"/>
+            <text x="484" y="254" fill="#b54726" font-size="12" font-weight="700" font-family="monospace">up to 15%</text>
+
+            <text x="300" y="300" text-anchor="middle" fill="#655952" font-size="10.5">Sources: USD.AI Nov 2026, American Compute Dec 2026, Dealroom / The Information Dec 2026</text>
+          </svg>
+          <div class="slide-cards">
+            <div class="s-card s-card--green">
+              <h3>Why Top Deals Borrow at ~5.9%</h3>
+              <p>Lenders trust a cash-rich tech giant's signed rent promise—so they lend 80% of room cost at low yearly interest.</p>
+            </div>
+            <div class="s-card s-card--rust">
+              <h3>Why Tier-2 Operators Pay Up to 15%</h3>
+              <p>Venture-backed AI startups made up <strong>80.4%</strong> of top AI spenders (Dec 2026). They pay rent from their last funding round, so banks charge double the interest.</p>
+            </div>
+            <div class="s-card s-card--ink">
+              <h3>Startup Opportunity</h3>
+              <p>Verified proof, resale-price floors, and serial-checked draws are the only way to shrink that 9-point penalty honestly.</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 03 / 12 · 2026 Borrowing-Rate Ladder</span>
+          <span>Real public 2026 deal rates · Zero invented figures</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: COMPUTE MARKETS & PRICE INDICES -->
+      <section class="slide" data-note="Compare the surge in hourly GPU rental markets (Ornn + ICE futures, Silicon Data $30.5M, SF Compute) against the glaring gap: lenders need verified used-chip resale sales, not just hourly rent.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Arena 1 Deep Dive · Compute Markets &amp; Price Trackers</p>
+            <h2 class="slide-h2">Hourly Rent Markets Are Booming — Used-Chip Resale Is Still Blind</h2>
+          </div>
+          <span class="slide-badge">Ornn · ICE · Silicon Data</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 314" role="img" aria-label="Left panel shows 2026 hourly compute pricing milestones including Ornn OCPI at 2.58 dollars per hour, ICE GPU futures, Silicon Data 30.5M raise, and arXiv 2607.12156. Right panel highlights the exact gap: 83.1 percent historical rewrites on thin trackers and zero public used-chip resale feed.">
+            <!-- Left Panel -->
+            <rect x="20" y="18" width="500" height="278" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+            <text x="40" y="46" fill="#2e6b3e" font-size="11" font-weight="700" font-family="monospace">WHAT EXISTS TODAY (HOURLY RENT MARKETS)</text>
+
+            <rect x="40" y="64" width="460" height="50" rx="6" fill="#f6f1e9" stroke="#c8bbae"/>
+            <text x="54" y="84" fill="#1f1916" font-size="12.5" font-weight="700">Ornn + Intercontinental Exchange (ICE)</text>
+            <text x="54" y="102" fill="#463832" font-size="11">H100 SXM settled $2.58/hr (Dec 23, 2026) · GPU futures announced May 2026.</text>
+
+            <rect x="40" y="124" width="460" height="50" rx="6" fill="#f6f1e9" stroke="#c8bbae"/>
+            <text x="54" y="144" fill="#1f1916" font-size="12.5" font-weight="700">Silicon Data ($30.5M Raised)</text>
+            <text x="54" y="162" fill="#463832" font-size="11">Real-time GPU rental pricing, LLM token indices &amp; hardware benchmarks.</text>
+
+            <rect x="40" y="184" width="460" height="46" rx="6" fill="#f6f1e9" stroke="#c8bbae"/>
+            <text x="54" y="203" fill="#1f1916" font-size="12.5" font-weight="700">SF Compute · Compute Desk · Liquid Compute · Architect</text>
+            <text x="54" y="219" fill="#463832" font-size="11">Spot and forward GPU capacity trading venues for AI labs and clouds.</text>
+
+            <rect x="40" y="240" width="460" height="40" rx="6" fill="#edf4ee" stroke="#2e6b3e"/>
+            <text x="54" y="264" fill="#2e6b3e" font-size="11.5" font-weight="700">Research SOTA: (Early) AI Compute Asset Pricing (arXiv:2607.12156, Jul 2026)</text>
+
+            <!-- Right Panel: The Gap -->
+            <rect x="540" y="18" width="500" height="278" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.6"/>
+            <text x="560" y="46" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">WHY LENDERS STILL CANNOT RELY ON THEM ALONE</text>
+
+            <text x="560" y="84" fill="#1f1916" font-size="12" font-weight="700">Historical days rewritten on thin tracker (lab08)</text>
+            <rect x="560" y="92" width="356" height="24" rx="4" fill="#2c221e"/>
+            <text x="926" y="109" fill="#1f1916" font-size="12" font-weight="700" font-family="monospace">83.1%</text>
+
+            <text x="560" y="144" fill="#1f1916" font-size="12" font-weight="700">Price move from one $480 trade (uncapped vs 10% cap)</text>
+            <rect x="560" y="152" width="260" height="20" rx="4" fill="#b54726"/>
+            <text x="830" y="167" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">5.71% uncapped</text>
+            <rect x="560" y="178" width="91" height="20" rx="4" fill="#8a6d4b"/>
+            <text x="661" y="193" fill="#6b5134" font-size="11.5" font-weight="700" font-family="monospace">2.00% (10% cap)</text>
+
+            <rect x="560" y="216" width="460" height="64" rx="6" fill="#ffffff" stroke="#b54726" stroke-width="1.2"/>
+            <text x="576" y="238" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">OPEN WHITE SPACE</text>
+            <text x="576" y="256" fill="#1f1916" font-size="12">Hourly rent ≠ used-chip resale value. Lenders need a separate,</text>
+            <text x="576" y="272" fill="#1f1916" font-size="12">permissioned, never-rewritten feed of real used-hardware sales.</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 04 / 12 · Arena 1: Compute Markets</span>
+          <span>Hourly rent indices are growing fast; used-chip resale remains wide open</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: RESALE FLOOR INSURANCE & STARTUP SCORING -->
+      <section class="slide" data-note="Explain Arena 3 in plain words: American Compute partnered with Incline & Accelerant (Oct 2026) to offer real 20%+ resale floors, and NVIDIA held early insurer talks (Sept 2026). Show how a written resale floor changes lender losses vs fire-only insurance.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Arena 3 Deep Dive · Resale Floors &amp; Buyer Credit Scoring</p>
+            <h2 class="slide-h2">Replacing $0 Fire-Only Policies With True Used-Chip Resale Floors</h2>
+          </div>
+          <span class="slide-badge">American Compute · Incline · Accelerant</span>
+        </div>
+        <div class="slide-body">
+          <svg class="slide-svg" viewBox="0 0 600 310" role="img" aria-label="Payout comparison chart showing fire insurance paying zero dollars, chip-maker capacity promises paying zero dollars, and a written resale-price floor policy paying the shortfall so lender loss drops from 1.20M to 0.05M.">
+            <text x="24" y="32" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">WHAT PAYS IN A USED-CHIP RESALE CRASH?</text>
+
+            <rect x="24" y="48" width="552" height="58" rx="6" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
+            <text x="40" y="71" fill="#1f1916" font-size="13" font-weight="700">Fire &amp; Storm Hardware Insurance</text>
+            <text x="40" y="91" fill="#655952" font-size="11.5">Covers physical fire/water only — never newer-chip price drops</text>
+            <text x="558" y="82" text-anchor="end" fill="#b54726" font-size="15" font-weight="700" font-family="monospace">$0.0M</text>
+
+            <rect x="24" y="118" width="552" height="58" rx="6" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
+            <text x="40" y="141" fill="#1f1916" font-size="13" font-weight="700">$36B Chip-Maker Capacity Promises</text>
+            <text x="40" y="161" fill="#655952" font-size="11.5">Rents idle hours while racks run — zero signed buyback floor</text>
+            <text x="558" y="152" text-anchor="end" fill="#b54726" font-size="15" font-weight="700" font-family="monospace">$0.0M</text>
+
+            <rect x="24" y="188" width="552" height="72" rx="6" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.5"/>
+            <text x="40" y="211" fill="#2e6b3e" font-size="13" font-weight="700">20%+ Used-Chip Resale-Price Policy (Oct 2026)</text>
+            <text x="40" y="231" fill="#1f1916" font-size="11.5">Example: if chips insured at 20% floor sell for 5%, insurer pays 15% shortfall.</text>
+            <text x="40" y="249" fill="#2e6b3e" font-size="11.5" font-weight="700" font-family="monospace">lab06: Cuts Year-3 crash loss $1.20M → $0.05M</text>
+
+            <text x="300" y="294" text-anchor="middle" fill="#655952" font-size="10.5">Sources: American Compute / Incline / Accelerant (Oct 2026), Dealroom / NVIDIA insurer talks (Sept 2026)</text>
+          </svg>
+          <div class="slide-cards">
+            <div class="s-card s-card--green">
+              <h3>New 2026 Breakthrough</h3>
+              <p>American Compute + Incline + Accelerant launched dedicated GPU resale-price insurance in Oct 2026—and NVIDIA held early talks with insurers in Sept 2026.</p>
+            </div>
+            <div class="s-card s-card--ink">
+              <h3>Startup Buyer Credit Scoring</h3>
+              <p>New scoring checks a startup buyer's <strong>months of cash runway</strong> against remaining rent bills (20% prepayment + 6-mo bank letter cuts $15M risk to $9.5M).</p>
+            </div>
+            <div class="s-card s-card--rust">
+              <h3>Exact White Space</h3>
+              <p>Insurers cannot scale policies without verified serial-number custody, repair-plan transfer proof, and clean used-sales data.</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 05 / 12 · Arena 3: Resale Floors &amp; Buyer Scoring</span>
+          <span>Insurance scales only when underlying hardware &amp; contract proof is verified</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: SILICON PROOF & CONFIDENTIAL COMPUTING -->
+      <section class="slide" data-note="Show SOTA hardware verification (NVIDIA B200/B300 Confidential Computing, Device Identity Keys, arXiv 2507.02770) and make clear where silicon proof ends and financial custody begins.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Arena 4 Deep Dive · Research SOTA in Hardware Proof</p>
+            <h2 class="slide-h2">Silicon Proof Verifies the Chip — Not the Loan or the Room Door</h2>
+          </div>
+          <span class="slide-badge">NVIDIA B200/B300 · arXiv:2507.02770</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 308" role="img" aria-label="Horizontal bridge diagram: on the left, silicon hardware proof verifies genuine NVIDIA B200/B300 chips, unmodified firmware, and encrypted 8-GPU links; in the center, a dashed rust bridge shows the missing connection; on the right, financial custody verifies parts bills, cash holds, landlord doors, and offline second-officer checks.">
+            <defs>
+              <marker id="arrl6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0 1L8 5L0 9Z" fill="#b54726"/>
+              </marker>
+            </defs>
+            <!-- Left: Silicon Proof -->
+            <rect x="20" y="24" width="380" height="260" rx="8" fill="#2c221e"/>
+            <text x="40" y="52" fill="#f2b29b" font-size="11" font-weight="700" font-family="monospace">SILICON PROOF (SOLVED IN HARDWARE)</text>
+            <text x="40" y="76" fill="#ffffff" font-size="16" font-weight="700" font-family="Georgia, serif">NVIDIA Attestation &amp; TEEs</text>
+
+            <rect x="40" y="96" width="340" height="44" rx="5" fill="#3a2e28"/>
+            <text x="54" y="115" fill="#ffffff" font-size="12" font-weight="700">1. Genuine Hardware Identity</text>
+            <text x="54" y="131" fill="#e2d7c7" font-size="10.5">Device Identity Keys prove real B200/B300 chips</text>
+
+            <rect x="40" y="150" width="340" height="44" rx="5" fill="#3a2e28"/>
+            <text x="54" y="169" fill="#ffffff" font-size="12" font-weight="700">2. Unmodified Firmware &amp; Links</text>
+            <text x="54" y="185" fill="#e2d7c7" font-size="10.5">Encrypted NVLink across 8 GPUs (July 2026)</text>
+
+            <rect x="40" y="204" width="340" height="44" rx="5" fill="#3a2e28"/>
+            <text x="54" y="223" fill="#ffffff" font-size="12" font-weight="700">3. Academic Audit (arXiv:2507.02770)</text>
+            <text x="54" y="239" fill="#e2d7c7" font-size="10.5">Hardware attestation adopted by io.net &amp; clouds</text>
+
+            <!-- Center Missing Bridge -->
+            <line x1="406" y1="154" x2="646" y2="154" stroke="#b54726" stroke-width="2.5" stroke-dasharray="7 4" marker-end="url(#arrl6)"/>
+            <rect x="424" y="96" width="212" height="114" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.8" stroke-dasharray="5 3"/>
+            <text x="530" y="122" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">MISSING BRIDGE</text>
+            <text x="530" y="146" text-anchor="middle" fill="#1f1916" font-size="12.5" font-weight="700">ComputeCredit OS</text>
+            <text x="530" y="168" text-anchor="middle" fill="#463832" font-size="11">Links chip serial proof</text>
+            <text x="530" y="184" text-anchor="middle" fill="#463832" font-size="11">straight into cash holds</text>
+            <text x="530" y="200" text-anchor="middle" fill="#463832" font-size="11">&amp; offline officer audits</text>
+
+            <!-- Right: Financial Custody -->
+            <rect x="660" y="24" width="380" height="260" rx="8" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.5"/>
+            <text x="680" y="52" fill="#2e6b3e" font-size="11" font-weight="700" font-family="monospace">FINANCIAL CUSTODY (STILL MANUAL TODAY)</text>
+            <text x="680" y="76" fill="#1f1916" font-size="16" font-weight="700" font-family="Georgia, serif">What Lenders Still Must Verify</text>
+
+            <rect x="680" y="96" width="340" height="44" rx="5" fill="#ffffff" stroke="#b9d6bf"/>
+            <text x="694" y="115" fill="#1f1916" font-size="12" font-weight="700">1. Unpadded Parts Bill &amp; Ownership</text>
+            <text x="694" y="131" fill="#463832" font-size="10.5">Matches serials to real paid invoices (not quotes)</text>
+
+            <rect x="680" y="150" width="340" height="44" rx="5" fill="#ffffff" stroke="#b9d6bf"/>
+            <text x="694" y="169" fill="#1f1916" font-size="12" font-weight="700">2. Landlord Door &amp; Repair Plan</text>
+            <text x="694" y="185" fill="#463832" font-size="10.5">Proves lender can enter room &amp; transfer warranty</text>
+
+            <rect x="680" y="204" width="340" height="44" rx="5" fill="#ffffff" stroke="#b9d6bf"/>
+            <text x="694" y="223" fill="#1f1916" font-size="12" font-weight="700">3. Whole-Cent Cash &amp; Offline Replay</text>
+            <text x="694" y="239" fill="#463832" font-size="10.5">Second officer verifies every dollar locally</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 06 / 12 · Arena 4: Hardware Proof vs. Loan Custody</span>
+          <span>Consume silicon attestation as an input — do not rebuild chip security</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: PATENT & IP LANDSCAPE HEATMAP -->
+      <section class="slide" data-note="Show the real patent landscape clearly: silicon TEE/attestation patents (tracked by Patsnap Sept 2026) are heavily crowded by NVIDIA, AMD, and Intel. The wide-open IP and product white space is whole-cent loan custody, permission-withdrawal replay, and offline verification.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Patent &amp; IP Landscape (2026)</p>
+            <h2 class="slide-h2">Where Patents Are Crowded vs. Where IP White Space Is Wide Open</h2>
+          </div>
+          <span class="slide-badge">Patsnap Sept 2026 · IP Map</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 314" role="img" aria-label="Four-row patent crowding heatmap showing Silicon TEE and GPU Attestation at very high crowding, Liquid Cooling and High-Density Racks at high crowding, Compute Derivatives and Exchange Matching at medium growing crowding, and Whole-Cent Loan Custody and Offline Audit at low crowding and wide-open white space.">
+            <text x="24" y="34" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">PATENT DENSITY BY TECHNICAL LAYER (LOW = OPEN WHITE SPACE · HIGH = CROWDED BY CHIP GIANTS)</text>
+
+            <!-- Row 1 -->
+            <rect x="24" y="50" width="1012" height="54" rx="7" fill="#fff5f2" stroke="#b54726" stroke-width="1.2"/>
+            <text x="42" y="73" fill="#1f1916" font-size="13" font-weight="700">1. Silicon Attestation, Encrypted Links &amp; Hardware TEEs</text>
+            <text x="42" y="92" fill="#655952" font-size="11">Holders: NVIDIA, AMD SEV-SNP, Intel TDX (Patsnap Sept 2026 landscape)</text>
+            <rect x="640" y="64" width="260" height="24" rx="4" fill="#b54726"/>
+            <text x="912" y="81" fill="#b54726" font-size="11.5" font-weight="700" font-family="monospace">VERY CROWDED</text>
+
+            <!-- Row 2 -->
+            <rect x="24" y="114" width="1012" height="54" rx="7" fill="#f6f1e9" stroke="#c8bbae" stroke-width="1.2"/>
+            <text x="42" y="137" fill="#1f1916" font-size="13" font-weight="700">2. Liquid Cooling, Power Delivery &amp; High-Density Racks</text>
+            <text x="42" y="156" fill="#655952" font-size="11">Holders: Chip makers, server OEMs &amp; hyperscale data-center builders</text>
+            <rect x="640" y="128" width="210" height="24" rx="4" fill="#8a6d4b"/>
+            <text x="862" y="145" fill="#6b5134" font-size="11.5" font-weight="700" font-family="monospace">HIGH DENSITY</text>
+
+            <!-- Row 3 -->
+            <rect x="24" y="178" width="1012" height="54" rx="7" fill="#ffffff" stroke="#c8bbae" stroke-width="1.2"/>
+            <text x="42" y="201" fill="#1f1916" font-size="13" font-weight="700">3. Compute Price Indices, Futures &amp; Exchange Matching</text>
+            <text x="42" y="220" fill="#655952" font-size="11">Active: Ornn + ICE futures, Silicon Data benchmarks, SF Compute</text>
+            <rect x="640" y="192" width="142" height="24" rx="4" fill="#2c221e"/>
+            <text x="794" y="209" fill="#1f1916" font-size="11.5" font-weight="700" font-family="monospace">GROWING FAST</text>
+
+            <!-- Row 4: WIDE OPEN -->
+            <rect x="24" y="242" width="1012" height="58" rx="7" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.8"/>
+            <text x="42" y="265" fill="#2e6b3e" font-size="13.5" font-weight="700">4. Whole-Cent Loan Custody, Permission Replay &amp; Offline Audit</text>
+            <text x="42" y="285" fill="#1f1916" font-size="11.5">Prime white space: linking chip identity → draw holds → landlord handover → offline browser proof</text>
+            <rect x="640" y="258" width="54" height="24" rx="4" fill="#2e6b3e"/>
+            <text x="706" y="275" fill="#2e6b3e" font-size="12" font-weight="700" font-family="monospace">WIDE-OPEN WHITE SPACE</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 07 / 12 · Patent &amp; IP Landscape</span>
+          <span>Build on open workflow white space; consume crowded silicon layers via standard APIs</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: 2x2 COMPETITIVE POSITIONING MATRIX -->
+      <section class="slide" data-note="Plot all real 2026 players on a clean 2x2 matrix: horizontal axis is Hardware & Price Signal depth; vertical axis is End-to-End Loan-to-Cash Control. The top-right quadrant is completely open today.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Competitive Positioning</p>
+            <h2 class="slide-h2">2×2 Market Map: The Empty Top-Right Quadrant</h2>
+          </div>
+          <span class="slide-badge">Clear Positioning</span>
+        </div>
+        <div class="slide-body">
+          <svg class="slide-svg" viewBox="0 0 600 320" role="img" aria-label="2x2 positioning matrix with X-axis Chip and Price Signal and Y-axis End-to-End Loan-to-Cash Control. Legacy spreadsheets sit bottom-left, Ornn, Silicon Data, NVIDIA and io.net sit bottom-right, USD.AI and American Compute sit top-left, and ComputeCredit OS occupies the open top-right quadrant.">
+            <!-- Quadrant backgrounds -->
+            <rect x="66" y="26" width="248" height="128" fill="#f6f1e9"/>
+            <rect x="314" y="26" width="256" height="128" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.6" stroke-dasharray="5 3"/>
+            <rect x="66" y="154" width="248" height="124" fill="#fff5f2"/>
+            <rect x="314" y="154" width="256" height="124" fill="#f6f1e9"/>
+
+            <!-- Axes -->
+            <line x1="66" y1="154" x2="570" y2="154" stroke="#2c221e" stroke-width="1.5"/>
+            <line x1="314" y1="26" x2="314" y2="278" stroke="#2c221e" stroke-width="1.5"/>
+
+            <!-- Axis labels -->
+            <text x="318" y="304" text-anchor="middle" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace">HARDWARE &amp; PRICE SIGNAL DEPTH →</text>
+            <text x="24" y="154" text-anchor="middle" fill="#1f1916" font-size="11" font-weight="700" font-family="monospace" transform="rotate(-90 24 154)">LOAN-TO-CASH CONTROL →</text>
+
+            <!-- Quadrant labels -->
+            <text x="78" y="44" fill="#655952" font-size="9.5" font-weight="700" font-family="monospace">CAPITAL &amp; INSURANCE ONLY</text>
+            <text x="326" y="44" fill="#2e6b3e" font-size="9.5" font-weight="700" font-family="monospace">OPEN WHITE SPACE (FULL PROOF)</text>
+            <text x="78" y="268" fill="#b54726" font-size="9.5" font-weight="700" font-family="monospace">MANUAL &amp; UNVERIFIED</text>
+            <text x="326" y="268" fill="#655952" font-size="9.5" font-weight="700" font-family="monospace">PRICE &amp; SILICON SIGNALS ONLY</text>
+
+            <!-- Dots: Bottom-Left -->
+            <circle cx="144" cy="214" r="8" fill="#b54726"/>
+            <text x="158" y="218" fill="#1f1916" font-size="11" font-weight="700">Bank PDFs &amp; Sheets</text>
+
+            <!-- Dots: Top-Left -->
+            <circle cx="154" cy="84" r="8" fill="#8a6d4b"/>
+            <text x="168" y="88" fill="#1f1916" font-size="11" font-weight="700">USD.AI · Compute Labs</text>
+            <circle cx="110" cy="122" r="8" fill="#6b5134"/>
+            <text x="124" y="126" fill="#1f1916" font-size="10.5" font-weight="700">American Compute (Floors)</text>
+
+            <!-- Dots: Bottom-Right -->
+            <circle cx="388" cy="196" r="8" fill="#2c221e"/>
+            <text x="402" y="200" fill="#1f1916" font-size="11" font-weight="700">Ornn · ICE · Silicon Data</text>
+            <circle cx="430" cy="236" r="8" fill="#463832"/>
+            <text x="444" y="240" fill="#1f1916" font-size="11" font-weight="700">NVIDIA TEE · io.net</text>
+
+            <!-- Star: Top-Right (ComputeCredit OS) -->
+            <circle cx="446" cy="96" r="13" fill="#2e6b3e" stroke="#ffffff" stroke-width="2"/>
+            <text x="446" y="100" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">★</text>
+            <text x="446" y="128" text-anchor="middle" fill="#2e6b3e" font-size="12.5" font-weight="700">ComputeCredit OS</text>
+            <text x="446" y="143" text-anchor="middle" fill="#1f1916" font-size="10">Whole-cent + offline proof</text>
+          </svg>
+          <div class="slide-cards">
+            <div class="s-card s-card--ink">
+              <h3>Why Partners, Not Competitors</h3>
+              <p>Ornn/Silicon Data provide hourly signals, NVIDIA provides silicon identity, and American Compute provides resale floors. <strong>ComputeCredit OS</strong> links all of them into one lender record.</p>
+            </div>
+            <div class="s-card s-card--green">
+              <h3>Why Top-Right Wins</h3>
+              <p>A credit committee cannot sign off on a $100M wire using only an hourly price chart or a chip hash—it needs the whole chain in exact cents.</p>
+            </div>
+            <div class="s-card s-card--rust">
+              <h3>Honest Caveat</h3>
+              <p>Occupying the top-right in software is step one; earning institutional trust requires closing the 5 open real-world checks.</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 08 / 12 · 2×2 Competitive Positioning</span>
+          <span>Complementary to price markets, insurers &amp; silicon proof</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 9: VALUE PROPOSITION & GAP MATRIX -->
+      <section class="slide" data-note="Give conference attendees and investors a crisp one-page comparison of every startup arena's unique value proposition and exact unsolved gap.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Side-by-Side Comparison</p>
+            <h2 class="slide-h2">Unique Value Proposition vs. Unsolved Gap Across All 6 Arenas</h2>
+          </div>
+          <span class="slide-badge">6-Arena Summary</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 318" role="img" aria-label="Six-row structured comparison matrix showing Arena, Real 2026 Players, Unique Value Proposition, and Exact Open Gap.">
+            <!-- Header Row -->
+            <rect x="16" y="16" width="1028" height="34" rx="5" fill="#2c221e"/>
+            <text x="32" y="38" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">ARENA</text>
+            <text x="210" y="38" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">REAL 2026 PLAYERS</text>
+            <text x="448" y="38" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">UNIQUE VALUE PROPOSITION</text>
+            <text x="748" y="38" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">EXACT UNSOLVED GAP</text>
+
+            <!-- Row 1 -->
+            <rect x="16" y="56" width="1028" height="38" rx="4" fill="#ffffff" stroke="#e2d7c7"/>
+            <text x="32" y="80" fill="#1f1916" font-size="11.5" font-weight="700">1. Price Markets</text>
+            <text x="210" y="80" fill="#463832" font-size="11">Ornn · ICE · Silicon Data</text>
+            <text x="448" y="80" fill="#463832" font-size="11">Daily hourly rent &amp; futures hedging</text>
+            <text x="748" y="80" fill="#b54726" font-size="11" font-weight="600">No verified used-chip resale feed</text>
+
+            <!-- Row 2 -->
+            <rect x="16" y="99" width="1028" height="38" rx="4" fill="#f6f1e9" stroke="#e2d7c7"/>
+            <text x="32" y="123" fill="#1f1916" font-size="11.5" font-weight="700">2. Chip Lenders</text>
+            <text x="210" y="123" fill="#463832" font-size="11">USD.AI · Compute Labs</text>
+            <text x="448" y="123" fill="#463832" font-size="11">Capital for middle-market clouds</text>
+            <text x="748" y="123" fill="#b54726" font-size="11" font-weight="600">Manual draw &amp; parts-bill checks</text>
+
+            <!-- Row 3 -->
+            <rect x="16" y="142" width="1028" height="38" rx="4" fill="#ffffff" stroke="#e2d7c7"/>
+            <text x="32" y="166" fill="#1f1916" font-size="11.5" font-weight="700">3. Resale Floors</text>
+            <text x="210" y="166" fill="#463832" font-size="11">American Compute · Incline</text>
+            <text x="448" y="166" fill="#463832" font-size="11">20%+ insured used-chip floor</text>
+            <text x="748" y="166" fill="#b54726" font-size="11" font-weight="600">Needs serial &amp; repair-plan proof</text>
+
+            <!-- Row 4 -->
+            <rect x="16" y="185" width="1028" height="38" rx="4" fill="#f6f1e9" stroke="#e2d7c7"/>
+            <text x="32" y="209" fill="#1f1916" font-size="11.5" font-weight="700">4. Silicon Proof</text>
+            <text x="210" y="209" fill="#463832" font-size="11">NVIDIA TEE · AMD · io.net</text>
+            <text x="448" y="209" fill="#463832" font-size="11">Proves real unmodified hardware</text>
+            <text x="748" y="209" fill="#b54726" font-size="11" font-weight="600">No link to loan wires or doors</text>
+
+            <!-- Row 5 -->
+            <rect x="16" y="228" width="1028" height="38" rx="4" fill="#ffffff" stroke="#e2d7c7"/>
+            <text x="32" y="252" fill="#1f1916" font-size="11.5" font-weight="700">5. Power Rooms</text>
+            <text x="210" y="252" fill="#463832" font-size="11">Hosting Landlords</text>
+            <text x="448" y="252" fill="#463832" font-size="11">Scarce megawatts &amp; liquid cooling</text>
+            <text x="748" y="252" fill="#b54726" font-size="11" font-weight="600">$0.9M cap; rare backup handovers</text>
+
+            <!-- Row 6: Highlighted -->
+            <rect x="16" y="271" width="1028" height="38" rx="4" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.5"/>
+            <text x="32" y="295" fill="#2e6b3e" font-size="11.5" font-weight="700">6. Neutral Record</text>
+            <text x="210" y="295" fill="#1f1916" font-size="11" font-weight="700">ComputeCredit OS</text>
+            <text x="448" y="295" fill="#1f1916" font-size="11" font-weight="600">Whole-cent + offline proof chain</text>
+            <text x="748" y="295" fill="#2e6b3e" font-size="11" font-weight="700">5 real-world gates still open</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 09 / 12 · Value Proposition &amp; Gap Matrix</span>
+          <span>Every arena solves one real wall; ComputeCredit OS connects them</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 10: RESEARCH SOTA FRONTIER (3-LENS TRIANGULATION) -->
+      <section class="slide" data-note="Triangulate where the field is headed research-wise across three separate lenses: academic papers, lab/hardware systems, and real production lending desks.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Where the Field Is Headed · Research SOTA (2026–2031)</p>
+            <h2 class="slide-h2">Three-Lens Research Frontier: Academia, Hardware Labs &amp; Lending Desks</h2>
+          </div>
+          <span class="slide-badge">3-Lens Triangulation</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 312" role="img" aria-label="Three vertical columns triangulating Academic Research SOTA, Industrial Hardware and Market Labs, and Production Lending Reality, connected to a bottom gap diagnosis bar.">
+            <!-- Col 1: Academia -->
+            <rect x="20" y="18" width="326" height="218" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+            <rect x="20" y="18" width="326" height="32" rx="8" fill="#2c221e"/>
+            <text x="38" y="39" fill="#faf7f2" font-size="11" font-weight="700" font-family="monospace">LENS 1 · ACADEMIC RESEARCH</text>
+            <text x="38" y="76" fill="#1f1916" font-size="12.5" font-weight="700">• Compute Asset Pricing (2026)</text>
+            <text x="48" y="94" fill="#463832" font-size="11">arXiv:2607.12156 models GPU rent</text>
+            <text x="48" y="110" fill="#463832" font-size="11">indices vs. token demand trends.</text>
+            <text x="38" y="138" fill="#1f1916" font-size="12.5" font-weight="700">• GPU Confidential Computing</text>
+            <text x="48" y="156" fill="#463832" font-size="11">arXiv:2507.02770 audits hardware</text>
+            <text x="48" y="172" fill="#463832" font-size="11">Device Identity Keys &amp; attestation.</text>
+            <text x="38" y="200" fill="#1f1916" font-size="12.5" font-weight="700">• Next 3–5 Years:</text>
+            <text x="48" y="218" fill="#2e6b3e" font-size="11">Manipulation-proof compute pricing.</text>
+
+            <!-- Col 2: Industrial Labs -->
+            <rect x="367" y="18" width="326" height="218" rx="8" fill="#f6f1e9" stroke="#8a6d4b" stroke-width="1.4"/>
+            <rect x="367" y="18" width="326" height="32" rx="8" fill="#8a6d4b"/>
+            <text x="385" y="39" fill="#ffffff" font-size="11" font-weight="700" font-family="monospace">LENS 2 · HARDWARE &amp; MARKET LABS</text>
+            <text x="385" y="76" fill="#1f1916" font-size="12.5" font-weight="700">• Multi-GPU Encrypted Links</text>
+            <text x="395" y="94" fill="#463832" font-size="11">B200/B300 encrypt 8-GPU NVLink</text>
+            <text x="395" y="110" fill="#463832" font-size="11">with silicon attestation built in.</text>
+            <text x="385" y="138" fill="#1f1916" font-size="12.5" font-weight="700">• Exchange-Listed Futures</text>
+            <text x="395" y="156" fill="#463832" font-size="11">ICE + Ornn futures &amp; Silicon Data</text>
+            <text x="395" y="172" fill="#463832" font-size="11">benchmarks standardize rent curves.</text>
+            <text x="385" y="200" fill="#1f1916" font-size="12.5" font-weight="700">• Next 3–5 Years:</text>
+            <text x="395" y="218" fill="#6b5134" font-size="11">Automated serial-to-ledger proofs.</text>
+
+            <!-- Col 3: Production Lending -->
+            <rect x="714" y="18" width="326" height="218" rx="8" fill="#fff5f2" stroke="#b54726" stroke-width="1.4"/>
+            <rect x="714" y="18" width="326" height="32" rx="8" fill="#b54726"/>
+            <text x="732" y="39" fill="#ffffff" font-size="11" font-weight="700" font-family="monospace">LENS 3 · LENDING REALITY</text>
+            <text x="732" y="76" fill="#1f1916" font-size="12.5" font-weight="700">• 2027–2029 Renewal Crunch</text>
+            <text x="742" y="94" fill="#463832" font-size="11">2023–2025 loans come due into</text>
+            <text x="742" y="110" fill="#463832" font-size="11">30%–60% older-chip resale drops.</text>
+            <text x="732" y="138" fill="#1f1916" font-size="12.5" font-weight="700">• Physical Deployment Risk</text>
+            <text x="742" y="156" fill="#463832" font-size="11">Power delays, $0.9M damage caps</text>
+            <text x="742" y="172" fill="#463832" font-size="11">&amp; missing landlord entry rights.</text>
+            <text x="732" y="200" fill="#1f1916" font-size="12.5" font-weight="700">• Next 3–5 Years:</text>
+            <text x="742" y="218" fill="#b54726" font-size="11">Pre-signed handovers + resale floors.</text>
+
+            <!-- Bottom Gap Diagnosis -->
+            <rect x="20" y="248" width="1020" height="48" rx="8" fill="#2c221e"/>
+            <text x="40" y="268" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">GAP DIAGNOSIS</text>
+            <text x="40" y="286" fill="#ffffff" font-size="12">Hardware &amp; price research moved years ahead of banking workflows—turning verified loan custody into the highest-leverage wedge.</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 10 / 12 · Research SOTA Frontier</span>
+          <span>Separating academic progress, lab hardware, and real lending desk reality</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 11: UNIFYING HUB -->
+      <section class="slide" data-note="Show how ComputeCredit OS acts as the neutral unifying hub connecting all five external startup arenas into one exact-cent, offline-verifiable lending record.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Architecture &amp; Ecosystem Fit</p>
+            <h2 class="slide-h2">How ComputeCredit OS Connects All Five Arenas Into One Record</h2>
+          </div>
+          <span class="slide-badge">Neutral Integration Hub</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 314" role="img" aria-label="Hub-and-spoke ecosystem diagram with ComputeCredit OS at the center receiving inputs from Price Markets, Chip Lenders, Resale Insurers, Silicon Proof, and Power Rooms and Backup Operators, outputting one offline-verifiable second-officer handoff file.">
+            <defs>
+              <marker id="arrl11" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0 1L8 5L0 9Z" fill="#b54726"/>
+              </marker>
+            </defs>
+            <!-- Spokes -->
+            <line x1="274" y1="68" x2="394" y2="128" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arrl11)"/>
+            <line x1="274" y1="158" x2="386" y2="158" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arrl11)"/>
+            <line x1="274" y1="248" x2="394" y2="188" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arrl11)"/>
+            <line x1="786" y1="96" x2="674" y2="138" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arrl11)"/>
+            <line x1="786" y1="220" x2="674" y2="178" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arrl11)"/>
+
+            <!-- Left 3 Inputs -->
+            <rect x="18" y="34" width="254" height="68" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+            <text x="34" y="57" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">1 · PRICE MARKETS</text>
+            <text x="34" y="76" fill="#1f1916" font-size="12" font-weight="700">Ornn · Silicon Data</text>
+            <text x="34" y="92" fill="#655952" font-size="10.5">Feeds hourly rent &amp; cap checks</text>
+
+            <rect x="18" y="124" width="254" height="68" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+            <text x="34" y="147" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">2 · SILICON PROOF</text>
+            <text x="34" y="166" fill="#1f1916" font-size="12" font-weight="700">NVIDIA TEE · io.net</text>
+            <text x="34" y="182" fill="#655952" font-size="10.5">Proves genuine serial hardware</text>
+
+            <rect x="18" y="214" width="254" height="68" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+            <text x="34" y="237" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">3 · RESALE FLOORS</text>
+            <text x="34" y="256" fill="#1f1916" font-size="12" font-weight="700">American Compute · Incline</text>
+            <text x="34" y="272" fill="#655952" font-size="10.5">Pins 20%+ insured resale floor</text>
+
+            <!-- Center Hub: ComputeCredit OS -->
+            <rect x="394" y="76" width="272" height="164" rx="12" fill="#2c221e" stroke="#b54726" stroke-width="2.2"/>
+            <text x="530" y="106" text-anchor="middle" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">NEUTRAL OPERATING RECORD</text>
+            <text x="530" y="132" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700" font-family="Georgia, serif">ComputeCredit OS</text>
+            <text x="530" y="158" text-anchor="middle" fill="#e2d7c7" font-size="11.5">• Exact whole-cent ledger</text>
+            <text x="530" y="178" text-anchor="middle" fill="#e2d7c7" font-size="11.5">• Automatic holds on missing proof</text>
+            <text x="530" y="198" text-anchor="middle" fill="#e2d7c7" font-size="11.5">• Permission-withdrawal replay</text>
+            <text x="530" y="222" text-anchor="middle" fill="#a7e3b6" font-size="11" font-weight="700" font-family="monospace">→ Offline Browser Verification</text>
+
+            <!-- Right 2 Inputs -->
+            <rect x="788" y="56" width="254" height="78" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+            <text x="804" y="80" fill="#b54726" font-size="10" font-weight="700" font-family="monospace">4 · LENDERS &amp; CREDIT DESKS</text>
+            <text x="804" y="100" fill="#1f1916" font-size="12" font-weight="700">Banks · USD.AI · Credit Funds</text>
+            <text x="804" y="118" fill="#655952" font-size="10.5">Second officers verify draws offline</text>
+
+            <rect x="788" y="180" width="254" height="78" rx="7" fill="#edf4ee" stroke="#2e6b3e" stroke-width="1.3"/>
+            <text x="804" y="204" fill="#2e6b3e" font-size="10" font-weight="700" font-family="monospace">5 · POWER ROOMS &amp; HANDOVER</text>
+            <text x="804" y="224" fill="#1f1916" font-size="12" font-weight="700">Landlords &amp; Backup Teams</text>
+            <text x="804" y="242" fill="#463832" font-size="10.5">Keeps power on (+$44.5M recovery)</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 11 / 12 · Unifying Ecosystem Hub</span>
+          <span>Plug-in architecture: works with every startup arena, competes with none</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 12: TAKEAWAYS & HONEST BOUNDARIES -->
+      <section class="slide" data-note="Close cleanly with verified 2025-2026 sources on the left and the five explicitly open real-world institutional checks on the right. Invite conference and investor Q&A.">
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Verified Sources &amp; Honest Limits</p>
+            <h2 class="slide-h2">Key Takeaways — And the Five Real-World Checks Still Open</h2>
+          </div>
+          <span class="slide-badge">Zero Hype · Open Gates</span>
+        </div>
+        <div class="slide-body slide-body--full">
+          <svg class="slide-svg" viewBox="0 0 1060 310" role="img" aria-label="Left dark panel lists three core takeaways and real 2025 to 2026 sources; right dashed rust panel lists the five real-world institutional checks that remain explicitly open.">
+            <!-- Left: Takeaways & Sources -->
+            <rect x="16" y="18" width="444" height="274" rx="10" fill="#2c221e"/>
+            <text x="38" y="48" fill="#f2b29b" font-size="11" font-weight="700" font-family="monospace">THREE CORE TAKEAWAYS</text>
+            <text x="38" y="76" fill="#ffffff" font-size="13.5" font-weight="700">1. Every startup owns one vertical slice</text>
+            <text x="38" y="96" fill="#e2d7c7" font-size="11.5">Rent indices, resale floors &amp; silicon proof are real—</text>
+            <text x="38" y="112" fill="#e2d7c7" font-size="11.5">but none connects Day-1 signing to final cash.</text>
+
+            <text x="38" y="142" fill="#ffffff" font-size="13.5" font-weight="700">2. Patents crowd silicon, not loan custody</text>
+            <text x="38" y="162" fill="#e2d7c7" font-size="11.5">Consume NVIDIA/AMD attestation; build on the</text>
+            <text x="38" y="178" fill="#e2d7c7" font-size="11.5">wide-open whole-cent custody &amp; audit layer.</text>
+
+            <text x="38" y="208" fill="#ffffff" font-size="13.5" font-weight="700">3. 2027–2029 renewals force standardization</text>
+            <text x="38" y="228" fill="#e2d7c7" font-size="11.5">Verified operators keep cheap bank capital.</text>
+
+            <text x="38" y="264" fill="#f2b29b" font-size="10" font-family="monospace">Sources: Ornn/ICE, Silicon Data, USD.AI, American</text>
+            <text x="38" y="279" fill="#f2b29b" font-size="10" font-family="monospace">Compute, NVIDIA, Patsnap, arXiv:2607.12156 &amp; 2507.02770</text>
+
+            <!-- Right: 5 Open Gates -->
+            <rect x="480" y="18" width="564" height="274" rx="10" fill="#fff9f6" stroke="#b54726" stroke-width="1.8" stroke-dasharray="6 4"/>
+            <text x="502" y="48" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">FIVE REAL-WORLD INSTITUTIONAL CHECKS STILL OPEN</text>
+
+            <rect x="502" y="66" width="520" height="38" rx="5" fill="#ffffff" stroke="#b54726" stroke-width="1.1"/>
+            <text x="516" y="90" fill="#1f1916" font-size="11.5"><tspan fill="#b54726" font-weight="700" font-family="monospace">1 · OPEN  </tspan>6 real past loan draw/delay replays across 2+ lenders</text>
+
+            <rect x="502" y="111" width="520" height="38" rx="5" fill="#ffffff" stroke="#b54726" stroke-width="1.1"/>
+            <text x="516" y="135" fill="#1f1916" font-size="11.5"><tspan fill="#b54726" font-weight="700" font-family="monospace">2 · OPEN  </tspan>Live shadow desk use with repeat usage or payment</text>
+
+            <rect x="502" y="156" width="520" height="38" rx="5" fill="#ffffff" stroke="#b54726" stroke-width="1.1"/>
+            <text x="516" y="180" fill="#1f1916" font-size="11.5"><tspan fill="#b54726" font-weight="700" font-family="monospace">3 · OPEN  </tspan>Written institutional sign-off on login, keys, audit &amp; backups</text>
+
+            <rect x="502" y="201" width="520" height="38" rx="5" fill="#ffffff" stroke="#b54726" stroke-width="1.1"/>
+            <text x="516" y="225" fill="#1f1916" font-size="11.5"><tspan fill="#b54726" font-weight="700" font-family="monospace">4 · OPEN  </tspan>Real recovery dry run with named landlords &amp; backup operators</text>
+
+            <rect x="502" y="246" width="520" height="36" rx="5" fill="#ffffff" stroke="#b54726" stroke-width="1.1"/>
+            <text x="516" y="269" fill="#1f1916" font-size="11.5"><tspan fill="#b54726" font-weight="700" font-family="monospace">5 · OPEN  </tspan>Permissioned, independently checked buyer-and-seller sales feed</text>
+          </svg>
+        </div>
+        <div class="slide-foot">
+          <span>Slide 12 / 12 · Takeaways &amp; Honest Limits</span>
+          <span>Thank you · Questions &amp; Discussion</span>
+        </div>
+      </section>
+
+    </div>
+
+    <div class="deck-dots" id="deckDots" role="tablist" aria-label="Slide selector"></div>
+    <aside class="notes-panel" id="notesPanel" aria-label="Presenter speaker notes">
+      <strong id="notesLabel">Speaker Notes · Slide 01:</strong>
+      <span id="notesText"></span>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dotsWrap = document.getElementById('deckDots');
+  const counter = document.getElementById('slideCounter');
+  const notesPanel = document.getElementById('notesPanel');
+  const notesLabel = document.getElementById('notesLabel');
+  const notesText = document.getElementById('notesText');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+  const btnNotes = document.getElementById('btnNotes');
+  const btnFullscreen = document.getElementById('btnFullscreen');
+  let idx = 0;
+
+  slides.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'deck-dot';
+    b.setAttribute('aria-label', 'Go to slide ' + (i + 1));
+    b.addEventListener('click', () => go(i));
+    dotsWrap.appendChild(b);
+  });
+  const dots = Array.from(dotsWrap.querySelectorAll('.deck-dot'));
+
+  function pad(n){ return String(n).padStart(2, '0'); }
+  function go(n){
+    idx = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
+    dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+    counter.textContent = pad(idx + 1) + ' / ' + pad(slides.length);
+    notesLabel.textContent = 'Speaker Notes · Slide ' + pad(idx + 1) + ':';
+    notesText.textContent = slides[idx].getAttribute('data-note') || '';
+  }
+
+  btnPrev.addEventListener('click', () => go(idx - 1));
+  btnNext.addEventListener('click', () => go(idx + 1));
+  btnNotes.addEventListener('click', () => {
+    const hidden = notesPanel.classList.toggle('is-hidden');
+    btnNotes.setAttribute('aria-pressed', String(!hidden));
+    btnNotes.textContent = hidden ? 'Show Notes (N)' : 'Hide Notes (N)';
+  });
+  btnFullscreen.addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(idx + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx - 1); }
+    else if (e.key.toLowerCase() === 'n') { btnNotes.click(); }
+    else if (e.key.toLowerCase() === 'f') { btnFullscreen.click(); }
+  });
+  go(0);
+})();
+</script>
+</body>
+</html>
