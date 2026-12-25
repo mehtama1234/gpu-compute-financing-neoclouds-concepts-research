@@ -133,13 +133,13 @@
  <text x="814" y="232" fill="#b54726" font-size="9.5" font-family="monospace">Limit: proxy / delay</text>
  </svg>
  </div>
- <p class="sd-cu__cap">Every pillar links a real financing decision to its physical or contractual limit, open research problems, and deterministic Repeatable Models lab proof. Rust boxes highlight where unpaid loan and recovery losses concentrate.</p>
+ <p class="sd-cu__cap">Every pillar links a real financing decision to its physical or contractual limit, open research problems, and verified financial models lab proof. Rust boxes highlight where unpaid loan and recovery losses concentrate.</p>
  </figure>
 
  <section class="sd-cu__card">
  <div class="sd-cu__lab">Filter the field map</div>
  <div class="sota-controls">
- <input id="sota-search" class="sota-search" type="search" placeholder="Search any topic, subtopic, open problem, or solution approach..." aria-label="Search field map">
+ <input id="sota-search" class="sota-search" type="search" placeholder="Search any topic, subtopic, open problem, or solution approach.." aria-label="Search field map">
  <button type="button" class="sota-pill" data-limit="all" aria-pressed="true">All 6 Pillars</button>
  <button type="button" class="sota-pill" data-limit="information" aria-pressed="false">Information</button>
  <button type="button" class="sota-pill" data-limit="incentive_or_proxy_gap" aria-pressed="false">Incentive / Proxy</button>
@@ -402,7 +402,7 @@
  <!-- OPEN EXTERNAL GATES -->
  <section class="sd-cu__card sd-cu__carecard sd-cu__care">
  <div class="sd-cu__lab">Honest boundaries · 5 external institutional gates still open</div>
- <p class="sd-cu__para">repeatable models and software workflows verify arithmetic and evidence continuity, not market truth or institutional adoption. These five gates remain explicitly open until real, authorized institutional evidence closes them:</p>
+ <p class="sd-cu__para">Financial models and software workflows verify arithmetic and evidence continuity, not market truth or institutional adoption. These five gates remain explicitly open until real, authorized institutional evidence closes them:</p>
  <ul>
  <li><strong>Gate 1:</strong> Six authorized historical draw, delay, or waiver replays across two institutions.</li>
  <li><strong>Gate 2:</strong> A lender-approved live shadow workflow with repeat use or payment.</li>
@@ -458,7 +458,7 @@
       const matchLimit = activeLimit === "all" || limits.includes(activeLimit);
       const matchQuery = !q || card.textContent.toLowerCase().includes(q);
       const vis = matchLimit && matchQuery;
-      card.style.display = vis ? "" : "none";
+      card.style.display = vis ? "": "none";
       if (vis) shown += 1;
     });
     countEl.textContent = "Showing " + shown + " of " + cards.length + " pillars";
