@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Single-Source-of-Truth Exporter: Canonical Markdown -> site/data/canonical-content.json & research/CANONICAL-INDEX.md.
+
+Reads all 15 audited canonical markdown files in research/ and emits:
+  1. site/data/canonical-content.json  (machine-readable canonical feed for decks, whitepapers, and UI)
+  2. research/CANONICAL-INDEX.md       (human-readable master directory of all audited first-principles guides)
+"""
+from __future__ import annotations
+
+import glob
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timezone
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def parse_md(path: str, kind: str) -> dict:
+    raw = open(path, encoding="utf-8").read()
+    rel = os.path.relpath(path, REPO)
+    sha256 = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    slug = os.path.splitext(os.path.basename(path))[0]
+
+    title_m = re.search(r"^#\s+(.+)$", raw, flags=re.M)
+    title = title_m.group(1).strip() if title_m else slug
+
+    # Split into H2 sections
+    sections = []
+    parts = re.split(r"^##\s+", raw, flags=re.M)
+    for chunk in parts[1:]:
+        lines = chunk.splitlines()
+        heading = lines[0].strip()
+        body = "\n".join(lines[1:]).strip()
+        sections.append({"heading": heading, "body": body})
+
+    start_summary = ""
+    why_questions = []
+    falsification = ""
+    for sec in sections:
+        h = sec["heading"]
+        if "Start From Scratch" in h or "30 Seconds" in h or "Dozens of Startups" in h or "$100M Server Room" in h:
+            start_summary = sec["body"].split("\n\n")[0].strip()
+        if re.search(r"\bWhy\b", h, flags=re.I):
+            why_questions.append({"question": h, "answer": sec["body"]})
+        if "Prove This Wrong" in h:
+            falsification = sec["body"]
+
+    return {
+        "slug": slug,
+        "kind": kind,
+        "source_path": rel,
+        "source_sha256": sha256,
+        "title": title,
+        "start_from_scratch": start_summary,
+        "why_question_count": len(why_questions),
+        "why_questions": why_questions,
+        "falsification_and_fix": falsification,
+        "sections": [{"heading": s["heading"], "word_count": len(s["body"].split())} for s in sections],
+    }
+
+
+def main() -> None:
+    flagships = [
+        os.path.join(REPO, "research/whitepaper-gpu-compute-financing-2026.md"),
+        os.path.join(REPO, "research/startup-landscape-sota-patents-2026.md"),
+        os.path.join(REPO, "research/sota-taxonomy-and-research-map.md"),
+    ]
+    surveys = sorted(glob.glob(os.path.join(REPO, "research/deep-surveys/*.md")))
+
+    items = [parse_md(p, "flagship_writeup") for p in flagships] + [
+        parse_md(p, "deep_concept_guide") for p in surveys
+    ]
+
+    out_json = os.path.join(REPO, "site/data/canonical-content.json")
+    os.makedirs(os.path.dirname(out_json), exist_ok=True)
+    payload = {
+        "schema_version": "canonical-plain-md-v1",
+        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "document_count": len(items),
+        "audit_standard": "scripts/audit_plain_md.py (0 jargon, 0 clichés, 0 analogies, standalone headers, deep Why-questions)",
+        "documents": items,
+    }
+    with open(out_json, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+    # Build human-readable CANONICAL-INDEX.md
+    lines = [
+        "# Canonical First-Principles Markdown Library (Single Source of Truth)",
+        "",
+        "Every whitepaper, slide deck, investor pitch, and course guide in this repository pulls from these **15 audited plain-language markdown files**. Each file is verified by `python3 scripts/audit_plain_md.py` for zero jargon, zero clichés, zero analogies, standalone executive headers, and deep first-principles Why-questions.",
+        "",
+        "## Flagship Whitepapers & Field Maps (3)",
+        "",
+    ]
+    for it in items:
+        if it["kind"] == "flagship_writeup":
+            lines.append(f"- **[{it['title']}](../{it['source_path']})** (`{it['source_sha256'][:12]}`)")
+    lines += [
+        "",
+        "## Deep First-Principles Concept Guides (12)",
+        "",
+    ]
+    for idx, it in enumerate([x for x in items if x["kind"] == "deep_concept_guide"], 1):
+        lines.append(f"{idx}. **[{it['title']}](../{it['source_path']})** — {it['why_question_count']} deep Why-sections (`{it['source_sha256'][:12]}`)")
+    lines += [
+        "",
+        "## Rebuild & Verify Pipeline",
+        "```bash",
+        "python3 scripts/audit_plain_md.py",
+        "python3 scripts/build_canonical_manifest.py",
+        "```",
+        "",
+    ]
+    out_idx = os.path.join(REPO, "research/CANONICAL-INDEX.md")
+    with open(out_idx, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+    print(f"BUILT {os.path.relpath(out_json, REPO)} ({len(items)} canonical docs) and {os.path.relpath(out_idx, REPO)}")
+
+
+if __name__ == "__main__":
+    main()

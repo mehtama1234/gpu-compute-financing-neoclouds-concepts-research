@@ -193,7 +193,7 @@ Headline capacity agreements show strong demand for running chips. Separately, a
 
 #### Why It Breaks
 - **Zero signed resale-price guarantees:** Across all those billions in capacity and rent promises, public filings state **zero** signed dollar guarantees for what a used GPU will sell for. When Year-3 resale crashes to **$3.0 million** on a **$10 million** fleet, standard fire-and-storm hardware insurance pays **$0.0 million** and chip-maker capacity promises pay **$0.0 million**—leaving a **$1.2 million** lender loss. Even physical storm insurance leaves large out-of-pocket costs before insurance pays a dollar: **2%–5%** for hurricanes (**$0.72M–$1.8M**) and **10%–15%** for earthquakes (**$3.6M–$5.4M**) on a $36 million room.
-- **15-month bankruptcy court freeze:** Because AI servers lack the 60-day federal return law that applies to commercial planes, a bankruptcy filing locks servers inside the failing borrower. In, a **15-month** court freeze cuts recovery on a **$30 million** loan from **88.0% ($26.39 million)** under a 2-month step-in down to **56.6% ($16.98 million)**—losing **$9.41 million** purely from waiting.
+- **15-month bankruptcy court freeze:** Because AI servers lack the 60-day federal return law that applies to commercial planes, a bankruptcy filing locks servers inside the failing borrower. In, a **15-month** court freeze cuts recovery on a **$30 million** loan from **88.0% ($26.39 million)** under a 2-month room-entry down to **56.6% ($16.98 million)**—losing **$9.41 million** purely from waiting.
 
 #### Why It Is Hard to Fix
 True resale-price insurance is rare and costly because one new chip launch drops the value of *every* older fleet at the exact same time. Avoiding a 15-month court freeze requires keeping servers inside a separate legal company box with pre-signed landlord entry rights before trouble starts.
@@ -216,7 +216,7 @@ These six parts form one unbroken chain from Day 1 to final repayment:
 3. **Parts-bill & repair-plan check** strips out padded bills, locks transferable repair plans, and tracks real resale value.
 4. **Busy-rate & price-list check** watches the 69.79% break-even line and caps any one trader's weight in rental price averages.
 5. **Power & room-entry check** tracks substation dates and locks three-way landlord entry rights before wiring money.
-6. **Resale-floor & court-freeze check** replaces headline illusions with written resale floors and tested step-in plans.
+6. **Resale-floor & court-freeze check** replaces headline illusions with written resale floors and tested room-entry plans.
 
 **ComputeCredit OS** records every step in exact whole cents (so pennies never drift), locks every record with a tamper-evident digital fingerprint, holds cash automatically whenever proof is missing or withdrawn, and lets a second officer verify the entire record offline in their own browser without trusting the live server.
 
