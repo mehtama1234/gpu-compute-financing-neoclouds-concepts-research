@@ -40,21 +40,29 @@ def main() -> int:
         if actual != doc["source_sha256"]:
             issues.append(f"SHA-256 drift in {doc['source_path']}: run scripts/build_canonical_manifest.py")
 
-    # 3. Audit all 4 flagship HTML deliverables
-    flagship_html = [
+    # 3. Audit all 10 public HTML deliverables
+    all_html = [
+        ("site/index.html", "sd-kit/sense-to-silicon-paper.css"),
         ("site/whitepaper.html", "sd-kit/sense-to-silicon-paper.css"),
         ("site/deck.html", "sd-kit/sense-to-silicon-deck.css"),
         ("site/pitch.html", "sd-kit/sense-to-silicon-deck.css"),
         ("site/landscape.html", "sd-kit/sense-to-silicon-deck.css"),
+        ("site/sota.html", "sd-kit/sense-to-silicon-paper.css"),
+        ("site/wave-2.html", "sd-kit/sense-to-silicon-paper.css"),
+        ("site/north-star.html", "sd-kit/sense-to-silicon-paper.css"),
+        ("site/guide/index.html", "kit/guide-tokens.css"),
+        ("site/guide/whitepaper.html", "kit/guide-tokens.css"),
     ]
-    for rel, expected_css in flagship_html:
+    for rel, expected_css in all_html:
         raw = open(os.path.join(REPO, rel), encoding="utf-8").read()
         if expected_css not in raw:
             issues.append(f"{rel}: missing Sense-to-Silicon stylesheet {expected_css}")
+        if not re.search(r"<svg\b", raw, flags=re.I):
+            issues.append(f"{rel}: missing bespoke handcrafted SVG diagram")
         for g in BANNED_GREENS:
             if re.search(g, raw, flags=re.I):
                 issues.append(f"{rel}: banned green hex {g}")
-        clean = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw, flags=re.S | re.I)
+        clean = re.sub(r"<(script|style|code)[^>]*>.*?</\1>", " ", raw, flags=re.S | re.I)
         clean = re.sub(r"<[^>]+>", " ", clean)
         for pat in audit_plain_md.BANNED_PROSE_PATTERNS:
             ms = re.findall(pat, clean, flags=re.I)
@@ -67,7 +75,7 @@ def main() -> int:
             print("  -", i)
         return 1
 
-    print("HTML SYNC AUDIT PASS: 4/4 flagship HTML deliverables match canonical markdown rules, SHA-256 manifest, and Sense-to-Silicon palette/CSS.")
+    print(f"HTML SYNC AUDIT PASS: {len(all_html)}/{len(all_html)} public HTML pages match canonical markdown rules, SHA-256 manifest, bespoke SVG requirement, and Sense-to-Silicon palette/CSS.")
     return 0
 
 
