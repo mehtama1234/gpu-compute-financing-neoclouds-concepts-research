@@ -102,6 +102,8 @@ def main() -> int:
         os.path.join(REPO, "research/whitepaper-gpu-compute-financing-2026.md"),
         os.path.join(REPO, "research/startup-landscape-sota-patents-2026.md"),
         os.path.join(REPO, "research/sota-taxonomy-and-research-map.md"),
+        os.path.join(REPO, "research/platform-system-design-and-modular-blocks.md"),
+        os.path.join(REPO, "research/keynote-field-trends-and-subtrends-2026-2031.md"),
         os.path.join(REPO, "content/canonical/course-first-principles-guide.md"),
         os.path.join(REPO, "docs/DECK.md"),
         os.path.join(REPO, "docs/WHITEPAPER.md"),

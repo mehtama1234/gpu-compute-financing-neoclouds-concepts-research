@@ -37,6 +37,8 @@ TOPIC_TAGS = {
     "conference-deck-13-slides": "Conference Deck",
     "investor-pitch-10-slides": "Investor Pitch",
     "startup-landscape-12-slides": "Landscape Deck",
+    "platform-system-design-and-modular-blocks": "Platform Architecture",
+    "keynote-field-trends-and-subtrends-2026-2031": "2026–2031 Field Keynote",
 }
 
 
@@ -93,6 +95,8 @@ def main() -> None:
         os.path.join(REPO, "research/whitepaper-gpu-compute-financing-2026.md"),
         os.path.join(REPO, "research/startup-landscape-sota-patents-2026.md"),
         os.path.join(REPO, "research/sota-taxonomy-and-research-map.md"),
+        os.path.join(REPO, "research/platform-system-design-and-modular-blocks.md"),
+        os.path.join(REPO, "research/keynote-field-trends-and-subtrends-2026-2031.md"),
     ]
     surveys = sorted(glob.glob(os.path.join(REPO, "research/deep-surveys/*.md")))
     decks = sorted(glob.glob(os.path.join(REPO, "research/decks/*.md")))
