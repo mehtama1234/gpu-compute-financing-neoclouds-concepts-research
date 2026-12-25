@@ -103,6 +103,22 @@
  }
 </style>
   <link rel="stylesheet" href="sd-kit/sense-to-silicon-deck.css">
+<style id="s2s-house-kit">
+/* Sense-to-Silicon House Kit: Fraunces, Inter Tight, JetBrains Mono + Coffee & Cream */
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Fraunces";font-style:italic;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-italic.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/inter-tight-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/inter-tight-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2")}
+:root{
+  --paper:#f4ede1;--card:#fbf8f2;--sand:#ece4d5;--line:#dccfba;
+  --ink:#211a16;--mute:#54493f;--muted:#54493f;--espresso:#3a2e26;--peach:#e3b98f;--rust:#9b4019;
+  --face-top:#fbf8f2;--face-left:#ebe3d6;--face-right:#ddd3c4;
+  --font-display:"Fraunces",Georgia,serif;--font-read:"Fraunces",Georgia,serif;
+  --font-ui:"Inter Tight",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+</style>
 </head>
 <body>
 <div class="deck-shell">
@@ -946,7 +962,46 @@
  <strong>Speaker Notes · Slide 01:</strong>
  <span id="notesText"></span>
  </aside>
- </main>
+ 
+<section class="s2s-house-figures" id="s2s-house-figures" style="margin:2.5rem auto;max-width:1040px;padding:1.5rem;background:#fbf8f2;border:1px solid #dccfba;border-radius:8px;color:#211a16;font-family:'Inter Tight',system-ui,sans-serif;">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem;border-bottom:1px solid #dccfba;padding-bottom:0.75rem;">
+    <span style="font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#9b4019;">Sense-to-Silicon Visual Plate</span>
+    <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#54493f;">Coffee &amp; Cream · 2.5D Isometric + Domain Chart</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;align-items:start;">
+    <figure style="margin:0;padding:1rem;background:#f4ede1;border:1px solid #dccfba;border-radius:6px;">
+      <figcaption style="font-family:'Fraunces',Georgia,serif;font-size:1.05rem;color:#211a16;margin-bottom:0.5rem;">Neocloud GPU Cluster & Capital Tranche Stack</figcaption>
+      <svg viewBox="0 0 600 245" width="100%" role="img" aria-label="Neocloud GPU Cluster & Capital Tranche Stack" style="display:block;height:auto;">
+        <polygon points="300,34 555,148 300,224 45,148" fill="#ece4d5" stroke="#dccfba" stroke-width="1.5"/>
+        <g class="s2s-iso-block"><polygon points="73.2,158.0 120.0,185.0 120.0,147.0 73.2,120.0" fill="#ebe3d6" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><polygon points="120.0,185.0 151.2,167.0 151.2,129.0 120.0,147.0" fill="#ddd3c4" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><polygon points="104.4,102.0 151.2,129.0 120.0,147.0 73.2,120.0" fill="#fbf8f2" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><text x="120.0" y="205.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#211a16" font-weight="400">Equity</text></g>
+    <g class="s2s-iso-block"><polygon points="183.2,148.0 230.0,175.0 230.0,113.0 183.2,86.0" fill="#ebe3d6" stroke="#9b4019" stroke-width="2.2" stroke-linejoin="round"/><polygon points="230.0,175.0 261.2,157.0 261.2,95.0 230.0,113.0" fill="#ddd3c4" stroke="#9b4019" stroke-width="2.2" stroke-linejoin="round"/><polygon points="214.4,68.0 261.2,95.0 230.0,113.0 183.2,86.0" fill="#e3b98f" stroke="#9b4019" stroke-width="2.2" stroke-linejoin="round"/><text x="230.0" y="195.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#211a16" font-weight="600">GPU Facility</text></g>
+    <g class="s2s-iso-block"><polygon points="293.2,138.0 340.0,165.0 340.0,81.0 293.2,54.0" fill="#ebe3d6" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><polygon points="340.0,165.0 371.2,147.0 371.2,63.0 340.0,81.0" fill="#ddd3c4" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><polygon points="324.4,36.0 371.2,63.0 340.0,81.0 293.2,54.0" fill="#fbf8f2" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><text x="340.0" y="185.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#211a16" font-weight="400">Senior Debt</text></g>
+    <g class="s2s-iso-block"><polygon points="404.8,141.0 455.0,170.0 455.0,94.0 404.8,65.0" fill="#ebe3d6" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><polygon points="455.0,170.0 487.9,151.0 487.9,75.0 455.0,94.0" fill="#ddd3c4" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><polygon points="437.7,46.0 487.9,75.0 455.0,94.0 404.8,65.0" fill="#fbf8f2" stroke="#211a16" stroke-width="1.6" stroke-linejoin="round"/><text x="455.0" y="190.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#211a16" font-weight="400">H100/B200 Pod</text></g>
+      </svg>
+      <p style="margin:0.5rem 0 0;font-size:0.875rem;line-height:1.45;color:#54493f;">Physical HBM/NVLink compute rack financed via Senior Debt, GPU-Backed Facility, and Equity tranches.</p>
+    </figure>
+    <figure style="margin:0;padding:1rem;background:#f4ede1;border:1px solid #dccfba;border-radius:6px;">
+      <figcaption style="font-family:'Fraunces',Georgia,serif;font-size:1.05rem;color:#211a16;margin-bottom:0.5rem;">Cluster Utilization vs. Debt Service Coverage</figcaption>
+      <svg viewBox="0 0 540 245" width="100%" role="img" aria-label="Cluster Utilization vs. Debt Service Coverage" style="display:block;height:auto;">
+        <rect x="60" y="30" width="430" height="175" fill="#fbf8f2" stroke="#dccfba" stroke-width="1.2"/>
+        <line x1="60" y1="74" x2="490" y2="74" stroke="#ece4d5" stroke-width="1"/>
+        <line x1="60" y1="118" x2="490" y2="118" stroke="#ece4d5" stroke-width="1"/>
+        <line x1="60" y1="162" x2="490" y2="162" stroke="#ece4d5" stroke-width="1"/>
+        <line x1="60" y1="205" x2="490" y2="205" stroke="#211a16" stroke-width="1.5"/>
+        <line x1="60" y1="30" x2="60" y2="205" stroke="#211a16" stroke-width="1.5"/>
+        <polyline points="70,200 130,180 190,152 250,122 310,96 380,74 460,56" fill="none" stroke="#9b4019" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="250" cy="122" r="5.5" fill="#9b4019" stroke="#fbf8f2" stroke-width="2"/>
+        <line x1="250" y1="122" x2="250" y2="205" stroke="#9b4019" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text x="258" y="112" font-family="JetBrains Mono, monospace" font-size="11" fill="#9b4019">68% breakeven utilization</text>
+        <text x="275" y="232" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#54493f">Cluster Utilization %</text>
+        <text x="18" y="118" text-anchor="middle" transform="rotate(-90 18 118)" font-family="JetBrains Mono, monospace" font-size="11" fill="#54493f">DSCR (x)</text>
+      </svg>
+      <p style="margin:0.5rem 0 0;font-size:0.875rem;line-height:1.45;color:#54493f;">Deterministic domain regime curve rendered in Coffee &amp; Cream with <span style="color:#9b4019;font-weight:500;">#9b4019</span> focal operating point.</p>
+    </figure>
+  </div>
+</section>
+
+</main>
 
 </div>
 

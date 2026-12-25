@@ -6,15 +6,15 @@
 <title>ComputeCredit OS — Plain-Language Platform Plan</title>
 <style>
  :root {
- --bg: #0b0f17;
- --panel: #121826;
- --panel-2: #182032;
- --border: #263147;
- --text: #e6edf7;
- --muted: #93a4bf;
+ --bg: #211a16;
+ --panel: #211a16;
+ --panel-2: #3a2e26;
+ --border: #3a2e26;
+ --text: #ece4d5;
+ --muted: #dccfba;
  --accent: #9b4019;
- --accent-2: #818cf8;
- --green: #34d399;
+ --accent-2: #e3b98f;
+ --green: #e3b98f;
  --amber: #fbbf24;
  --rose: #fb7185;
  }
@@ -44,7 +44,7 @@
  padding: 18px 20px; margin: 18px 0; max-width: 980px;
  }
  .starter h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
- .starter p { margin: 0; font-size: 14px; color: #dbe6f5; }
+ .starter p { margin: 0; font-size: 14px; color: #ece4d5; }
  .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
  .stat {
  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
@@ -57,7 +57,7 @@
  background: var(--panel); border: 1px solid var(--border); color: var(--muted);
  padding: 9px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
  }
- .tab.active { background: var(--accent); color: #07111e; border-color: var(--accent); }
+ .tab.active { background: var(--accent); color: #211a16; border-color: var(--accent); }
  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
  .card {
  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
@@ -94,6 +94,22 @@
  .flow-step strong { display: block; color: var(--accent); margin-bottom: 4px; }
 </style>
   <link rel="stylesheet" href="sd-kit/sense-to-silicon-paper.css">
+<style id="s2s-house-kit">
+/* Sense-to-Silicon House Kit: Fraunces, Inter Tight, JetBrains Mono + Coffee & Cream */
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Fraunces";font-style:italic;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-italic.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/inter-tight-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/inter-tight-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2")}
+:root{
+  --paper:#f4ede1;--card:#fbf8f2;--sand:#ece4d5;--line:#dccfba;
+  --ink:#211a16;--mute:#54493f;--muted:#54493f;--espresso:#3a2e26;--peach:#e3b98f;--rust:#9b4019;
+  --face-top:#fbf8f2;--face-left:#ebe3d6;--face-right:#ddd3c4;
+  --font-display:"Fraunces",Georgia,serif;--font-read:"Fraunces",Georgia,serif;
+  --font-ui:"Inter Tight",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+</style>
 </head>
 <body>
 <header>

@@ -8,9 +8,9 @@
 <style>
  .sota-svg { width: 100%; height: auto; display: block; }
  .sota-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 4px; }
- .sota-search { flex: 1 1 260px; padding: 9px 13px; border-radius: 8px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--paper, #fff); color: var(--ink, #1f1916); font: inherit; }
- .sota-pill { padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--paper, #fff); color: var(--ink, #1f1916); font: 600 12px/1.1 system-ui, sans-serif; cursor: pointer; }
- .sota-pill[aria-pressed="true"] { background: var(--rust, #9b4019); border-color: var(--rust, #9b4019); color: #fff; }
+ .sota-search { flex: 1 1 260px; padding: 9px 13px; border-radius: 8px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--paper, #fbf8f2); color: var(--ink, #1f1916); font: inherit; }
+ .sota-pill { padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--paper, #fbf8f2); color: var(--ink, #1f1916); font: 600 12px/1.1 system-ui, sans-serif; cursor: pointer; }
+ .sota-pill[aria-pressed="true"] { background: var(--rust, #9b4019); border-color: var(--rust, #9b4019); color: #fbf8f2; }
  .sota-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
  .sota-box { padding: 13px 15px; border-radius: 8px; border: 1px solid var(--line, #e2d8cc); background: var(--page, #faf7f2); }
  .sota-box--problem { border-left: 3.5px solid var(--rust, #9b4019); }
@@ -18,11 +18,27 @@
  .sota-box ul { margin: 8px 0 0; padding-left: 18px; }
  .sota-box li { margin-bottom: 6px; font-size: 0.94rem; }
  .sota-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
- .sota-link { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 6px; border: 1px solid var(--line-strong, #c8bbae); background: var(--paper, #fff); color: var(--ink, #1f1916); font: 600 12px/1.2 var(--font-mono, monospace); text-decoration: none; }
+ .sota-link { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 6px; border: 1px solid var(--line-strong, #c8bbae); background: var(--paper, #fbf8f2); color: var(--ink, #1f1916); font: 600 12px/1.2 var(--font-mono, monospace); text-decoration: none; }
  .sota-link:hover { border-color: var(--rust, #9b4019); color: var(--rust, #9b4019); }
  .sota-count { font: 600 12px/1.2 var(--font-mono, monospace); color: var(--muted, #655952); }
 </style>
   <link rel="stylesheet" href="sd-kit/sense-to-silicon-paper.css">
+<style id="s2s-house-kit">
+/* Sense-to-Silicon House Kit: Fraunces, Inter Tight, JetBrains Mono + Coffee & Cream */
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Fraunces";font-style:italic;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-italic.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/inter-tight-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/inter-tight-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2")}
+:root{
+  --paper:#f4ede1;--card:#fbf8f2;--sand:#ece4d5;--line:#dccfba;
+  --ink:#211a16;--mute:#54493f;--muted:#54493f;--espresso:#3a2e26;--peach:#e3b98f;--rust:#9b4019;
+  --face-top:#fbf8f2;--face-left:#ebe3d6;--face-right:#ddd3c4;
+  --font-display:"Fraunces",Georgia,serif;--font-read:"Fraunces",Georgia,serif;
+  --font-ui:"Inter Tight",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+</style>
 </head>
 <body class="sx-page">
 <div class="sd-board"><div data-sd-part="UnitPage" class="sd-cu sd-cu--theme">
@@ -47,7 +63,7 @@
 
 <main class="sd-cu__wrap sd-cu__main">
 
- <section aria-label="Start here in 30 seconds" style="background:#ffffff;border:1.5px solid #2c221e;border-left:5px solid #9b4019;border-radius:10px;padding:16px 20px;margin:0 0 22px;"><div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#9b4019;margin-bottom:6px;">Start Here in 30 Seconds · No Background Needed</div><p style="margin:0;font-size:14.5px;line-height:1.55;color:#2c221e;"><strong>How this map works:</strong> A cloud company borrows tens of millions to buy a room of AI computer chips and pays the loan back from monthly customer rent. Follow the 6 pillars left to right: <strong>1)</strong> signing the loan, <strong>2)</strong> checking serial numbers before wiring cash, <strong>3)</strong> tracking real used-chip resale value, <strong>4)</strong> keeping rooms busy enough to pay monthly bills, <strong>5)</strong> keeping room power on, and <strong>6)</strong> knowing which promises actually pay if the borrower runs out of cash.</p></section>
+ <section aria-label="Start here in 30 seconds" style="background:#fbf8f2;border:1.5px solid #2c221e;border-left:5px solid #9b4019;border-radius:10px;padding:16px 20px;margin:0 0 22px;"><div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#9b4019;margin-bottom:6px;">Start Here in 30 Seconds · No Background Needed</div><p style="margin:0;font-size:14.5px;line-height:1.55;color:#2c221e;"><strong>How this map works:</strong> A cloud company borrows tens of millions to buy a room of AI computer chips and pays the loan back from monthly customer rent. Follow the 6 pillars left to right: <strong>1)</strong> signing the loan, <strong>2)</strong> checking serial numbers before wiring cash, <strong>3)</strong> tracking real used-chip resale value, <strong>4)</strong> keeping rooms busy enough to pay monthly bills, <strong>5)</strong> keeping room power on, and <strong>6)</strong> knowing which promises actually pay if the borrower runs out of cash.</p></section>
 
 
  <figure class="sd-cu__hero" aria-label="End-to-end field architecture across all 6 pillars">
@@ -118,7 +134,7 @@
  <text x="656" y="138" fill="#655952" font-size="10.5">• 45-day power delay</text>
  <text x="656" y="154" fill="#655952" font-size="10.5">• 89.5% vs 45% back</text>
  <rect x="656" y="176" width="126" height="24" rx="4" fill="#9b4019"/>
- <text x="719" y="192" text-anchor="middle" fill="#ffffff" font-size="10" font-family="monospace">2023–2026</text>
+ <text x="719" y="192" text-anchor="middle" fill="#fbf8f2" font-size="10" font-family="monospace">2023–2026</text>
  <text x="656" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: boundary wall</text>
 
  <!-- Pillar 6 -->
@@ -130,7 +146,7 @@
  <text x="814" y="138" fill="#655952" font-size="10.5">• Resale vs. fire ins. policy</text>
  <text x="814" y="154" fill="#655952" font-size="10.5">• 15-mo court stay</text>
  <rect x="814" y="176" width="122" height="24" rx="4" fill="#9b4019"/>
- <text x="875" y="192" text-anchor="middle" fill="#ffffff" font-size="10" font-family="monospace">2023–2026</text>
+ <text x="875" y="192" text-anchor="middle" fill="#fbf8f2" font-size="10" font-family="monospace">2023–2026</text>
  <text x="814" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: proxy / delay</text>
  </svg>
  </div>
@@ -415,7 +431,7 @@
 
  <footer class="sd-cu__prov">Canonical Markdown blueprint: <code>research/sota-taxonomy-and-research-map.md</code> · All 12 MML packets remain <code>draft_awaiting_meaning_review</code> (<code>claims_allowed: false</code>).</footer>
 
- <section id="future-outlook" style="background:#ffffff;border:1.5px solid #2c221e;border-left:5px solid #9b4019;border-radius:10px;padding:20px 24px;margin:28px 0;">
+ <section id="future-outlook" style="background:#fbf8f2;border:1.5px solid #2c221e;border-left:5px solid #9b4019;border-radius:10px;padding:20px 24px;margin:28px 0;">
  <div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#9b4019;margin-bottom:6px;">Next 3–5 Years (2027–2031) · Forward Scenario &amp; Commercial Opportunities</div>
  <h2 style="margin:0 0 10px;font:700 22px/1.25 Georgia,serif;color:#1f1916;">2027–2031 Outlook: Loan Renewals Meet Falling Resale — Six Businesses Ahead</h2>
  <p style="margin:0 0 12px;font-size:15px;line-height:1.58;color:#2c221e;">
@@ -426,9 +442,9 @@
  <strong>(6)</strong> offline second-officer audit bundles for group loans.
  </p>
  <div style="display:flex;flex-wrap:wrap;gap:10px;">
- <a href="pitch.html" style="display:inline-block;background:#9b4019;color:#fff;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Open 10-Slide Investor Pitch Deck →</a>
- <a href="landscape.html" style="display:inline-block;background:#6b5134;color:#fff;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Startup Landscape &amp; Patent Deck →</a>
- <a href="whitepaper.html#live-calc" style="display:inline-block;background:#2c221e;color:#fff;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Try Live Math Sliders →</a>
+ <a href="pitch.html" style="display:inline-block;background:#9b4019;color:#fbf8f2;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Open 10-Slide Investor Pitch Deck →</a>
+ <a href="landscape.html" style="display:inline-block;background:#6b5134;color:#fbf8f2;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Startup Landscape &amp; Patent Deck →</a>
+ <a href="whitepaper.html#live-calc" style="display:inline-block;background:#2c221e;color:#fbf8f2;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Try Live Math Sliders →</a>
  </div>
  </section>
 

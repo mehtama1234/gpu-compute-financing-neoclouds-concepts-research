@@ -12,7 +12,7 @@
  :root {
  --bg: #1c1613;
  --slide-bg: #faf7f2;
- --card-bg: #ffffff;
+ --card-bg: #fbf8f2;
  --ink: #1f1916;
  --muted: #5a4e46;
  --rule: #d9cfc2;
@@ -35,7 +35,7 @@
  padding: 6px 11px; border-radius: 6px; font: 600 12px/1.2 system-ui, sans-serif; cursor: pointer; text-decoration: none;
  }
  .deck-btn:hover { background: #362c27; border-color: #6b594f; }
- .deck-btn--rust { background: var(--rust); border-color: var(--rust); color: #fff; }
+ .deck-btn--rust { background: var(--rust); border-color: var(--rust); color: #fbf8f2; }
  .deck-btn--rust:hover { background: #9c3b1e; }
  .deck-counter { font: 700 12px/1 monospace; color: #e2d7c7; padding: 0 6px; }
 
@@ -64,7 +64,7 @@
  }
  .slide-body { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: center; flex: 1; }
  .slide-body--full { display: block; }
- .slide-svg { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--rule); border-radius: 10px; padding: 8px; }
+ .slide-svg { width: 100%; height: auto; display: block; background: #fbf8f2; border: 1px solid var(--rule); border-radius: 10px; padding: 8px; }
  .slide-cards { display: flex; flex-direction: column; gap: 10px; }
  .s-card {
  background: var(--card-bg); border: 1px solid var(--rule); border-left: 4px solid #8a7c70;
@@ -97,7 +97,7 @@
  }
  @media print {
  @page { size: landscape; margin: 0.4in; }
- html, body { background: #fff !important; }
+ html, body { background: #fbf8f2 !important; }
  .deck-bar, .deck-dots, .notes-panel { display: none !important; }
  .deck-stage-wrap { padding: 0; display: block; }
  .deck-stage { max-width: none; }
@@ -109,6 +109,22 @@
  }
 </style>
   <link rel="stylesheet" href="sd-kit/sense-to-silicon-deck.css">
+<style id="s2s-house-kit">
+/* Sense-to-Silicon House Kit: Fraunces, Inter Tight, JetBrains Mono + Coffee & Cream */
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Fraunces";font-style:italic;font-weight:400;font-display:swap;src:url("guide/fonts/fraunces-latin-400-italic.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/inter-tight-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/inter-tight-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url("guide/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2")}
+:root{
+  --paper:#f4ede1;--card:#fbf8f2;--sand:#ece4d5;--line:#dccfba;
+  --ink:#211a16;--mute:#54493f;--muted:#54493f;--espresso:#3a2e26;--peach:#e3b98f;--rust:#9b4019;
+  --face-top:#fbf8f2;--face-left:#ebe3d6;--face-right:#ddd3c4;
+  --font-display:"Fraunces",Georgia,serif;--font-read:"Fraunces",Georgia,serif;
+  --font-ui:"Inter Tight",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+</style>
 </head>
 <body>
 <div class="deck-shell">
@@ -183,7 +199,7 @@
  <!-- Center Dashed Rust White Space -->
  <polygon points="348,196 300,218 300,260 348,238" fill="#fff5f2" stroke="#9b4019" stroke-width="1.8" stroke-dasharray="5 3"/>
  <polygon points="252,196 300,218 300,260 252,238" fill="#ffe6df" stroke="#9b4019" stroke-width="1.8" stroke-dasharray="5 3"/>
- <polygon points="300,174 348,196 300,218 252,196" fill="#ffffff" stroke="#9b4019" stroke-width="1.8" stroke-dasharray="5 3"/>
+ <polygon points="300,174 348,196 300,218 252,196" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.8" stroke-dasharray="5 3"/>
  <text x="300" y="201" text-anchor="middle" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">OPEN WHITE SPACE</text>
  <text x="300" y="314" text-anchor="middle" fill="#9b4019" font-size="11.5" font-weight="700" font-family="monospace">Missing Center: Neutral Whole-Cent Loan Record &amp; Offline Audit</text>
  </svg>
@@ -220,9 +236,9 @@
  <div class="slide-body slide-body--full">
  <svg class="slide-svg" viewBox="0 0 1060 326" role="img" aria-label="Six illustrated arena cards mapping real 2026 companies: Price Trackers (Ornn, ICE, Silicon Data, SF Compute), Middle-Market Lenders (USD.AI, Compute Labs), Resale Insurance (American Compute, Incline, Accelerant), Silicon Proof (NVIDIA, io.net), Power Rooms and Backup Operators, and Neutral Loan Records (ComputeCredit OS).">
  <!-- Card 1 -->
- <rect x="18" y="18" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <rect x="18" y="18" width="330" height="138" rx="8" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.4"/>
  <circle cx="44" cy="44" r="14" fill="#2c221e"/>
- <path d="M37,48 L42,41 L46,45 L51,38" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+ <path d="M37,48 L42,41 L46,45 L51,38" fill="none" stroke="#fbf8f2" stroke-width="2" stroke-linecap="round"/>
  <text x="68" y="40" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">ARENA 1 · PRICE MARKETS</text>
  <text x="68" y="57" fill="#1f1916" font-size="11.5" font-weight="700">Ornn · ICE · Silicon Data · SF Compute</text>
  <text x="34" y="84" fill="#463832" font-size="11.5">Solves: Daily hourly GPU rent pricing &amp;</text>
@@ -230,9 +246,9 @@
  <text x="34" y="136" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">Gap: Tracks rent, not used-chip resale</text>
 
  <!-- Card 2 -->
- <rect x="365" y="18" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <rect x="365" y="18" width="330" height="138" rx="8" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.4"/>
  <circle cx="391" cy="44" r="14" fill="#8a6d4b"/>
- <rect x="384" y="38" width="14" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+ <rect x="384" y="38" width="14" height="12" rx="2" fill="none" stroke="#fbf8f2" stroke-width="1.8"/>
  <text x="415" y="40" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">ARENA 2 · MIDDLE-MARKET LENDERS</text>
  <text x="415" y="57" fill="#1f1916" font-size="11.5" font-weight="700">USD.AI · Compute Labs · Private Credit</text>
  <text x="381" y="84" fill="#463832" font-size="11.5">Solves: Lending to smaller cloud operators</text>
@@ -242,7 +258,7 @@
  <!-- Card 3 -->
  <rect x="712" y="18" width="330" height="138" rx="8" fill="#f3ece2" stroke="#5c4332" stroke-width="1.4"/>
  <circle cx="738" cy="44" r="14" fill="#5c4332"/>
- <path d="M738,35 L745,39 L745,46 C745,50 738,53 738,53 C738,53 731,50 731,46 L731,39 Z" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+ <path d="M738,35 L745,39 L745,46 C745,50 738,53 738,53 C738,53 731,50 731,46 L731,39 Z" fill="none" stroke="#fbf8f2" stroke-width="1.8"/>
  <text x="762" y="40" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">ARENA 3 · RESALE FLOOR INSURANCE</text>
  <text x="762" y="57" fill="#1f1916" font-size="11.5" font-weight="700">American Compute · Incline · Accelerant</text>
  <text x="728" y="84" fill="#463832" font-size="11.5">Solves: Insured 20%+ used-chip resale</text>
@@ -250,7 +266,7 @@
  <text x="728" y="136" fill="#5c4332" font-size="10.5" font-weight="700" font-family="monospace">Gap: Needs verified serial &amp; sales proof</text>
 
  <!-- Card 4 -->
- <rect x="18" y="170" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <rect x="18" y="170" width="330" height="138" rx="8" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.4"/>
  <circle cx="44" cy="196" r="14" fill="#2c221e"/>
  <rect x="38" y="190" width="12" height="12" fill="none" stroke="#f2b29b" stroke-width="1.8"/>
  <text x="68" y="192" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">ARENA 4 · SILICON HARDWARE PROOF</text>
@@ -260,9 +276,9 @@
  <text x="34" y="288" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">Gap: Proves chip, not loan or room door</text>
 
  <!-- Card 5 -->
- <rect x="365" y="170" width="330" height="138" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <rect x="365" y="170" width="330" height="138" rx="8" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.4"/>
  <circle cx="391" cy="196" r="14" fill="#9b4019"/>
- <path d="M392,188 L386,197 L391,197 L390,204 L396,195 L391,195 Z" fill="#ffffff"/>
+ <path d="M392,188 L386,197 L391,197 L390,204 L396,195 L391,195 Z" fill="#fbf8f2"/>
  <text x="415" y="192" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">ARENA 5 · POWER &amp; HANDOVER</text>
  <text x="415" y="209" fill="#1f1916" font-size="11.5" font-weight="700">Hosting Landlords &amp; Backup Teams</text>
  <text x="381" y="236" fill="#463832" font-size="11.5">Solves: Power substations, liquid cooling</text>
@@ -272,9 +288,9 @@
  <!-- Card 6 (Highlighted White Space) -->
  <rect x="712" y="170" width="330" height="138" rx="8" fill="#2c221e" stroke="#9b4019" stroke-width="2"/>
  <circle cx="738" cy="196" r="14" fill="#9b4019"/>
- <path d="M733,196 L737,200 L744,192" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+ <path d="M733,196 L737,200 L744,192" fill="none" stroke="#fbf8f2" stroke-width="2" stroke-linecap="round"/>
  <text x="762" y="192" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">ARENA 6 · OPEN WHITE SPACE</text>
- <text x="762" y="209" fill="#ffffff" font-size="11.5" font-weight="700">ComputeCredit OS (Neutral Record)</text>
+ <text x="762" y="209" fill="#fbf8f2" font-size="11.5" font-weight="700">ComputeCredit OS (Neutral Record)</text>
  <text x="728" y="236" fill="#e2d7c7" font-size="11.5">Solves: Whole-cent loan ledger, automatic</text>
  <text x="728" y="253" fill="#e2d7c7" font-size="11.5">draw holds &amp; offline browser verification.</text>
  <text x="728" y="288" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">Connects Arenas 1–5 into one proof chain</text>
@@ -363,7 +379,7 @@
  <div class="slide-body slide-body--full">
  <svg class="slide-svg" viewBox="0 0 1060 314" role="img" aria-label="Left panel shows 2026 hourly compute pricing milestones including Ornn OCPI at 2.58 dollars per hour, ICE GPU futures, Silicon Data 30.5M raise, and arXiv 2607.12156. Right panel highlights the exact gap: 83.1 percent historical rewrites on thin trackers and zero public used-chip resale feed.">
  <!-- Left Panel -->
- <rect x="20" y="18" width="500" height="278" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <rect x="20" y="18" width="500" height="278" rx="8" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.4"/>
  <text x="40" y="46" fill="#5c4332" font-size="11" font-weight="700" font-family="monospace">WHAT EXISTS TODAY (HOURLY RENT MARKETS)</text>
 
  <rect x="40" y="64" width="460" height="50" rx="6" fill="#f6f1e9" stroke="#c8bbae"/>
@@ -395,7 +411,7 @@
  <rect x="560" y="178" width="91" height="20" rx="4" fill="#8a6d4b"/>
  <text x="661" y="193" fill="#6b5134" font-size="11.5" font-weight="700" font-family="monospace">2.00% (10% cap)</text>
 
- <rect x="560" y="216" width="460" height="64" rx="6" fill="#ffffff" stroke="#9b4019" stroke-width="1.2"/>
+ <rect x="560" y="216" width="460" height="64" rx="6" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.2"/>
  <text x="576" y="238" fill="#9b4019" font-size="11" font-weight="700" font-family="monospace">OPEN WHITE SPACE</text>
  <text x="576" y="256" fill="#1f1916" font-size="12">Hourly rent ≠ used-chip resale value. Lenders need a separate,</text>
  <text x="576" y="272" fill="#1f1916" font-size="12">permissioned, never-rewritten feed of real used-hardware sales.</text>
@@ -477,18 +493,18 @@
  <!-- Left: Silicon Proof -->
  <rect x="20" y="24" width="380" height="260" rx="8" fill="#2c221e"/>
  <text x="40" y="52" fill="#f2b29b" font-size="11" font-weight="700" font-family="monospace">SILICON PROOF (SOLVED IN HARDWARE)</text>
- <text x="40" y="76" fill="#ffffff" font-size="16" font-weight="700" font-family="Georgia, serif">NVIDIA Built-In Chip Locks</text>
+ <text x="40" y="76" fill="#fbf8f2" font-size="16" font-weight="700" font-family="Georgia, serif">NVIDIA Built-In Chip Locks</text>
 
  <rect x="40" y="96" width="340" height="44" rx="5" fill="#3a2e28"/>
- <text x="54" y="115" fill="#ffffff" font-size="12" font-weight="700">1. Genuine Hardware Identity</text>
+ <text x="54" y="115" fill="#fbf8f2" font-size="12" font-weight="700">1. Genuine Hardware Identity</text>
  <text x="54" y="131" fill="#e2d7c7" font-size="10.5">Device Identity Keys prove real B200/B300 chips</text>
 
  <rect x="40" y="150" width="340" height="44" rx="5" fill="#3a2e28"/>
- <text x="54" y="169" fill="#ffffff" font-size="12" font-weight="700">2. Unmodified Firmware &amp; Links</text>
+ <text x="54" y="169" fill="#fbf8f2" font-size="12" font-weight="700">2. Unmodified Firmware &amp; Links</text>
  <text x="54" y="185" fill="#e2d7c7" font-size="10.5">Encrypted links across 8 chips (July 2026)</text>
 
  <rect x="40" y="204" width="340" height="44" rx="5" fill="#3a2e28"/>
- <text x="54" y="223" fill="#ffffff" font-size="12" font-weight="700">3. Academic Audit (2025 chip-lock paper)</text>
+ <text x="54" y="223" fill="#fbf8f2" font-size="12" font-weight="700">3. Academic Audit (2025 chip-lock paper)</text>
  <text x="54" y="239" fill="#e2d7c7" font-size="10.5">Hardware attestation adopted by io.net &amp; clouds</text>
 
  <!-- Center Missing Bridge -->
@@ -505,15 +521,15 @@
  <text x="680" y="52" fill="#5c4332" font-size="11" font-weight="700" font-family="monospace">FINANCIAL CUSTODY (STILL MANUAL TODAY)</text>
  <text x="680" y="76" fill="#1f1916" font-size="16" font-weight="700" font-family="Georgia, serif">What Lenders Still Must Verify</text>
 
- <rect x="680" y="96" width="340" height="44" rx="5" fill="#ffffff" stroke="#d9cfc2"/>
+ <rect x="680" y="96" width="340" height="44" rx="5" fill="#fbf8f2" stroke="#d9cfc2"/>
  <text x="694" y="115" fill="#1f1916" font-size="12" font-weight="700">1. Unpadded Parts Bill &amp; Ownership</text>
  <text x="694" y="131" fill="#463832" font-size="10.5">Matches serials to real paid invoices (not quotes)</text>
 
- <rect x="680" y="150" width="340" height="44" rx="5" fill="#ffffff" stroke="#d9cfc2"/>
+ <rect x="680" y="150" width="340" height="44" rx="5" fill="#fbf8f2" stroke="#d9cfc2"/>
  <text x="694" y="169" fill="#1f1916" font-size="12" font-weight="700">2. Landlord Door &amp; Repair Plan</text>
  <text x="694" y="185" fill="#463832" font-size="10.5">Proves lender can enter room &amp; transfer warranty</text>
 
- <rect x="680" y="204" width="340" height="44" rx="5" fill="#ffffff" stroke="#d9cfc2"/>
+ <rect x="680" y="204" width="340" height="44" rx="5" fill="#fbf8f2" stroke="#d9cfc2"/>
  <text x="694" y="223" fill="#1f1916" font-size="12" font-weight="700">3. Whole-Cent Cash &amp; Offline Replay</text>
  <text x="694" y="239" fill="#463832" font-size="10.5">Second officer verifies every dollar locally</text>
  </svg>
@@ -559,7 +575,7 @@
  <text x="890" y="145" fill="#5c4332" font-size="11.5" font-weight="700" font-family="monospace">7/10 · HIGH DENSITY</text>
 
  <!-- Row 3: 5/10 Growing (Espresso) -->
- <rect x="24" y="176" width="1012" height="56" rx="7" fill="#ffffff" stroke="#c8bbae" stroke-width="1.2"/>
+ <rect x="24" y="176" width="1012" height="56" rx="7" fill="#fbf8f2" stroke="#c8bbae" stroke-width="1.2"/>
  <circle cx="52" cy="204" r="15" fill="#8a6d4b"/>
  <path d="M44,209 L49,201 L53,205 L59,197" fill="none" stroke="#faf7f2" stroke-width="2" stroke-linecap="round"/>
  <text x="78" y="200" fill="#1f1916" font-size="13" font-weight="700">3. Compute Price Indices, Futures &amp; Exchange Matching</text>
@@ -570,10 +586,10 @@
  <!-- Row 4: 2/10 WIDE OPEN (Espresso + Cream dashed open slots) -->
  <rect x="24" y="240" width="1012" height="60" rx="7" fill="#f3ece2" stroke="#2c221e" stroke-width="1.8"/>
  <circle cx="52" cy="270" r="15" fill="#9b4019"/>
- <path d="M46,270 L50,274 L58,266" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+ <path d="M46,270 L50,274 L58,266" fill="none" stroke="#fbf8f2" stroke-width="2.2" stroke-linecap="round"/>
  <text x="78" y="264" fill="#1f1916" font-size="13" font-weight="700">4. Whole-Cent Loan Custody, Permission Replay &amp; Offline Audit</text>
  <text x="78" y="284" fill="#5a4e46" font-size="11">Prime white space: linking chip identity → draw holds → handover → offline check</text>
- <rect x="640" y="258" width="20" height="24" rx="3" fill="#2c221e"/><rect x="664" y="258" width="20" height="24" rx="3" fill="#2c221e"/><rect x="688" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="712" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="736" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="760" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="784" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="808" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="832" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="856" y="258" width="20" height="24" rx="3" fill="#ffffff" stroke="#9b4019" stroke-dasharray="3 2"/>
+ <rect x="640" y="258" width="20" height="24" rx="3" fill="#2c221e"/><rect x="664" y="258" width="20" height="24" rx="3" fill="#2c221e"/><rect x="688" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="712" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="736" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="760" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="784" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="808" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="832" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/><rect x="856" y="258" width="20" height="24" rx="3" fill="#fbf8f2" stroke="#9b4019" stroke-dasharray="3 2"/>
  <text x="890" y="275" fill="#9b4019" font-size="11.5" font-weight="700" font-family="monospace">2/10 · WIDE OPEN</text>
  </svg>
  </div>
@@ -631,8 +647,8 @@
  <text x="444" y="240" fill="#1f1916" font-size="11" font-weight="700">NVIDIA Chip Lock · io.net</text>
 
  <!-- Star: Top-Right (ComputeCredit OS) -->
- <circle cx="446" cy="96" r="13" fill="#5c4332" stroke="#ffffff" stroke-width="2"/>
- <text x="446" y="100" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">★</text>
+ <circle cx="446" cy="96" r="13" fill="#5c4332" stroke="#fbf8f2" stroke-width="2"/>
+ <text x="446" y="100" text-anchor="middle" fill="#fbf8f2" font-size="12" font-weight="700">★</text>
  <text x="446" y="128" text-anchor="middle" fill="#5c4332" font-size="12.5" font-weight="700">ComputeCredit OS</text>
  <text x="446" y="143" text-anchor="middle" fill="#1f1916" font-size="10">Whole-cent + offline proof</text>
  </svg>
@@ -676,7 +692,7 @@
  <text x="748" y="38" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">EXACT UNSOLVED GAP</text>
 
  <!-- Row 1 -->
- <rect x="16" y="56" width="1028" height="38" rx="4" fill="#ffffff" stroke="#e2d7c7"/>
+ <rect x="16" y="56" width="1028" height="38" rx="4" fill="#fbf8f2" stroke="#e2d7c7"/>
  <text x="32" y="80" fill="#1f1916" font-size="11.5" font-weight="700">1. Price Markets</text>
  <text x="210" y="80" fill="#463832" font-size="11">Ornn · ICE · Silicon Data</text>
  <text x="448" y="80" fill="#463832" font-size="11">Daily hourly rent &amp; futures hedging</text>
@@ -690,7 +706,7 @@
  <text x="748" y="123" fill="#9b4019" font-size="11" font-weight="600">Manual draw &amp; parts-bill checks</text>
 
  <!-- Row 3 -->
- <rect x="16" y="142" width="1028" height="38" rx="4" fill="#ffffff" stroke="#e2d7c7"/>
+ <rect x="16" y="142" width="1028" height="38" rx="4" fill="#fbf8f2" stroke="#e2d7c7"/>
  <text x="32" y="166" fill="#1f1916" font-size="11.5" font-weight="700">3. Resale Floors</text>
  <text x="210" y="166" fill="#463832" font-size="11">American Compute · Incline</text>
  <text x="448" y="166" fill="#463832" font-size="11">20%+ insured used-chip floor</text>
@@ -704,7 +720,7 @@
  <text x="748" y="209" fill="#9b4019" font-size="11" font-weight="600">No link to loan wires or doors</text>
 
  <!-- Row 5 -->
- <rect x="16" y="228" width="1028" height="38" rx="4" fill="#ffffff" stroke="#e2d7c7"/>
+ <rect x="16" y="228" width="1028" height="38" rx="4" fill="#fbf8f2" stroke="#e2d7c7"/>
  <text x="32" y="252" fill="#1f1916" font-size="11.5" font-weight="700">5. Power Rooms</text>
  <text x="210" y="252" fill="#463832" font-size="11">Hosting Landlords</text>
  <text x="448" y="252" fill="#463832" font-size="11">Scarce megawatts &amp; liquid cooling</text>
@@ -736,7 +752,7 @@
  <div class="slide-body slide-body--full">
  <svg class="slide-svg" viewBox="0 0 1060 312" role="img" aria-label="Three vertical columns triangulating Academic Research Frontier, Industrial Hardware and Market Labs, and Production Lending Reality, connected to a bottom Core Gap bar.">
  <!-- Col 1: Academia -->
- <rect x="20" y="18" width="326" height="218" rx="8" fill="#ffffff" stroke="#2c221e" stroke-width="1.4"/>
+ <rect x="20" y="18" width="326" height="218" rx="8" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.4"/>
  <rect x="20" y="18" width="326" height="32" rx="8" fill="#2c221e"/>
  <text x="38" y="39" fill="#faf7f2" font-size="11" font-weight="700" font-family="monospace">LENS 1 · ACADEMIC RESEARCH</text>
  <text x="38" y="76" fill="#1f1916" font-size="12.5" font-weight="700">• Compute Asset Pricing (2026)</text>
@@ -751,7 +767,7 @@
  <!-- Col 2: Industrial Labs -->
  <rect x="367" y="18" width="326" height="218" rx="8" fill="#f6f1e9" stroke="#8a6d4b" stroke-width="1.4"/>
  <rect x="367" y="18" width="326" height="32" rx="8" fill="#8a6d4b"/>
- <text x="385" y="39" fill="#ffffff" font-size="11" font-weight="700" font-family="monospace">LENS 2 · HARDWARE &amp; MARKET LABS</text>
+ <text x="385" y="39" fill="#fbf8f2" font-size="11" font-weight="700" font-family="monospace">LENS 2 · HARDWARE &amp; MARKET LABS</text>
  <text x="385" y="76" fill="#1f1916" font-size="12.5" font-weight="700">• Multi-GPU Encrypted Links</text>
  <text x="395" y="94" fill="#463832" font-size="11">B200/B300 encrypt 8-GPU NVLink</text>
  <text x="395" y="110" fill="#463832" font-size="11">with silicon attestation built in.</text>
@@ -764,7 +780,7 @@
  <!-- Col 3: Production Lending -->
  <rect x="714" y="18" width="326" height="218" rx="8" fill="#fff5f2" stroke="#9b4019" stroke-width="1.4"/>
  <rect x="714" y="18" width="326" height="32" rx="8" fill="#9b4019"/>
- <text x="732" y="39" fill="#ffffff" font-size="11" font-weight="700" font-family="monospace">LENS 3 · LENDING REALITY</text>
+ <text x="732" y="39" fill="#fbf8f2" font-size="11" font-weight="700" font-family="monospace">LENS 3 · LENDING REALITY</text>
  <text x="732" y="76" fill="#1f1916" font-size="12.5" font-weight="700">• 2027–2029 Renewal Crunch</text>
  <text x="742" y="94" fill="#463832" font-size="11">2023–2025 loans come due into</text>
  <text x="742" y="110" fill="#463832" font-size="11">30%–60% older-chip resale drops.</text>
@@ -777,7 +793,7 @@
  <!-- Bottom Where Tools Break -->
  <rect x="20" y="248" width="1020" height="48" rx="8" fill="#2c221e"/>
  <text x="40" y="268" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">CORE GAP</text>
- <text x="40" y="286" fill="#ffffff" font-size="12">Hardware &amp; price research moved years ahead of banking workflows—turning verified loan custody into the highest-leverage wedge.</text>
+ <text x="40" y="286" fill="#fbf8f2" font-size="12">Hardware &amp; price research moved years ahead of banking workflows—turning verified loan custody into the highest-leverage wedge.</text>
  </svg>
  </div>
  <div class="slide-foot">
@@ -810,17 +826,17 @@
  <line x1="786" y1="220" x2="674" y2="178" stroke="#2c221e" stroke-width="1.8" marker-end="url(#arrl11)"/>
 
  <!-- Left 3 Inputs -->
- <rect x="18" y="34" width="254" height="68" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <rect x="18" y="34" width="254" height="68" rx="7" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.3"/>
  <text x="34" y="57" fill="#9b4019" font-size="10" font-weight="700" font-family="monospace">1 · PRICE MARKETS</text>
  <text x="34" y="76" fill="#1f1916" font-size="12" font-weight="700">Ornn · Silicon Data</text>
  <text x="34" y="92" fill="#655952" font-size="10.5">Feeds hourly rent &amp; cap checks</text>
 
- <rect x="18" y="124" width="254" height="68" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <rect x="18" y="124" width="254" height="68" rx="7" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.3"/>
  <text x="34" y="147" fill="#9b4019" font-size="10" font-weight="700" font-family="monospace">2 · SILICON PROOF</text>
  <text x="34" y="166" fill="#1f1916" font-size="12" font-weight="700">NVIDIA Chip Lock · io.net</text>
  <text x="34" y="182" fill="#655952" font-size="10.5">Proves genuine serial hardware</text>
 
- <rect x="18" y="214" width="254" height="68" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <rect x="18" y="214" width="254" height="68" rx="7" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.3"/>
  <text x="34" y="237" fill="#9b4019" font-size="10" font-weight="700" font-family="monospace">3 · RESALE FLOORS</text>
  <text x="34" y="256" fill="#1f1916" font-size="12" font-weight="700">American Compute · Incline</text>
  <text x="34" y="272" fill="#655952" font-size="10.5">Pins 20%+ insured resale floor</text>
@@ -828,14 +844,14 @@
  <!-- Center Hub: ComputeCredit OS -->
  <rect x="394" y="76" width="272" height="164" rx="12" fill="#2c221e" stroke="#9b4019" stroke-width="2.2"/>
  <text x="530" y="106" text-anchor="middle" fill="#f2b29b" font-size="10.5" font-weight="700" font-family="monospace">NEUTRAL OPERATING RECORD</text>
- <text x="530" y="132" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700" font-family="Georgia, serif">ComputeCredit OS</text>
+ <text x="530" y="132" text-anchor="middle" fill="#fbf8f2" font-size="18" font-weight="700" font-family="Georgia, serif">ComputeCredit OS</text>
  <text x="530" y="158" text-anchor="middle" fill="#e2d7c7" font-size="11.5">• Exact whole-cent ledger</text>
  <text x="530" y="178" text-anchor="middle" fill="#e2d7c7" font-size="11.5">• Automatic holds on missing proof</text>
  <text x="530" y="198" text-anchor="middle" fill="#e2d7c7" font-size="11.5">• Permission-withdrawal replay</text>
  <text x="530" y="222" text-anchor="middle" fill="#e2ccb5" font-size="11" font-weight="700" font-family="monospace">→ Offline Browser Verification</text>
 
  <!-- Right 2 Inputs -->
- <rect x="788" y="56" width="254" height="78" rx="7" fill="#ffffff" stroke="#2c221e" stroke-width="1.3"/>
+ <rect x="788" y="56" width="254" height="78" rx="7" fill="#fbf8f2" stroke="#2c221e" stroke-width="1.3"/>
  <text x="804" y="80" fill="#9b4019" font-size="10" font-weight="700" font-family="monospace">4 · LENDERS &amp; CREDIT DESKS</text>
  <text x="804" y="100" fill="#1f1916" font-size="12" font-weight="700">Banks · USD.AI · Credit Funds</text>
  <text x="804" y="118" fill="#655952" font-size="10.5">Second officers verify draws offline</text>
@@ -866,15 +882,15 @@
  <!-- Left: Takeaways & Sources -->
  <rect x="16" y="18" width="444" height="274" rx="10" fill="#2c221e"/>
  <text x="38" y="48" fill="#f2b29b" font-size="11" font-weight="700" font-family="monospace">THREE CORE TAKEAWAYS</text>
- <text x="38" y="76" fill="#ffffff" font-size="13.5" font-weight="700">1. Every startup owns one vertical slice</text>
+ <text x="38" y="76" fill="#fbf8f2" font-size="13.5" font-weight="700">1. Every startup owns one vertical slice</text>
  <text x="38" y="96" fill="#e2d7c7" font-size="11.5">Rent indices, resale floors &amp; silicon proof are real—</text>
  <text x="38" y="112" fill="#e2d7c7" font-size="11.5">but none connects Day-1 signing to final cash.</text>
 
- <text x="38" y="142" fill="#ffffff" font-size="13.5" font-weight="700">2. Patents crowd silicon, not loan custody</text>
+ <text x="38" y="142" fill="#fbf8f2" font-size="13.5" font-weight="700">2. Patents crowd silicon, not loan custody</text>
  <text x="38" y="162" fill="#e2d7c7" font-size="11.5">Consume NVIDIA/AMD attestation; build on the</text>
  <text x="38" y="178" fill="#e2d7c7" font-size="11.5">wide-open whole-cent custody &amp; audit layer.</text>
 
- <text x="38" y="208" fill="#ffffff" font-size="13.5" font-weight="700">3. 2027–2029 renewals force standardization</text>
+ <text x="38" y="208" fill="#fbf8f2" font-size="13.5" font-weight="700">3. 2027–2029 renewals force standardization</text>
  <text x="38" y="228" fill="#e2d7c7" font-size="11.5">Verified operators keep cheap bank capital.</text>
 
  <text x="38" y="264" fill="#f2b29b" font-size="10" font-family="monospace">Sources: Ornn/ICE, Silicon Data, USD.AI, American</text>
@@ -884,19 +900,19 @@
  <rect x="480" y="18" width="564" height="274" rx="10" fill="#fff9f6" stroke="#9b4019" stroke-width="1.8" stroke-dasharray="6 4"/>
  <text x="502" y="48" fill="#9b4019" font-size="11" font-weight="700" font-family="monospace">FIVE REAL-WORLD INSTITUTIONAL CHECKS STILL OPEN</text>
 
- <rect x="502" y="66" width="520" height="38" rx="5" fill="#ffffff" stroke="#9b4019" stroke-width="1.1"/>
+ <rect x="502" y="66" width="520" height="38" rx="5" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.1"/>
  <text x="516" y="90" fill="#1f1916" font-size="11.5"><tspan fill="#9b4019" font-weight="700" font-family="monospace">1 · OPEN </tspan>6 real past loan draw/delay replays across 2+ lenders</text>
 
- <rect x="502" y="111" width="520" height="38" rx="5" fill="#ffffff" stroke="#9b4019" stroke-width="1.1"/>
+ <rect x="502" y="111" width="520" height="38" rx="5" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.1"/>
  <text x="516" y="135" fill="#1f1916" font-size="11.5"><tspan fill="#9b4019" font-weight="700" font-family="monospace">2 · OPEN </tspan>Live shadow desk use with repeat usage or payment</text>
 
- <rect x="502" y="156" width="520" height="38" rx="5" fill="#ffffff" stroke="#9b4019" stroke-width="1.1"/>
+ <rect x="502" y="156" width="520" height="38" rx="5" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.1"/>
  <text x="516" y="180" fill="#1f1916" font-size="11.5"><tspan fill="#9b4019" font-weight="700" font-family="monospace">3 · OPEN </tspan>Written institutional sign-off on login, keys, audit &amp; backups</text>
 
- <rect x="502" y="201" width="520" height="38" rx="5" fill="#ffffff" stroke="#9b4019" stroke-width="1.1"/>
+ <rect x="502" y="201" width="520" height="38" rx="5" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.1"/>
  <text x="516" y="225" fill="#1f1916" font-size="11.5"><tspan fill="#9b4019" font-weight="700" font-family="monospace">4 · OPEN </tspan>Real recovery dry run with named landlords &amp; backup operators</text>
 
- <rect x="502" y="246" width="520" height="36" rx="5" fill="#ffffff" stroke="#9b4019" stroke-width="1.1"/>
+ <rect x="502" y="246" width="520" height="36" rx="5" fill="#fbf8f2" stroke="#9b4019" stroke-width="1.1"/>
  <text x="516" y="269" fill="#1f1916" font-size="11.5"><tspan fill="#9b4019" font-weight="700" font-family="monospace">5 · OPEN </tspan>Permissioned, independently checked buyer-and-seller sales feed</text>
  </svg>
  </div>
