@@ -10,18 +10,19 @@
  .sota-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 4px; }
  .sota-search { flex: 1 1 260px; padding: 9px 13px; border-radius: 8px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--paper, #fff); color: var(--ink, #1f1916); font: inherit; }
  .sota-pill { padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line-strong, #c8bbae); background: var(--paper, #fff); color: var(--ink, #1f1916); font: 600 12px/1.1 system-ui, sans-serif; cursor: pointer; }
- .sota-pill[aria-pressed="true"] { background: var(--rust, #b54726); border-color: var(--rust, #b54726); color: #fff; }
+ .sota-pill[aria-pressed="true"] { background: var(--rust, #9b4019); border-color: var(--rust, #9b4019); color: #fff; }
  .sota-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
  .sota-box { padding: 13px 15px; border-radius: 8px; border: 1px solid var(--line, #e2d8cc); background: var(--page, #faf7f2); }
- .sota-box--problem { border-left: 3.5px solid var(--rust, #b54726); }
+ .sota-box--problem { border-left: 3.5px solid var(--rust, #9b4019); }
  .sota-box--solution { border-left: 3.5px solid #2c221e; }
  .sota-box ul { margin: 8px 0 0; padding-left: 18px; }
  .sota-box li { margin-bottom: 6px; font-size: 0.94rem; }
  .sota-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
  .sota-link { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 6px; border: 1px solid var(--line-strong, #c8bbae); background: var(--paper, #fff); color: var(--ink, #1f1916); font: 600 12px/1.2 var(--font-mono, monospace); text-decoration: none; }
- .sota-link:hover { border-color: var(--rust, #b54726); color: var(--rust, #b54726); }
+ .sota-link:hover { border-color: var(--rust, #9b4019); color: var(--rust, #9b4019); }
  .sota-count { font: 600 12px/1.2 var(--font-mono, monospace); color: var(--muted, #655952); }
 </style>
+  <link rel="stylesheet" href="sd-kit/sense-to-silicon-paper.css">
 </head>
 <body class="sx-page">
 <div class="sd-board"><div data-sd-part="UnitPage" class="sd-cu sd-cu--theme">
@@ -34,7 +35,7 @@
  <ol class="sd-cu__strip" aria-label="Navigation across the GPU financing library">
  <li><a class="sd-cu__tab" href="index.html"><span class="sd-cu__no">Home</span><b>Overview</b></a></li>
  <li><a class="sd-cu__tab" href="whitepaper.html"><span class="sd-cu__no">Whitepaper</span><b>2026 Analysis</b></a></li>
- <li><a class="sd-cu__tab" href="deck.html"><span class="sd-cu__no">Conference</span><b>12-Slide Deck</b></a></li>
+ <li><a class="sd-cu__tab" href="deck.html"><span class="sd-cu__no">Conference</span><b>13-Slide Deck</b></a></li>
  <li class="is-on"><a class="sd-cu__tab" href="sota.html" aria-current="page"><span class="sd-cu__no">Field Map · here</span><b>Topics &amp; Solutions</b></a></li>
  <li><a class="sd-cu__tab" href="theme-1.html"><span class="sd-cu__no">Themes 1–6</span><b>Core Mechanics</b></a></li>
  <li><a class="sd-cu__tab" href="wave-2.html"><span class="sd-cu__no">Group Loans</span><b>Group Loans &amp; Step-In</b></a></li>
@@ -46,7 +47,7 @@
 
 <main class="sd-cu__wrap sd-cu__main">
 
- <section aria-label="Start here in 30 seconds" style="background:#ffffff;border:1.5px solid #2c221e;border-left:5px solid #b54726;border-radius:10px;padding:16px 20px;margin:0 0 22px;"><div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#b54726;margin-bottom:6px;">Start Here in 30 Seconds · No Background Needed</div><p style="margin:0;font-size:14.5px;line-height:1.55;color:#2c221e;"><strong>How this map works:</strong> A cloud company borrows tens of millions to buy a room of AI computer chips and pays the loan back from monthly customer rent. Follow the 6 pillars left to right: <strong>1)</strong> signing the loan, <strong>2)</strong> checking serial numbers before wiring cash, <strong>3)</strong> tracking real used-chip resale value, <strong>4)</strong> keeping rooms busy enough to pay monthly bills, <strong>5)</strong> keeping room power on, and <strong>6)</strong> knowing which promises actually pay if the borrower runs out of cash.</p></section>
+ <section aria-label="Start here in 30 seconds" style="background:#ffffff;border:1.5px solid #2c221e;border-left:5px solid #9b4019;border-radius:10px;padding:16px 20px;margin:0 0 22px;"><div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#9b4019;margin-bottom:6px;">Start Here in 30 Seconds · No Background Needed</div><p style="margin:0;font-size:14.5px;line-height:1.55;color:#2c221e;"><strong>How this map works:</strong> A cloud company borrows tens of millions to buy a room of AI computer chips and pays the loan back from monthly customer rent. Follow the 6 pillars left to right: <strong>1)</strong> signing the loan, <strong>2)</strong> checking serial numbers before wiring cash, <strong>3)</strong> tracking real used-chip resale value, <strong>4)</strong> keeping rooms busy enough to pay monthly bills, <strong>5)</strong> keeping room power on, and <strong>6)</strong> knowing which promises actually pay if the borrower runs out of cash.</p></section>
 
 
  <figure class="sd-cu__hero" aria-label="End-to-end field architecture across all 6 pillars">
@@ -58,11 +59,11 @@
  <svg class="sota-svg" viewBox="0 0 960 270" role="img" aria-label="Six connected architectural blocks showing the full GPU financing lifecycle: 1 Capital Structure & separate company boxes, 2 Group lending & Gated Draws, 3 Hardware parts bill & Resale Drop, 4 Neocloud Utilization & Price Indices, 5 Power Room Contracts & Step-In, and 6 Backstops, Insurance & Court Freeze Recovery.">
  <!-- Top flow arrow -->
  <line x1="70" y1="26" x2="890" y2="26" stroke="#c8bbae" stroke-width="2" stroke-dasharray="6 4"/>
- <text x="480" y="18" text-anchor="middle" fill="#b54726" font-size="11" font-weight="700" font-family="monospace">FULL LOAN PATH: SIGNING THE LOAN → CHECKED CASH WIRES → RUNNING THE ROOM → IF UNPAID</text>
+ <text x="480" y="18" text-anchor="middle" fill="#9b4019" font-size="11" font-weight="700" font-family="monospace">FULL LOAN PATH: SIGNING THE LOAN → CHECKED CASH WIRES → RUNNING THE ROOM → IF UNPAID</text>
 
  <!-- Pillar 1 -->
  <rect x="14" y="42" width="146" height="206" rx="7" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.5"/>
- <text x="24" y="64" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 1</text>
+ <text x="24" y="64" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 1</text>
  <text x="24" y="84" fill="#1f1916" font-size="12.5" font-weight="700">Company Boxes</text>
  <text x="24" y="106" fill="#655952" font-size="10.5">• Separate company boxes</text>
  <text x="24" y="122" fill="#655952" font-size="10.5">• Cash vs. debt bill</text>
@@ -70,11 +71,11 @@
  <text x="24" y="154" fill="#655952" font-size="10.5">• $20M vs $50M cash</text>
  <rect x="24" y="176" width="126" height="24" rx="4" fill="#2c221e"/>
  <text x="87" y="192" text-anchor="middle" fill="#faf7f2" font-size="10" font-family="monospace">2023–2026</text>
- <text x="24" y="232" fill="#b54726" font-size="9.5" font-family="monospace">Limit: information</text>
+ <text x="24" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: information</text>
 
  <!-- Pillar 2 -->
  <rect x="172" y="42" width="146" height="206" rx="7" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.5"/>
- <text x="182" y="64" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 2</text>
+ <text x="182" y="64" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 2</text>
  <text x="182" y="84" fill="#1f1916" font-size="12.5" font-weight="700">Group Loans &amp; Draws</text>
  <text x="182" y="106" fill="#655952" font-size="10.5">• 72.4% bank leads</text>
  <text x="182" y="122" fill="#655952" font-size="10.5">• 0% silent vote</text>
@@ -82,11 +83,11 @@
  <text x="182" y="154" fill="#655952" font-size="10.5">• Inspector serial checks</text>
  <rect x="182" y="176" width="126" height="24" rx="4" fill="#2c221e"/>
  <text x="245" y="192" text-anchor="middle" fill="#faf7f2" font-size="10" font-family="monospace">2023–2026</text>
- <text x="182" y="232" fill="#b54726" font-size="9.5" font-family="monospace">Limit: incentive/delay</text>
+ <text x="182" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: incentive/delay</text>
 
  <!-- Pillar 3 -->
  <rect x="330" y="42" width="146" height="206" rx="7" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.5"/>
- <text x="340" y="64" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 3</text>
+ <text x="340" y="64" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 3</text>
  <text x="340" y="84" fill="#1f1916" font-size="12.5" font-weight="700">Parts &amp; Resale Drop</text>
  <text x="340" y="106" fill="#655952" font-size="10.5">• Book vs market</text>
  <text x="340" y="122" fill="#655952" font-size="10.5">• $93.50 / $100 used</text>
@@ -94,11 +95,11 @@
  <text x="340" y="154" fill="#655952" font-size="10.5">• Maker repair plans</text>
  <rect x="340" y="176" width="126" height="24" rx="4" fill="#2c221e"/>
  <text x="403" y="192" text-anchor="middle" fill="#faf7f2" font-size="10" font-family="monospace">2023–2026</text>
- <text x="340" y="232" fill="#b54726" font-size="9.5" font-family="monospace">Limit: sample/wall</text>
+ <text x="340" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: sample/wall</text>
 
  <!-- Pillar 4 -->
  <rect x="488" y="42" width="146" height="206" rx="7" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.5"/>
- <text x="498" y="64" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 4</text>
+ <text x="498" y="64" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 4</text>
  <text x="498" y="84" fill="#1f1916" font-size="12.5" font-weight="700">Hours &amp; Indices</text>
  <text x="498" y="106" fill="#655952" font-size="10.5">• ~70% busy cliff</text>
  <text x="498" y="122" fill="#655952" font-size="10.5">• Cash vs. paper</text>
@@ -106,31 +107,31 @@
  <text x="498" y="154" fill="#655952" font-size="10.5">• 10% share caps</text>
  <rect x="498" y="176" width="126" height="24" rx="4" fill="#2c221e"/>
  <text x="561" y="192" text-anchor="middle" fill="#faf7f2" font-size="10" font-family="monospace">2023–2026</text>
- <text x="498" y="232" fill="#b54726" font-size="9.5" font-family="monospace">Limit: waiting/info</text>
+ <text x="498" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: waiting/info</text>
 
  <!-- Pillar 5 -->
  <rect x="646" y="42" width="146" height="206" rx="7" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.5"/>
- <text x="656" y="64" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 5</text>
+ <text x="656" y="64" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 5</text>
  <text x="656" y="84" fill="#1f1916" font-size="12.5" font-weight="700">Power &amp; Step-In</text>
  <text x="656" y="106" fill="#655952" font-size="10.5">• License vs lease</text>
  <text x="656" y="122" fill="#655952" font-size="10.5">• $0.9M cap gap</text>
  <text x="656" y="138" fill="#655952" font-size="10.5">• 45-day power delay</text>
  <text x="656" y="154" fill="#655952" font-size="10.5">• 89.5% vs 45% back</text>
- <rect x="656" y="176" width="126" height="24" rx="4" fill="#b54726"/>
+ <rect x="656" y="176" width="126" height="24" rx="4" fill="#9b4019"/>
  <text x="719" y="192" text-anchor="middle" fill="#ffffff" font-size="10" font-family="monospace">2023–2026</text>
- <text x="656" y="232" fill="#b54726" font-size="9.5" font-family="monospace">Limit: boundary wall</text>
+ <text x="656" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: boundary wall</text>
 
  <!-- Pillar 6 -->
  <rect x="804" y="42" width="142" height="206" rx="7" fill="#f6f1e9" stroke="#2c221e" stroke-width="1.5"/>
- <text x="814" y="64" fill="#b54726" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 6</text>
+ <text x="814" y="64" fill="#9b4019" font-size="10.5" font-weight="700" font-family="monospace">PILLAR 6</text>
  <text x="814" y="84" fill="#1f1916" font-size="12.5" font-weight="700">Backstops &amp; Stay</text>
  <text x="814" y="106" fill="#655952" font-size="10.5">• No resale floor</text>
  <text x="814" y="122" fill="#655952" font-size="10.5">• 2–15% deductibles</text>
  <text x="814" y="138" fill="#655952" font-size="10.5">• Resale vs. fire ins. policy</text>
  <text x="814" y="154" fill="#655952" font-size="10.5">• 15-mo court stay</text>
- <rect x="814" y="176" width="122" height="24" rx="4" fill="#b54726"/>
+ <rect x="814" y="176" width="122" height="24" rx="4" fill="#9b4019"/>
  <text x="875" y="192" text-anchor="middle" fill="#ffffff" font-size="10" font-family="monospace">2023–2026</text>
- <text x="814" y="232" fill="#b54726" font-size="9.5" font-family="monospace">Limit: proxy / delay</text>
+ <text x="814" y="232" fill="#9b4019" font-size="9.5" font-family="monospace">Limit: proxy / delay</text>
  </svg>
  </div>
  <p class="sd-cu__cap">Every pillar links a real financing decision to its physical or contractual limit, open research problems, and verified financial models lab proof. Rust boxes highlight where unpaid loan and recovery losses concentrate.</p>
@@ -414,8 +415,8 @@
 
  <footer class="sd-cu__prov">Canonical Markdown blueprint: <code>research/sota-taxonomy-and-research-map.md</code> · All 12 MML packets remain <code>draft_awaiting_meaning_review</code> (<code>claims_allowed: false</code>).</footer>
 
- <section id="future-outlook" style="background:#ffffff;border:1.5px solid #2c221e;border-left:5px solid #b54726;border-radius:10px;padding:20px 24px;margin:28px 0;">
- <div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#b54726;margin-bottom:6px;">Next 3–5 Years (2027–2031) · Forward Scenario &amp; Commercial Opportunities</div>
+ <section id="future-outlook" style="background:#ffffff;border:1.5px solid #2c221e;border-left:5px solid #9b4019;border-radius:10px;padding:20px 24px;margin:28px 0;">
+ <div style="font:700 11px/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;color:#9b4019;margin-bottom:6px;">Next 3–5 Years (2027–2031) · Forward Scenario &amp; Commercial Opportunities</div>
  <h2 style="margin:0 0 10px;font:700 22px/1.25 Georgia,serif;color:#1f1916;">2027–2031 Outlook: Loan Renewals Meet Falling Resale — Six Businesses Ahead</h2>
  <p style="margin:0 0 12px;font-size:15px;line-height:1.58;color:#2c221e;">
  Between <strong>2027 and 2029</strong>, the first wave of 2023–2025 AI chip loans comes due into 30%–60% newer-chip resale drops.
@@ -425,7 +426,7 @@
  <strong>(6)</strong> offline second-officer audit bundles for group loans.
  </p>
  <div style="display:flex;flex-wrap:wrap;gap:10px;">
- <a href="pitch.html" style="display:inline-block;background:#b54726;color:#fff;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Open 10-Slide Investor Pitch Deck →</a>
+ <a href="pitch.html" style="display:inline-block;background:#9b4019;color:#fff;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Open 10-Slide Investor Pitch Deck →</a>
  <a href="landscape.html" style="display:inline-block;background:#6b5134;color:#fff;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Startup Landscape &amp; Patent Deck →</a>
  <a href="whitepaper.html#live-calc" style="display:inline-block;background:#2c221e;color:#fff;text-decoration:none;font:600 13px/1.2 system-ui,sans-serif;padding:9px 14px;border-radius:6px;">Try Live Math Sliders →</a>
  </div>

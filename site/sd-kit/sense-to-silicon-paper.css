@@ -1,0 +1,98 @@
+/* Authentic Sense-to-Silicon Editorial Whitepaper & Plate Stylesheet
+ * Shares exact Fraunces, Inter Tight, JetBrains Mono webfonts and color/plate tokens
+ * from site/guide/kit/guide-tokens.css — zero external CDN.
+ */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../guide/fonts/fraunces-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../guide/fonts/fraunces-latin-400-italic.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../guide/fonts/inter-tight-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url(../guide/fonts/inter-tight-latin-500-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../guide/fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url(../guide/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');
+}
+
+:root {
+  --s2s-page: #f4ede1;
+  --s2s-paper: #fbf8f2;
+  --s2s-sand: #ece4d5;
+  --s2s-line: #dccfba;
+  --s2s-ink: #211a16;
+  --s2s-muted: #54493f;
+  --s2s-espresso: #3a2e26;
+  --s2s-peach: #e3b98f;
+  --s2s-rust: #9b4019;
+  --s2s-serif: 'Fraunces', Georgia, serif;
+  --s2s-sans: 'Inter Tight', system-ui, sans-serif;
+  --s2s-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body {
+  background: var(--s2s-page) !important;
+  color: var(--s2s-ink) !important;
+  font-family: var(--s2s-sans) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sd-hero, .wp-hero {
+  background: var(--s2s-espresso) !important;
+  color: var(--s2s-paper) !important;
+  border-bottom: 1.5px solid var(--s2s-muted) !important;
+}
+
+h1, h2, .wp-h2, .sd-cu__h1, .sd-cu__h2 {
+  font-family: var(--s2s-serif) !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.008em;
+}
+
+.wp-plate, .sd-plate, .wp-calc {
+  background: var(--s2s-paper) !important;
+  border: 1.5px solid var(--s2s-line) !important;
+  border-radius: 6px !important;
+  box-shadow: 6px 6px 0 rgba(58, 46, 38, 0.08) !important;
+}
+
+.wp-plate__head, .wp-kicker, .wp-badge, .sd-cu__kicker, code, pre {
+  font-family: var(--s2s-mono) !important;
+}
+
+.wp-plate svg text {
+  font-family: var(--s2s-sans);
+}
+.wp-plate svg text[font-family="monospace"] {
+  font-family: var(--s2s-mono) !important;
+}

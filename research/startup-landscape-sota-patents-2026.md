@@ -17,7 +17,7 @@ Yet **every startup today solves only one slice of the problem**. Almost nobody 
 ### 1. Hourly Rent Markets Are Booming ($2.58/hr H100) — Used-Chip Resale Is Still Blind
 - **Named companies:** **Ornn** (`ornn.com`, partnered with **Intercontinental Exchange / ICE** in May 2026 to launch GPU compute futures), **Silicon Data** (`silicondata.com`, raised **$30.5M**), **SF Compute**, **Compute Desk**, **Liquid Compute**, **Architect**.
 - **Problem they solve:** Buyers and lenders had no public daily price for renting AI chips. Ornn's Compute Price Index settled **H100 SXM at $2.58/GPU-hour** (~$1,857.60/month) on December 23, 2026; Silicon Data tracks GPU rental rates and LLM token indices.
-- **Research SOTA:** *(Early) AI Compute Asset Pricing* (`arXiv:2607.12156v1`, July 2026) studies daily rental price trends across Silicon Data and Ornn.
+- **Research Frontier:** *(Early) AI Compute Asset Pricing* (`arXiv:2607.12156v1`, July 2026) studies daily rental price trends across Silicon Data and Ornn.
 - **Where they stop (White Space):** Public price lists track **hourly rent**, NOT verified **used-hardware resale sales**—and thin public trading still causes large historical rewrites (`83.1%` of days rewritten in).
 
 ### 2. A 9-Point Borrowing Gap Separates Top Clouds (~5.9%) From Tier-2 Operators (Up to 15%)
@@ -33,7 +33,7 @@ Yet **every startup today solves only one slice of the problem**. Almost nobody 
 ### 4. Silicon Proof Verifies the Chip Inside the Box — Not the Loan Rules or the Room Door
 - **Named companies & tech:** **NVIDIA Confidential Computing & Attestation** (`HGX B200` / `B300`, July 2026, encrypting chip-to-chip links across up to 8 GPUs), **AMD SEV-SNP**, **Intel TDX**, **io.net** (cloud GPU verification).
 - **Problem they solve:** Remote buyers and lenders need mathematical proof that a room actually holds genuine, untampered AI chips—not emulated or misrepresented hardware.
-- **Research SOTA:** *NVIDIA GPU Confidential Computing Demystified* (`arXiv:2507.02770`, 2025) documents hardware Device Identity Keys and attestation checks.
+- **Research Frontier:** *NVIDIA GPU Confidential Computing Demystified* (`arXiv:2507.02770`, 2025) documents hardware Device Identity Keys and attestation checks.
 - **Where they stop (White Space):** Silicon proof verifies the *chip*—it does NOT verify the *loan*, the *parts bill*, the *landlord's door lock*, or whether *monthly rent* arrived in whole cents.
 
 ### 5. Power Rooms and Liquid Cooling Control Delivery Dates — Not Loan Cash Holds
