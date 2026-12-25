@@ -92,6 +92,9 @@ def main() -> int:
         os.path.join(REPO, "research/whitepaper-gpu-compute-financing-2026.md"),
         os.path.join(REPO, "research/startup-landscape-sota-patents-2026.md"),
         os.path.join(REPO, "research/sota-taxonomy-and-research-map.md"),
+        os.path.join(REPO, "content/canonical/course-first-principles-guide.md"),
+        os.path.join(REPO, "docs/DECK.md"),
+        os.path.join(REPO, "docs/WHITEPAPER.md"),
     ]
     surveys = sorted(glob.glob(os.path.join(REPO, "research/deep-surveys/*.md")))
     decks = sorted(glob.glob(os.path.join(REPO, "research/decks/*.md")))
@@ -99,7 +102,8 @@ def main() -> int:
 
     all_issues: list[str] = []
     for p in flagships + decks + lectures:
-        all_issues.extend(audit_file(p, is_survey=False))
+        if os.path.exists(p):
+            all_issues.extend(audit_file(p, is_survey=False))
     for p in surveys:
         all_issues.extend(audit_file(p, is_survey=True))
 
