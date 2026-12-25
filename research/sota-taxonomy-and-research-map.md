@@ -4,7 +4,7 @@
 
 ---
 
-## 0. A $100M Server Room, an $80M Bank Loan, and Why Skipped Day-1 Checks Cost Tens of Millions
+## Start From Scratch: How One Skipped Day-1 Check Unravels an AI Server Loan
 
 1. **The machines:** One room of AI computer chips (GPUs), metal racks, cables, and cooling pipes costs **$10 million to $100 million**.
 2. **The loan:** A cloud company puts in some of its own cash (say **$20 million**), borrows the rest (**$80 million**) from banks, and rents the chips by the hour or month to pay back the loan plus yearly interest.
